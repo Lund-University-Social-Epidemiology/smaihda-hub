@@ -1,17 +1,17 @@
 # Build chat: SMAIHDA hub v1.0.0 on GitHub
 
-Version 2.2 (2026-11-20): version 2, revised after the first build chat stopped at step 1; 2.1 adds decisions 8 and 9 of the step 1 STOP of the second build chat (the anomaly rule, the expected flags, the item on child and adolescent psychiatry removed); 2.2 makes Johan perform every merge, tag and release on GitHub himself, with Claude preparing them (step 5 and the rules), and has each build chat end by committing the state and writing the next step in the build log. The decisions of that STOP are recorded in `docs/build_log.md` and `docs/design/step1_mapping.md`, section 12. Paste this as the first message of a new chat in the hub project. Attach the files listed under "Inputs" that are not project files.
+Version 2.3 (2026-11-20): version 2, revised after the first build chat stopped at step 1; 2.1 adds decisions 8 and 9 of the step 1 STOP of the second build chat (the anomaly rule, the expected flags, the item on child and adolescent psychiatry removed); 2.2 makes Johan perform every merge, tag and release on GitHub himself, with Claude preparing them (step 5 and the rules), and has each build chat end by committing the state and writing the next step in the build log; 2.3 records that `smaihda` is public since 2026-11-20 with its releases v1.9.0 and v1.10.0 archived on Zenodo, so that the engine is fetched without a credential and cited with its DOIs, and puts the release notes of the hub in a file of their own. The decisions of that STOP are recorded in `docs/build_log.md` and `docs/design/step1_mapping.md`, section 12. Paste this as the first message of a new chat in the hub project. Attach the files listed under "Inputs" that are not project files.
 
 ---
 
 ## Permission given with this prompt
-I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda` and `Lund-University-Social-Epidemiology/smaihda-hub` with push access in this chat. You commit on `build/v1.0.0` only. I perform every merge into `main`, every tag and every release myself, in the GitHub web interface: the merges through pull requests, the tags through releases. You prepare them (Johan, 2026-11-20).
+I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda-hub` with push access in this chat. You commit on `build/v1.0.0` only. `Lund-University-Social-Epidemiology/smaihda` is public and its releases are done, so it is read without attaching it. A change to the engine is a new release, prepared in a build chat that asks for push access to `smaihda` first. I perform every merge into `main`, every tag and every release myself, in the GitHub web interface: the merges through pull requests, the tags through releases. You prepare them (Johan, 2026-11-20).
 
 ## Situation
 1. The GitHub organisation of the Unit for Social Epidemiology, `Lund-University-Social-Epidemiology`, exists, with Johan as owner and Juan Merlo invited as the second owner. Only owners can change the visibility of a repository or delete or transfer one. Before publication: Raquel Perez Vicente as a member, and two-factor authentication required for members.
-2. Two private repositories exist in the organisation:
-   - `smaihda` (the engine): no files on `main`, and the branch `build/v1.0.0` with `LICENSE`, the full CC BY 4.0 legal code.
-   - `smaihda-hub` (the pipeline): the branch `build/v1.0.0` with the design documents in `docs/design/`, `LICENSE` (MIT for the code), `LICENSE-docs` (the full CC BY 4.0 legal code for the README and `docs/`), a README and the build log.
+2. Two repositories exist in the organisation:
+   - `smaihda` (the engine): public since 2026-11-20 (Johan). `main` holds the merged `build/v1.0.0` (pull request #1, merge commit). The releases `v1.9.0` (commit `6daa022`) and `v1.10.0` (commit `1ec2dc4`) are archived on Zenodo: concept DOI 10.5281/zenodo.24404837 (all versions), v1.9.0 10.5281/zenodo.24404838, v1.10.0 10.5281/zenodo.24404839. Anyone, GitHub Actions and the analysis chats included, fetches it without a credential, so no token or repository secret is needed for the submodule.
+   - `smaihda-hub` (the pipeline): private. The branch `build/v1.0.0` with the design documents in `docs/design/`, `LICENSE` (MIT for the code), `LICENSE-docs` (the full CC BY 4.0 legal code for the README and `docs/`), a README and the build log.
 3. Johan's personal GitHub account is connected to Claude, and the Claude GitHub App is installed on the organisation with access to both repositories.
 4. A first build chat stopped at step 1 because the VT package was missing. It committed nothing. Its findings and Johan's answers are built into this version.
 
@@ -20,7 +20,7 @@ Build version 1.0.0 of the SMAIHDA analysis hub in the two repositories, test it
 
 The pipeline is extracted and generalised from the waiting-times package (VT package v1.9.1) and the ESS package. It is not written from scratch. Every program starts as a copy of its VT or ESS counterpart, changed only where generalisation requires, with a header "Adaptations" that lists each change, as in the ESS-faithful rebuild of the VT package.
 
-Decisions already taken (Johan, with Juan Merlo, 2026-11-20): both repositories in the organisation, private until the first publication that mentions them, the waiting-time study, is submitted or posted as a preprint and the co-authors agree. The engine lives in its own repository under CC BY 4.0, the licence under which its authors published it with both preprints. The hub code is under the MIT licence and the hub documentation under CC BY 4.0. The licence files are final (Johan, 2026-11-20).
+Decisions already taken (Johan, with Juan Merlo, 2026-11-20): both repositories in the organisation, private until the first publication that mentions them, the waiting-time study, is submitted or posted as a preprint and the co-authors agree. Johan made `smaihda` public on 2026-11-20, after its releases, since it holds only versions already published with the two preprints; `smaihda-hub` stays private until then. The engine is cited with the S-MAIHDA preprint and the Zenodo DOI of the version used (v1.10.0: 10.5281/zenodo.24404839). The engine lives in its own repository under CC BY 4.0, the licence under which its authors published it with both preprints. The hub code is under the MIT licence and the hub documentation under CC BY 4.0. The licence files are final (Johan, 2026-11-20).
 
 Report to Johan at each STOP and wait for his approval before the next step.
 
@@ -40,7 +40,7 @@ Report to Johan at each STOP and wait for his approval before the next step.
 
 ## Step 0. Environment and repositories
 1. Install R and lme4 if absent (`apt-get install -y r-base-core r-cran-lme4`, as in the VT analysis), and record the versions of Python, R, lme4 and the Python packages.
-2. Attach both repositories with push access (permission above). Confirm that both are private. In `smaihda-hub`, check out `build/v1.0.0` and continue on it. In `smaihda`, check out `build/v1.0.0` and continue on it.
+2. Attach `smaihda-hub` with push access (permission above) and confirm that it is private; check out `build/v1.0.0` and continue on it. Clone with `--recurse-submodules`: the submodule `engine/` is fetched from the public `smaihda` without a credential. `smaihda` is not attached.
 3. Licence files are in place and final in both repositories (Johan, 2026-11-20). Do not change them:
    - `smaihda`: `LICENSE`, CC BY 4.0.
    - `smaihda-hub`: `LICENSE` (MIT, "The smaihda-hub authors (see CITATION.cff)") covers the code, `LICENSE-docs` (CC BY 4.0) the README and `docs/`, and every file under `data/` carries its own licence, given in `data/LICENSES.md`. Keep the README's statement of this up to date.
@@ -76,7 +76,7 @@ smaihda-hub/
   LICENSE-docs             CC BY 4.0 for the README and docs/ (in place, final)
   CITATION.cff, .zenodo.json, CHANGELOG.md, VERSION, MANIFEST.sha256, KEYS.md (generated)
   .github/workflows/       tests.yml: fast tests on every push, the golden tests on every tag
-  engine/                  git submodule: Lund-University-Social-Epidemiology/smaihda at the pinned tag
+  engine/                  git submodule: Lund-University-Social-Epidemiology/smaihda (public) at the pinned tag, fetched without a credential
   setup.sh                 installs R and lme4 if absent, records Python, R, lme4 and package versions
   run_analysis.py          command line, no Claude needed: `stage1` (data file and profile to data report and draft spec), `run` (locked spec to results, reports and package)
   profiles/                source profiles (YAML)
@@ -164,7 +164,7 @@ All tests run with `tests/run_tests.sh` and write `TEST_REPORT.md`. GitHub Actio
 6. **Known structure.** Synthetic data with large strata: (a) the same proportion in every cell gives coAUC\* and coAUC near 50 and VPC\* near 0 after the noise correction, (b) proportions that are the sum of an area term and a stratum term give a CMI near 0, (c) modification placed in named strata gives those strata the largest γ. Tolerances are set before the run and stated in the report.
 7. **Second structure.** A long table with a different number of areas and 3 sociodemographic dimensions, and synthetic microdata that aggregate to a known stratum table, run end to end.
 8. **Planted errors.** The 13 tests of the VT check, adapted, plus a typed number in the report sheet, a key missing from the catalogue, a spec changed after locking, a file that fails the manifest, and an engine commit that differs from the pinned one. Each must be caught.
-9. **Without Claude.** In a clean environment, the commands in the README alone (clone with the submodule, `bash setup.sh`, then `python run_analysis.py run --spec tests/golden_vt/spec.yaml --out <folder>`) reproduce the golden VT results file, the full report and the report sheet. The GitHub Actions run of the golden tests is the standing proof, since no Claude takes part in it. The README documents these commands, the format of the specification, and how to reproduce a published study from the specification and data in its study repository.
+9. **Without Claude.** In a clean environment, the commands in the README alone (clone with the submodule, `bash setup.sh`, then `python run_analysis.py run --spec tests/golden_vt/spec.yaml --out <folder>`) reproduce the golden VT results file, the full report and the report sheet. The GitHub Actions run of the golden tests is the standing proof, since no Claude takes part in it. The workflow checks out the submodule with no token or repository secret, since `smaihda` is public. The README documents these commands, the format of the specification, and how to reproduce a published study from the specification and data in its study repository.
 
 STOP: Johan reads `TEST_REPORT.md` and the Actions run.
 
@@ -176,8 +176,8 @@ STOP: Johan approves the layout and the wording rules.
 ## Step 5. Release and the hub's documents
 1. Claude prepares, Johan performs in the GitHub web interface (Johan, 2026-11-20):
    - Pull requests `build/v1.0.0` → `main` in both repositories, created by Claude as drafts where the session allows, otherwise given to Johan as title and description. Johan merges them with a merge commit, so that the tagged commits and the engine commit pinned by the submodule keep their SHA in the history of `main`.
-   - The releases, created by Johan from `docs/design/release_checklist.md`, which gives the exact commit, tag name and release notes of each: `smaihda` `v1.9.0` and `v1.10.0`, and `smaihda-hub` `v1.0.0` on the tested commit, with `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` attached. Claude fills in the hub's commit and notes when the tests pass.
-   - After Johan's merges and releases, Claude checks that each tag points to the commit of the checklist and that `main` contains every tagged commit, and records the result in the build log. The repositories stay private.
+   - The releases, created by Johan from `docs/design/release_checklist.md`, which gives the exact commit, tag name and title of each: `smaihda` `v1.9.0` and `v1.10.0` (done 2026-11-20), and `smaihda-hub` `v1.0.0` on the tested commit, with `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` attached. The release notes of `smaihda-hub` v1.0.0 are the file `docs/design/release_notes_v1.0.0.md`, which holds the notes and nothing else, so that its whole content is pasted. Claude fills in the hub's commit and notes when the tests pass, and checks that the file holds no placeholder before Johan publishes.
+   - After Johan's merges and releases, Claude checks that each tag points to the commit of the checklist, that `main` contains every tagged commit, that each release's notes equal the text prepared for it, and, where Zenodo archives the release, that the archive holds the files of the tag, and records the result in the build log. `smaihda-hub` stays private.
 2. Write these project documents in the hub project:
    - `claude/00_START_HERE.md`: reading order, the role of each document, the two repositories with their URLs, and how a chat clones the pinned release.
    - `claude/HUB_rules.md`: the rules for numbers, terms, content and style, generalised from `VT_writing_rules.md` §1 to §4. Keep the rules about the method and the keys. Leave out the rules that belong to the waiting-time study or to BMC. Terms use the area label of the spec (region EAR, country EAR). The allow-list takes 95, 1.96, 50 and 100, plus the design constants of the spec. List what was left out and why at the end.
@@ -188,12 +188,12 @@ STOP: Johan approves the layout and the wording rules.
 4. Remind Johan to remove the build inputs from the project files of the hub project, the VT package in particular, since it holds the locked results of an unpublished study. The ESS stratum table stays, since the golden ESS test needs it and it is never committed. From then on the repositories are the only source of code.
 
 ## Going public (later, by Johan's decision)
-A checklist in `docs/publication_checklist.md`, to be worked through before either repository becomes public:
+`smaihda` became public on 2026-11-20, with its two releases archived on Zenodo. A checklist in `docs/publication_checklist.md`, to be worked through before `smaihda-hub` becomes public:
 - The waiting-time study, the first publication that mentions the repositories, is submitted or posted as a preprint. The S-MAIHDA and ESS preprints are already public (version 2 of each, CC BY 4.0).
 - Juan Merlo and Raquel Perez Vicente agree to the publication. The licence files are final (2026-11-20).
 - Every data file has its source, licence and attribution in `data/LICENSES.md`, no file holds personal data, and the ESS stratum table is in no commit of the history.
 - README, CITATION.cff and `.zenodo.json` are complete, and the AI-use statement matches the build log.
-- The Zenodo GitHub integration is switched on before the first public release, so that the release gets a DOI.
+- The Zenodo GitHub integration is switched on for `smaihda-hub` before its first public release, so that the release gets a DOI, as the releases of `smaihda` did.
 
 ## Rules for this chat
 - Numbers in documents and reports come from a locked results file through keys. Documents of the project hold no results.

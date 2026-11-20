@@ -1,6 +1,8 @@
 # Release checklist (step 5)
 
-Prepared by Claude, performed by Johan in the GitHub web interface (build prompt 2.2, step 5). Claude fills in the `smaihda-hub` part when the tests of step 3 pass and Johan has approved step 4. After the releases Claude checks each tag and records the result in `docs/build_log.md`.
+Prepared by Claude, performed by Johan in the GitHub web interface (build prompt 2.3, step 5). Claude fills in the `smaihda-hub` part when the tests of step 3 pass and Johan has approved step 4. After the releases Claude checks each tag and its notes and records the result in `docs/build_log.md`.
+
+Status: steps 1 and 2 done on 2026-11-20 (Johan). The `smaihda` releases are archived on Zenodo, and `smaihda` is public. Checked by Claude, see `docs/build_log.md`.
 
 ## Order
 
@@ -19,6 +21,8 @@ Prepared by Claude, performed by Johan in the GitHub web interface (build prompt
 
 Releases → Draft a new release → Choose a tag: type the tag name and choose "Create new tag on publish" → Target: open the menu, choose Recent commits and pick the commit whose SHA begins as given below. Check the full SHA before publishing. Paste the title and the notes. Leave "Set as a pre-release" unticked.
 
+The notes are only the text given for each release: for `smaihda` the text inside the code block, for `smaihda-hub` the whole content of `docs/design/release_notes_v1.0.0.md`, which holds nothing else. Never paste this checklist. A release that is published with the wrong notes is deleted and created again from the same tag before Zenodo archives it, as was done for the `smaihda` releases on 2026-11-20. A release created from an existing tag keeps the tag's commit.
+
 ## `smaihda` v1.9.0
 
 | Field | Value |
@@ -28,6 +32,7 @@ Releases → Draft a new release → Choose a tag: type the tag name and choose 
 | Title | `smaihda v1.9.0` |
 | Set as latest | No (v1.10.0 is the latest) |
 | Attachments | None |
+| Status | Published 2026-11-20, DOI 10.5281/zenodo.24404838 |
 
 Notes:
 
@@ -56,6 +61,7 @@ Licence: CC BY 4.0, with attribution to the authors and the S-MAIHDA preprint.
 | Title | `smaihda v1.10.0` |
 | Set as latest | Yes |
 | Attachments | None |
+| Status | Published 2026-11-20, DOI 10.5281/zenodo.24404839 (concept DOI of all versions 10.5281/zenodo.24404837) |
 
 Notes:
 
@@ -84,21 +90,8 @@ Filled in by Claude when the tests pass (step 3) and Johan has approved step 4. 
 | Field | Value |
 |---|---|
 | Tag | `v1.0.0` |
-| Target commit | TO FILL: the commit of `build/v1.0.0` that `TEST_REPORT.md` was produced from |
+| Target commit | TO FILL: the commit of `build/v1.0.0` that holds `TEST_REPORT.md` and the filled notes. It differs from the commit that `TEST_REPORT.md` was produced from only in `TEST_REPORT.md`, `docs/design/release_notes_v1.0.0.md` and `docs/build_log.md`, which Claude checks with `git diff` |
 | Title | `smaihda-hub v1.0.0` |
 | Set as latest | Yes |
 | Attachments | `MANIFEST.sha256`, `KEYS.md`, `TEST_REPORT.md` of that commit |
-
-Notes (draft):
-
-```
-First release of smaihda-hub, the pipeline that runs Simple-Means MAIHDA with smaihda on published aggregated statistics and open survey microdata, and delivers a locked results file, a full analysis report and a two-page report sheet.
-
-Engine: smaihda v1.10.0, commit 1ec2dc474f74bae9e6f8060f2b075ee85328a6a8, pinned as the submodule engine/.
-
-Tests (TEST_REPORT.md): TO FILL, one line per test.
-
-Untested or left out: the weighting path is tested only where the ESS stratum table is supplied, not in GitHub Actions; SI-3b (bootstrap of individual records) is not part of v1.0.0. TO FILL: further items from TEST_REPORT.md.
-
-Licence: MIT for the code, CC BY 4.0 for the README and docs/; files under data/ and third_party/ carry the licences given in their LICENSES.md.
-```
+| Notes | The whole content of `docs/design/release_notes_v1.0.0.md` at the target commit, and nothing else. Claude checks before publication that the file holds no "TO FILL" |
