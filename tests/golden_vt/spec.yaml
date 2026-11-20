@@ -81,22 +81,23 @@ area:
     members: [Norrbotten, Västerbotten, Västernorrland, Jämtland Härjedalen]
 
 sociodemographic:               # order of dimensions and categories defines strata_sociodem_id (men 1-6, women 7-12)
+                                # display: label in tables; text: words in running text (spec 'stratum' of hub/keys.py)
   - variable: Kön
     name: sex
     margin: Alla kön
     categories:
-      - {label: Män, display: Men, code: 1}
-      - {label: Kvinnor, display: Women, code: 2}
+      - {label: Män, display: Men, text: men, code: 1}
+      - {label: Kvinnor, display: Women, text: women, code: 2}
   - variable: Ålder
     name: age6
     margin: Alla åldrar
     categories:
-      - {label: "0-17", display: "0–17"}
-      - {label: "18-34", display: "18–34"}
-      - {label: "35-49", display: "35–49"}
-      - {label: "50-64", display: "50–64"}
-      - {label: "65-79", display: "65–79"}
-      - {label: "80+", display: "80+"}
+      - {label: "0-17", display: "0–17", text: "aged 0–17"}
+      - {label: "18-34", display: "18–34", text: "aged 18–34"}
+      - {label: "35-49", display: "35–49", text: "aged 35–49"}
+      - {label: "50-64", display: "50–64", text: "aged 50–64"}
+      - {label: "65-79", display: "65–79", text: "aged 65–79"}
+      - {label: "80+", display: "80+", text: "aged 80 and over"}
 
 period:
   variable: year_month

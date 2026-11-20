@@ -34,6 +34,11 @@ try:
     check("invalid alias and level refused", False, "no error")
 except S.SpecError as e:
     check("invalid alias and level refused", "alias" in str(e) and "level" in str(e), str(e))
+try:
+    S.validate(dict(sp, outcomes=[dict(sp["outcomes"][0], alias="sd")]), os.path.dirname(src))
+    check("reserved alias sd refused", False, "no error")
+except S.SpecError as e:
+    check("reserved alias sd refused", "reserved" in str(e), str(e))
 # twin_dimension (rule D5 of hub/derived.py; Johan, 2026-11-20)
 check("twin_dimension: default is the first dimension with two categories (sex, DEFAULT)",
       S.twin_dimension(sp) == ("sex", "DEFAULT"))

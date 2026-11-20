@@ -6,6 +6,8 @@ output/
 results_out/
 *_package.zip
 *_results_locked.json
+*_results_long.csv
+*_results_overview.xlsx
 !data/golden_vt/*_results_locked*.json
 *_keys.csv
 *_full_report.*

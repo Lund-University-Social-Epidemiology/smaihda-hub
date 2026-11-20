@@ -52,6 +52,7 @@ REQUIRED = ["id", "purpose", "level", "report_language", "source", "outcomes", "
             "sociodemographic", "period"]
 ID_RE = re.compile(r"^[A-Z0-9]+-\d{8}-[a-z0-9][a-z0-9-]*$")
 ALIAS_RE = re.compile(r"^[a-z]{2,3}$")
+RESERVED_ALIASES = {"sd", "re"}          # sd.labels, sd.words, re.* of the key catalogue (hub/catalogue.py)
 
 
 class SpecError(Exception):
@@ -130,6 +131,8 @@ def validate(spec, base_dir="."):
                 _err(e, f"outcome {o.get('alias')}: {k} missing")
         if not ALIAS_RE.match(str(o.get("alias", ""))):
             _err(e, f"outcome alias {o.get('alias')!r} is not 2 to 3 lower-case letters")
+        elif o["alias"] in RESERVED_ALIASES:
+            _err(e, f"outcome alias {o['alias']!r} is reserved: it begins keys of the catalogue that are not per outcome")
     a = spec["area"]
     for k in ("variable", "label", "plural", "categories"):
         if k not in a:
