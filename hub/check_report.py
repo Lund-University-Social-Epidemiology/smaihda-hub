@@ -278,17 +278,169 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None):
     return fails, out
 
 
+# ---- the report sheet ----------------------------------------------------------------------------------------------------
+# From manuscript/report_sheet/check_report_sheet.py (VT package v1.9.1). Adaptations: P1. the locked file, the spec, the
+# sheet and its keys file are given; P2. the allow-list of the strict check is that of the build prompt plus the design
+# constants and small_stratum of the spec (VT: 90, 1.96, 50, 100, 95, 30); P3. text taken from the spec is recorded as
+# spec.<path> and must equal the spec; stratum words (sd.words) must be words of the locked file; P4. the package number
+# check is hub/check_numbers.py. Unchanged: the checks 1 to 6 and their rules.
+ATTR = re.compile(r'([\w-]+)="([^"]*)"')
+TABLE5_LIMITS = {50, 55, 61, 66, 72, 77, 100}
+
+
+def _forms(x):
+    out = {str(x)}
+    try:
+        f = float(x)
+        for d in range(4):
+            out.add(K.num(f, d))
+        out.add(K.n0(f))
+    except (TypeError, ValueError):
+        pass
+    return out
+
+
+def check_sheet(R, spec, html_paths, keys_path):
+    """Checks 1 to 6 of the report sheet. Returns (failures, lines)."""
+    from hub import check_numbers
+    out = []
+    p = out.append
+    fails = 0
+    ALLOW = allow(spec)
+    ALLOW[str(spec["settings"]["small_stratum"])] = "smallest stratum shown in the figure (rule of the ESS figure)"
+
+    def stored(key):
+        if key.startswith("spec."):
+            v = spec
+            for part in key[5:].split("."):
+                v = v[int(part)] if isinstance(v, list) else v[part]
+            return v
+        return R.lookup(key)[0]
+    NUMERIC = re.compile(r"[−\-]?[\d,]+(\.\d+)?")
+    digits = lambda x: re.findall(r"\d+", str(x))
+    with open(keys_path, encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    recorded, spans = set(), set()
+    for r in rows:
+        key, val = r["key"], stored(r["key"])
+        for w in r["written_as"].split(" | "):
+            if NUMERIC.fullmatch(w):
+                ok = w in _forms(val)
+                recorded.add(w.replace("−", "-"))
+            elif key == "sd.labels":
+                ok = w in R.labels.values(); spans.add(w)
+            elif key == "sd.words":
+                ok = w in R.words.values(); spans.add(w)
+            elif key.startswith("spec."):
+                ok = w == str(val); spans.add(w)
+            else:
+                ok = w == str(val) or set(digits(w)) <= set(digits(val)); spans.add(w)
+            if not ok:
+                p(f"KEY MISMATCH {key}: wrote {w!r}, stored {val!r}")
+                fails += 1
+    p(f"1. keys: {len(rows)} keys, {sum(len(r['written_as'].split(' | ')) for r in rows)} strings, {fails} mismatches")
+
+    def check_svgs(h):
+        bad, n_marks, n_lab = 0, 0, 0
+        for m in re.finditer(r"<svg\b([^>]*)>(.*?)</svg>", h, flags=re.S):
+            a = dict(ATTR.findall(m.group(1)))
+            if "data-d0" not in a:
+                continue
+            d0, d1, r0, r1 = (float(a[k]) for k in ("data-d0", "data-d1", "data-r0", "data-r1"))
+            sc = lambda x: r0 + (x - d0) / (d1 - d0) * (r1 - r0)
+            kind = "gauge" if 'class="gauge"' in m.group(1) else "fig"
+            for el in re.finditer(r"<(circle|line)\b([^>]*)/>", m.group(2)):
+                e = dict(ATTR.findall(el.group(2)))
+                unit = float(e.get("data-u", "1"))
+                pairs = []
+                if "data-k" in e:
+                    pos = e["cx"] if el.group(1) == "circle" else e["x1"]
+                    if el.group(1) == "line" and e["x1"] != e["x2"]:
+                        p(f"   MARK not vertical {e['data-k']}"); bad += 1
+                    pairs.append((e["data-k"], e["data-v"], pos))
+                if "data-k1" in e:
+                    pairs += [(e["data-k1"], e["data-v1"], e["x1"]), (e["data-k2"], e["data-v2"], e["x2"])]
+                for k, vtxt, pos in pairs:
+                    n_marks += 1
+                    val = stored(html.unescape(k))
+                    if repr(val) != vtxt:
+                        p(f"   MARK VALUE {k}: carries {vtxt}, stored {val!r}"); bad += 1
+                    elif abs(sc(float(val) / unit) - float(pos)) > 0.002:
+                        p(f"   MARK POSITION {k}: at {pos}, scale gives {sc(float(val) / unit):.3f}"); bad += 1
+            for t in re.finditer(r'<text class="(tick|blim)" x="([\d.]+)"[^>]*>([^<]*)</text>', m.group(2)):
+                n_lab += 1
+                cls, x, lab = t.group(1), float(t.group(2)), t.group(3)
+                val = int(lab)
+                if cls == "tick":
+                    ok = kind == "fig" and val % 10 == 0 and d0 <= val / 100 <= d1 + 1e-9 and abs(sc(val / 100) - x) < 0.002
+                else:
+                    ok = kind == "gauge" and val in TABLE5_LIMITS and abs(sc(val) - x) < 0.002
+                if not ok:
+                    p(f"   LABEL {cls} {lab!r} at {x} not valid"); bad += 1
+        h = re.sub(r'<text class="(tick|blim)"[^>]*>[^<]*</text>', " ", h)
+        return h, bad, n_marks, n_lab
+
+    ok_all, allow_all = check_numbers.acceptable(R.res, spec), check_numbers.allow_list(spec)
+    for path in html_paths:
+        name = os.path.basename(path)
+        with open(path, encoding="utf-8") as f:
+            h = f.read()
+        h, bad, n_marks, n_lab = check_svgs(h)
+        fails += bad
+        p(f"2. plotted marks, {name}: {n_marks} values checked, {n_lab} axis labels and band limits checked, {bad} failures")
+        h = re.sub(r"<style>.*?</style>", " ", h, flags=re.S)
+        h = re.sub(r"<title>.*?</title>", " ", h, flags=re.S)
+        t = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", h)))
+        probe = re.sub(r"\bQ[1-6]\b|\bTable \d+\b", " ", t)
+        for sp in sorted(spans, key=len, reverse=True):
+            probe = probe.replace(sp, " ")
+        badn = []
+        for m in TOKEN.finditer(probe):
+            tok = m.group(0).replace("−", "-").rstrip(",")
+            if tok in recorded or tok.lstrip("+") in recorded or tok in ALLOW:
+                continue
+            badn.append((tok, probe[max(0, m.start() - 40):m.end() + 15]))
+        for tok, cx in badn:
+            p(f"   NUMBER {tok!r} ... {cx}")
+        fails += len(badn)
+        p(f"3. strict number check, {name}: {len(TOKEN.findall(probe))} tokens, {len(badn)} unmatched")
+        fails += check_numbers.check_text(t, ok_all, allow_all, f"4. number check (hub/check_numbers.py), {name}", p)
+        nw = [(m.group(0), t[max(0, m.start() - 30):m.end() + 20]) for m in NUMWORD.finditer(t)]
+        for w, cx in nw:
+            p(f"   NUMBER WORD {w!r} ... {cx}")
+        fails += len(nw)
+        p(f"5. number words, {name}: {len(nw)}")
+        st = []
+        st += [("semicolon", m.start()) for m in re.finditer(";", t)]
+        st += [("em dash", m.start()) for m in re.finditer("—", t)]
+        st += [("en dash not in a range", m.start()) for m in re.finditer("–", t)
+               if not (m.start() > 0 and t[m.start() - 1].isdigit() and t[m.start() + 1:m.start() + 2].isdigit())]
+        st += [("AUC without 'contextual'", m.start()) for m in re.finditer(r"AUC", t)
+               if not re.search(r"contextual\s+$", t[max(0, m.start() - 12):m.start()], re.I)]
+        for what, i in st:
+            p(f"   STYLE {what}: ...{t[max(0, i - 40):i + 20]}")
+        fails += len(st)
+        p(f"6. style, {name}: {len(st)}")
+    p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
+    return fails, out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Check of a text against the locked results and its keys file")
     ap.add_argument("--results", required=True)
     ap.add_argument("--spec", required=True)
-    ap.add_argument("--text", required=True)
-    ap.add_argument("--keys", required=True)
+    ap.add_argument("--text", help="a Markdown text with its --keys file")
+    ap.add_argument("--keys", help="the keys file of the text or of the sheet")
+    ap.add_argument("--sheet", nargs="+", help="the HTML of a report sheet, checked with --keys (its keys file)")
     ap.add_argument("--ris", default=None)
     ap.add_argument("--write-context", default=None)
     a = ap.parse_args(argv)
     with open(a.results, encoding="utf-8") as f:
         R = K.Results(json.load(f))
+    if a.sheet:
+        fails, lines = check_sheet(R, specmod.load(a.spec), a.sheet, a.keys)
+        print("\n".join(lines))
+        return 1 if fails else 0
     with open(a.text, encoding="utf-8") as f:
         text = f.read()
     with open(a.keys, encoding="utf-8") as f:

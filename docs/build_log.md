@@ -192,6 +192,15 @@ Johan's answers to section 10 of `docs/design/step1_mapping.md`, recorded there 
 | `hub/write_with_keys.py` | From `write_with_keys_VT.py`, adaptations W1 and W2 (VT tools) | Smoke test: 6 keys rendered, rows appended |
 | `hub/check_numbers.py` | From `lib/check_numbers.py`, adaptations N1 to N4: the allow-list built from the spec and the method, each class stated (the four constants of the build prompt, the design constants, the settings, the band limits of ESS Table 5, numbers in the labels and periods of the spec, 0 to 9 as structure); version strings and commit hashes removed before the check; a check of the files given (VT; build prompt) | As in VT it is the second net: a typed number that equals some formatted stored value passes it, and `check_report.py` catches it |
 
+## 2026-11-20. Fourth build chat: step 2b, part 7b, the report sheet
+
+| Step | Decision (source) | Check and result |
+|---|---|---|
+| `hub/report_sheet.py` | Copy of `make_report_sheet_VT.py`, its layout kept, adaptations S1 to S7: one column per outcome (at most 3, else one sheet per group of 3); every word of the VT design from the spec; ESS terms where VT used superseded ones ("shared" for "common" in Q2, the measure of Q2 named as the stratum ARD modification components, "overall share" for "national share"); the Stockholm footnote, the prototype banner and the manuscript Figure 2 export removed, a provenance line added; text taken from the spec recorded as `spec.<path>` (VT; build prompt) | Golden VT sheet rendered (2 pages, Carlito embedded); page 1 matches the VT prototype in layout, scale and marks |
+| Words of the reports in the spec | Optional fields: `units`, `outcomes[].case_words`, `sociodemographic[].label`, category `text`, `report.title`, `report.case_definition`, `report.data_note`, `figures.category_order`, validated in `hub/spec.py`; the golden VT spec gives the VT words (contacts, long waits, sex, age, women first) (build prompt: all text by rules in code) | Unit test 24 of 24 |
+| Terms on the sheet | The sheet keeps the VT wording "contextual AUC*" and "contextual AUC", which Johan chose for the VT sheet on 2026-10-09; the full report uses the terms of the ESS preprint (coAUC*, coAUC, coAUC*EAR). For Johan at the step 4 STOP | |
+| `hub/check_report.check_sheet()` | From `check_report_sheet.py`, adaptations P1 to P4: allow-list of the build prompt plus the design constants and `small_stratum`; text from the spec must equal the spec; the number check of `hub/check_numbers.py` as the second net (VT) | Golden sheet: 121 keys and 135 strings, 1,783 plotted values at their scale positions, 21 axis labels and band limits, 69 number tokens, 0 failures. Planted: a typed number (17.2) and a mark moved by 1.5 mm, each caught |
+
 ## Next step (written in build chat 2, updated in build chat 3, 2026-11-20)
 
 State: steps 0, 1 and 2a done; step 2b parts 1 to 3 done. The `smaihda` releases are done and checked (section "Third build chat" above), and `smaihda` is public. The draft pull request `smaihda-hub` #1 is open. No question is open.

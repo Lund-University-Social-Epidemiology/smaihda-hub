@@ -12,6 +12,7 @@ results_out/
 *_keys.csv
 *_full_report.*
 *_report_sheet.*
+*_report_sheet*
 *_data_report.*
 TEST_REPORT_local.md
 *_stratum_table_*.csv

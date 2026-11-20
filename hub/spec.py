@@ -17,6 +17,13 @@ reported stratum-periods, stated as measures of the source to add (plus) and sub
 optional floor; weights lists survey-weight versions of a stratum table that carries the engine's four weight
 sums per stratum (<prefix>_sum, _cases, _sq_cases, _sq_noncases; ESS SI-3). The main analysis is unweighted.
 
+Words of the reports (optional; hub/report_sheet.py and hub/report_full.py write every sentence by rule from them):
+units (singular, plural; default individual, individuals), outcomes[].case_words (singular, plural; default case,
+cases), sociodemographic[].label (the dimension in words; default its name), area categories and sociodemographic
+categories (display: label in tables; text: words in running text), report.title, report.case_definition (one
+sentence that defines a case), report.data_note (sentences on the unit and the source), figures.category_order (the
+order of the categories of a dimension in the figures, by label).
+
 twin_dimension (optional): the sociodemographic dimension, by its name, over which hub/derived.py forms
 the pair of the most evident modifications (rule D5). It must have two categories, or the spec is refused.
 Without it, the first dimension is used when it has two categories (source DEFAULT); otherwise no pair is
@@ -90,7 +97,13 @@ def with_defaults(spec):
     s["sensitivity_extra"] = s.get("sensitivity_extra") or []
     s["weights"] = s.get("weights") or []
     s.setdefault("design_constants", [])
-    s.setdefault("figures", {})
+    s["figures"] = s.get("figures") or {}
+    s["report"] = s.get("report") or {}
+    s["units"] = s.get("units") or {"singular": "individual", "plural": "individuals"}
+    for o in s.get("outcomes") or []:
+        o.setdefault("case_words", {"singular": "case", "plural": "cases"})
+    for d in s.get("sociodemographic") or []:
+        d.setdefault("label", d.get("name"))
     s.setdefault("toolkit", {})
     return s
 
@@ -188,6 +201,10 @@ def validate(spec, base_dir="."):
     for w in spec["weights"]:
         if not (isinstance(w.get("prefix"), str) and w["prefix"]) or not w.get("label"):
             _err(e, "weights entries need prefix (the engine's column prefix: <prefix>_sum, _cases, _sq_cases, _sq_noncases) and label")
+    for dn, order in (spec["figures"].get("category_order") or {}).items():
+        d = next((d for d in spec["sociodemographic"] if d["name"] == dn), None)
+        if d is None or sorted(order) != sorted(c["label"] for c in d["categories"]):
+            _err(e, f"figures.category_order.{dn} must list every category label of the dimension {dn}, once")
     if spec.get("twin_dimension") is not None:
         names = {d.get("name"): d for d in spec["sociodemographic"]}
         tw = spec["twin_dimension"]

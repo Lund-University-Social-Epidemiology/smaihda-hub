@@ -1,0 +1,585 @@
+"""
+hub/report_sheet.py: the report sheet, two A4 pages, point estimates only, one column per outcome (at most 3; more
+outcomes give one sheet per group of 3).
+  Page 1  Contextual AUC* (general contextual effect) and contextual AUC (discriminatory accuracy) on the band scale
+          of ESS Table 5, and Figure 3a of the ESS article for each outcome side by side, redrawn from the arrays of
+          the locked results file on a common axis.
+  Page 2  The six questions of the ESS article, a one-sentence answer per outcome and the measure behind it.
+
+Every number is read from <ID>_results_locked.json. Text numbers are written through functions that record the key
+and the string written (<ID>_report_sheet_keys.csv). Every plotted mark carries its key and stored value (data-k,
+data-v), so that hub/check_report.check_sheet() can confirm the value and the position. Nothing here computes a
+result. The program orders stored values (areas by share, strata within a band), chooses the larger of stored values
+(Q4) and the wording that fits a stored band (Q3, Q5).
+
+Starts from manuscript/report_sheet/make_report_sheet_VT.py (VT package v1.9.1). Its layout is kept.
+
+Adaptations (each change from the VT program):
+  S1. Inputs: the locked file and the spec, in place of the fixed path of vtfmt.py; the output folder is given.
+  S2. One column per outcome of the spec, at most 3 (VT: the two phases); the panel width follows the number of
+      columns; more outcomes give one sheet per group of 3, numbered.
+  S3. Every word that named the VT design comes from the spec: the unit (units), the case (case_words of the
+      outcome), the area label and plural, the dimensions in words (sociodemographic[].label, joined with a hyphen as
+      a compound and with "and" in prose), the strata in words (category text), the colour group and its label
+      (area.group), the order of the categories in the figures (figures.category_order; VT: women first), the title,
+      the definition of a case and the note on the data (report.title, report.case_definition, report.data_note).
+  S4. Terms of the ESS preprint where VT used superseded ones: "shared" for "common" in Q2, the measure column of Q2
+      names the stratum ARD modification components; "overall share" for "national share" (the crude share of the
+      outcome over all areas).
+  S5. The Stockholm footnote, the banner "Prototype, not for circulation" and the manuscript Figure 2 export are
+      removed. A provenance line (analysis ID, toolkit and engine versions, date of locking) is added to page 2.
+  S6. The note on strata without individuals names the outcome; missing() names the area-periods of the spec.
+  S7. The keys file is <ID>_report_sheet_keys.csv; the PDF is <ID>_report_sheet.pdf (with -1, -2 for more sheets),
+      the HTML beside it, and PNG images of the pages for review.
+Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
+figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
+(Playwright) with Carlito embedded.
+
+Run: python -m hub.report_sheet --spec <spec.yaml> --out <folder>   (after hub/build_results.py)
+"""
+import argparse
+import csv
+import html
+import math
+import os
+import subprocess
+import sys
+
+from hub import keys as K, spec as specmod
+
+INK, MUTED, RULE, GRID = "#16181d", "#555a63", "#d9dbe0", "#ecebe8"
+GROUP_C, OTHER_C = "#2a78d6", "#eb6834"   # dataviz reference slots 1 and 2, validated as a pair (light mode)
+# Categorisation of contextual AUC* and contextual AUC, ESS Table 5 (constants of the method, not results)
+BANDS = [(50, 55, "absent"), (55, 61, "very small"), (61, 66, "small"), (66, 72, "moderate"), (72, 77, "large"),
+         (77, 100, "very large")]
+BAND_FILL = ["#f3f3f0", "#e8e8e4", "#dddcd7", "#d0cfc9", "#c3c2bb", "#b5b4ad"]
+MONTHS = K.MONTHS
+
+
+def esc(x):
+    return html.escape(str(x), quote=True)
+
+
+def f3(x):
+    return f"{x:.3f}"
+
+
+def akey(arr, p, sel, field):
+    return f"arrays.{arr}.{p}[{';'.join(f'{k}={x}' for k, x in sel.items())}].{field}"
+
+
+class Scale:
+    def __init__(self, d0, d1, r0, r1):
+        self.d0, self.d1, self.r0, self.r1 = d0, d1, r0, r1
+
+    def __call__(self, x):
+        return self.r0 + (x - self.d0) / (self.d1 - self.d0) * (self.r1 - self.r0)
+
+    def attrs(self):
+        return f'data-d0="{self.d0}" data-d1="{self.d1}" data-r0="{self.r0}" data-r1="{self.r1}"'
+
+
+def dot(sc, k, val, y, r, fill, stroke="none", sw=0, unit=1.0, cls="mk"):
+    return (f'<circle class="{cls}" cx="{f3(sc(val / unit))}" cy="{f3(y)}" r="{r}" fill="{fill}" stroke="{stroke}" '
+            f'stroke-width="{sw}" data-k="{esc(k)}" data-v="{repr(val)}" data-u="{unit}"/>')
+
+
+def seg(sc, k1, v1, k2, v2, y, color, sw, opacity=1.0, unit=1.0):
+    return (f'<line class="mk2" x1="{f3(sc(v1 / unit))}" x2="{f3(sc(v2 / unit))}" y1="{f3(y)}" y2="{f3(y)}" '
+            f'stroke="{color}" stroke-width="{sw}" stroke-opacity="{opacity}" data-k1="{esc(k1)}" data-v1="{repr(v1)}" '
+            f'data-k2="{esc(k2)}" data-v2="{repr(v2)}" data-u="{unit}"/>')
+
+
+def vline(sc, k, val, y1, y2, color, sw, dash=None, unit=1.0):
+    d = f' stroke-dasharray="{dash}"' if dash else ""
+    x = f3(sc(val / unit))
+    return (f'<line class="mk" x1="{x}" x2="{x}" y1="{f3(y1)}" y2="{f3(y2)}" stroke="{color}" stroke-width="{sw}"{d} '
+            f'data-k="{esc(k)}" data-v="{repr(val)}" data-u="{unit}"/>')
+
+
+def text(x, y, s, size, anchor="start", fill=INK, weight=400, cls=None, halo=False):
+    c = f' class="{cls}"' if cls else ""
+    h = ' stroke="#ffffff" stroke-width="0.9" paint-order="stroke" stroke-linejoin="round"' if halo else ""
+    return (f'<text{c} x="{f3(x)}" y="{f3(y)}" font-size="{size}" text-anchor="{anchor}" fill="{fill}" '
+            f'font-weight="{weight}" dominant-baseline="middle"{h}>{s}</text>')
+
+
+class Sheet:
+    """One report sheet for a group of at most 3 outcomes."""
+
+    def __init__(self, R, spec, outcomes):
+        self.R, self.spec, self.outcomes = R, spec, outcomes
+        self.S, self.ARR = R.S, R.A
+        self.USED = {}
+        self.A, self.Ap = spec["area"]["label"], spec["area"]["plural"]
+        self.U = spec["units"]
+        dl = [d["label"] for d in spec["sociodemographic"]]
+        self.dimc = "-".join(dl)                                     # sex-age
+        self.dimp = " and ".join(dl) if len(dl) <= 2 else ", ".join(dl[:-1]) + " and " + dl[-1]   # sex and age
+        self.small = spec["settings"]["small_stratum"]
+        g = spec["area"].get("group")
+        self.group = g
+        cases = {o["case_words"]["plural"] for o in outcomes}
+        self.cases = cases.pop() if len(cases) == 1 else "cases"     # one word for the sheet when the outcomes share it
+        sing = {o["case_words"]["singular"] for o in outcomes}
+        self.case_singular = sing.pop() if len(sing) == 1 else "case"
+
+    # ---- key access: every number on the sheet passes through one of these (unchanged) ------------------------------------
+    def _log(self, key, s):
+        self.USED.setdefault(key, set()).add(s)
+        return s
+
+    def v(self, key):
+        return self.S[key]["value"]
+
+    def pct(self, key, d=1):
+        return self._log(key, K.num(self.v(key), d)) + "%"
+
+    def cnt(self, key):
+        return self._log(key, K.n0(self.v(key)))
+
+    def dec(self, key, d=1):
+        return self._log(key, K.num(self.v(key), d))
+
+    def txt(self, key):
+        return self._log(key, str(self.v(key)))
+
+    def meta(self, path):
+        return self._log("meta." + path, str(self.R.lookup("meta." + path)[0]))
+
+    def spectext(self, path):
+        """Text taken from the spec (a title, a definition, a licence), recorded as spec.<path> so that the check can
+        compare it with the spec and set its numbers aside."""
+        v = self.spec
+        for part in path.split("."):
+            v = v[int(part)] if isinstance(v, list) else v[part]
+        return self._log("spec." + path, str(v))
+
+    def period(self, key):
+        return self._log(key, self.R.render(key, "period")[0])
+
+    def day(self, key):
+        return self._log(key, self.R.render(key, "date")[0])
+
+    def stratum(self, key):
+        """A stratum in words, from its stored id and the words of the spec (S3)."""
+        sid = int(self.v(key))
+        self._log(key, str(sid))
+        w = self.R.words[sid]
+        self._log("sd.words", w)
+        return f"<span class='nw'>{esc(w)}</span>"
+
+    # ---- wording rules -------------------------------------------------------------------------------------------------
+    def q1(self, p):
+        o = self.o(p)
+        return (f"{self.pct(p + '.prevalence')} of {self.U['plural']} were {o['case_words']['plural']}. "
+                f"By {self.A} the share ranged from {self.pct(p + '.d.crude_min')} in {esc(self.txt(p + '.d.crude_min_area'))} "
+                f"to {self.pct(p + '.d.crude_max')} in {esc(self.txt(p + '.d.crude_max_area'))}, and by {self.dimp} from "
+                f"{self.pct(p + '.d.sd_pooled_min')} in {self.stratum(p + '.d.sd_pooled_min_sd')} to "
+                f"{self.pct(p + '.d.sd_pooled_max')} in {self.stratum(p + '.d.sd_pooled_max_sd')}.")
+
+    def q2(self, p):
+        return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.K_all')} strata the {self.dimc} difference in the "
+                f"{self.A} departed from the shared {self.dimc} difference by more than 1.96 standard errors, against "
+                f"{self.dec(p + '.d.gamma_sig_chance')} expected by chance. "
+                f"The departures were largest for {self.stratum(p + '.d.gamma_msq_top_sd')}.")
+
+    def q3(self, p):
+        bs, br = self.txt(p + ".band.AUC_s"), self.txt(p + ".band.AUC_area_s")
+        lead = (f"Contextual structuring was {bs}" if bs == br
+                else f"Contextual structuring was {bs} for the strata and {br} for the {self.A} alone")
+        return (f"{lead}: contextual AUC* {self.pct(p + '.AUC_s')} for the strata and {self.pct(p + '.AUC_area_s')} for "
+                f"the {self.A} alone. The strata held {self.pct(p + '.VPC_ASD_c')} of the variance between "
+                f"{self.U['plural']} (VPC*).")
+
+    def q4(self, p):
+        phr = {"CCI": f"between {self.Ap}", "G": f"in a {self.dimc} pattern common to all {self.Ap}",
+               "CMI": f"in {self.dimc} patterns specific to each {self.A}"}
+        vals = {k: self.v(p + "." + k) for k in phr}
+        top = max(vals, key=vals.get)                   # comparison of stored values, no new number
+        rest = [k for k in phr if k != top]
+        return (f"The largest share of the differences between strata lay {phr[top]} ({self.pct(p + '.' + top)}). "
+                f"The other shares lay {phr[rest[0]]} ({self.pct(p + '.' + rest[0])}) and {phr[rest[1]]} "
+                f"({self.pct(p + '.' + rest[1])}).")
+
+    def q5(self, p):
+        bs, br = self.txt(p + ".band.AUC"), self.txt(p + ".band.AUC_area")
+        if bs == br:
+            return (f"Discriminatory accuracy was {bs} for the strata (contextual AUC {self.pct(p + '.AUC')}) and for the "
+                    f"{self.A} alone (contextual AUC {self.pct(p + '.AUC_area')}).")
+        return (f"Discriminatory accuracy was {bs} for the strata (contextual AUC {self.pct(p + '.AUC')}) and {br} for "
+                f"the {self.A} alone (contextual AUC {self.pct(p + '.AUC_area')}).")
+
+    def q6(self, p):
+        cw = self.o(p)["case_words"]["plural"]
+        return (f"High-risk strata, at or above the overall share, held {self.pct(p + '.d.flag_share_individuals')} of "
+                f"{self.U['plural']} and {self.pct(p + '.sens')} of {cw}. The other {self.pct(p + '.d.FN_share')} of "
+                f"{cw} arose in strata below the overall share.")
+
+    def questions(self):
+        c, A = self.cases, self.A
+        return [
+            ("Q1", f"How common are {c}, and where?", self.q1, f"Crude share of {c}"),
+            ("Q2", f"Is the {self.dimc} pattern the same in every {A}?", self.q2,
+             "Stratum ARD modification components (γ) beyond 1.96 SE. Stratum with the largest mean squared γ"),
+            ("Q3", f"How much of the heterogeneity between {self.U['plural']} is structured by the {A} and the "
+                   f"{self.dimc} strata?", self.q3, "General contextual effect: contextual AUC*, VPC*"),
+            ("Q4", "Where do the differences between strata lie?", self.q4, "Shares of the variance between strata: CCI, G, CMI"),
+            ("Q5", f"How well are {c} classified by the {A} and the {self.dimc} strata?", self.q5,
+             "Discriminatory accuracy: contextual AUC"),
+            ("Q6", "What would be reached, and what would be left out, by a strategy directed at the high-risk strata?",
+             self.q6, "Classification at the overall share: sensitivity, false negatives"),
+        ]
+
+    def o(self, p):
+        return next(o for o in self.spec["outcomes"] if o["alias"] == p)
+
+    # ---- figures (page 1) -------------------------------------------------------------------------------------------------
+    def xmax_common(self):
+        """Common axis end for the panels: the next tenth above the largest upper limit shown (rule of the ESS program
+        for Figure 3a), over all outcomes of the sheet so that the panels can be compared."""
+        hi = max([c["p_hi"] for o in self.outcomes for c in self.ARR["cells"][o["alias"]] if c["n"] >= self.small] +
+                 [r["p_hi"] for o in self.outcomes for r in self.ARR["areas"][o["alias"]]])
+        return math.ceil(hi * 10) / 10
+
+    def sd_order(self, p):
+        """The strata in the order of the figures: the categories of each dimension in figures.category_order, else in
+        the order of the spec (S3; VT: women first)."""
+        order = self.spec["figures"].get("category_order") or {}
+        dims = self.spec["sociodemographic"]
+        pos = {}
+        for d in dims:
+            labs = order.get(d["name"]) or [c["label"] for c in d["categories"]]
+            pos[d["name"]] = {lab: i for i, lab in enumerate(labs)}
+        idx = specmod.sociodem_index(self.spec)
+        key_of = {v["sd"]: tuple(pos[d["name"]][lab] for d, lab in zip(dims, labs)) for labs, v in idx.items()}
+        return sorted(self.ARR["sd"][p], key=lambda s: key_of[s["sd"]])
+
+    def panel_svg(self, p, xmax, W):
+        LW = 23.0 if W >= 80 else 19.0
+        sc = Scale(0.0, xmax, LW + 1.2, W - 2.0)
+        areas = sorted(self.ARR["areas"][p], key=lambda r: r["p"])
+        ROW, Y_REG = 1.76, 8.2
+        y_sep = Y_REG + ROW * len(areas) + 1.2
+        Y_SD, BH, GAP = y_sep + 5.0, 6.75, 0.75
+        order = self.sd_order(p)
+        y_end = Y_SD + len(order) * (BH + GAP) - GAP
+        H = y_end + 8.4
+        o = [f'<svg class="fig" xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{f3(H)}mm" '
+             f'viewBox="0 0 {W} {f3(H)}" {sc.attrs()} data-panel="{p}">']
+        for t in range(0, int(round(xmax * 100)) + 1, 10):
+            x = sc(t / 100)
+            o.append(f'<line x1="{f3(x)}" x2="{f3(x)}" y1="{Y_REG - 0.6}" y2="{f3(y_end)}" stroke="{GRID}" stroke-width="0.2"/>')
+            o.append(f'<line x1="{f3(x)}" x2="{f3(x)}" y1="{f3(y_end + 0.4)}" y2="{f3(y_end + 1.3)}" stroke="{INK}" '
+                     f'stroke-width="0.2"/>')
+            o.append(text(x, y_end + 3.0, str(t), 2.53, "middle", MUTED, cls="tick"))
+        o.append(f'<line x1="{f3(sc(0))}" x2="{f3(sc(xmax))}" y1="{f3(y_end + 0.4)}" y2="{f3(y_end + 0.4)}" '
+                 f'stroke="{INK}" stroke-width="0.25"/>')
+        cw = self.o(p)["case_words"]["plural"]
+        o.append(text((sc(0) + sc(xmax)) / 2, y_end + 6.6, esc(f"{cw[0].upper()}{cw[1:]} (%)"), 2.64, "middle", INK))
+        prev = self.v(p + ".prevalence")
+        o.append(vline(sc, p + ".prevalence", prev, 3.6, y_end, INK, 0.25, dash="0.9 0.7", unit=100.0))
+        o.append(text(sc(prev / 100), 2.0, self.pct(p + ".prevalence"), 2.53, "middle", INK, 600, halo=True))
+        o.append(text(0, 6.2, esc(f"{self.Ap[0].upper()}{self.Ap[1:]}, ordered by share"), 2.48, "start", MUTED, 600, halo=True))
+        gflag = {r["cntry"]: r.get("group") for r in areas}
+        for i, r in enumerate(areas):
+            y = Y_REG + (i + 0.5) * ROW
+            col = GROUP_C if gflag.get(r["cntry"]) else OTHER_C
+            sel = {"cntry": r["cntry"]}
+            name = self._log(akey("areas", p, sel, "area_name"), r["area_name"])
+            o.append(text(LW, y, esc(name), 2.04, "end", INK))
+            o.append(seg(sc, akey("areas", p, sel, "p_lo"), r["p_lo"], akey("areas", p, sel, "p_hi"), r["p_hi"], y, col, 0.3, 0.4))
+            o.append(seg(sc, akey("areas", p, sel, "p"), r["p"], akey("areas", p, sel, "EAR"), r["EAR"], y, col, 0.35))
+            o.append(dot(sc, akey("areas", p, sel, "EAR"), r["EAR"], y, 0.58, "#ffffff", col, 0.3))
+            o.append(dot(sc, akey("areas", p, sel, "p"), r["p"], y, 0.62, col))
+        o.append(f'<line x1="0" x2="{W}" y1="{f3(y_sep)}" y2="{f3(y_sep)}" stroke="{INK}" stroke-width="0.3"/>')
+        head = f"{self.dimp[0].upper()}{self.dimp[1:]} stratum, a dot for each {self.A}"
+        o.append(text(0, y_sep + 3.0, esc(head), 2.48, "start", MUTED, 600, halo=True))
+        cells = [c for c in self.ARR["cells"][p] if c["n"] >= self.small]
+        for b, s in enumerate(order):
+            y0 = Y_SD + b * (BH + GAP)
+            if b:
+                o.append(f'<line x1="0" x2="{W}" y1="{f3(y0 - GAP / 2)}" y2="{f3(y0 - GAP / 2)}" stroke="{RULE}" stroke-width="0.2"/>')
+            lab = self._log("sd.labels", s["label"])
+            o.append(text(LW, y0 + BH / 2, esc(lab), 2.53, "end", INK, 600))
+            xs = sorted([c for c in cells if c["sd"] == s["sd"]], key=lambda c: c["p"])
+            k = len(xs)
+            for i, c in enumerate(xs):
+                y = y0 + 0.08 * BH + (0.84 * BH * i / (k - 1) if k > 1 else 0.42 * BH)
+                col = GROUP_C if gflag.get(c["cntry"]) else OTHER_C
+                sel = {"cntry": c["cntry"], "sd": c["sd"]}
+                o.append(seg(sc, akey("cells", p, sel, "p_lo"), c["p_lo"], akey("cells", p, sel, "p_hi"), c["p_hi"], y, col, 0.25, 0.35))
+                o.append(dot(sc, akey("cells", p, sel, "p"), c["p"], y, 0.5, col))
+            o.append(vline(sc, akey("sd", p, {"sd": s["sd"]}, "p"), s["p"], y0, y0 + BH, INK, 0.5))
+        o.append("</svg>")
+        return "".join(o)
+
+    def gauges_svg(self):
+        """Band scale of ESS Table 5 with a row for each outcome, for contextual AUC* (general contextual effect) and
+        contextual AUC (discriminatory accuracy) on one shared scale. The area alone is given beside each row."""
+        W, LW, X0, X1 = 184.0, 22.0, 24.0, 134.0
+        sc = Scale(50.0, 100.0, X0, X1)
+        groups = [("AUC_s", "AUC_area_s", "General contextual effect", "contextual AUC*"),
+                  ("AUC", "AUC_area", "Discriminatory accuracy", "contextual AUC")]
+        o = []
+        for (a_, b_, name) in BANDS:
+            o.append(text((sc(a_) + sc(b_)) / 2, 1.6, name, 2.25, "middle", MUTED))
+        y = 3.6
+        for measure, area_key, head, short in groups:
+            o.append(text(0, y + 1.6, f'<tspan font-weight="700">{head}</tspan><tspan fill="{MUTED}">, {short}</tspan>',
+                          2.6, "start", INK))
+            y += 4.0
+            for oc in self.outcomes:
+                p, lab = oc["alias"], oc["label"]
+                yc = y + 2.0
+                for (a_, b_, _), fill in zip(BANDS, BAND_FILL):
+                    o.append(f'<rect x="{f3(sc(a_) + 0.15)}" y="{f3(y)}" width="{f3(sc(b_) - sc(a_) - 0.3)}" height="4.0" fill="{fill}"/>')
+                val = self.v(p + "." + measure)
+                o.append(text(LW, yc, esc(lab), 2.75, "end", INK, 600))
+                o.append(f'<line x1="{f3(sc(val))}" x2="{f3(sc(val))}" y1="{f3(yc - 2.5)}" y2="{f3(yc + 2.5)}" stroke="#ffffff" stroke-width="1.3"/>')
+                o.append(vline(sc, p + "." + measure, val, yc - 2.5, yc + 2.5, INK, 0.7))
+                o.append(dot(sc, p + "." + measure, val, yc, 1.05, INK, "#ffffff", 0.35))
+                band = self.txt(p + ".band." + measure)
+                o.append(f'<text x="{X1 + 3.0}" y="{f3(yc)}" font-size="2.86" fill="{INK}" dominant-baseline="middle">'
+                         f'<tspan font-weight="700">{self.pct(p + "." + measure)}</tspan> {esc(band)}'
+                         f'<tspan fill="{MUTED}" font-size="2.53">  ·  {esc(self.A)} alone {self.pct(p + "." + area_key)}</tspan></text>')
+                y += 5.0
+            y += 0.6
+        for lim in sorted({a_ for a_, _, _ in BANDS} | {b_ for _, b_, _ in BANDS}):
+            x = sc(lim)
+            o.append(f'<line x1="{f3(x)}" x2="{f3(x)}" y1="{f3(y - 0.6)}" y2="{f3(y + 0.3)}" stroke="{MUTED}" stroke-width="0.2"/>')
+            o.append(text(x, y + 1.9, str(lim), 2.37, "middle", MUTED, cls="blim"))
+        H = y + 3.4
+        return (f'<svg class="gauge" xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{f3(H)}mm" '
+                f'viewBox="0 0 {W} {f3(H)}" {sc.attrs()}>' + "".join(o) + "</svg>")
+
+    def legend(self):
+        sw = lambda inner: f'<svg class="sw" viewBox="0 0 6 4" width="6mm" height="4mm">{inner}</svg>'
+        items = []
+        if self.group:
+            items += [(sw(f'<circle cx="3" cy="2" r="0.9" fill="{GROUP_C}"/>'), self.group["label"]),
+                      (sw(f'<circle cx="3" cy="2" r="0.9" fill="{OTHER_C}"/>'), f"Other {self.Ap}")]
+        items += [
+            (sw(f'<line x1="0.6" x2="5.4" y1="2" y2="2" stroke="{MUTED}" stroke-width="0.35" stroke-opacity="0.5"/>'
+                f'<circle cx="3" cy="2" r="0.9" fill="{MUTED}"/>'), "Share with its 95% interval"),
+            (sw(f'<circle cx="3" cy="2" r="0.85" fill="#fff" stroke="{MUTED}" stroke-width="0.35"/>'),
+             f"{self.A[0].upper()}{self.A[1:]} standardised for {self.dimp}"),
+            (sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{INK}" stroke-width="0.6"/>'), f"Stratum in all {self.Ap}"),
+            (sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{INK}" stroke-width="0.3" stroke-dasharray="0.9 0.7"/>'),
+             "Overall share"),
+        ]
+        return "<div class='legend'>" + "".join(f"<span class='li'>{s}<span>{esc(t)}</span></span>" for s, t in items) + "</div>"
+
+    # ---- pages -------------------------------------------------------------------------------------------------------------
+    def strata_note(self, p, notes):
+        if int(self.v(p + ".build.empty_strata")) == 0:
+            return ""
+        P = self.spec["period"].get("label", "period")
+        return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(p + '.build.empty_strata')} strata without "
+                                       f"reported {self.U['plural']}, since their cells were masked or zero in every {P}. "
+                                       f"They are left out.")
+
+    def panel_head(self, p, lab, notes):
+        cw = self.o(p)["case_words"]["plural"]
+        return (f"<div class='ph'><span class='ph-t'>{esc(lab)}</span><span class='ph-k'>{self.cnt(p + '.N')} "
+                f"{self.U['plural']} · {self.pct(p + '.prevalence')} {cw} · {self.cnt(p + '.K_all')}"
+                f"{self.strata_note(p, notes)} strata</span></div>")
+
+    def title(self):
+        if self.spec["report"].get("title"):
+            return self.spectext("report.title")
+        return f"{', '.join(o['label'] for o in self.outcomes)} by {self.A}, {self.dimp}"
+
+    def page1(self):
+        notes = Notes()
+        al0 = self.outcomes[0]["alias"]
+        cdef = self.spectext("report.case_definition") if self.spec["report"].get("case_definition") else ""
+        sub = (f"{self.U['plural'][0].upper()}{self.U['plural'][1:]} in the {self.cnt(al0 + '.d.n_areas')} {self.Ap}, "
+               f"{self.period('periods.first')} to {self.period('periods.last')}. {esc(cdef)} "
+               f"Strata are the combinations of {self.A}, {self.dimp}.")
+        kpi = (f"<section class='kpi'><h2>How much do {self.A}, {self.dimp} matter for {self.cases}?</h2>{self.gauges_svg()}"
+               f"<p class='note'>Contextual AUC* gives every stratum the same size and shows how strongly {self.A}, "
+               f"{self.dimp} structure the risk of a {self.case_singular}. Contextual AUC counts {self.U['plural']} and shows "
+               f"how well {self.A}, {self.dimp} identify the {self.U['plural']} with {self.cases}. Both run from 50% (no separation) to "
+               f"100% (complete separation). {self.A[0].upper()}{self.A[1:]} alone: the same measure with the {self.A} as "
+               f"the only context.</p></section>")
+        xmax = self.xmax_common()
+        k = len(self.outcomes)
+        W = {1: 184.0, 2: 89.0, 3: 58.0}[k]
+        panels = "".join(f"<div class='pn' style='width:{W}mm'>{self.panel_head(o['alias'], o['label'], notes)}"
+                         f"{self.panel_svg(o['alias'], xmax, W)}</div>" for o in self.outcomes)
+        cap = (f"Share of {self.cases} by {self.A} and by {self.dimp}. Top of each panel: the {self.Ap} ordered by their "
+               f"share, crude (filled dot) and standardised for {self.dimp} (open dot). Below: the share in each "
+               f"{self.dimc} stratum, a dot for each {self.A} (strata with at least {self.small} {self.U['plural']}), and the "
+               f"share of the stratum in all {self.Ap}.")
+        return (f"<section class='page p1'><h1>{esc(self.title())}</h1>"
+                f"<p class='sub'>{sub}</p>{kpi}<section class='fig'><h2>Where are {self.cases} common?</h2>"
+                f"<div class='pns'>{panels}</div>{self.legend()}<p class='cap'>{esc(cap)}</p>{notes.html()}</section></section>")
+
+    def missing(self):
+        P = self.spec["period"].get("label", "period")
+        parts = []
+        for oc in self.outcomes:
+            p, lab = oc["alias"], oc["label"]
+            m = (f"{self.cnt(p + '.build.masked_n')} {self.U['plural']} ({self.pct(p + '.build.masked_share', 2)}) were masked"
+                 if self.v(p + ".build.masked_n") > 0 else "no cells were masked")
+            parts.append(f"{lab}: {m} and {self.cnt(p + '.build.area_periods_nonreported')} {self.A}-{P}s were not reported.")
+        return (f"Cells masked for small numbers and {self.A}-{P}s not reported are left out (complete case). " + " ".join(parts))
+
+    def page2(self):
+        notes = Notes()
+        k = len(self.outcomes)
+        wq, wm = 21, 19
+        wc = (100 - wq - wm) / k
+        cols = f"<col style='width:{wq}%'>" + "".join(f"<col style='width:{wc:.1f}%'>" for _ in range(k)) + f"<col style='width:{wm}%'>"
+        thead = "<tr><th>Question</th>" + "".join(f"<th>{esc(o['label'])}</th>" for o in self.outcomes) + "<th>Measure</th></tr>"
+        rows = []
+        for qid, question, fn, measure in self.questions():
+            cells = "".join(f"<td>{fn(o['alias'])}</td>" for o in self.outcomes)
+            row = (f"<tr><td class='q'><span class='qn'>{qid}</span><span class='qt'>{esc(question)}</span></td>"
+                   f"{cells}<td class='mm'>{esc(measure)}</td></tr>")
+            rows.append(row.replace(f"{self.dimc}", f"<span class='nw'>{self.dimc}</span>") if "-" in self.dimc else row)
+        src = self.spec["source"]
+        P = self.spec["period"].get("label", "period")
+        note = self.spectext("report.data_note") if self.spec["report"].get("data_note") else ""
+        data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
+                f"{self.cnt('periods.n')} {P}s pooled, licence {self.spectext('source.licence')}. {note} {self.missing()}")
+        method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. Contextual AUC* gives every "
+                  f"stratum the same size and rates the general contextual effect. Contextual AUC counts {self.U['plural']} "
+                  f"and rates the discriminatory accuracy. Both are rated by the bands absent, very small, small, moderate, "
+                  f"large and very large, an approximate guide. Overall share: the share of {self.cases} among all "
+                  f"{self.U['plural']} of the outcome. The 95% intervals of every measure are given in the full report.")
+        prov = (f"Analysis {self.meta('id')}, smaihda-hub {self.meta('toolkit.version')}, results locked "
+                f"{self._log('meta.spec.locked_at', str(self.R.lookup('meta.spec.locked_at')[0])[:10])}.")
+        return (f"<section class='page p2'><div class='rh'>{esc(self.title())}: questions and answers</div>"
+                f"<table>{cols}<thead>{thead}</thead><tbody>{''.join(rows)}</tbody></table>"
+                f"<footer>{notes.html()}<p>{esc(data)}</p><p>{esc(method)}</p><p class='prov'>{esc(prov)}</p></footer></section>")
+
+    def document(self):
+        body = self.page1() + self.page2()
+        return (f"<!doctype html><html lang='en'><head><meta charset='utf-8'><title>{esc(self.title())}</title>"
+                f"<style>{CSS}</style></head><body>{body}</body></html>")
+
+
+class Notes:
+    """Footnotes of one page, lettered in order of first use."""
+
+    def __init__(self):
+        self.order = []
+        self.text = {}
+
+    def mark(self, name, text):
+        if name not in self.order:
+            self.order.append(name)
+            self.text[name] = text
+        return f"<sup>{'abcdefgh'[self.order.index(name)]}</sup>"
+
+    def html(self):
+        return "".join(f"<p class='fn'><sup>{'abcdefgh'[i]}</sup> {html.escape(self.text[n])}</p>"
+                       for i, n in enumerate(self.order))
+
+
+CSS = """
+@page { size: A4; margin: 12mm 13mm; }
+:root { --ink: #16181d; --muted: #555a63; --rule: #d9dbe0; --accent: #2b5d9b; }
+* { box-sizing: border-box; }
+html, body { background: #fff; }
+body { font-family: "Carlito", "Liberation Sans", sans-serif; color: var(--ink); margin: 0;
+       font-size: 9.2pt; line-height: 1.32; }
+svg text { font-family: "Carlito", "Liberation Sans", sans-serif; font-variant-numeric: tabular-nums; }
+.page { width: 184mm; }
+.p2 { break-before: page; }
+h1 { font-size: 15.5pt; line-height: 1.2; margin: 0 0 3pt 0; font-weight: 700; letter-spacing: -0.1pt; }
+h2 { font-size: 10.5pt; margin: 0 0 3pt 0; padding-top: 3pt; border-top: 2pt solid var(--accent); }
+.sub { color: var(--muted); margin: 0 0 6pt 0; max-width: 170mm; }
+.kpi .note { color: var(--muted); font-size: 7.8pt; margin: 2pt 0 6pt 0; }
+svg { display: block; }
+.pns { display: flex; gap: 6mm; }
+.ph { display: flex; flex-direction: column; margin-bottom: 1pt; }
+.ph-t { font-weight: 700; font-size: 10pt; }
+.ph-k { color: var(--muted); font-size: 8.2pt; }
+.legend { display: flex; flex-wrap: wrap; gap: 1pt 10pt; margin: 3pt 0 2pt 0; font-size: 7.8pt; color: var(--ink); }
+.li { display: inline-flex; align-items: center; gap: 1pt; }
+.sw { display: inline-block; }
+.cap { color: var(--muted); font-size: 7.8pt; margin: 0 0 2pt 0; }
+.fn { color: var(--muted); font-size: 7.8pt; margin: 0 0 2pt 0; }
+.rh { font-size: 8.4pt; color: var(--muted); border-bottom: 0.5pt solid var(--rule); padding-bottom: 3pt; margin-bottom: 7pt; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 8.6pt; padding: 0 5pt 3pt 0;
+     border-bottom: 1pt solid var(--ink); }
+td { vertical-align: top; padding: 6pt 6pt 7pt 0; border-bottom: 0.5pt solid var(--rule); font-size: 9.8pt; }
+td.q { padding-right: 7pt; }
+.qn { display: block; font-weight: 700; color: var(--accent); font-size: 8.8pt; }
+.qt { font-weight: 600; }
+td.mm { color: var(--muted); font-size: 8.4pt; }
+footer { margin-top: 9pt; color: var(--muted); font-size: 8pt; line-height: 1.36; }
+footer p { margin: 0 0 3pt 0; }
+footer p.prov { font-size: 7.2pt; }
+sup { font-size: 0.72em; line-height: 0; }
+.nw { white-space: nowrap; }
+"""
+
+
+def render_pdf(html_path, pdf_path):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        pg = b.new_page()
+        pg.goto("file://" + os.path.abspath(html_path))
+        pg.pdf(path=pdf_path, format="A4", print_background=True,
+               margin=dict(top="12mm", bottom="12mm", left="13mm", right="13mm"))
+        b.close()
+
+
+def run(spec_path, outdir, pdf=True):
+    spec = specmod.load(spec_path)
+    specmod.check_lock(spec_path, outdir if os.path.exists(specmod.lock_path(spec_path, outdir)) else None)
+    pid = spec["id"]
+    R = K.load(os.path.join(outdir, f"{pid}_results_locked.json"))
+    outs = spec["outcomes"]
+    groups = [outs[i:i + 3] for i in range(0, len(outs), 3)]
+    files, used = {}, {}
+    for gi, grp in enumerate(groups):
+        suffix = "" if len(groups) == 1 else f"-{gi + 1}"
+        sh = Sheet(R, spec, grp)
+        hp = os.path.join(outdir, f"{pid}_report_sheet{suffix}.html")
+        with open(hp, "w", encoding="utf-8") as f:
+            f.write(sh.document())
+        files[f"html{suffix}"] = hp
+        for k, v in sh.USED.items():
+            used.setdefault(k, set()).update(v)
+        if pdf:
+            pp = hp[:-5] + ".pdf"
+            render_pdf(hp, pp)
+            files[f"pdf{suffix}"] = pp
+            subprocess.run(["pdftoppm", "-png", "-r", "110", pp, pp[:-4] + "_p"], check=True)
+    kp = os.path.join(outdir, f"{pid}_report_sheet_keys.csv")
+    with open(kp, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["key", "written_as", "unit", "source"])
+        for k in sorted(used):
+            sc_ = R.S.get(k, {})
+            w.writerow([k, " | ".join(sorted(used[k])), sc_.get("unit", "meta" if k.startswith("meta.") else "text"),
+                        sc_.get("source", "results meta" if k.startswith("meta.") else "results arrays")])
+    files["keys"] = kp
+    return spec, files
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="The report sheet, two pages")
+    ap.add_argument("--spec", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--no-pdf", action="store_true")
+    a = ap.parse_args(argv)
+    try:
+        _, files = run(a.spec, a.out, pdf=not a.no_pdf)
+    except specmod.SpecError as e:
+        print(f"STOP: {e}", file=sys.stderr)
+        return 1
+    for k, v in files.items():
+        print(f"{k}: {v}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
