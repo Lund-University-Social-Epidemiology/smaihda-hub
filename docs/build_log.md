@@ -84,3 +84,11 @@ Johan's answers to section 10 of `docs/design/step1_mapping.md`, recorded there 
 | `README.md` | What smaihda is, versions, files and languages, installation per version, authors, how to cite, CC BY 4.0 with attribution to the authors and the two preprints (build prompt) | Written in the style of the akademisk-ton skill |
 | Branch | `build/v1.0.0` pushed | Remote `build/v1.0.0` at `1ec2dc4`. Repository still private |
 | Tags | Go for `v1.9.0` and `v1.10.0` (USER) | Annotated tags created locally on the two commits. The push of the tags was refused (HTTP 403 from the session's git proxy, which accepts branch pushes from this session). Not attempted by another route. The tags wait for Johan to push them |
+
+## 2026-11-20. Merges, tags and releases: Johan performs, Claude prepares
+
+| Step | Decision (source) | Check and result |
+|---|---|---|
+| Division of work | Johan performs every merge into `main` (through pull requests), every tag (through releases) and every release himself in the GitHub web interface; Claude prepares them. The engine tags wait until step 5; nothing depends on them, since the submodule pins commit `1ec2dc4` (USER) | Local tags of step 2a not pushed and not needed |
+| Build prompt 2.2 | Step 5, the step 1 STOP, step 2a and the rules rewritten accordingly; each build chat ends by committing the state and writing the next step in the build log (USER) | `docs/design/build_prompt.md` |
+| Release checklist | `docs/design/release_checklist.md`: order of the steps, merge with a merge commit (so that the tagged commits and the pinned engine commit stay in the history of `main`), and the exact commit, tag name, title and release notes of `smaihda` v1.9.0 (`6daa022`), v1.10.0 (`1ec2dc4`) and `smaihda-hub` v1.0.0 (commit and test lines filled in at step 5) (USER) | SHA-256 of the engine files in the notes taken from the commits |

@@ -1,11 +1,11 @@
 # Build chat: SMAIHDA hub v1.0.0 on GitHub
 
-Version 2.1 (2026-11-20): version 2, revised after the first build chat stopped at step 1, with decisions 8 and 9 of the step 1 STOP of the second build chat (the anomaly rule, the expected flags, the item on child and adolescent psychiatry removed). The decisions of that STOP are recorded in `docs/build_log.md` and `docs/design/step1_mapping.md`, section 12. Paste this as the first message of a new chat in the hub project. Attach the files listed under "Inputs" that are not project files.
+Version 2.2 (2026-11-20): version 2, revised after the first build chat stopped at step 1; 2.1 adds decisions 8 and 9 of the step 1 STOP of the second build chat (the anomaly rule, the expected flags, the item on child and adolescent psychiatry removed); 2.2 makes Johan perform every merge, tag and release on GitHub himself, with Claude preparing them (step 5 and the rules), and has each build chat end by committing the state and writing the next step in the build log. The decisions of that STOP are recorded in `docs/build_log.md` and `docs/design/step1_mapping.md`, section 12. Paste this as the first message of a new chat in the hub project. Attach the files listed under "Inputs" that are not project files.
 
 ---
 
 ## Permission given with this prompt
-I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda` and `Lund-University-Social-Epidemiology/smaihda-hub` with push access in this chat. You commit on `build/v1.0.0` only. Tags, releases and merges into `main` still wait for my explicit go in the chat.
+I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda` and `Lund-University-Social-Epidemiology/smaihda-hub` with push access in this chat. You commit on `build/v1.0.0` only. I perform every merge into `main`, every tag and every release myself, in the GitHub web interface: the merges through pull requests, the tags through releases. You prepare them (Johan, 2026-11-20).
 
 ## Situation
 1. The GitHub organisation of the Unit for Social Epidemiology, `Lund-University-Social-Epidemiology`, exists, with Johan as owner and Juan Merlo invited as the second owner. Only owners can change the visibility of a repository or delete or transfer one. Before publication: Raquel Perez Vicente as a member, and two-factor authentication required for members.
@@ -58,11 +58,11 @@ Report to Johan at each STOP and wait for his approval before the next step.
    - the golden VT values: results of an unpublished study, committed to the private repository and public only when that study is submitted or posted as a preprint
 6. Engine version: pin v1.10.0 provided the golden VT case gives identical results under v1.9.0 and v1.10.0 in both Python and R (Johan, 2026-11-20). The first build chat found the two Python engines identical on the Malmö table, apart from the version line.
 
-STOP: Johan approves the mapping and gives his go for the version tags of the engine repository.
+STOP: Johan approves the mapping and the version tags of the engine repository, which he creates in step 5.
 
 ## Step 2a. The engine repository `smaihda`
 - Folders `stata/`, `python/` and `r/` (Johan, 2026-11-20).
-- One commit per published version, each mirroring exactly the files published with that version: v1.9.0 from the S-MAIHDA supplement, v1.10.0 from the ESS supplement. The v1.10.0 commit therefore drops the v1.9.0 `.pkg` and test do-file, which v1.10.0 was published without. Each commit gets its version tag (`v1.9.0`, `v1.10.0`) after Johan's go at the step 1 STOP.
+- One commit per published version, each mirroring exactly the files published with that version: v1.9.0 from the S-MAIHDA supplement, v1.10.0 from the ESS supplement. The v1.10.0 commit therefore drops the v1.9.0 `.pkg` and test do-file, which v1.10.0 was published without. Each commit gets its version tag (`v1.9.0`, `v1.10.0`), created by Johan as a release in step 5 on the commit recorded in the build log.
 - `README.md`: what smaihda is, the authors, the programs and their languages, how to install each version, how to cite (the S-MAIHDA preprint with its DOI), and that it is licensed under CC BY 4.0, as its published versions are, with attribution to its authors and the two preprints.
 - `CITATION.cff` with the authors as Johan supplies them.
 
@@ -174,7 +174,10 @@ Render the full report and the report sheet for the golden VT case. Run `check_r
 STOP: Johan approves the layout and the wording rules.
 
 ## Step 5. Release and the hub's documents
-1. After Johan's explicit go: merge `build/v1.0.0` into `main` in both repositories, tag the hub `v1.0.0`, and create a GitHub release with `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` attached. The repositories stay private.
+1. Claude prepares, Johan performs in the GitHub web interface (Johan, 2026-11-20):
+   - Pull requests `build/v1.0.0` → `main` in both repositories, created by Claude as drafts where the session allows, otherwise given to Johan as title and description. Johan merges them with a merge commit, so that the tagged commits and the engine commit pinned by the submodule keep their SHA in the history of `main`.
+   - The releases, created by Johan from `docs/design/release_checklist.md`, which gives the exact commit, tag name and release notes of each: `smaihda` `v1.9.0` and `v1.10.0`, and `smaihda-hub` `v1.0.0` on the tested commit, with `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` attached. Claude fills in the hub's commit and notes when the tests pass.
+   - After Johan's merges and releases, Claude checks that each tag points to the commit of the checklist and that `main` contains every tagged commit, and records the result in the build log. The repositories stay private.
 2. Write these project documents in the hub project:
    - `claude/00_START_HERE.md`: reading order, the role of each document, the two repositories with their URLs, and how a chat clones the pinned release.
    - `claude/HUB_rules.md`: the rules for numbers, terms, content and style, generalised from `VT_writing_rules.md` §1 to §4. Keep the rules about the method and the keys. Leave out the rules that belong to the waiting-time study or to BMC. Terms use the area label of the spec (region EAR, country EAR). The allow-list takes 95, 1.96, 50 and 100, plus the design constants of the spec. List what was left out and why at the end.
@@ -196,6 +199,6 @@ A checklist in `docs/publication_checklist.md`, to be worked through before eith
 - Numbers in documents and reports come from a locked results file through keys. Documents of the project hold no results.
 - No program computes a measure in a way that differs from the engine or SI-B. Where the VT or ESS program and the formula disagree, report it and stop.
 - Commit at each STOP with a message that names the step, on `build/v1.0.0` only. Never commit analysis outputs, the ESS supplementary PDFs, the ESS stratum table, or data whose licence does not allow redistribution.
-- Never change the visibility of a repository, create, delete or transfer a repository, merge into `main`, or create a tag or a release unless Johan asks for that action in the chat. The version tags of the engine repository wait for his go at the step 1 STOP, and the release in step 5 for his explicit go.
-- If the build continues in a new chat, the branch `build/v1.0.0` and `docs/build_log.md` hold the state. The new chat reads the build log first and resumes at the first step that is not marked done.
+- Never change the visibility of a repository, create, delete or transfer a repository, merge into `main`, or create a tag or a release. Johan performs merges, tags and releases himself on GitHub; Claude prepares them (pull requests, the release checklist) and checks them afterwards.
+- The build may run across several chats. At the end of each chat, commit and push the state on `build/v1.0.0` and write the next step in `docs/build_log.md`. The branch and the build log hold the state: a new chat reads the build log first and resumes at the next step written there.
 - Unclear choices are asked, not assumed.
