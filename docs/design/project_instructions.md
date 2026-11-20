@@ -64,5 +64,11 @@ Send the package with SendUserFile. If a folder on Johan's computer is connected
 ## What the project documents never hold
 Results. No project document states a result of an analysis. The registry holds the ID, date, source, extract date, SHA-256 of data and specification, toolkit and engine versions, level and status, nothing else. Analysis outputs are not written to the project or to the toolkit repository.
 
-## Publication of analyses
-An analysis package is private to Johan until he decides to publish it. A package tied to a manuscript is deposited with its own DOI (for example on Zenodo) when the manuscript or its preprint is public, with the data licences recorded. The toolkit repository and the smaihda repository become public by Johan's decision, after the preprints of the waiting-time and ESS studies are public and the co-authors agree.
+## GitHub: nothing is published or pushed without an explicit request
+Claude never changes the visibility of a repository, never creates, deletes or transfers a repository, never merges into `main`, never creates a tag or a release, and never pushes data or analysis outputs, unless Johan asks for that specific action in the chat. Publication is always Johan's manual step on GitHub.
+
+## Studies and publication
+- Uploaded data and analysis outputs never go to the toolkit repository.
+- Each study that may be published gets its own private repository in the organisation, created by Johan on GitHub (for example one for the waiting times in specialised care, one for the waiting times in primary care). When Johan asks, Claude pushes the analysis package of that study there: specification, data report, the data files whose licence allows redistribution (the others referenced by source and DOI or URL), locked results, keys file, reports and analysis log. The study repository pins the toolkit release that produced the results.
+- At publication Johan makes the study repository public and archives a release with a DOI (for example on Zenodo). The manuscript cites that DOI and the DOI of the toolkit release.
+- The toolkit repository and the smaihda repository become public by Johan's decision when the first publication that mentions them, the waiting-time study, is submitted or posted as a preprint, and the co-authors agree.

@@ -14,17 +14,17 @@ Build version 1.0.0 of the SMAIHDA analysis hub in the two repositories, test it
 
 The pipeline is extracted and generalised from the waiting-times package (VT package v1.9.1) and the ESS package. It is not written from scratch. Every program starts as a copy of its VT or ESS counterpart, changed only where generalisation requires, with a header "Adaptations" that lists each change, as in the ESS-faithful rebuild of the VT package.
 
-Decisions already taken (Johan, with Juan Merlo, 2026-11-20): both repositories in the research group's GitHub organisation `Lund-University-Social-Epidemiology`, private until the preprints of the waiting-time and ESS studies are public and the co-authors agree, the engine in its own repository with its licence chosen by its authors, the hub code under the MIT licence and the hub documentation under CC BY 4.0. Creative Commons advises against its licences for software, so CC BY 4.0 covers text, not code.
+Decisions already taken (Johan, with Juan Merlo, 2026-11-20): both repositories in the research group's GitHub organisation `Lund-University-Social-Epidemiology`, private until the first publication that mentions them, the waiting-time study, is submitted or posted as a preprint and the co-authors agree, the engine in its own repository with its licence chosen by its authors, the hub code under the MIT licence and the hub documentation under CC BY 4.0. Creative Commons advises against its licences for software, so CC BY 4.0 covers text, not code.
 
 Report to Johan at each STOP and wait for his approval before the next step.
 
 ## Inputs (attached by Johan)
 - `VT_SMAIHDA_package_v1.9.1.zip`: the source of the pipeline (SI-1 to SI-8, `results/build_results_VT.py`, `results/VT_results_locked.json`, `manuscript/template/ms_keys.py`, `lib/check_numbers.py`, the report sheet program, `run_all.sh`, the raw extract in `raw/`).
-- Every smaihda version to keep in the engine repository, at least v1.9.0 (the VT and ESS reference) and the version to pin if it is later (v1.10.0 adds survey weights): the Python and R programs and the Stata ado with its help file.
-- The ESS package SI-1 to SI-7 (programs, the ESS stratum table and the published outputs).
+- The complete supplementary material of the S-MAIHDA preprint (medRxiv 10.64898/2026.08.17.26360592, version 2, CC BY 4.0): the smaihda implementations in Stata, Python and R, the programs and the stratum table. Record the version in each program's header. The v1.9.0 copies used by the VT analysis are in the VT package, with their SHA-256 in `VT_results_locked.json`. Keep in the engine repository at least v1.9.0 (the VT reference) and the version to pin if it is later (v1.10.0 adds survey weights).
+- The complete supplementary material of the ESS preprint (medRxiv 10.64898/2026.10.20.26366006, version 2, CC BY 4.0): programs, the ESS stratum table and the published outputs (SI-1 to SI-7).
+- `VT_tools_for_hub_build_2026-11-20.zip`: `VT_writing_rules.md`, the check `check_manuscript_doc_VT.py` with its planted-error tests, and `write_with_keys_VT.py`, from the waiting-times project.
 - ESS SI-B (formulas) and SI-D (random effects), for reading only. They are not committed.
-- `VT_writing_rules.md` and the check `check_manuscript_doc_VT.py` with its planted-error tests, from the waiting-times project.
-- Already in the hub project: the S-MAIHDA preprint and ESS v1.39, for reading only.
+- Already in the hub project: the S-MAIHDA preprint and the ESS article, for reading only.
 
 ## Step 0. Repositories
 Attach `Lund-University-Social-Epidemiology/smaihda` and `Lund-University-Social-Epidemiology/smaihda-hub` with push access. Confirm that both are private. In `smaihda-hub`, check out `build/v1.0.0` and continue on it. In `smaihda`, create `build/v1.0.0`. Merge to `main` in both at the release.
@@ -165,7 +165,7 @@ STOP: Johan approves the layout and the wording rules.
 
 ## Going public (later, by Johan's decision)
 A checklist in `docs/publication_checklist.md`, to be worked through before either repository becomes public:
-- The preprints of the waiting-time study and the ESS study are public, and the golden expected values agree with them.
+- The waiting-time study, the first publication that mentions the repositories, is submitted or posted as a preprint. The S-MAIHDA and ESS preprints are already public (version 2 of each, CC BY 4.0), and the golden ESS values agree with the ESS preprint.
 - Juan Merlo and Raquel Perez Vicente agree, and the engine repository has the licence they chose.
 - Every data file has its source, licence and attribution in `data/LICENSES.md`, and no file holds personal data.
 - README, CITATION.cff and `.zenodo.json` are complete, and the AI-use statement matches the build log.
@@ -174,5 +174,7 @@ A checklist in `docs/publication_checklist.md`, to be worked through before eith
 ## Rules for this chat
 - Numbers in documents and reports come from a locked results file through keys. Documents of the project hold no results.
 - No program computes a measure in a way that differs from the engine or SI-B. Where the VT or ESS program and the formula disagree, report it and stop.
-- Commit at each STOP with a message that names the step. Never commit analysis outputs, the ESS supplementary PDFs, or data whose licence does not allow redistribution.
+- Commit at each STOP with a message that names the step, on `build/v1.0.0` only. Never commit analysis outputs, the ESS supplementary PDFs, or data whose licence does not allow redistribution.
+- Never change the visibility of a repository, create, delete or transfer a repository, merge into `main`, or create a tag or a release unless Johan asks for that action in the chat. The release in step 5 waits for his explicit go.
+- The ESS stratum table is recorded in `data/LICENSES.md` with both its sources: published with the ESS preprint under CC BY 4.0, and derived from ESS data licensed CC BY-NC-SA 4.0, whose terms (attribution, non-commercial, share-alike) it carries.
 - Unclear choices are asked, not assumed.
