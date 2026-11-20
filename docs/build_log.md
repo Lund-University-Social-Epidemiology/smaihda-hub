@@ -32,3 +32,23 @@ Agent: Claude (Anthropic), model claude-opus-5-5.
 | Build prompt | Version 2 written with these decisions, push permission stated in the prompt, R installed in step 0 | `docs/design/build_prompt.md` |
 | VT input | `VT_SMAIHDA_package_v1.9.1_for_hub.zip`: the VT package v1.9 full reduced to v1.9.1, with HUB_BUILD_NOTES.md, a manifest and the reconstructed Stata rebuild do-file. The ESS stratum table is not in it (USER) | Archive intact. The 8 SHA-256 recorded in the locked file match. The raw extract is identical to the project file of the waiting-time project. `SI-2c_ESS_validation.txt` compares with ESS v1.23 |
 | Licences, final | `smaihda`: CC BY 4.0, the licence of its published versions, full legal code on `build/v1.0.0`. `smaihda-hub`: MIT for the code with the copyright line "The smaihda-hub authors (see CITATION.cff)", since the unit is not a legal person, and the full CC BY 4.0 legal code in `LICENSE-docs`. Settled once and for all (USER) | Licence texts taken unmodified from the SPDX licence list and compared with it |
+
+## 2026-11-20. Second build chat: step 0 and step 1
+
+Build prompt version 2. Details in `docs/design/step1_mapping.md` and `docs/design/step1_inventory.csv`.
+
+| Step | Decision (source) | Check and result |
+|---|---|---|
+| 0.1 Environment | R and lme4 installed with apt (build prompt) | Python 3.13.18, numpy 2.5.3, scipy 1.18.1, pandas 3.0.5, matplotlib 3.11.2, openpyxl 3.1.5, PyYAML 6.0.3, R 4.3.3, lme4 1.1.35.1. Stata not available |
+| 0.2 Repositories | Both attached with push access; work on `build/v1.0.0` only (USER, permission in the prompt) | Both private (GitHub API). `build/v1.0.0` checked out in both |
+| 0.3 Licence files | Not changed (USER) | `LICENSE` of both repositories and `LICENSE-docs` present and unchanged |
+| 1.1 Inputs | The VT package, the two supplements and the ESS stratum table from the project files; the prompt from the chat (USER) | SHA-256 of every input recorded. The VT tools zip and ESS v1.39 are missing |
+| 1.2 VT manifest | | 156 of 156 files match `MANIFEST.sha256`; no file outside it. The 8 SHA-256 of `meta.sha256` match |
+| 1.2 Inventory | Every file of the three packages given a proposal: copy, generalise, reference (test input) or leave out | 232 files, every one matched by exactly one rule |
+| 1.3 Engine copies | | The four v1.9.0 engine files of the VT package are byte-identical to S1 to S3 File of the S-MAIHDA supplement and match `meta.sha256`. `SI-4b_compare_re_R.R` of VT is byte-identical to the ESS supplement's |
+| 1.4 VT-specific logic | Listed with its place in the code and the proposal (build prompt) | Record-system changes and child and adolescent psychiatry are not in the v1.9.1 code |
+| 1.5 Data files | Raw extract (CC0) and Malmö table (CC BY 4.0) committed; synthetic data MIT; ESS stratum table never committed (USER) | Proposed: third-party CC BY 4.0 material in `third_party/`, golden VT values in `data/golden_vt/` (for decision) |
+| 1.6 Engine version, preliminary | Pin v1.10.0 if the golden VT case is identical under v1.9.0 and v1.10.0 in Python and R (USER) | VT main analysis: v1.9.0 reproduces the VT package exactly in Python (206 values, intervals included) and R (76 values); v1.10.0 is identical to v1.9.0 apart from the version lines. Malmö: R v1.9.0 reproduces the output of S6 Text exactly; v1.10.0 identical apart from the version line |
+| 1.6 ESS table | | The ESS programs of the ESS supplement, run with v1.10.0 on the supplied table, reproduce the published SI-2, SI-3 (weighted), SI-4, SI-4b and SI-5 outputs, apart from line endings, a byte-order mark and the R and lme4 version line |
+| 1.x Anomaly rule | | On the VT extract the rule as written flags 35 region-months, 25 of them Julys; relative to the national total of the period it flags 11, 4 in July. Both flag the confirmed record-system changes |
+| STOP, step 1 | Mapping, engine tags and nine decisions put to Johan (`step1_mapping.md`, section 10) | |
