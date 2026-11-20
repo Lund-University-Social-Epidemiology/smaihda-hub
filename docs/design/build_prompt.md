@@ -5,7 +5,7 @@ Paste this as the first message of a new chat in the hub project (or of a Claude
 ---
 
 ## Before the chat (Johan)
-1. The GitHub organisation of the Unit for Social Epidemiology, `Lund-University-Social-Epidemiology`, exists, with Johan and Juan Merlo as owners (GitHub recommends at least two) and Raquel Perez Vicente as a member. Each person signs in with a personal account. Two-factor authentication is required for members.
+1. The GitHub organisation of the Unit for Social Epidemiology, `Lund-University-Social-Epidemiology`, exists, with Johan as owner and Juan Merlo invited as the second owner. Only owners can change the visibility of a repository or delete or transfer one. Before publication: Raquel Perez Vicente as a member, and two-factor authentication required for members.
 2. Two private repositories exist in the organisation: `smaihda` (the engine), holding only its initial licence commit, and `smaihda-hub` (the pipeline), with the MIT `LICENSE` on `main` and the branch `build/v1.0.0` holding the design documents in `docs/design/`, `LICENSE-docs` (CC BY 4.0 for documentation), a README and the start of the build log.
 3. Johan's personal GitHub account is connected to Claude in the claude.ai settings, and the Claude GitHub App is installed on the organisation with access to the two repositories.
 
@@ -23,7 +23,8 @@ Report to Johan at each STOP and wait for his approval before the next step.
 - The complete supplementary material of the S-MAIHDA preprint (medRxiv 10.64898/2026.08.17.26360592, version 2, CC BY 4.0): the smaihda implementations in Stata, Python and R, the programs and the stratum table. Record the version in each program's header. The v1.9.0 copies used by the VT analysis are in the VT package, with their SHA-256 in `VT_results_locked.json`. Keep in the engine repository at least v1.9.0 (the VT reference) and the version to pin if it is later (v1.10.0 adds survey weights).
 - The complete supplementary material of the ESS preprint (medRxiv 10.64898/2026.10.20.26366006, version 2, CC BY 4.0): programs, the ESS stratum table and the published outputs (SI-1 to SI-7).
 - `VT_tools_for_hub_build_2026-11-20.zip`: `VT_writing_rules.md`, the check `check_manuscript_doc_VT.py` with its planted-error tests, and `write_with_keys_VT.py`, from the waiting-times project.
-- ESS SI-B (formulas) and SI-D (random effects), for reading only. They are not committed.
+- ESS SI-B (formulas) and SI-D (random effects), for reading only, from the ESS zip or attached separately. They are not committed.
+- "ESS v1.39" in this prompt is the version of the ESS article that the waiting-time study used as its template. The ESS preprint (version 2) is the published version. Use the preprint, and report any difference from v1.39 that affects the measures, the six questions or the golden ESS values.
 - Already in the hub project: the S-MAIHDA preprint and the ESS article, for reading only.
 
 ## Step 0. Repositories
@@ -37,7 +38,7 @@ Licence files:
 1. Unpack the inputs byte for byte. Record the SHA-256 of every input file.
 2. List every program and data file of the VT package and the ESS package. For each, propose: copy to the hub as is, generalise (state what), or leave out (state why).
 3. List all VT-specific logic to be removed or moved into the VT golden test configuration: the 90-day cut-off, the patient-chosen column and its sensitivity analysis, the record-system changes, child and adolescent psychiatry, the Stockholm footnote, the region and month labels of the extract, the phase prefixes `fv` and `tr`, the manuscript workflow (Claude Docs, BMC format, RIS file).
-4. List every data file proposed for the repository with its source and licence: the raw extract of Socialstyrelsen's statistical database (CC0), the ESS stratum table (derived from ESS data under CC BY-NC-SA 4.0, so the table keeps that licence and its attribution), synthetic data (MIT with the code). Expected values of the golden tests are results of unpublished studies and stay private with the repository.
+4. List every data file proposed for the repository with its source and licence: the raw extract of Socialstyrelsen's statistical database (CC0), the ESS stratum table (derived from ESS data under CC BY-NC-SA 4.0, so the table keeps that licence and its attribution), synthetic data (MIT with the code). The golden VT values are results of an unpublished study and stay private with the repository until that study is submitted or posted as a preprint. The golden ESS values are published in the ESS preprint.
 5. Propose the engine version to pin and how the golden tests handle a version different from v1.9.0.
 
 STOP: Johan approves the mapping.
@@ -176,6 +177,7 @@ A checklist in `docs/publication_checklist.md`, to be worked through before eith
 - Numbers in documents and reports come from a locked results file through keys. Documents of the project hold no results.
 - No program computes a measure in a way that differs from the engine or SI-B. Where the VT or ESS program and the formula disagree, report it and stop.
 - Commit at each STOP with a message that names the step, on `build/v1.0.0` only. Never commit analysis outputs, the ESS supplementary PDFs, or data whose licence does not allow redistribution.
-- Never change the visibility of a repository, create, delete or transfer a repository, merge into `main`, or create a tag or a release unless Johan asks for that action in the chat. The release in step 5 waits for his explicit go.
+- Never change the visibility of a repository, create, delete or transfer a repository, merge into `main`, or create a tag or a release unless Johan asks for that action in the chat. The version tags of the engine repository (step 2a) wait for his go after the step 1 STOP, and the release in step 5 for his explicit go.
+- If the build continues in a new chat, the branch `build/v1.0.0` and `docs/build_log.md` hold the state. The new chat reads the build log first and resumes at the first step that is not marked done.
 - The ESS stratum table is recorded in `data/LICENSES.md` with both its sources: published with the ESS preprint under CC BY 4.0, and derived from ESS data licensed CC BY-NC-SA 4.0, whose terms (attribution, non-commercial, share-alike) it carries.
 - Unclear choices are asked, not assumed.
