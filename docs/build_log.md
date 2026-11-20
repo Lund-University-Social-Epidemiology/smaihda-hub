@@ -184,6 +184,14 @@ Johan's answers to section 10 of `docs/design/step1_mapping.md`, recorded there 
 | `hub/build_results.py`, `hub/catalogue.py` | SI-5 (`cluster.CCI`, `boot.shift_VPC_ASD_c`) and SI-4b (`re.<ctx>.*`, with the contexts strata and area, `re.VPC_re_minus_VPCstar`, `re.auc_diff_max`, `re.cls_diff_max`) at level publication, with the check of the printed false negatives of `compare_re()` (VT) | |
 | Golden VT test, complete (`tests/golden_vt/test_results.py`) | The golden spec is of level publication, so the chain includes SI-5, SI-4b and the Stata kit (build prompt, test 1) | 31 of 31 checks pass in 70 s. Of the 692 scalars of the VT file, 637 identical in the hub (463 under the same name, 174 renamed) and 55 removed (patient-chosen, league table); every array identical, `bootstrap` and `re` included (about 18,000 values) |
 
+## 2026-11-20. Fourth build chat: step 2b, part 7a, the checks of numbers and texts
+
+| Step | Decision (source) | Check and result |
+|---|---|---|
+| `hub/check_report.py` | From `check_manuscript_doc_VT.py` of the VT tools, adaptations C1 to C6: the locked file, the spec and the text given; the allow-list of the build prompt plus the design constants of the spec; the superseded terms with the area label of the spec; the citation check only where a RIS file is given; the VT-only warnings removed; bold marks removed and a single asterisk kept (VT tools; build prompt) | Smoke test on the golden VT results: a passage of 6 keys passes; the same passage with a typed number fails with NUMBER WITHOUT KEY. The planted-error tests come with the full report (part 7c), whose output is their fixture |
+| `hub/write_with_keys.py` | From `write_with_keys_VT.py`, adaptations W1 and W2 (VT tools) | Smoke test: 6 keys rendered, rows appended |
+| `hub/check_numbers.py` | From `lib/check_numbers.py`, adaptations N1 to N4: the allow-list built from the spec and the method, each class stated (the four constants of the build prompt, the design constants, the settings, the band limits of ESS Table 5, numbers in the labels and periods of the spec, 0 to 9 as structure); version strings and commit hashes removed before the check; a check of the files given (VT; build prompt) | As in VT it is the second net: a typed number that equals some formatted stored value passes it, and `check_report.py` catches it |
+
 ## Next step (written in build chat 2, updated in build chat 3, 2026-11-20)
 
 State: steps 0, 1 and 2a done; step 2b parts 1 to 3 done. The `smaihda` releases are done and checked (section "Third build chat" above), and `smaihda` is public. The draft pull request `smaihda-hub` #1 is open. No question is open.
