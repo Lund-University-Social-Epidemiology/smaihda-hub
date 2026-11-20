@@ -16,7 +16,8 @@ removed key is a major version.
 Placeholders in a pattern: <o> outcome alias; <v> tag of a sensitivity version (H2 to H6, a tag of
 sensitivity_extra, or a weight prefix); <m> a measure of the sensitivity analyses; <dim> the name of a
 sociodemographic dimension; <k> the position of a category in its dimension, from 1; <V> a variance component;
-<b> a measure that has a band.
+<b> a measure that has a band; <ctx> the contexts of
+the random-effects comparison (strata or area); <s> the predictions (sm simple means, re random effects).
 
 References: ESS, the ESS preprint (medRxiv 10.64898/2026.10.20.26366006, version 2), its sections and tables;
 B.0 to B.7, the sections of its S2 Text (SI-B); S-MAIHDA, the S-MAIHDA preprint (medRxiv
@@ -53,6 +54,8 @@ BLD = "hub/build_strata.py (SI-7)"
 RES = "hub/build_results.py"
 SEN = "hub/sensitivity.py (SI-3)"
 RTW = "hub/r_twin/compare.py (SI-4c)"
+BOO = "hub/bootstrap_compare.py (SI-5)"
+REC = "hub/re_compare.R (SI-4b)"
 
 # (pattern, unit, definition, reference, program); a definition may name {A} (area label) and {Ap} (plural)
 ENTRIES = [
@@ -268,6 +271,38 @@ ENTRIES = [
     ("R.max_interval_limit_diff", "points", "Largest difference between the interval limits of Python and R (different random streams)", "SI-4c", RTW),
     ("<o>.R.n_compared", "count", "Point estimates compared between Python and R", "SI-4c", RTW),
     ("<o>.R.max_abs_diff", "difference", "Largest absolute difference between Python and R over the point estimates", "SI-4c", RTW),
+    # ---- level publication: bootstrap comparison (SI-5) and random effects (SI-4b) -----------------------------------
+    ("<o>.cluster.CCI", "percent", "CCI, standardised and corrected, with the interval of the cluster bootstrap ({Ap} resampled); for comparison only, the assumption the method declines", "SI-5; B.6", BOO),
+    ("<o>.boot.shift_VPC_ASD_c", "points", "Mean of the within-context replicates minus the estimate, VPC* of the strata (the dose of binomial noise that the recentring removes)", "SI-5; B.6", BOO),
+    ("<o>.re.<ctx>.tau2", "variance", "Random-effects MAIHDA: between-context variance on the logit scale (contexts: the strata or the {Ap})", "S4 Text; B.5", REC),
+    ("<o>.re.<ctx>.icc_latent", "percent", "Random-effects MAIHDA: VPC on the latent scale", "S4 Text; B.5", REC),
+    ("<o>.re.<ctx>.icc_band", "text", "Band of the latent VPC by ESS Table 5", "ESS Table 5", RES),
+    ("<o>.re.<ctx>.mor", "ratio", "Median odds ratio", "S4 Text", REC),
+    ("<o>.re.<ctx>.VPC_re", "percent", "Random-effects VPC on the probability scale, by simulation (Goldstein, Browne and Rasbash 2002, method B)", "S4 Text", REC),
+    ("<o>.re.<ctx>.AUC_sm", "percent", "coAUC of the simple-means predictions", "S4 Text", REC),
+    ("<o>.re.<ctx>.AUC_re", "percent", "coAUC of the shrunken random-effects predictions", "S4 Text", REC),
+    ("<o>.re.<ctx>.compress", "percent", "Range of the random-effects predictions as a share of the range of the simple-means proportions", "S4 Text", REC),
+    ("<o>.re.<ctx>.atten_mean", "points", "Mean absolute attenuation of a context, simple means minus random effects", "S4 Text", REC),
+    ("<o>.re.<ctx>.atten_max", "points", "Largest absolute attenuation", "S4 Text", REC),
+    ("<o>.re.<ctx>.atten_max_n", "count", "Size of the context with the largest attenuation", "S4 Text", REC),
+    ("<o>.re.<ctx>.K", "count", "Contexts in the comparison", "S4 Text", REC),
+    ("<o>.re.<ctx>.<s>.min", "percent", "Lowest prediction of a context (sm: simple means, re: random effects)", "S4 Text", RES),
+    ("<o>.re.<ctx>.<s>.max", "percent", "Highest prediction of a context", "S4 Text", RES),
+    ("<o>.re.<ctx>.<s>.range", "points", "Highest minus lowest prediction", "S4 Text", RES),
+    ("<o>.re.<ctx>.<s>.sd", "points", "Standard deviation of the predictions over the contexts (n - 1, as sd() of R)", "S4 Text", RES),
+    ("<o>.re.<ctx>.<s>.flag", "count", "Contexts at or above the threshold (the crude overall share)", "S4 Text", RES),
+    ("<o>.re.<ctx>.<s>.sens", "percent", "Sensitivity of the classification by the predictions", "S4 Text", RES),
+    ("<o>.re.<ctx>.<s>.spec", "percent", "Specificity", "S4 Text", RES),
+    ("<o>.re.<ctx>.<s>.ppv", "percent", "Positive predictive value", "S4 Text", RES),
+    ("<o>.re.<ctx>.<s>.FN", "count", "False negatives, individuals", "S4 Text", RES),
+    ("<o>.re.<ctx>.same_classification", "flag", "Simple means and random effects classify the same individuals", "S4 Text", RES),
+    ("<o>.re.<ctx>.absdiff_mean", "points", "Mean absolute difference of the predictions of a context", "S4 Text", RES),
+    ("<o>.re.<ctx>.absdiff_max", "points", "Largest absolute difference of the predictions of a context", "S4 Text", RES),
+    ("<o>.re.<ctx>.cls_maxdiff", "points", "Largest difference in sensitivity, specificity or PPV", "S4 Text", RES),
+    ("<o>.re.<ctx>.auc_diff", "points", "Absolute difference of the two coAUC", "S4 Text", RES),
+    ("<o>.re.VPC_re_minus_VPCstar", "points", "Random-effects VPC of the strata minus VPC* of the strata (corrected)", "S4 Text", RES),
+    ("re.auc_diff_max", "points", "Largest auc_diff of the strata over the outcomes", "S4 Text", RES),
+    ("re.cls_diff_max", "points", "Largest cls_maxdiff of the strata over the outcomes", "S4 Text", RES),
     # ---- labels and examples ---------------------------------------------------------------------------------------------
     ("sd.labels", "json", "Label of every sociodemographic stratum by its id, from the display labels of the spec", "spec", RES),
     ("sd.words", "json", "Words of every sociodemographic stratum by its id, from the text of the categories of the spec", "spec", RES),
@@ -279,7 +314,8 @@ SENS_MEASURES = ["prevalence", "VPC_ASD_crude", "CCI_crude", "VPC_ASD_std_uncorr
 BANDED = ["AUC_s", "AUC_area_s", "coAUC_EAR", "AUC", "AUC_area"]
 COMPONENTS = ["V_A", "V_SD", "V_I", "V_A_s", "V_SD_s", "V_I_s", "V_A_c", "V_SD_c"]
 PLACE = {"<o>": r"[a-z]{2,3}", "<v>": r"[A-Za-z][A-Za-z0-9_]*", "<m>": "(?:" + "|".join(SENS_MEASURES) + ")",
-         "<dim>": r"[A-Za-z]\w*", "<k>": r"\d+", "<V>": "(?:" + "|".join(COMPONENTS) + ")", "<b>": "(?:" + "|".join(BANDED) + ")"}
+         "<dim>": r"[A-Za-z]\w*", "<k>": r"\d+", "<V>": "(?:" + "|".join(COMPONENTS) + ")", "<b>": "(?:" + "|".join(BANDED) + ")",
+         "<ctx>": "(?:strata|area)", "<s>": "(?:sm|re)"}
 
 
 def _rx(pattern):
@@ -315,10 +351,11 @@ def keys_md(area="area", areas="areas"):
          "Placeholders: `<o>` outcome alias of the spec; `<v>` tag of a sensitivity version (H2 to H6, a tag of "
          "`sensitivity_extra`, a weight prefix); `<m>` one of " + ", ".join(f"`{m}`" for m in SENS_MEASURES) +
          "; `<dim>` a sociodemographic dimension; `<k>` the position of a category, from 1; `<V>` one of " +
-         ", ".join(f"`{c}`" for c in COMPONENTS) + "; `<b>` one of " + ", ".join(f"`{b}`" for b in BANDED) + ". "
+         ", ".join(f"`{c}`" for c in COMPONENTS) + "; `<b>` one of " + ", ".join(f"`{b}`" for b in BANDED) + "; `<ctx>` `strata` or `area`, the contexts of the "
+         "random-effects comparison; `<s>` `sm` (simple means) or `re` (random effects). "
          "\"area\" stands for the area label of the spec (region, country, municipality).", "",
          "References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 to B.7, the sections of its "
-         "S2 Text; engine, the printed label of smaihda.", "",
+         "S2 Text; S4 Text, its comparison with random-effects MAIHDA; engine, the printed label of smaihda.", "",
          "| Key | Unit | Definition | Reference | Program |", "|---|---|---|---|---|"]
     for p, u, d, r, prog in ENTRIES:
         d = d.replace("{Ap}", areas).replace("{A}", area)

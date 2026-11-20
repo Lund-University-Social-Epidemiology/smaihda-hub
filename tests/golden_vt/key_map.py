@@ -7,7 +7,6 @@ hub_key(vt_key) returns (hub key or None, status, note):
   same      the key keeps its name
   renamed   the key has a generic name in the hub (rules below)
   removed   the key is not in the hub, with the reason
-  later     the key comes with a later part of the build (level publication: SI-4b, SI-5)
 The outcome aliases of the golden VT spec are fv and tr, the VT phase prefixes, so the prefixes stay.
 
 Run: python tests/golden_vt/key_map.py > docs/vt_key_map.md
@@ -44,6 +43,7 @@ RULES = [
     "position of the category in the spec); n_norra_regions becomes n_group_areas.",
     "The monthly series of SI-8a becomes the national series by period of the data report (series.*).",
     "Sensitivity: AUC_region becomes AUC_area in sens.<v>.change.*.",
+    "Random effects: the contexts region become area (re.region.* becomes re.area.*).",
     "Removed: the patient-chosen keys (withdrawn in VT, out of scope) and the league table of the published "
     "indicator (a VT-only addition).",
 ]
@@ -55,7 +55,7 @@ def hub_key(k):
     if k in ("build.extract_date", "sd.labels", "R.all_agree_8dp", "R.max_interval_limit_diff"):
         return k, "same", ""
     if k.startswith("re."):
-        return None, "later", "random effects (SI-4b), level publication, part 6"
+        return k, "same", ""
     m = re.match(r"^(fv|tr)\.(.+)$", k)
     if not m:
         return None, "removed", "no rule"
@@ -68,8 +68,10 @@ def hub_key(k):
         return None, "removed", "the largest change of first visit came from the patient-chosen version, the only one VT ran for it"
     if rest.startswith("league."):
         return None, "removed", "league table of the published indicator (VT only)"
+    if rest.startswith("re.region."):
+        return f"{o}.re.area.{rest[len('re.region.'):]}", "renamed", ""
     if rest.startswith(("re.", "cluster.", "boot.")):
-        return None, "later", "random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6"
+        return k, "same", ""
     if rest.startswith("build."):
         b = rest[6:]
         return (f"{o}.build.{BUILD[b]}", "renamed", "") if b in BUILD else (k, "same", "")

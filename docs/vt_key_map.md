@@ -10,9 +10,10 @@ Rules:
 - Table 1: t1.pct_women becomes t1.pct.sex.2 and t1.pct_age<k> becomes t1.pct.age6.<k> (dimension name and position of the category in the spec); n_norra_regions becomes n_group_areas.
 - The monthly series of SI-8a becomes the national series by period of the data report (series.*).
 - Sensitivity: AUC_region becomes AUC_area in sens.<v>.change.*.
+- Random effects: the contexts region become area (re.region.* becomes re.area.*).
 - Removed: the patient-chosen keys (withdrawn in VT, out of scope) and the league table of the published indicator (a VT-only addition).
 
-Counts: later 148, removed 55, renamed 104, same 385, of 692 keys.
+Counts: removed 55, renamed 174, same 463, of 692 keys.
 
 | VT key | Hub key | Status | Note |
 |---|---|---|---|
@@ -542,160 +543,160 @@ Counts: later 148, removed 55, renamed 104, same 385, of 692 keys.
 | `tr.sens.max_change_measure` | `tr.sens.max_change_measure` | same |  |
 | `tr.sens.PC.max_change` |  | removed | patient-chosen sensitivity version (withdrawn in VT, out of scope) |
 | `tr.sens.PC.max_change_measure` |  | removed | patient-chosen sensitivity version (withdrawn in VT, out of scope) |
-| `fv.cluster.CCI` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.boot.shift_VPC_ASD_c` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.cluster.CCI` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.boot.shift_VPC_ASD_c` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
+| `fv.cluster.CCI` | `fv.cluster.CCI` | same |  |
+| `fv.boot.shift_VPC_ASD_c` | `fv.boot.shift_VPC_ASD_c` | same |  |
+| `tr.cluster.CCI` | `tr.cluster.CCI` | same |  |
+| `tr.boot.shift_VPC_ASD_c` | `tr.boot.shift_VPC_ASD_c` | same |  |
 | `R.all_agree_8dp` | `R.all_agree_8dp` | same |  |
 | `R.max_interval_limit_diff` | `R.max_interval_limit_diff` | same |  |
 | `fv.R.n_compared` | `fv.R.n_compared` | same |  |
 | `fv.R.max_abs_diff` | `fv.R.max_abs_diff` | same |  |
 | `tr.R.n_compared` | `tr.R.n_compared` | same |  |
 | `tr.R.max_abs_diff` | `tr.R.max_abs_diff` | same |  |
-| `fv.re.strata.tau2` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.icc_latent` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.icc_band` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.mor` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.VPC_re` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.AUC_sm` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.AUC_re` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.compress` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.atten_mean` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.atten_max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.atten_max_n` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.K` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.sm.min` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.sm.max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.sm.range` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.sm.sd` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.sm.flag` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.sm.sens` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.sm.spec` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.sm.ppv` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.sm.FN` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.re.min` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.re.max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.re.range` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.re.sd` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.re.flag` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.re.sens` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.re.spec` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.re.ppv` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.re.FN` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.same_classification` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.absdiff_mean` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.absdiff_max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.cls_maxdiff` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.strata.auc_diff` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.tau2` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.icc_latent` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.icc_band` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.mor` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.VPC_re` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.AUC_sm` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.AUC_re` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.compress` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.atten_mean` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.atten_max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.atten_max_n` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.K` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.sm.min` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.sm.max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.sm.range` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.sm.sd` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.sm.flag` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.sm.sens` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.sm.spec` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.sm.ppv` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.sm.FN` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.re.min` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.re.max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.re.range` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.re.sd` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.re.flag` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.re.sens` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.re.spec` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.re.ppv` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.re.FN` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.same_classification` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.absdiff_mean` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.absdiff_max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.cls_maxdiff` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.region.auc_diff` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `fv.re.VPC_re_minus_VPCstar` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.tau2` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.icc_latent` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.icc_band` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.mor` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.VPC_re` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.AUC_sm` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.AUC_re` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.compress` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.atten_mean` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.atten_max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.atten_max_n` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.K` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.sm.min` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.sm.max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.sm.range` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.sm.sd` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.sm.flag` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.sm.sens` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.sm.spec` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.sm.ppv` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.sm.FN` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.re.min` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.re.max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.re.range` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.re.sd` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.re.flag` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.re.sens` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.re.spec` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.re.ppv` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.re.FN` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.same_classification` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.absdiff_mean` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.absdiff_max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.cls_maxdiff` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.strata.auc_diff` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.tau2` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.icc_latent` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.icc_band` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.mor` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.VPC_re` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.AUC_sm` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.AUC_re` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.compress` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.atten_mean` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.atten_max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.atten_max_n` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.K` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.sm.min` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.sm.max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.sm.range` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.sm.sd` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.sm.flag` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.sm.sens` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.sm.spec` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.sm.ppv` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.sm.FN` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.re.min` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.re.max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.re.range` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.re.sd` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.re.flag` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.re.sens` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.re.spec` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.re.ppv` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.re.FN` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.same_classification` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.absdiff_mean` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.absdiff_max` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.cls_maxdiff` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.region.auc_diff` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `tr.re.VPC_re_minus_VPCstar` |  | later | random effects (SI-4b) and bootstrap comparison (SI-5), level publication, part 6 |
-| `re.auc_diff_max` |  | later | random effects (SI-4b), level publication, part 6 |
-| `re.cls_diff_max` |  | later | random effects (SI-4b), level publication, part 6 |
+| `fv.re.strata.tau2` | `fv.re.strata.tau2` | same |  |
+| `fv.re.strata.icc_latent` | `fv.re.strata.icc_latent` | same |  |
+| `fv.re.strata.icc_band` | `fv.re.strata.icc_band` | same |  |
+| `fv.re.strata.mor` | `fv.re.strata.mor` | same |  |
+| `fv.re.strata.VPC_re` | `fv.re.strata.VPC_re` | same |  |
+| `fv.re.strata.AUC_sm` | `fv.re.strata.AUC_sm` | same |  |
+| `fv.re.strata.AUC_re` | `fv.re.strata.AUC_re` | same |  |
+| `fv.re.strata.compress` | `fv.re.strata.compress` | same |  |
+| `fv.re.strata.atten_mean` | `fv.re.strata.atten_mean` | same |  |
+| `fv.re.strata.atten_max` | `fv.re.strata.atten_max` | same |  |
+| `fv.re.strata.atten_max_n` | `fv.re.strata.atten_max_n` | same |  |
+| `fv.re.strata.K` | `fv.re.strata.K` | same |  |
+| `fv.re.strata.sm.min` | `fv.re.strata.sm.min` | same |  |
+| `fv.re.strata.sm.max` | `fv.re.strata.sm.max` | same |  |
+| `fv.re.strata.sm.range` | `fv.re.strata.sm.range` | same |  |
+| `fv.re.strata.sm.sd` | `fv.re.strata.sm.sd` | same |  |
+| `fv.re.strata.sm.flag` | `fv.re.strata.sm.flag` | same |  |
+| `fv.re.strata.sm.sens` | `fv.re.strata.sm.sens` | same |  |
+| `fv.re.strata.sm.spec` | `fv.re.strata.sm.spec` | same |  |
+| `fv.re.strata.sm.ppv` | `fv.re.strata.sm.ppv` | same |  |
+| `fv.re.strata.sm.FN` | `fv.re.strata.sm.FN` | same |  |
+| `fv.re.strata.re.min` | `fv.re.strata.re.min` | same |  |
+| `fv.re.strata.re.max` | `fv.re.strata.re.max` | same |  |
+| `fv.re.strata.re.range` | `fv.re.strata.re.range` | same |  |
+| `fv.re.strata.re.sd` | `fv.re.strata.re.sd` | same |  |
+| `fv.re.strata.re.flag` | `fv.re.strata.re.flag` | same |  |
+| `fv.re.strata.re.sens` | `fv.re.strata.re.sens` | same |  |
+| `fv.re.strata.re.spec` | `fv.re.strata.re.spec` | same |  |
+| `fv.re.strata.re.ppv` | `fv.re.strata.re.ppv` | same |  |
+| `fv.re.strata.re.FN` | `fv.re.strata.re.FN` | same |  |
+| `fv.re.strata.same_classification` | `fv.re.strata.same_classification` | same |  |
+| `fv.re.strata.absdiff_mean` | `fv.re.strata.absdiff_mean` | same |  |
+| `fv.re.strata.absdiff_max` | `fv.re.strata.absdiff_max` | same |  |
+| `fv.re.strata.cls_maxdiff` | `fv.re.strata.cls_maxdiff` | same |  |
+| `fv.re.strata.auc_diff` | `fv.re.strata.auc_diff` | same |  |
+| `fv.re.region.tau2` | `fv.re.area.tau2` | renamed |  |
+| `fv.re.region.icc_latent` | `fv.re.area.icc_latent` | renamed |  |
+| `fv.re.region.icc_band` | `fv.re.area.icc_band` | renamed |  |
+| `fv.re.region.mor` | `fv.re.area.mor` | renamed |  |
+| `fv.re.region.VPC_re` | `fv.re.area.VPC_re` | renamed |  |
+| `fv.re.region.AUC_sm` | `fv.re.area.AUC_sm` | renamed |  |
+| `fv.re.region.AUC_re` | `fv.re.area.AUC_re` | renamed |  |
+| `fv.re.region.compress` | `fv.re.area.compress` | renamed |  |
+| `fv.re.region.atten_mean` | `fv.re.area.atten_mean` | renamed |  |
+| `fv.re.region.atten_max` | `fv.re.area.atten_max` | renamed |  |
+| `fv.re.region.atten_max_n` | `fv.re.area.atten_max_n` | renamed |  |
+| `fv.re.region.K` | `fv.re.area.K` | renamed |  |
+| `fv.re.region.sm.min` | `fv.re.area.sm.min` | renamed |  |
+| `fv.re.region.sm.max` | `fv.re.area.sm.max` | renamed |  |
+| `fv.re.region.sm.range` | `fv.re.area.sm.range` | renamed |  |
+| `fv.re.region.sm.sd` | `fv.re.area.sm.sd` | renamed |  |
+| `fv.re.region.sm.flag` | `fv.re.area.sm.flag` | renamed |  |
+| `fv.re.region.sm.sens` | `fv.re.area.sm.sens` | renamed |  |
+| `fv.re.region.sm.spec` | `fv.re.area.sm.spec` | renamed |  |
+| `fv.re.region.sm.ppv` | `fv.re.area.sm.ppv` | renamed |  |
+| `fv.re.region.sm.FN` | `fv.re.area.sm.FN` | renamed |  |
+| `fv.re.region.re.min` | `fv.re.area.re.min` | renamed |  |
+| `fv.re.region.re.max` | `fv.re.area.re.max` | renamed |  |
+| `fv.re.region.re.range` | `fv.re.area.re.range` | renamed |  |
+| `fv.re.region.re.sd` | `fv.re.area.re.sd` | renamed |  |
+| `fv.re.region.re.flag` | `fv.re.area.re.flag` | renamed |  |
+| `fv.re.region.re.sens` | `fv.re.area.re.sens` | renamed |  |
+| `fv.re.region.re.spec` | `fv.re.area.re.spec` | renamed |  |
+| `fv.re.region.re.ppv` | `fv.re.area.re.ppv` | renamed |  |
+| `fv.re.region.re.FN` | `fv.re.area.re.FN` | renamed |  |
+| `fv.re.region.same_classification` | `fv.re.area.same_classification` | renamed |  |
+| `fv.re.region.absdiff_mean` | `fv.re.area.absdiff_mean` | renamed |  |
+| `fv.re.region.absdiff_max` | `fv.re.area.absdiff_max` | renamed |  |
+| `fv.re.region.cls_maxdiff` | `fv.re.area.cls_maxdiff` | renamed |  |
+| `fv.re.region.auc_diff` | `fv.re.area.auc_diff` | renamed |  |
+| `fv.re.VPC_re_minus_VPCstar` | `fv.re.VPC_re_minus_VPCstar` | same |  |
+| `tr.re.strata.tau2` | `tr.re.strata.tau2` | same |  |
+| `tr.re.strata.icc_latent` | `tr.re.strata.icc_latent` | same |  |
+| `tr.re.strata.icc_band` | `tr.re.strata.icc_band` | same |  |
+| `tr.re.strata.mor` | `tr.re.strata.mor` | same |  |
+| `tr.re.strata.VPC_re` | `tr.re.strata.VPC_re` | same |  |
+| `tr.re.strata.AUC_sm` | `tr.re.strata.AUC_sm` | same |  |
+| `tr.re.strata.AUC_re` | `tr.re.strata.AUC_re` | same |  |
+| `tr.re.strata.compress` | `tr.re.strata.compress` | same |  |
+| `tr.re.strata.atten_mean` | `tr.re.strata.atten_mean` | same |  |
+| `tr.re.strata.atten_max` | `tr.re.strata.atten_max` | same |  |
+| `tr.re.strata.atten_max_n` | `tr.re.strata.atten_max_n` | same |  |
+| `tr.re.strata.K` | `tr.re.strata.K` | same |  |
+| `tr.re.strata.sm.min` | `tr.re.strata.sm.min` | same |  |
+| `tr.re.strata.sm.max` | `tr.re.strata.sm.max` | same |  |
+| `tr.re.strata.sm.range` | `tr.re.strata.sm.range` | same |  |
+| `tr.re.strata.sm.sd` | `tr.re.strata.sm.sd` | same |  |
+| `tr.re.strata.sm.flag` | `tr.re.strata.sm.flag` | same |  |
+| `tr.re.strata.sm.sens` | `tr.re.strata.sm.sens` | same |  |
+| `tr.re.strata.sm.spec` | `tr.re.strata.sm.spec` | same |  |
+| `tr.re.strata.sm.ppv` | `tr.re.strata.sm.ppv` | same |  |
+| `tr.re.strata.sm.FN` | `tr.re.strata.sm.FN` | same |  |
+| `tr.re.strata.re.min` | `tr.re.strata.re.min` | same |  |
+| `tr.re.strata.re.max` | `tr.re.strata.re.max` | same |  |
+| `tr.re.strata.re.range` | `tr.re.strata.re.range` | same |  |
+| `tr.re.strata.re.sd` | `tr.re.strata.re.sd` | same |  |
+| `tr.re.strata.re.flag` | `tr.re.strata.re.flag` | same |  |
+| `tr.re.strata.re.sens` | `tr.re.strata.re.sens` | same |  |
+| `tr.re.strata.re.spec` | `tr.re.strata.re.spec` | same |  |
+| `tr.re.strata.re.ppv` | `tr.re.strata.re.ppv` | same |  |
+| `tr.re.strata.re.FN` | `tr.re.strata.re.FN` | same |  |
+| `tr.re.strata.same_classification` | `tr.re.strata.same_classification` | same |  |
+| `tr.re.strata.absdiff_mean` | `tr.re.strata.absdiff_mean` | same |  |
+| `tr.re.strata.absdiff_max` | `tr.re.strata.absdiff_max` | same |  |
+| `tr.re.strata.cls_maxdiff` | `tr.re.strata.cls_maxdiff` | same |  |
+| `tr.re.strata.auc_diff` | `tr.re.strata.auc_diff` | same |  |
+| `tr.re.region.tau2` | `tr.re.area.tau2` | renamed |  |
+| `tr.re.region.icc_latent` | `tr.re.area.icc_latent` | renamed |  |
+| `tr.re.region.icc_band` | `tr.re.area.icc_band` | renamed |  |
+| `tr.re.region.mor` | `tr.re.area.mor` | renamed |  |
+| `tr.re.region.VPC_re` | `tr.re.area.VPC_re` | renamed |  |
+| `tr.re.region.AUC_sm` | `tr.re.area.AUC_sm` | renamed |  |
+| `tr.re.region.AUC_re` | `tr.re.area.AUC_re` | renamed |  |
+| `tr.re.region.compress` | `tr.re.area.compress` | renamed |  |
+| `tr.re.region.atten_mean` | `tr.re.area.atten_mean` | renamed |  |
+| `tr.re.region.atten_max` | `tr.re.area.atten_max` | renamed |  |
+| `tr.re.region.atten_max_n` | `tr.re.area.atten_max_n` | renamed |  |
+| `tr.re.region.K` | `tr.re.area.K` | renamed |  |
+| `tr.re.region.sm.min` | `tr.re.area.sm.min` | renamed |  |
+| `tr.re.region.sm.max` | `tr.re.area.sm.max` | renamed |  |
+| `tr.re.region.sm.range` | `tr.re.area.sm.range` | renamed |  |
+| `tr.re.region.sm.sd` | `tr.re.area.sm.sd` | renamed |  |
+| `tr.re.region.sm.flag` | `tr.re.area.sm.flag` | renamed |  |
+| `tr.re.region.sm.sens` | `tr.re.area.sm.sens` | renamed |  |
+| `tr.re.region.sm.spec` | `tr.re.area.sm.spec` | renamed |  |
+| `tr.re.region.sm.ppv` | `tr.re.area.sm.ppv` | renamed |  |
+| `tr.re.region.sm.FN` | `tr.re.area.sm.FN` | renamed |  |
+| `tr.re.region.re.min` | `tr.re.area.re.min` | renamed |  |
+| `tr.re.region.re.max` | `tr.re.area.re.max` | renamed |  |
+| `tr.re.region.re.range` | `tr.re.area.re.range` | renamed |  |
+| `tr.re.region.re.sd` | `tr.re.area.re.sd` | renamed |  |
+| `tr.re.region.re.flag` | `tr.re.area.re.flag` | renamed |  |
+| `tr.re.region.re.sens` | `tr.re.area.re.sens` | renamed |  |
+| `tr.re.region.re.spec` | `tr.re.area.re.spec` | renamed |  |
+| `tr.re.region.re.ppv` | `tr.re.area.re.ppv` | renamed |  |
+| `tr.re.region.re.FN` | `tr.re.area.re.FN` | renamed |  |
+| `tr.re.region.same_classification` | `tr.re.area.same_classification` | renamed |  |
+| `tr.re.region.absdiff_mean` | `tr.re.area.absdiff_mean` | renamed |  |
+| `tr.re.region.absdiff_max` | `tr.re.area.absdiff_max` | renamed |  |
+| `tr.re.region.cls_maxdiff` | `tr.re.area.cls_maxdiff` | renamed |  |
+| `tr.re.region.auc_diff` | `tr.re.area.auc_diff` | renamed |  |
+| `tr.re.VPC_re_minus_VPCstar` | `tr.re.VPC_re_minus_VPCstar` | same |  |
+| `re.auc_diff_max` | `re.auc_diff_max` | same |  |
+| `re.cls_diff_max` | `re.cls_diff_max` | same |  |
 | `fv.league.national_within90` |  | removed | league table of the published indicator (VT only) |
 | `fv.league.rank_changes` |  | removed | league table of the published indicator (VT only) |
 | `fv.league.max_rank_change` |  | removed | league table of the published indicator (VT only) |

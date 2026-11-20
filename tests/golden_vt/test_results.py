@@ -7,11 +7,13 @@ data/golden_vt/VT_results_locked_v1.9.1.json:
   1. every scalar of the VT file whose key is kept or renamed in the hub (tests/golden_vt/key_map.py): value and
      interval limits identical as floating-point numbers, texts identical;
   2. the arrays, field by field with the renames of the map: areas (VT regions), sd, cells, top_modifications,
-     examples, table1, tableA, sensitivity (main analysis and H2 to H6) and series (VT monthly);
+     examples, table1, tableA, sensitivity (main analysis and H2 to H6), series (VT monthly), bootstrap and re;
   3. every key of the hub file matches an entry of the key catalogue (hub/catalogue.py), and KEYS.md and
      docs/vt_key_map.md are those generated from the code.
-Keys removed from the hub (patient-chosen, league table) and keys of level publication (SI-4b random effects,
-SI-5 bootstrap comparison; part 6 of the build) are counted, not compared.
+The golden VT spec is of level publication, so the chain includes the bootstrap comparison (SI-5) and the
+random-effects comparison (SI-4b), and the Stata kit is checked: its expected values equal those that
+make_SI-1_do_VT.py writes from the VT file, and its rebuild do-file has the structure of RPV's rebuild check. Keys removed from the hub (patient-chosen, league table) are counted, not
+compared.
 
 Run: python tests/golden_vt/test_results.py [--out <folder>]
 Prints one line per check and exits 1 if any check fails.
@@ -27,7 +29,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
-from hub import build_results, build_strata, catalogue, derived, run_engine, sensitivity, spec as specmod  # noqa: E402
+from hub import (bootstrap_compare, build_results, build_strata, catalogue, derived, re_compare, run_engine,  # noqa: E402
+                 sensitivity, spec as specmod, stata_kit)
 from hub.r_twin import compare as rcompare, run as rrun  # noqa: E402
 import key_map  # noqa: E402
 
@@ -95,6 +98,8 @@ def main(argv=None):
     rcompare.run(spec_path, out)
     derived.run(spec_path, out)
     sensitivity.run(spec_path, out)
+    bootstrap_compare.run(spec_path, out)          # level publication
+    re_compare.run(spec_path, out)
     _, hub, files = build_results.run(spec_path, out)
     H, HA = hub["scalars"], hub["arrays"]
     check(f"results locked: {len(H)} scalars, every key in the catalogue", not catalogue.check(H))
@@ -119,8 +124,7 @@ def main(argv=None):
     check(f"scalars: {compared} of the VT file identical in the hub (value and interval limits; "
           f"{status.get('same', 0)} same name, {status.get('renamed', 0)} renamed)", not diffs and not missing,
           f"missing {missing[:4]}; {len(diffs)} differ: {diffs[:4]}")
-    check(f"scalars not compared: {status.get('removed', 0)} removed (patient-chosen, league table), "
-          f"{status.get('later', 0)} of level publication (part 6)", True)
+    check(f"scalars not compared: {status.get('removed', 0)} removed (patient-chosen, league table)", True)
     new = sorted(k for k in H if k not in {key_map.hub_key(x)[0] for x in S})
     check(f"keys new in the hub: {len(new)} (sensitivity estimates, new data-report items, stratum words, ...)", True)
 
@@ -143,6 +147,15 @@ def main(argv=None):
     arr("table1", "table1", transform=table1_vt_to_hub)
     arr("tableA", "tableA")
     arr("monthly", "series")
+    # level publication: the bootstrap comparison (SI-5) and the random effects (SI-4b)
+    d = []
+    n = walk(HA["bootstrap"], [dict(r, outcome={v: k for k, v in PH.items()}[r["outcome"]]) for r in ARR["bootstrap"]], "", d)
+    check(f"array bootstrap (SI-5), {len(ARR['bootstrap'])} rows, {n} values identical", not d, str(d[:3]))
+    for vk, rows in ARR["re"].items():
+        hk = vk.replace(".region", ".area")
+        d = []
+        n = walk(HA["re"][hk], rows, "", d)
+        check(f"array re {hk} (VT {vk}), {len(rows)} contexts, {n} values identical", not d, str(d[:3]))
     # sensitivity rows: main analysis and H2 to H6 (the patient-chosen rows are out of scope)
     rows_h = HA["sensitivity"]
     d, n = [], 0
@@ -162,6 +175,32 @@ def main(argv=None):
             if int(r[k]) != h[0][k]:
                 d.append((r["outcome"], r["version"], k))
     check(f"array sensitivity: {n} values of the main analysis and H2 to H6 identical", not d, str(d[:4]))
+
+    # the Stata kit (level publication): expected values as make_SI-1_do_VT.py writes them from the VT file
+    _, kf = stata_kit.run(spec_path, out)
+    with open(kf["validation_do"], encoding="utf-8") as f:
+        do = f.read()
+
+    def l(name, key):
+        x = S[key]
+        return f"*     {name:32} {x['value']:6.2f}%  ({x['lo']:.2f} to {x['hi']:.2f})"
+    want = []
+    for al in PH:
+        A_ = "region"
+        want += [l("VPC/ICC_A+SD, crude", f"{al}.VPC_ASD"), l("VPC/ICC_A+SD std, corrected", f"{al}.VPC_ASD_c"),
+                 l("VPC_A std, corrected", f"{al}.VPC_A_c"), l("CCI, std, corrected", f"{al}.GCCI_c"), l("AUC (A-SD strata)", f"{al}.AUC"),
+                 l(f"AUC ({A_} level)", f"{al}.AUC_area"), l("AUC* (A-SD strata, size-std)", f"{al}.AUC_s"),
+                 l(f"AUC* ({A_} level, size-std)", f"{al}.AUC_area_s"), l(f"coAUC*EAR ({A_} level)", f"{al}.coAUC_EAR")]
+    miss = [w for w in want if w not in do.splitlines()]
+    check(f"Stata kit: the {len(want)} expected-value lines equal those written from the VT file (make_SI-1_do_VT.py)", not miss, str(miss[:2]))
+    with open(kf["rebuild_do"], encoding="utf-8") as f:
+        rb = f.read()
+    need = ['cellrange(A5)', 'foreach x of varlist E-BQ {', 'reshape long x1_ x2_ x3_ x4_ x5_, i(region kon alder fas) j(period)',
+            'gen n     = real(x4_)', 'gen cases = real(x2_) if !missing(n)', 'replace area = 21  if region == "Gävleborg"',
+            'gen strata_sociodem_id = 1 + sex_i*6 + age6_i', 'keep if fas == "Behandling"', 'merge 1:1 area strata_sociodem_id using `mine\'']
+    miss = [x for x in need if x not in rb]
+    check("Stata kit: the rebuild do-file has the structure of RPV's rebuild check (cell range, columns E to BQ, "
+          "measures, area codes, strata coding, outcome filter, merge)", not miss, str(miss))
 
     # 3. generated documents
     with open(os.path.join(ROOT, "KEYS.md"), encoding="utf-8") as f:

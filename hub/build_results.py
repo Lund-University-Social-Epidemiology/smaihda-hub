@@ -29,8 +29,9 @@ Adaptations (each change from the VT program):
       of ESS Table 6 (all but prevalence and the uncorrected VPC*); in VT only for the patient-chosen version.
   R7. The monthly series of SI-8a becomes the national series by period of the data report (series.*); the
       league table of the published indicator (SI-8a) is removed (step 1 mapping).
-  R8. SI-5 and SI-4b (bootstrap comparison, random effects) are added at level publication by part 6 of the
-      build; at level standard they are absent.
+  R8. SI-5 and SI-4b (bootstrap comparison, random effects) at level publication only, from the outputs of
+      hub/bootstrap_compare.py and hub/re_compare.R; the measure of a bootstrap row is found by its engine key (VT:
+      by its label); the area contexts are named area (VT: region). At level standard they are absent.
   R9. Provenance (meta): analysis ID and level, SHA-256 of the spec, the data files and the stratum tables, the
       toolkit (version, commit), the engine (version, commit, SHA-256 of its Python and R files), the settings and
       the versions of Python, numpy and R. The arrays use generic names and fields (areas, area_name, group).
@@ -49,6 +50,7 @@ import csv
 import datetime
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -349,6 +351,65 @@ def build(spec_path, outdir):
             big = max(allch)
             put(f"{al}.sens.max_change", big[0], "points", "SI-3: largest absolute change of any summary measure")
             put(f"{al}.sens.max_change_version", big[1], "text", "SI-3"); put(f"{al}.sens.max_change_measure", big[2], "text", "SI-3")
+
+    # ---- SI-5 and SI-4b, level publication (R8) -----------------------------------------------------------------------------
+    if spec["level"] == "publication":
+        boot = rcsv("bootstrap_comparison.csv")
+        ARR["bootstrap"] = boot
+        for al in aliases:
+            r = [x for x in boot if x["outcome"] == al and x["key"] == "GCCI_c"][0]
+            put(f"{al}.cluster.CCI", float(r["estimate"]), "percent", "SI-5", float(r["cluster_lo"]), float(r["cluster_hi"]))
+            r = [x for x in boot if x["outcome"] == al and x["key"] == "VPC_ASD_c"][0]
+            put(f"{al}.boot.shift_VPC_ASD_c", float(r["shift"]), "points", "SI-5 (mean of replicates minus estimate)")
+        rsum = rcsv("RE_summary.csv"); rstr = rcsv("RE_strata.csv")
+        with open(P("RE_output.txt"), encoding="utf-8") as f:
+            txt = f.read()
+        ARR["re"] = {}
+        for al in aliases:
+            for ctx in ("strata", "area"):
+                s_ = [r for r in rsum if r["outcome"] == al and r["contexts"] == ctx][0]
+                t = [r for r in rstr if r["outcome"] == al and r["contexts"] == ctx]
+                n = np.array([float(r["n"]) for r in t]); cs = np.array([float(r["cases"]) for r in t])
+                sm_ = np.array([float(r["p_sm"]) for r in t]); re_ = np.array([float(r["p_re"]) for r in t])
+                prev = cs.sum() / n.sum()
+
+                def cls(sc):
+                    h = sc >= prev
+                    return dict(flag=int(h.sum()), TP=cs[h].sum(), FP=(n - cs)[h].sum(), FN=cs[~h].sum(), TN=(n - cs)[~h].sum())
+                q = f"{al}.re.{ctx}"
+                put(f"{q}.tau2", float(s_["tau2"]), "variance", "SI-4b compare_re()")
+                put(f"{q}.icc_latent", 100 * float(s_["icc_latent"]), "percent", "SI-4b")
+                put(f"{q}.icc_band", band(100 * float(s_["icc_latent"]), VPC_BANDS), "text", "ESS Table 5 band (latent VPC)")
+                put(f"{q}.mor", float(s_["mor"]), "ratio", "SI-4b")
+                put(f"{q}.VPC_re", 100 * float(s_["VPC_re"]), "percent", "SI-4b (simulation, method B)")
+                put(f"{q}.AUC_sm", 100 * float(s_["AUC_sm"]), "percent", "SI-4b"); put(f"{q}.AUC_re", 100 * float(s_["AUC_re"]), "percent", "SI-4b")
+                put(f"{q}.compress", float(s_["compress"]), "percent", "SI-4b")
+                put(f"{q}.atten_mean", 100 * float(s_["atten_mean"]), "points", "SI-4b"); put(f"{q}.atten_max", 100 * float(s_["atten_max"]), "points", "SI-4b")
+                put(f"{q}.atten_max_n", float(s_["atten_max_n"]), "count", "SI-4b"); put(f"{q}.K", float(s_["K"]), "count", "SI-4b")
+                for lab, v in (("sm", sm_), ("re", re_)):
+                    put(f"{q}.{lab}.min", 100 * v.min(), "percent", "SI-4b strata"); put(f"{q}.{lab}.max", 100 * v.max(), "percent", "SI-4b strata")
+                    put(f"{q}.{lab}.range", 100 * (v.max() - v.min()), "points", "SI-4b strata")
+                    put(f"{q}.{lab}.sd", 100 * v.std(ddof=1), "points", "SI-4b strata (sd() of R)")
+                    c = cls(v)
+                    put(f"{q}.{lab}.flag", c["flag"], "count", "SI-4b strata, classification at the prevalence")
+                    put(f"{q}.{lab}.sens", 100 * c["TP"] / (c["TP"] + c["FN"]), "percent", "SI-4b strata")
+                    put(f"{q}.{lab}.spec", 100 * c["TN"] / (c["TN"] + c["FP"]), "percent", "SI-4b strata")
+                    put(f"{q}.{lab}.ppv", 100 * c["TP"] / (c["TP"] + c["FP"]), "percent", "SI-4b strata")
+                    put(f"{q}.{lab}.FN", c["FN"], "count", "SI-4b strata")
+                put(f"{q}.same_classification", 1 if (cls(sm_)["TP"] == cls(re_)["TP"] and cls(sm_)["FP"] == cls(re_)["FP"]) else 0, "flag", "SI-4b strata")
+                put(f"{q}.absdiff_mean", 100 * np.abs(sm_ - re_).mean(), "points", "SI-4b strata")
+                put(f"{q}.absdiff_max", 100 * np.abs(sm_ - re_).max(), "points", "SI-4b strata")
+                put(f"{q}.cls_maxdiff", max(abs(S[f"{q}.sm.{k}"]["value"] - S[f"{q}.re.{k}"]["value"]) for k in ("sens", "spec", "ppv")), "points", "SI-4b strata")
+                put(f"{q}.auc_diff", abs(S[f"{q}.AUC_sm"]["value"] - S[f"{q}.AUC_re"]["value"]), "points", "SI-4b")
+                ARR["re"][f"{al}.{ctx}"] = [dict(lab=r["lab"], n=float(r["n"]), p_sm=float(r["p_sm"]), p_re=float(r["p_re"])) for r in t]
+            # the printed TP/FP/FN/TN of compare_re() agree with the classification computed here
+            blk = txt.split(f"A-SD STRATA, {al}\n")[1].split(f"{A.upper()} LEVEL")[0]
+            tp = re.search(r"TP / FP / FN / TN\s+(\d+)/(\d+)/(\d+)/(\d+)\s+(\d+)/(\d+)/(\d+)/(\d+)", blk).groups()
+            if not (float(tp[2]) == S[f"{al}.re.strata.sm.FN"]["value"] and float(tp[6]) == S[f"{al}.re.strata.re.FN"]["value"]):
+                raise ResultsError(f"{al}: the printed false negatives of compare_re() differ from the classification here")
+            put(f"{al}.re.VPC_re_minus_VPCstar", S[f"{al}.re.strata.VPC_re"]["value"] - S[f"{al}.VPC_ASD_c"]["value"], "points", "SI-4b minus SI-2")
+        put("re.auc_diff_max", max(S[f"{al}.re.strata.auc_diff"]["value"] for al in aliases), "points", "SI-4b")
+        put("re.cls_diff_max", max(S[f"{al}.re.strata.cls_maxdiff"]["value"] for al in aliases), "points", "SI-4b")
 
     # ---- SI-4c: the R twin --------------------------------------------------------------------------------------------------------
     cmp_ = J("R_compare.json")

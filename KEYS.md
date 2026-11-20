@@ -4,9 +4,9 @@ Generated from `hub/catalogue.py` (`python -m hub.catalogue > KEYS.md`). Do not 
 
 Every scalar of `<ID>_results_locked.json` has a key that matches one pattern below. In a report a key is written `{key|spec}` (`hub/keys.py`); the formats a unit allows are listed at the end. A key keeps its name across releases; a renamed or removed key is a major version.
 
-Placeholders: `<o>` outcome alias of the spec; `<v>` tag of a sensitivity version (H2 to H6, a tag of `sensitivity_extra`, a weight prefix); `<m>` one of `prevalence`, `VPC_ASD_crude`, `CCI_crude`, `VPC_ASD_std_uncorr`, `VPC_ASD_std_corr`, `VPC_A_std_corr`, `CCI_std_corr`, `AUC`, `AUC_area`, `AUC_s`, `AUC_area_ear`, `decomp_CCI`, `decomp_G`, `decomp_CMI`; `<dim>` a sociodemographic dimension; `<k>` the position of a category, from 1; `<V>` one of `V_A`, `V_SD`, `V_I`, `V_A_s`, `V_SD_s`, `V_I_s`, `V_A_c`, `V_SD_c`; `<b>` one of `AUC_s`, `AUC_area_s`, `coAUC_EAR`, `AUC`, `AUC_area`. "area" stands for the area label of the spec (region, country, municipality).
+Placeholders: `<o>` outcome alias of the spec; `<v>` tag of a sensitivity version (H2 to H6, a tag of `sensitivity_extra`, a weight prefix); `<m>` one of `prevalence`, `VPC_ASD_crude`, `CCI_crude`, `VPC_ASD_std_uncorr`, `VPC_ASD_std_corr`, `VPC_A_std_corr`, `CCI_std_corr`, `AUC`, `AUC_area`, `AUC_s`, `AUC_area_ear`, `decomp_CCI`, `decomp_G`, `decomp_CMI`; `<dim>` a sociodemographic dimension; `<k>` the position of a category, from 1; `<V>` one of `V_A`, `V_SD`, `V_I`, `V_A_s`, `V_SD_s`, `V_I_s`, `V_A_c`, `V_SD_c`; `<b>` one of `AUC_s`, `AUC_area_s`, `coAUC_EAR`, `AUC`, `AUC_area`; `<ctx>` `strata` or `area`, the contexts of the random-effects comparison; `<s>` `sm` (simple means) or `re` (random effects). "area" stands for the area label of the spec (region, country, municipality).
 
-References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 to B.7, the sections of its S2 Text; engine, the printed label of smaihda.
+References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 to B.7, the sections of its S2 Text; S4 Text, its comparison with random-effects MAIHDA; engine, the printed label of smaihda.
 
 | Key | Unit | Definition | Reference | Program |
 |---|---|---|---|---|
@@ -227,6 +227,37 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `R.max_interval_limit_diff` | points | Largest difference between the interval limits of Python and R (different random streams) | SI-4c | `hub/r_twin/compare.py (SI-4c)` |
 | `<o>.R.n_compared` | count | Point estimates compared between Python and R | SI-4c | `hub/r_twin/compare.py (SI-4c)` |
 | `<o>.R.max_abs_diff` | difference | Largest absolute difference between Python and R over the point estimates | SI-4c | `hub/r_twin/compare.py (SI-4c)` |
+| `<o>.cluster.CCI` | percent | CCI, standardised and corrected, with the interval of the cluster bootstrap (areas resampled); for comparison only, the assumption the method declines | SI-5; B.6 | `hub/bootstrap_compare.py (SI-5)` |
+| `<o>.boot.shift_VPC_ASD_c` | points | Mean of the within-context replicates minus the estimate, VPC* of the strata (the dose of binomial noise that the recentring removes) | SI-5; B.6 | `hub/bootstrap_compare.py (SI-5)` |
+| `<o>.re.<ctx>.tau2` | variance | Random-effects MAIHDA: between-context variance on the logit scale (contexts: the strata or the areas) | S4 Text; B.5 | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.icc_latent` | percent | Random-effects MAIHDA: VPC on the latent scale | S4 Text; B.5 | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.icc_band` | text | Band of the latent VPC by ESS Table 5 | ESS Table 5 | `hub/build_results.py` |
+| `<o>.re.<ctx>.mor` | ratio | Median odds ratio | S4 Text | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.VPC_re` | percent | Random-effects VPC on the probability scale, by simulation (Goldstein, Browne and Rasbash 2002, method B) | S4 Text | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.AUC_sm` | percent | CoAUC of the simple-means predictions | S4 Text | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.AUC_re` | percent | CoAUC of the shrunken random-effects predictions | S4 Text | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.compress` | percent | Range of the random-effects predictions as a share of the range of the simple-means proportions | S4 Text | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.atten_mean` | points | Mean absolute attenuation of a context, simple means minus random effects | S4 Text | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.atten_max` | points | Largest absolute attenuation | S4 Text | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.atten_max_n` | count | Size of the context with the largest attenuation | S4 Text | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.K` | count | Contexts in the comparison | S4 Text | `hub/re_compare.R (SI-4b)` |
+| `<o>.re.<ctx>.<s>.min` | percent | Lowest prediction of a context (sm: simple means, re: random effects) | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.<s>.max` | percent | Highest prediction of a context | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.<s>.range` | points | Highest minus lowest prediction | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.<s>.sd` | points | Standard deviation of the predictions over the contexts (n - 1, as sd() of R) | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.<s>.flag` | count | Contexts at or above the threshold (the crude overall share) | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.<s>.sens` | percent | Sensitivity of the classification by the predictions | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.<s>.spec` | percent | Specificity | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.<s>.ppv` | percent | Positive predictive value | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.<s>.FN` | count | False negatives, individuals | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.same_classification` | flag | Simple means and random effects classify the same individuals | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.absdiff_mean` | points | Mean absolute difference of the predictions of a context | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.absdiff_max` | points | Largest absolute difference of the predictions of a context | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.cls_maxdiff` | points | Largest difference in sensitivity, specificity or PPV | S4 Text | `hub/build_results.py` |
+| `<o>.re.<ctx>.auc_diff` | points | Absolute difference of the two coAUC | S4 Text | `hub/build_results.py` |
+| `<o>.re.VPC_re_minus_VPCstar` | points | Random-effects VPC of the strata minus VPC* of the strata (corrected) | S4 Text | `hub/build_results.py` |
+| `re.auc_diff_max` | points | Largest auc_diff of the strata over the outcomes | S4 Text | `hub/build_results.py` |
+| `re.cls_diff_max` | points | Largest cls_maxdiff of the strata over the outcomes | S4 Text | `hub/build_results.py` |
 | `sd.labels` | json | Label of every sociodemographic stratum by its id, from the display labels of the spec | spec | `hub/build_results.py` |
 | `sd.words` | json | Words of every sociodemographic stratum by its id, from the text of the categories of the spec | spec | `hub/build_results.py` |
 | `examples.areas` | text | The example areas of Figure 2 and Table 3 (spec figures.examples) | spec; ESS Figure 2, Table 3 | `hub/build_results.py` |
