@@ -1,0 +1,474 @@
+"""
+hub/build_strata.py: stratum tables in the ESS column schema, the build checks and the data report.
+
+Starts from main() of SI-7_build_stratum_tables_VT.py (VT package v1.9.1). The reading part of
+that program is in hub/ingest.py.
+
+Adaptations (each change from the VT program):
+  B1. Areas, sociodemographic dimensions with their categories and margin labels, outcomes with
+      their filter, case and denominator, periods and checksums come from the spec, in place of
+      REGIONS, SEXES, AGES, PHASES, MEAS, AGG, CHECKSUMS and EXPECTED_MONTHS.
+  B2. strata_sociodem_id follows the order of the spec's dimensions and categories
+      (hub/spec.sociodem_index); strata_global_id = area code x 10^(digits of the number of
+      sociodemographic strata) + strata_sociodem_id. For the golden VT spec both equal the VT coding.
+  B3. One stratum table per outcome, with the outcome alias in the column outcome (VT: one table per
+      phase with outcome "over90").
+  B4. Columns: area, cntry, strata_sociodem_id, strata_global_id, the group flag named in the spec
+      (VT: norra), one column per sociodemographic dimension named in the spec (VT: sex, age6),
+      outcome, n, cases, area_label, periods_reported, periods_masked, periods_unreported. The
+      patient-chosen columns (pc_n, pc_cases, chosen) are removed: that sensitivity analysis was
+      withdrawn, and extra analyses are now defined in the spec (sensitivity_extra).
+  B5. The identity "inom 90 + över 90 = Totalt antal" becomes source.identities of the spec.
+  B6. The missing-data pattern, its classification (area-wide non-reporting, masking within the
+      area-period, anything else stops), the masked counts derived from the area margins, the
+      checksums, the month-count test and the reconciliation of the published national total with
+      the analysed and masked counts are kept, with generic names (period for month, area for region,
+      cases for over90).
+  B7. Added for the data report (build prompt, Data report): additivity of the published margins
+      where every stratum cell is visible, strata below minn, the smallest stratum, periods per area,
+      the national series by period (published and analysed), and anomaly flags. The anomaly rule
+      compares an area-period's share of the national total of the same period with the area's median
+      share over the included periods (thresholds 0.5 and 2.0, configurable; Johan, 2026-11-20).
+      Flags are reported, never acted on.
+  B8. Outputs are written to an output folder with the analysis ID as prefix, and the data report is
+      written as JSON and Markdown. The VT program wrote into its own folder and printed a summary.
+Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
+not a count is set aside), pooling of the included periods, and the stop on every failed check.
+
+Run: python -m hub.build_strata --spec <spec.yaml> --out <folder>
+"""
+import argparse
+import collections
+import csv
+import json
+import os
+import re
+import statistics
+import sys
+
+import yaml
+
+from hub import ingest, spec as specmod
+
+HUB_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class BuildError(Exception):
+    pass
+
+
+def load_profile(name):
+    with open(os.path.join(HUB_ROOT, "profiles", f"{name}.yaml"), encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def parse_identity(text):
+    lhs, rhs = text.split("=")
+    return [t.strip() for t in lhs.split("+")], rhs.strip()
+
+
+def build(spec, profile, src):
+    area_var = spec["area"]["variable"]
+    area_margin = spec["area"]["margin"]
+    dims = spec["sociodemographic"]
+    dim_vars = [d["variable"] for d in dims]
+    dim_margin = {d["variable"]: d["margin"] for d in dims}
+    sd_index = specmod.sociodem_index(spec)
+    areas = specmod.area_codes(spec)
+    code_of = {a["label"]: a["code"] for a in areas}
+    short_of = {a["label"]: a["short"] for a in areas}
+    gmult = specmod.global_multiplier(spec)
+    group = spec["area"].get("group")
+    periods_spec = [str(p) for p in spec["period"]["periods"]]
+    minn = spec["settings"]["minn"]
+    identities = [parse_identity(t) for t in spec["source"].get("identities", [])]
+    cells = src["cells"]
+
+    def is_margin_row(c):
+        return c["index"][area_var] == area_margin or any(c["index"][v] == dim_margin[v] for v in dim_vars)
+
+    def matches(c, flt):
+        return all(c["index"].get(k) == v for k, v in (flt or {}).items())
+
+    checks = {"periods_in_source": src["periods"], "symbols_all_cells": src["symbol_counts"]}
+    stop = []
+    out = dict(tables={}, stratum_period=[], margins=[], pattern=[], flags=[], series=[])
+
+    # areas and categories present in the stratum rows equal those of the spec
+    strat_all = [c for c in cells if not is_margin_row(c)]
+    got_areas = sorted({c["index"][area_var] for c in strat_all})
+    if got_areas != sorted(code_of):
+        stop.append(f"areas in the source {got_areas} differ from the spec")
+    for d in dims:
+        got = sorted({c["index"][d["variable"]] for c in strat_all})
+        want = sorted(c["label"] for c in d["categories"])
+        if got != want:
+            stop.append(f"categories of {d['variable']} in the source {got} differ from the spec {want}")
+    if stop:
+        raise BuildError("; ".join(stop))
+
+    for o in spec["outcomes"]:
+        al, case_m, den_m = o["alias"], o["case"], o["denominator"]
+        oc = [c for c in cells if matches(c, o.get("filter"))]
+        strat = [c for c in oc if not is_margin_row(c)]
+        n_grid = len(areas) * len(sd_index)
+        if len(strat) != n_grid * len(src["periods"]):
+            stop.append(f"{al}: {len(strat)} stratum-period rows, expected {n_grid} x {len(src['periods'])}")
+        area_tot = {(c["index"][area_var], c["period"]): c for c in oc
+                    if c["index"][area_var] != area_margin and all(c["index"][v] == dim_margin[v] for v in dim_vars)}
+        nat_tot = {c["period"]: c for c in oc
+                   if c["index"][area_var] == area_margin and all(c["index"][v] == dim_margin[v] for v in dim_vars)}
+        # ---- stratum-period long rows
+        sp = []
+        for c in strat:
+            labels = tuple(c["index"][v] for v in dim_vars)
+            st = c["row_status"]
+            status = {"int": "reported", "masked": "masked", "unreported": "unreported"}.get(st)
+            if status is None:
+                stop.append(f"{al}: row status {st} in {c['index']} {c['period']}")
+                continue
+            if c["period"] not in periods_spec:
+                continue
+            row = dict(outcome=al, area=code_of[c["index"][area_var]], area_label=c["index"][area_var],
+                       strata_sociodem_id=sd_index[labels]["sd"], period=c["period"], status=status,
+                       n=int(c["values"][den_m]) if status == "reported" else "",
+                       cases=int(c["values"][case_m]) if status == "reported" else "",
+                       symbol=c["values"][den_m] if status != "reported" else "")
+            for d, lab in zip(dims, labels):
+                row[d["name"]] = lab
+            if status == "reported":
+                for parts, total in identities:
+                    if sum(int(c["values"][p]) for p in parts) != int(c["values"][total]):
+                        stop.append(f"{al}: identity fails in {c['index']} {c['period']}")
+            sp.append(row)
+        sp.sort(key=lambda r: (r["area"], r["strata_sociodem_id"], r["period"]))
+        out["stratum_period"].extend(sp)
+
+        # ---- missing-data pattern by area and period
+        pat = []
+        for a in areas:
+            for per in periods_spec:
+                rs = [r for r in sp if r["area_label"] == a["label"] and r["period"] == per]
+                nx = sum(r["status"] == "masked" for r in rs)
+                nd = sum(r["status"] == "unreported" for r in rs)
+                if nx == 0 and nd == 0:
+                    continue
+                at = area_tot[(a["label"], per)]
+                at_st = at["row_status"]
+                rep_n = sum(r["n"] for r in rs if r["status"] == "reported")
+                rep_c = sum(r["cases"] for r in rs if r["status"] == "reported")
+                if nd == len(sd_index) and at_st == "unreported":
+                    cls = "area-wide non-reporting"
+                elif nx > 0 and nd == 0:
+                    cls = "masking within the area-period"
+                else:
+                    cls = "other"
+                    stop.append(f"{al}: unclassified missing pattern in {a['label']} {per}")
+                pat.append(dict(outcome=al, area=a["code"], area_label=a["label"], period=per,
+                                n_masked=nx, n_unreported=nd,
+                                area_total=at["values"][den_m], area_cases=at["values"][case_m],
+                                reported_strata_total=rep_n,
+                                masked_n=(int(at["values"][den_m]) - rep_n) if at_st == "int" else "",
+                                masked_cases=(int(at["values"][case_m]) - rep_c) if at_st == "int" else "",
+                                classification=cls))
+        out["pattern"].extend(pat)
+
+        # ---- stratum table (complete case)
+        agg = collections.OrderedDict()
+        for a in areas:
+            for labels, info in sorted(sd_index.items(), key=lambda kv: kv[1]["sd"]):
+                sd = info["sd"]
+                row = dict(area=a["code"], cntry=a["short"], strata_sociodem_id=sd,
+                           strata_global_id=a["code"] * gmult + sd)
+                if group:
+                    row[group["name"]] = 1 if a["label"] in group["members"] else 0
+                for d, j in zip(dims, info["idx"]):
+                    cat = d["categories"][j]
+                    row[d["name"]] = int(cat.get("code", j + 1))
+                row.update(outcome=al, n=0, cases=0, area_label=a["label"],
+                           periods_reported=0, periods_masked=0, periods_unreported=0)
+                agg[(a["code"], sd)] = row
+        used = set()
+        for r in sp:
+            t = agg[(r["area"], r["strata_sociodem_id"])]
+            if r["status"] == "reported":
+                t["n"] += r["n"]
+                t["cases"] += r["cases"]
+                t["periods_reported"] += 1
+                used.add(r["period"])
+            elif r["status"] == "masked":
+                t["periods_masked"] += 1
+            else:
+                t["periods_unreported"] += 1
+        rows = list(agg.values())
+        out["tables"][al] = rows
+
+        K = sum(1 for t in rows if t["n"] > 0)
+        N = sum(t["n"] for t in rows)
+        C = sum(t["cases"] for t in rows)
+        share = round(100 * C / N, 2) if N else None
+        ck = dict(K_n_gt_0=K, K_grid=len(rows), N=N, cases=C, share_pct=share, share_exact=C / N if N else None,
+                  periods_in_analysis=sorted(used), n_periods_in_analysis=len(used),
+                  empty_strata=[dict(area_label=t["area_label"], strata_sociodem_id=t["strata_sociodem_id"])
+                                for t in rows if t["n"] == 0],
+                  strata_below_minn=[dict(area_label=t["area_label"], strata_sociodem_id=t["strata_sociodem_id"], n=t["n"])
+                                     for t in rows if 0 < t["n"] < minn],
+                  smallest_stratum=min(({"area_label": t["area_label"], "strata_sociodem_id": t["strata_sociodem_id"], "n": t["n"]}
+                                        for t in rows if t["n"] > 0), key=lambda x: x["n"], default=None))
+        exp = o.get("checksums")
+        if exp:
+            ok = (K == exp["K"] and N == exp["N"] and C == exp["cases"] and share == exp["share_pct"])
+            ck.update(checksums_expected=exp, checksum_pass=ok)
+            if not ok:
+                stop.append(f"{al}: checksum failed: K={K} N={N} cases={C} share={share} expected {exp}")
+
+        # ---- published national totals, reconciliation, series by period
+        nat_rows = [nat_tot[p] for p in src["periods"] if p in nat_tot]
+        if len(nat_rows) != len(src["periods"]):
+            stop.append(f"{al}: national total rows {len(nat_rows)} for {len(src['periods'])} periods")
+        nat_incl = [nat_tot[p] for p in periods_spec]
+        pub_N = sum(int(c["values"][den_m]) for c in nat_incl if c["row_status"] == "int")
+        pub_C = sum(int(c["values"][case_m]) for c in nat_incl if c["row_status"] == "int")
+        masked_n = sum(int(p["masked_n"]) for p in pat if p["masked_n"] != "")
+        masked_c = sum(int(p["masked_cases"]) for p in pat if p["masked_cases"] != "")
+        nonrep = [p for p in pat if p["classification"] == "area-wide non-reporting"]
+        ck.update(published_national_total=pub_N, published_national_cases=pub_C,
+                  area_periods=len(areas) * len(periods_spec),
+                  area_periods_nonreported=len(nonrep),
+                  area_periods_nonreported_list=[(p["area_label"], p["period"]) for p in nonrep],
+                  area_periods_reported=len(areas) * len(periods_spec) - len(nonrep),
+                  area_periods_masking=sum(p["classification"] == "masking within the area-period" for p in pat),
+                  stratum_periods_masked=sum(p["n_masked"] for p in pat),
+                  stratum_periods_unreported=sum(p["n_unreported"] for p in pat),
+                  masked_n=masked_n, masked_cases=masked_c,
+                  masked_share_pct=100 * masked_n / pub_N if pub_N else None)
+        ck["national_reconciliation_pass"] = (pub_N == N + masked_n and pub_C == C + masked_c)
+        if not ck["national_reconciliation_pass"]:
+            stop.append(f"{al}: published national total {pub_N} differs from analysed {N} plus masked {masked_n}")
+        # periods per area: periods with at least one reported stratum
+        ck["periods_per_area"] = {a["label"]: len({r["period"] for r in sp if r["area_label"] == a["label"]
+                                                   and r["status"] == "reported"}) for a in areas}
+        # additivity of the area margins where every stratum cell of the area-period is visible
+        add_ok, add_bad = 0, []
+        for a in areas:
+            for per in periods_spec:
+                rs = [r for r in sp if r["area_label"] == a["label"] and r["period"] == per]
+                at = area_tot[(a["label"], per)]
+                if all(r["status"] == "reported" for r in rs) and at["row_status"] == "int":
+                    sn, sc = sum(r["n"] for r in rs), sum(r["cases"] for r in rs)
+                    if sn == int(at["values"][den_m]) and sc == int(at["values"][case_m]):
+                        add_ok += 1
+                    else:
+                        add_bad.append(dict(area_label=a["label"], period=per, strata_n=sn,
+                                            margin_n=at["values"][den_m], strata_cases=sc, margin_cases=at["values"][case_m]))
+        ck.update(additivity_checked=add_ok + len(add_bad), additivity_pass=add_ok, additivity_fail=add_bad)
+        # national series by period
+        for per in periods_spec:
+            nt = nat_tot[per]
+            an = sum(r["n"] for r in sp if r["period"] == per and r["status"] == "reported")
+            ac = sum(r["cases"] for r in sp if r["period"] == per and r["status"] == "reported")
+            out["series"].append(dict(outcome=al, period=per,
+                                      published_n=nt["values"][den_m], published_cases=nt["values"][case_m],
+                                      analysed_n=an, analysed_cases=ac))
+        # anomaly flags
+        out["flags"].extend(anomaly_flags(spec, al, areas, periods_spec, area_tot, nat_tot, den_m))
+        ck["anomaly_flags"] = sum(1 for f in out["flags"] if f["outcome"] == al)
+        checks[al] = ck
+
+    # ---- month-count test (period count test)
+    for o in spec["outcomes"]:
+        c = checks[o["alias"]]
+        if not (c["n_periods_in_analysis"] == len(periods_spec) and c["periods_in_analysis"] == sorted(periods_spec)):
+            stop.append(f"{o['alias']}: periods in the analysis {c['periods_in_analysis']} differ from the spec")
+    if sorted(src["periods"]) != sorted(periods_spec):
+        # periods of the source outside the spec are left out by the spec; reported, not a stop
+        checks["periods_left_out"] = sorted(set(src["periods"]) - set(periods_spec))
+        missing = sorted(set(periods_spec) - set(src["periods"]))
+        if missing:
+            stop.append(f"periods of the spec not in the source: {missing}")
+    checks["period_count_test"] = dict(source=len(src["periods"]), spec=len(periods_spec),
+                                       passed=not any("periods" in s for s in stop))
+    checks["workbook"] = dict(title=src["title"], footer=src["footer"], data_rows=src["n_data_rows"], columns=src["n_cols"])
+
+    # ---- published margins (all aggregate rows), for checks and the masking handlings
+    for c in cells:
+        if is_margin_row(c):
+            al = next((o["alias"] for o in spec["outcomes"] if matches(c, o.get("filter"))), None)
+            if al is None:
+                continue
+            o = next(o for o in spec["outcomes"] if o["alias"] == al)
+            out["margins"].append(dict(outcome=al, area_label=c["index"][area_var],
+                                       area=code_of.get(c["index"][area_var], 0),
+                                       **{d["name"]: c["index"][d["variable"]] for d in dims},
+                                       period=c["period"], n=c["values"][o["denominator"]],
+                                       cases=c["values"][o["case"]]))
+    out["checks"] = checks
+    out["stop"] = stop
+    return out
+
+
+def anomaly_flags(spec, al, areas, periods, area_tot, nat_tot, den_m):
+    an = spec["settings"]["anomaly"]
+    flags = []
+    for a in areas:
+        vals = {}
+        for per in periods:
+            at, nt = area_tot[(a["label"], per)], nat_tot[per]
+            if at["row_status"] != "int":
+                continue
+            v = int(at["values"][den_m])
+            if an["rule"] == "national_share":
+                if nt["row_status"] != "int" or int(nt["values"][den_m]) == 0:
+                    continue
+                v = v / int(nt["values"][den_m])
+            vals[per] = v
+        if not vals:
+            continue
+        med = statistics.median(vals.values())
+        for per, v in vals.items():
+            ratio = v / med if med else None
+            if ratio is not None and (ratio < an["low"] or ratio > an["high"]):
+                flags.append(dict(outcome=al, area=a["code"], area_label=a["label"], period=per,
+                                  rule=an["rule"], ratio=ratio, direction="low" if ratio < an["low"] else "high"))
+    return flags
+
+
+# ---------------------------------------------------------------- writing
+def write_csv(path, rows, cols=None):
+    cols = cols or (list(rows[0].keys()) if rows else [])
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def table_columns(spec):
+    cols = ["area", "cntry", "strata_sociodem_id", "strata_global_id"]
+    if spec["area"].get("group"):
+        cols.append(spec["area"]["group"]["name"])
+    cols += [d["name"] for d in spec["sociodemographic"]]
+    cols += ["outcome", "n", "cases", "area_label", "periods_reported", "periods_masked", "periods_unreported"]
+    return cols
+
+
+def write_outputs(spec, res, outdir):
+    os.makedirs(outdir, exist_ok=True)
+    pid = spec["id"]
+    files = {}
+    for al, rows in res["tables"].items():
+        p = os.path.join(outdir, f"{pid}_stratum_table_{al}.csv")
+        write_csv(p, rows, table_columns(spec))
+        files[f"stratum_table_{al}"] = p
+    for name in ("stratum_period", "margins", "pattern", "flags", "series"):
+        p = os.path.join(outdir, f"{pid}_{name}.csv")
+        rows = res[name]
+        if rows:
+            write_csv(p, rows)
+        else:
+            open(p, "w", encoding="utf-8").close()
+        files[name] = p
+    rep = data_report(spec, res)
+    p = os.path.join(outdir, f"{pid}_data_report.json")
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(rep, f, ensure_ascii=False, indent=1, default=str)
+    files["data_report_json"] = p
+    p = os.path.join(outdir, f"{pid}_data_report.md")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(data_report_md(spec, rep))
+    files["data_report_md"] = p
+    return files
+
+
+def data_report(spec, res):
+    return dict(id=spec["id"], source={k: str(v) if not isinstance(v, (list, dict)) else v
+                                       for k, v in spec["source"].items()},
+                settings=spec["settings"], checks=res["checks"], stop=res["stop"],
+                flags=res["flags"], series=res["series"], pattern=res["pattern"])
+
+
+def fmt_stratum(x):
+    return "none" if not x else f"{x['area_label']}, stratum {x['strata_sociodem_id']}, n = {x['n']}"
+
+
+def data_report_md(spec, rep):
+    A, Ap = spec["area"]["label"], spec["area"]["plural"]
+    L = [f"# Data report: {spec['id']}", "",
+         f"Source: {spec['source']['dataset']}, {spec['source'].get('url', '')}, extracted {spec['source']['extract_date']}. "
+         f"Licence: {spec['source']['licence']}. Profile: {spec['source']['profile']}.", "",
+         f"Checks that stop the run: {'none failed' if not rep['stop'] else 'FAILED'}", ""]
+    for s in rep["stop"]:
+        L.append(f"- {s}")
+    ch = rep["checks"]
+    L += ["## Source file", "",
+          f"Title: {ch['workbook']['title']}. Footer: {ch['workbook']['footer']}. "
+          f"{ch['workbook']['data_rows']} data rows, {ch['workbook']['columns']} columns.", "",
+          "Cells by status over the whole file: " + ", ".join(f"{k}: {v}" for k, v in ch["symbols_all_cells"].items()) + ".", "",
+          f"Periods in the source: {len(ch['periods_in_source'])} ({ch['periods_in_source'][0]} to {ch['periods_in_source'][-1]}). "
+          f"Period count test: {'passed' if ch['period_count_test']['passed'] else 'FAILED'}.", ""]
+    for o in spec["outcomes"]:
+        c = ch[o["alias"]]
+        L += [f"## Outcome {o['alias']}: {o['label']}", "",
+              f"Case: {o['case']}. Denominator: {o['denominator']}. Direction: {o['direction'].strip()}", "",
+              "| Item | Value |", "|---|---|",
+              f"| Individuals (denominator), analysed | {c['N']} |",
+              f"| Cases, analysed | {c['cases']} |",
+              f"| Share of cases, % | {c['share_pct']} |",
+              f"| Strata occupied (n > 0) of the {A} by stratum grid | {c['K_n_gt_0']} of {c['K_grid']} |",
+              f"| Published national total, included periods | {c['published_national_total']} |",
+              f"| Masked individuals, derived from the {A} margins | {c['masked_n']} ({c['masked_share_pct']:.2f}% of the published total) |",
+              f"| Published total = analysed + masked | {'yes' if c['national_reconciliation_pass'] else 'NO'} |",
+              f"| Checksums of the spec | {('passed' if c.get('checksum_pass') else 'FAILED') if 'checksum_pass' in c else 'none given'} |",
+              f"| {A.capitalize()}-periods | {c['area_periods']}, of which {c['area_periods_nonreported']} not reported by the {A} and {c['area_periods_masking']} with masked cells |",
+              f"| Stratum-periods masked / not reported | {c['stratum_periods_masked']} / {c['stratum_periods_unreported']} |",
+              f"| {A.capitalize()} margins additive where every cell is visible | {c['additivity_pass']} of {c['additivity_checked']} {A}-periods |",
+              f"| Empty strata after masking | {len(c['empty_strata'])} |",
+              f"| Strata below minn ({spec['settings']['minn']}) | {len(c['strata_below_minn'])} |",
+              f"| Smallest stratum | {fmt_stratum(c['smallest_stratum'])} |",
+              f"| Anomaly flags | {c['anomaly_flags']} |", ""]
+        if c["area_periods_nonreported_list"]:
+            L += [f"{A.capitalize()}-periods not reported: " + ", ".join(f"{a} {p}" for a, p in c["area_periods_nonreported_list"]) + ".", ""]
+        if c["empty_strata"]:
+            L += ["Empty strata: " + ", ".join(f"{e['area_label']} stratum {e['strata_sociodem_id']}" for e in c["empty_strata"]) + ".", ""]
+        fl = [f for f in rep["flags"] if f["outcome"] == o["alias"]]
+        an = spec["settings"]["anomaly"]
+        L += [f"Anomaly flags (rule {an['rule']}: the {A}'s share of the national total of the period, against its median share; "
+              f"flagged below {an['low']} or above {an['high']} times the median). Reported, not acted on.", ""]
+        if fl:
+            L += [f"| {A.capitalize()} | Period | Ratio to median |", "|---|---|---|"]
+            L += [f"| {f['area_label']} | {f['period']} | {f['ratio']:.2f} |" for f in fl]
+            L.append("")
+        L += ["National series by period", "", "| Period | Published n | Published cases | Analysed n | Analysed cases |", "|---|---|---|---|---|"]
+        L += [f"| {s['period']} | {s['published_n']} | {s['published_cases']} | {s['analysed_n']} | {s['analysed_cases']} |"
+              for s in rep["series"] if s["outcome"] == o["alias"]]
+        L.append("")
+    return "\n".join(L) + "\n"
+
+
+def run(spec_path, outdir):
+    spec = specmod.load(spec_path)
+    profile = load_profile(spec["source"]["profile"])
+    base = os.path.dirname(os.path.abspath(spec_path))
+    f0 = spec["source"]["files"][0]["path"]
+    src_path = f0 if os.path.isabs(f0) else os.path.join(base, f0)
+    src = ingest.read_source(src_path, profile, spec)
+    res = build(spec, profile, src)
+    files = write_outputs(spec, res, outdir)
+    return spec, res, files
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
+    ap.add_argument("--spec", required=True)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args(argv)
+    spec, res, files = run(a.spec, a.out)
+    for k, v in files.items():
+        print(f"{k}: {v}")
+    if res["stop"]:
+        print("STOP: " + "; ".join(res["stop"]), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

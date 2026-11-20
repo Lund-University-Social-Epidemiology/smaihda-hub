@@ -1,0 +1,217 @@
+"""
+hub/spec.py: the analysis specification <ID>_spec.yaml. Loading, defaults, validation and locking.
+
+New in the hub (no VT counterpart: the VT package held these choices in its programs and its
+decision note). The default settings are those of ESS v1.39 and of the VT package (S2, S6):
+minn 10, B 2000, seed 2026, within-context bootstrap, recentred and truncated percentile
+intervals, classification threshold at the crude overall share.
+
+Locking: the approved spec file is hashed (SHA-256 of its bytes) and the hash, the time, and the
+commits of the toolkit and the engine are written to <ID>_spec.lock.json beside it. Every later
+stage checks the spec against the lock and stops on a mismatch.
+"""
+import copy
+import datetime
+import hashlib
+import json
+import os
+import re
+import subprocess
+
+import yaml
+
+HUB_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+DEFAULT_SETTINGS = {
+    "minn": 10,
+    "B": 2000,
+    "seed": 2026,
+    "bootstrap": "within-context",
+    "interval": "recentred and truncated percentile",
+    "threshold": "crude overall share",
+    "small_stratum": 30,            # strata below this size are left out of the figures and of the ranges of the text (ESS)
+    "anomaly": {"rule": "national_share", "low": 0.5, "high": 2.0},
+}
+DEFAULT_MASKING = {"primary": "complete_case", "sensitivity": ["H2", "H3", "H4", "H5", "H6"]}
+
+REQUIRED = ["id", "purpose", "level", "report_language", "source", "outcomes", "area",
+            "sociodemographic", "period"]
+ID_RE = re.compile(r"^[A-Z0-9]+-\d{8}-[a-z0-9][a-z0-9-]*$")
+ALIAS_RE = re.compile(r"^[a-z]{2,3}$")
+
+
+class SpecError(Exception):
+    pass
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        spec = yaml.safe_load(f)
+    spec = with_defaults(spec)
+    validate(spec, os.path.dirname(os.path.abspath(path)))
+    return spec
+
+
+def with_defaults(spec):
+    s = copy.deepcopy(spec)
+    st = copy.deepcopy(DEFAULT_SETTINGS)
+    for k, v in (s.get("settings") or {}).items():
+        if isinstance(v, dict) and isinstance(st.get(k), dict):
+            st[k].update(v)
+        else:
+            st[k] = v
+    s["settings"] = st
+    m = copy.deepcopy(DEFAULT_MASKING)
+    m.update(s.get("masking") or {})
+    s["masking"] = m
+    s.setdefault("sensitivity_extra", [])
+    s.setdefault("design_constants", [])
+    s.setdefault("figures", {})
+    s.setdefault("toolkit", {})
+    return s
+
+
+def _err(errors, msg):
+    errors.append(msg)
+
+
+def validate(spec, base_dir="."):
+    e = []
+    for k in REQUIRED:
+        if k not in spec:
+            _err(e, f"missing field: {k}")
+    if e:
+        raise SpecError("; ".join(e))
+    if not ID_RE.match(str(spec["id"])):
+        _err(e, f"id {spec['id']!r} is not <SOURCE>-<YYYYMMDD>-<short name>")
+    if spec["level"] not in ("standard", "publication"):
+        _err(e, "level must be standard or publication")
+    if spec["report_language"] not in ("en", "sv"):
+        _err(e, "report_language must be en or sv")
+    src = spec["source"]
+    for k in ("profile", "dataset", "extract_date", "legal_status", "licence", "files"):
+        if k not in src:
+            _err(e, f"source.{k} missing")
+    for f in src.get("files", []):
+        p = f["path"] if os.path.isabs(f["path"]) else os.path.join(base_dir, f["path"])
+        if not os.path.exists(p):
+            _err(e, f"source file not found: {f['path']}")
+        elif f.get("sha256") and sha256_file(p) != f["sha256"]:
+            _err(e, f"source file {f['path']}: SHA-256 differs from the spec")
+    aliases = [o.get("alias") for o in spec["outcomes"]]
+    if len(set(aliases)) != len(aliases):
+        _err(e, "outcome aliases are not unique")
+    for o in spec["outcomes"]:
+        for k in ("alias", "label", "case", "denominator", "direction"):
+            if k not in o:
+                _err(e, f"outcome {o.get('alias')}: {k} missing")
+        if not ALIAS_RE.match(str(o.get("alias", ""))):
+            _err(e, f"outcome alias {o.get('alias')!r} is not 2 to 3 lower-case letters")
+    a = spec["area"]
+    for k in ("variable", "label", "plural", "categories"):
+        if k not in a:
+            _err(e, f"area.{k} missing")
+    codes = [c.get("code") for c in a.get("categories", [])]
+    if None not in codes and len(set(codes)) != len(codes):
+        _err(e, "area codes are not unique")
+    for d in spec["sociodemographic"]:
+        for k in ("variable", "name", "categories"):
+            if k not in d:
+                _err(e, f"sociodemographic dimension {d.get('name')}: {k} missing")
+    if not spec["period"].get("pooled", True):
+        _err(e, "period.pooled false is not supported in v1.0.0")
+    st = spec["settings"]
+    if not (isinstance(st["minn"], int) and st["minn"] > 0):
+        _err(e, "settings.minn must be a positive integer")
+    if not (isinstance(st["B"], int) and st["B"] > 0):
+        _err(e, "settings.B must be a positive integer")
+    an = st["anomaly"]
+    if an["rule"] not in ("national_share", "own_median"):
+        _err(e, "settings.anomaly.rule must be national_share or own_median")
+    if not (0 < an["low"] < 1 < an["high"]):
+        _err(e, "settings.anomaly thresholds must satisfy 0 < low < 1 < high")
+    for dc in spec["design_constants"]:
+        if "value" not in dc or "meaning" not in dc:
+            _err(e, "design_constants entries need value and meaning")
+    if e:
+        raise SpecError("; ".join(e))
+    return True
+
+
+# ---------------------------------------------------------------- derived structure
+def sociodem_index(spec):
+    """strata_sociodem_id from the order of the dimensions and of their categories:
+    id = 1 + sum_i index_i * prod_{j>i} size_j  (VT: men 1-6, women 7-12)."""
+    dims = spec["sociodemographic"]
+    sizes = [len(d["categories"]) for d in dims]
+    out = {}
+
+    def rec(i, labels, idxs):
+        if i == len(dims):
+            sid, mult = 1, 1
+            for k in range(len(dims) - 1, -1, -1):
+                sid += idxs[k] * mult
+                mult *= sizes[k]
+            out[tuple(labels)] = dict(sd=sid, idx=list(idxs))
+            return
+        for j, c in enumerate(dims[i]["categories"]):
+            rec(i + 1, labels + [c["label"]], idxs + [j])
+    rec(0, [], [])
+    return out
+
+
+def area_codes(spec):
+    cats = spec["area"]["categories"]
+    return [dict(label=c["label"], code=int(c.get("code", i + 1)), short=c.get("short", str(c.get("code", i + 1))))
+            for i, c in enumerate(cats)]
+
+
+def global_multiplier(spec):
+    n_sd = 1
+    for d in spec["sociodemographic"]:
+        n_sd *= len(d["categories"])
+    return 10 ** len(str(n_sd))
+
+
+# ---------------------------------------------------------------- locking
+def git_commit(path):
+    try:
+        return subprocess.check_output(["git", "-C", path, "rev-parse", "HEAD"], text=True).strip()
+    except Exception:
+        return None
+
+
+def lock(spec_path):
+    sha = sha256_file(spec_path)
+    rec = dict(spec=os.path.basename(spec_path), spec_sha256=sha,
+               locked_at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+               toolkit_commit=git_commit(HUB_ROOT), engine_commit=git_commit(os.path.join(HUB_ROOT, "engine")))
+    out = lock_path(spec_path)
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(rec, f, indent=1)
+    return rec
+
+
+def lock_path(spec_path):
+    root, _ = os.path.splitext(spec_path)
+    return root + ".lock.json"
+
+
+def check_lock(spec_path):
+    lp = lock_path(spec_path)
+    if not os.path.exists(lp):
+        raise SpecError(f"the spec is not locked: {lp} missing")
+    with open(lp, encoding="utf-8") as f:
+        rec = json.load(f)
+    sha = sha256_file(spec_path)
+    if sha != rec["spec_sha256"]:
+        raise SpecError(f"the spec was changed after locking: SHA-256 {sha} differs from {rec['spec_sha256']}")
+    return rec

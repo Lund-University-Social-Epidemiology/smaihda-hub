@@ -105,3 +105,30 @@ Johan's answers to section 10 of `docs/design/step1_mapping.md`, recorded there 
 | `.gitignore`, `.gitattributes` | Analysis outputs, uploads, `analyses/` and any file named like the ESS stratum table excluded; `* -text` so that every file is stored and checked out byte for byte and `MANIFEST.sha256` holds on every platform (build prompt; METHOD) | The ESS table's name is ignored; the golden VT files are not |
 | `CITATION.cff` | Johan Öberg, Unit for Social Epidemiology, Lund University, ORCID; smaihda v1.10.0 under `references`; preferred citation added when the waiting-time study is published (USER) | Valid against schema 1.2.0 |
 | `setup.sh`, `requirements.txt`, `VERSION` | `setup.sh` checks the engine commit, installs R and lme4 with apt-get if absent and the Python packages if absent, and writes `environment_versions.txt` (build prompt) | Run in the build environment: engine at the pinned commit, versions recorded |
+
+## 2026-11-20. Step 2b, part 2: ingest, stratum tables, specification
+
+| Step | Decision (source) | Check and result |
+|---|---|---|
+| `profiles/socialstyrelsen_sdb.yaml` | Layout of the wide export (title, year and month rows, measure row, four index columns, footer), codes X (masked) and -- (unreported) with their meaning and source (Socialstyrelsen, 2026-11-06), label normalisation, CC0 (build prompt; PROFILE) | |
+| `hub/ingest.py` | Copy of the reading part of `SI-7_build_stratum_tables_VT.py`, adaptations A1 to A7 in its header: layout from the profile, title and measures from the spec, codes from the profile, generic cells (VT) | |
+| `hub/build_strata.py` | Copy of `main()` of the same program, adaptations B1 to B8 in its header: areas, dimensions, outcomes, periods and checksums from the spec; one stratum table per outcome in the ESS column schema; patient-chosen columns removed; added to the data report: additivity of the margins, strata below minn, smallest stratum, periods per area, national series by period, anomaly flags by the national-share rule (VT; USER, decision 8) | |
+| `hub/spec.py` | Schema and validation of `<ID>_spec.yaml`, defaults of ESS v1.39 and VT (minn 10, B 2000, seed 2026, within-context bootstrap, recentred and truncated percentile intervals, threshold at the crude overall share, small stratum 30, anomaly rule), `strata_sociodem_id` from the order of dimensions and categories, locking with SHA-256 and the toolkit and engine commits (build prompt; ESS; VT) | |
+| `tests/golden_vt/spec.yaml` | The VT case as a spec: outcomes `fv` and `tr` (the VT phase prefixes, so that keys keep their names), the 21 regions with county codes and letters, group flag `norra`, sex and age6, 13 months, checksums of the VT decision note, design constant 90, example regions AB, M, AC (VT) | Validates |
+| Golden VT test, part 1 (`tests/golden_vt/test_build.py`) | Compares with `data/golden_vt/VT_results_locked_v1.9.1.json` | 47 of 47 checks pass: n and cases of all 252 + 250 locked cells; every in-scope build scalar (the patient-chosen ones out of scope); the four confirmed record-system changes are among the 11 anomaly flags. The hub's stratum tables also equal the VT tables column by column (13 columns, checked against the VT package in the build work area) |
+| Unit test `tests/unit/test_spec.py` | | 6 of 6 pass, among them a spec changed after locking is caught |
+
+## Next step (written at the end of build chat 2, 2026-11-20)
+
+State: steps 0, 1 and 2a done; step 2b parts 1 and 2 done (this section and the two above). The engine tags wait for step 5 (Johan, through releases); the draft pull requests `smaihda` #1 and `smaihda-hub` #1 are open.
+
+A new build chat reads this log, sets up the environment (`bash setup.sh` after cloning with `--recurse-submodules`; the build inputs are project files of the hub project) and resumes at **step 2b, part 3**. The remaining parts of step 2b, in order, each ending with a commit and an entry in this log:
+
+3. `hub/run_engine.py` (from `SI-2_smaihda_python_VT.py`, with `SI-2b_coAUC_EAR_VT.py` as a check), `hub/r_twin/` (from `SI-4_run_R_VT.R` and `SI-4c_compare_python_R.py`) and `hub/derived.py` (from `SI-2c_derived_measures_VT.py`). Golden VT test part 2: the main-analysis scalars of the locked file under engine v1.10.0, Python and R to 8 decimals.
+4. `hub/sensitivity.py` (from `SI-3a_masking_tables_VT.py` and `SI-3_sensitivity_VT.py`, and `SI-3_weighted_sensitivity.py` of ESS for weights). Golden VT test part 3: H2 to H6.
+5. `hub/build_results.py` and `hub/keys.py` (from `build_results_VT.py`, `ms_keys.py`, `lib/vtfmt.py`), the key catalogue and `KEYS.md`, and the map of renamed VT keys (for example `over90` to `cases`, `region` to `area`). Golden VT test complete: every in-scope scalar of the locked file.
+6. Level publication: `hub/bootstrap_compare.py`, `hub/re_compare.R` (calls `third_party/ess_si/SI-4_R/SI-4b_compare_re_R.R`), `hub/stata_kit.py`.
+7. Reports: `hub/tables.py`, `hub/figures/`, `hub/report_full.py`, `hub/report_sheet.py`, `hub/check_numbers.py`, `hub/check_report.py`, `hub/write_with_keys.py`, `templates/`. The mapping of measures to the six questions is taken from Section 2.3.2 of the ESS preprint and the VT report sheet.
+8. Profiles `long_table` and `microdata_csv` (optional weights), synthetic data, `run_analysis.py` (`stage1`, `run`), `tests/run_tests.sh` and the remaining tests (golden ESS, golden Malmö, S8 toy, engine version, known and second structure, planted errors), `.github/workflows/tests.yml`, `docs/`.
+
+Open question for Johan before GitHub Actions can run (step 3): `smaihda` is private, so the Actions run of `smaihda-hub` needs a credential to fetch the submodule, for example a fine-grained token with read access to `smaihda`, stored as a repository secret.
