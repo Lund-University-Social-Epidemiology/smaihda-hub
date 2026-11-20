@@ -6,9 +6,15 @@ decision note). The default settings are those of ESS v1.39 and of the VT packag
 minn 10, B 2000, seed 2026, within-context bootstrap, recentred and truncated percentile
 intervals, classification threshold at the crude overall share.
 
-Locking: the approved spec file is hashed (SHA-256 of its bytes) and the hash, the time, and the
-commits of the toolkit and the engine are written to <ID>_spec.lock.json beside it. Every later
-stage checks the spec against the lock and stops on a mismatch.
+Locking: the approved spec file is validated and hashed (SHA-256 of its bytes), and the hash, the
+time, and the commits of the toolkit and the engine are written to <ID>_spec.lock.json beside it or
+in an output folder. An invalid spec is refused and not locked. Every later stage checks the spec
+against the lock and stops on a mismatch.
+
+twin_dimension (optional): the sociodemographic dimension, by its name, over which hub/derived.py forms
+the pair of the most evident modifications (rule D5). It must have two categories, or the spec is refused.
+Without it, the first dimension is used when it has two categories (source DEFAULT); otherwise no pair is
+formed (Johan, 2026-11-20).
 """
 import copy
 import datetime
@@ -141,9 +147,47 @@ def validate(spec, base_dir="."):
     for dc in spec["design_constants"]:
         if "value" not in dc or "meaning" not in dc:
             _err(e, "design_constants entries need value and meaning")
+    if spec.get("twin_dimension") is not None:
+        names = {d.get("name"): d for d in spec["sociodemographic"]}
+        tw = spec["twin_dimension"]
+        if tw not in names:
+            _err(e, f"twin_dimension {tw!r} is not the name of a sociodemographic dimension")
+        elif len(names[tw].get("categories", [])) != 2:
+            _err(e, f"twin_dimension {tw!r} has {len(names[tw].get('categories', []))} categories; the pair of the most "
+                    "evident modifications is formed over a dimension with two categories")
     if e:
         raise SpecError("; ".join(e))
     return True
+
+
+# ---------------------------------------------------------------- the pair of the most evident modifications
+def twin_dimension(spec):
+    """The sociodemographic dimension over which the pair of the most evident modifications is formed (ESS
+    Section 3, rule D5 of hub/derived.py; Johan, 2026-11-20): the dimension named in twin_dimension (source USER),
+    otherwise the first dimension when it has two categories (source DEFAULT), otherwise none (source DEFAULT,
+    and no pair is formed). Returns (name or None, source)."""
+    if spec.get("twin_dimension") is not None:
+        return spec["twin_dimension"], "USER"
+    first = spec["sociodemographic"][0]
+    if len(first["categories"]) == 2:
+        return first["name"], "DEFAULT"
+    return None, "DEFAULT"
+
+
+def twin_map(spec):
+    """strata_sociodem_id -> the stratum with the other category of the twin dimension and the same categories of
+    the other dimensions; None when no pair is formed."""
+    name, _ = twin_dimension(spec)
+    if name is None:
+        return None
+    pos = [d["name"] for d in spec["sociodemographic"]].index(name)
+    by_idx = {tuple(v["idx"]): v["sd"] for v in sociodem_index(spec).values()}
+    out = {}
+    for idx, sd in by_idx.items():
+        other = list(idx)
+        other[pos] = 1 - other[pos]
+        out[sd] = by_idx[tuple(other)]
+    return out
 
 
 # ---------------------------------------------------------------- derived structure
@@ -190,6 +234,8 @@ def git_commit(path):
 
 
 def lock(spec_path, lock_dir=None):
+    """Validates the spec and writes its lock. An invalid spec is refused (SpecError) and not locked."""
+    load(spec_path)
     sha = sha256_file(spec_path)
     rec = dict(spec=os.path.basename(spec_path), spec_sha256=sha,
                locked_at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

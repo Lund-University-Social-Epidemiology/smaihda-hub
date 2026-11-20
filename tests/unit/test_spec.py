@@ -1,5 +1,5 @@
 """
-Unit test of hub/spec.py: validation of the golden VT spec, the strata coding, and locking.
+Unit test of hub/spec.py: validation of the golden VT spec, the strata coding, twin_dimension and locking.
 A spec changed after locking must be caught (planted error of the build prompt, step 3.8).
 Run: python tests/unit/test_spec.py
 """
@@ -34,6 +34,25 @@ try:
     check("invalid alias and level refused", False, "no error")
 except S.SpecError as e:
     check("invalid alias and level refused", "alias" in str(e) and "level" in str(e), str(e))
+# twin_dimension (rule D5 of hub/derived.py; Johan, 2026-11-20)
+check("twin_dimension: default is the first dimension with two categories (sex, DEFAULT)",
+      S.twin_dimension(sp) == ("sex", "DEFAULT"))
+tm = S.twin_map(sp)
+check("twin_map: men 1-6 paired with women 7-12, same age group",
+      all(tm[s] == s + 6 and tm[s + 6] == s for s in range(1, 7)))
+check("twin_dimension named: source USER", S.twin_dimension(dict(sp, twin_dimension="sex")) == ("sex", "USER"))
+for bad_tw, why in (("age6", "6 categories"), ("income", "not a dimension")):
+    try:
+        S.validate(dict(sp, twin_dimension=bad_tw), os.path.dirname(src))
+        check(f"twin_dimension {bad_tw} refused ({why})", False, "no error")
+    except S.SpecError as e:
+        check(f"twin_dimension {bad_tw} refused ({why})", "twin_dimension" in str(e), str(e))
+age_first = dict(sp, sociodemographic=[sp["sociodemographic"][1], sp["sociodemographic"][0]])
+check("no default pair when the first dimension has more than two categories",
+      S.twin_dimension(age_first) == (None, "DEFAULT") and S.twin_map(age_first) is None)
+age_first_named = dict(age_first, twin_dimension="sex")
+tm2 = S.twin_map(age_first_named)
+check("named second dimension: pairs formed within each age group", all(tm2[tm2[s]] == s and tm2[s] != s for s in tm2))
 # locking: a copy beside the data path so that relative paths still resolve
 tmpd = tempfile.mkdtemp(dir=os.path.dirname(src))
 try:
@@ -53,6 +72,16 @@ try:
         check("spec changed after locking is caught", False, "not caught")
     except S.SpecError:
         check("spec changed after locking is caught", True)
+    # a spec naming a twin dimension with more than two categories is refused when it is locked
+    bp = os.path.join(tmpd, "spec_bad_twin.yaml")
+    with open(bp, "w", encoding="utf-8") as f:
+        f.write(txt + "\ntwin_dimension: age6\n")
+    try:
+        S.lock(bp)
+        check("lock refuses twin_dimension with more than two categories", False, "locked")
+    except S.SpecError as e:
+        check("lock refuses twin_dimension with more than two categories",
+              "twin_dimension" in str(e) and not os.path.exists(S.lock_path(bp)), str(e))
 finally:
     shutil.rmtree(tmpd)
 

@@ -150,6 +150,8 @@ def main(argv=None):
         cmp_ = json.load(open(os.path.join(out, f"{pid}_R_compare.json"), encoding="utf-8"))
         check("Python and R agree to 8 decimals", False, str(e))
     _, der, df = derived.run(spec_path, out)
+    check("derived: pair of the most evident modifications over sex (DEFAULT, as in VT)",
+          der["twin_dimension"] == dict(name="sex", source="DEFAULT", pair_formed=True), str(der["twin_dimension"]))
     check(f"engine is the pinned submodule, v{est['engine']['version']}", est["engine"]["pinned"] and est["engine"]["commit"] == specmod.git_commit(os.path.join(ROOT, "engine")))
 
     # 1. SI-2: estimates file and printed lines

@@ -17,7 +17,7 @@ classification (classify), the decomposition (decompose, coefficients) and the t
 Adaptations (each change from the VT program):
   D1. The engine is the module loaded by hub/run_engine.load_engine (the pinned submodule), with the
       settings of the locked spec, in place of the copy beside the program. derive() reads it, and
-      the constants SMALL and HALF, as module globals, which run() sets before the first call.
+      the constants SMALL and TWIN, as module globals, which run() sets before the first call.
   D2. One stratum table per outcome of the spec, with the outcome alias, in place of the two phase
       tables with the outcome over90.
   D3. Area names from the column area_label of the stratum table (VT: region). Labels of the
@@ -27,19 +27,23 @@ Adaptations (each change from the VT program):
       settings.small_stratum of the spec (default 30, the ESS threshold), in place of the constant.
   D5. The most evident modifications. The rule of SI-2c takes the sociodemographic stratum with the
       largest mean squared modification component and the stratum of the same position in the other
-      sex (ESS and VT: sex is the first dimension). In the hub the second stratum is defined when the
-      first dimension of the spec has two categories: the stratum with the other category of the
-      first dimension and the same categories of the others, at a distance HALF (the product of the
-      sizes of the other dimensions) in strata_sociodem_id. Otherwise HALF is None, the second
-      stratum is not defined, gamma_msq_twin_sd is None, and the selection holds the four of the
-      first stratum only. For the ESS and VT designs the rule is unchanged.
+      sex (ESS and VT: sex is the first dimension). In the hub the pair is formed over the dimension
+      named in twin_dimension of the spec, which must have two categories, or by default over the
+      first dimension when it has two categories (hub/spec.twin_dimension; Johan, 2026-11-20). The
+      second stratum is the one with the other category of that dimension and the same categories
+      of the others (TWIN, hub/spec.twin_map). When no pair is formed, TWIN is None,
+      gamma_msq_twin_sd is None, and the selection holds the four of the first stratum only. The
+      dimension used and its source (USER or DEFAULT) are written to the output, for the analysis
+      log, and the full report says when no pair is formed. For the ESS and VT designs the rule is
+      unchanged.
   D6. The validation on the ESS stratum table (option --ess, ess_validation()) is not part of this
       module. It moves to the golden ESS test (tests/golden_ess/), where it is checked against the
       ESS preprint instead of ESS v1.23.
   D7. Output: <ID>_derived.json (keyed by outcome alias in place of phase, with each cell's reading)
       and <ID>_derived_output.txt (the printed lines), in the output folder.
   D8. The run stops if the spec is not locked or was changed after locking (hub/spec.check_lock).
-Unchanged: derive() and reading(), apart from the two lines of D5, and the printed lines.
+Unchanged: derive() and reading(), apart from the three lines of D5 (the second stratum, the skip when it
+is not defined, and gamma_msq_twin_sd), and the printed lines.
 
 Run: python -m hub.derived --spec <spec.yaml> --out <folder>
      (after hub/build_strata.py has written the stratum tables to <folder> and the spec is locked)
@@ -57,7 +61,7 @@ from hub import run_engine, spec as specmod
 Z = 1.96
 sm = None           # D1: the engine module, set by run()
 SMALL = None        # D4: settings.small_stratum, set by run()
-HALF = None         # D5: set by run()
+TWIN = None         # D5: set by run()
 
 
 def derive(rows, outcome, region_name, sd_label):
@@ -146,7 +150,7 @@ def derive(rows, outcome, region_name, sd_label):
     # stratum with the largest modification variance and the stratum of the same position in the other sex; in
     # each, the modifications beyond 1.96 SE in strata with n >= 30, ordered by |gamma|, four in the first and two
     # in the second
-    twin = (stop - HALF if stop > HALF else stop + HALF) if HALF else None   # D5
+    twin = TWIN[stop] if TWIN else None   # D5
     top = []
     for s_, k_ in ((stop, 4), (twin, 2)):
         if s_ is None:
@@ -228,20 +232,8 @@ def sd_labels(spec):
     return out
 
 
-def half_of(spec):
-    """D5: the distance in strata_sociodem_id between the two categories of a first dimension with two
-    categories; None otherwise."""
-    dims = spec["sociodemographic"]
-    if len(dims[0]["categories"]) != 2:
-        return None
-    h = 1
-    for d in dims[1:]:
-        h *= len(d["categories"])
-    return h
-
-
 def run(spec_path, outdir, engine_dir=None):
-    global sm, SMALL, HALF
+    global sm, SMALL, TWIN
     spec = specmod.load(spec_path)
     lock = specmod.check_lock(spec_path, outdir if os.path.exists(specmod.lock_path(spec_path, outdir)) else None)   # D8
     sm, einfo = run_engine.load_engine(engine_dir)
@@ -249,9 +241,11 @@ def run(spec_path, outdir, engine_dir=None):
         raise run_engine.EngineError(f"engine/ is at {einfo['commit']}, the spec was locked with engine {lock.get('engine_commit')}")
     run_engine.apply_settings(sm, spec["settings"])
     SMALL = int(spec["settings"]["small_stratum"])
-    HALF = half_of(spec)
+    TWIN = specmod.twin_map(spec)
+    tw_name, tw_source = specmod.twin_dimension(spec)
     labels = sd_labels(spec)
-    res = {"engine": einfo, "small_n": SMALL, "spec_sha256": lock["spec_sha256"], "outcomes": {}}
+    res = {"engine": einfo, "small_n": SMALL, "spec_sha256": lock["spec_sha256"],
+           "twin_dimension": dict(name=tw_name, source=tw_source, pair_formed=tw_name is not None), "outcomes": {}}
     L = [f"Derived quantities (SI-B), engine v{einfo['version']} functions."]
     for o in spec["outcomes"]:
         al = o["alias"]
@@ -267,7 +261,8 @@ def run(spec_path, outdir, engine_dir=None):
         for k, v in S.items():
             L.append(f"  {k:36} {v}")
         L.append("  most evident modifications (the stratum with the largest modification variance and its counterpart in the other")
-        L.append("  category of the first dimension; |gamma| > 1.96 SE, n >= small_stratum; four and two largest |gamma|):")
+        L.append(f"  category of the twin dimension, {tw_name or 'none: no pair formed'} ({tw_source}); |gamma| > 1.96 SE, "
+                 f"n >= small_stratum; four and two largest |gamma|):")
         for t in d["top_modifications"]:
             L.append(f"    {names[t['region']]} {labels[t['sd']]}: {100*t['gamma']:+.2f} points (SE {100*t['se']:.2f}, n = {t['n']:.0f})")
     os.makedirs(outdir, exist_ok=True)
