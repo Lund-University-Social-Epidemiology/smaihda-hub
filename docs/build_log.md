@@ -72,3 +72,15 @@ Johan's answers to section 10 of `docs/design/step1_mapping.md`, recorded there 
 | Anomaly rule | Share of the national total of the same period against the area's median share, thresholds 50% and 200%, configurable; the data report also shows the national series by period (USER) | `build_prompt.md` updated (version 2.1) |
 | Expected flags, golden VT | Södermanland September 2025 in both phases; Blekinge treatment February and March 2026 (USER, Socialstyrelsen) | `build_prompt.md` updated |
 | Child and adolescent psychiatry | An error in the build prompt: a definition of the published statistics that concerns only the text of the waiting-time study. No logic to remove (USER) | Removed from step 1.4 of `build_prompt.md` |
+
+## 2026-11-20. Step 2a: the engine repository `smaihda`
+
+| Step | Decision (source) | Check and result |
+|---|---|---|
+| Layout | Folders `stata/`, `python/`, `r/`; one commit per published version with its files unchanged, plus `README.md` and `CITATION.cff` written for that version (USER) | |
+| v1.9.0 | Commit `6daa02248cbda03a859d8b1ae622046296142b4c`: S1 File (`smaihda.ado`, `smaihda.sthlp`, `smaihda.pkg`, `smaihda_v1.9.0_test.do`), S2 File and S3 File of the S-MAIHDA preprint, version 2 (METHOD) | SHA-256 of each committed file equals the published file. Run from the commit on the Malmö table: R output identical to S6 Text, Python identical to the step 1 run |
+| v1.10.0 | Commit `1ec2dc474f74bae9e6f8060f2b075ee85328a6a8`: `smaihda.ado`, `smaihda.sthlp` (SI-1), `S2_File_smaihda_python.py` (SI-2), `S3_File_smaihda_R.R` (SI-4) of the ESS preprint, version 2; `smaihda.pkg` and the test do-file removed, since v1.10.0 was published without them (ESS) | SHA-256 of each committed file equals the published file. Python and R output on the Malmö table identical to the step 1 run of v1.10.0 |
+| `CITATION.cff` | Authors and preferred citation as given by Johan; v1.10.0 adds the ESS preprint under `references` as the publication of the weights option (USER) | Valid against schema 1.2.0 (cffconvert) for both versions |
+| `README.md` | What smaihda is, versions, files and languages, installation per version, authors, how to cite, CC BY 4.0 with attribution to the authors and the two preprints (build prompt) | Written in the style of the akademisk-ton skill |
+| Branch | `build/v1.0.0` pushed | Remote `build/v1.0.0` at `1ec2dc4`. Repository still private |
+| Tags | Go for `v1.9.0` and `v1.10.0` (USER) | Annotated tags created locally on the two commits. The push of the tags was refused (HTTP 403 from the session's git proxy, which accepts branch pushes from this session). Not attempted by another route. The tags wait for Johan to push them |
