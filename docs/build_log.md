@@ -19,3 +19,14 @@ Agent: Claude (Anthropic), model claude-opus-5-5.
 | Timing | The repositories become public when the waiting-time study, the first publication to mention them, is submitted or posted as a preprint. The S-MAIHDA and ESS preprints are already public under CC BY 4.0 (USER) | medRxiv pages of both preprints read: version 2 of each, CC BY 4.0 |
 | Build inputs | The complete supplementary material of the S-MAIHDA and ESS preprints, the VT package v1.9.1 and the VT tools (USER) | |
 | Reproduction without Claude | A study's results must be reproducible from its specification and data with the commands in the README alone, without Claude. Test 8 of the build prompt, run in GitHub Actions (USER) | |
+
+## 2026-11-20. First build chat, stopped at step 1
+
+| Step | Decision (source) | Check and result |
+|---|---|---|
+| Step 1, first attempt | Stopped because the VT package was missing. Nothing committed (build chat) | Inputs unpacked and hashed. The S-MAIHDA supplement ships engine v1.9.0 and the ESS supplement v1.10.0. The two Python engines gave identical output on the Malmö table, apart from the version line. R was not installed |
+| ESS stratum table | Not in the ESS preprint: left out because ESS data are licensed CC BY-NC-SA 4.0. Never committed. The golden ESS test reads it from a path given at run time and is skipped in GitHub Actions with the reason stated (USER) | README of SI-7 in the ESS supplement |
+| Engine licence | No licence file in `smaihda` until the authors decide. The deleted `LICENSE.md` was CC BY-NC 4.0. The published versions are available under CC BY 4.0 with the preprints (USER) | |
+| Malmö table | Added as a public engine test that runs in GitHub Actions, CC BY 4.0 with attribution (USER) | |
+| Engine layout and pin | `stata/`, `python/`, `r/`, one commit per published version mirroring its files. Pin v1.10.0 if the golden VT case is identical under v1.9.0 and v1.10.0 in Python and R (USER) | |
+| Build prompt | Version 2 written with these decisions, push permission stated in the prompt, R installed in step 0 | `docs/design/build_prompt.md` |
