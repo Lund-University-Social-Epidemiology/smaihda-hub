@@ -132,11 +132,13 @@ Johan's answers to section 10 of `docs/design/step1_mapping.md`, recorded there 
 | README, `CITATION.cff` | The engine's repository, versions, commits and DOIs; cloning with `--recurse-submodules` without a credential for the engine; how to cite the engine (S-MAIHDA preprint and the version DOI); the references of the two preprints with their DOIs in "Method". `CITATION.cff` gives the v1.10.0 DOI in its reference to the engine (USER) | `CITATION.cff` valid against schema 1.2.0 (cffconvert) |
 | Hub release notes | In a file of their own, `docs/design/release_notes_v1.0.0.md`, which holds the notes and nothing else, so that its whole content is pasted. The checklist points to it, says never to paste the checklist, and records how a release with wrong notes is replaced. The target commit of the hub release is the commit that holds the filled notes and `TEST_REPORT.md` (USER) | `docs/design/release_checklist.md` |
 
-## Next step (written at the end of build chat 2, 2026-11-20)
+## Next step (written in build chat 2, updated in build chat 3, 2026-11-20)
 
-State: steps 0, 1 and 2a done; step 2b parts 1 and 2 done (this section and the two above). The engine tags wait for step 5 (Johan, through releases); the draft pull requests `smaihda` #1 and `smaihda-hub` #1 are open.
+State: steps 0, 1 and 2a done; step 2b parts 1 and 2 done. The `smaihda` releases are done and checked (section "Third build chat" above), and `smaihda` is public. The draft pull request `smaihda-hub` #1 is open.
 
-A new build chat reads this log, sets up the environment (`bash setup.sh` after cloning with `--recurse-submodules`; the build inputs are project files of the hub project) and resumes at **step 2b, part 3**. The remaining parts of step 2b, in order, each ending with a commit and an entry in this log:
+Build chat 3 stopped before part 3: `VT_SMAIHDA_package_v1.9.1_for_hub.zip`, the source of the programs of part 3, was no longer among the project files of the hub project. Johan was asked to attach it or add it back. Before use it is checked against its `MANIFEST.sha256` and the SHA-256 of the VT input recorded in step 1.1.
+
+A new build chat reads this log, sets up the environment (`bash setup.sh` after cloning with `--recurse-submodules`; the engine needs no credential; the build inputs are project files of the hub project) and resumes at **step 2b, part 3**. The remaining parts of step 2b, in order, each ending with a commit and an entry in this log:
 
 3. `hub/run_engine.py` (from `SI-2_smaihda_python_VT.py`, with `SI-2b_coAUC_EAR_VT.py` as a check), `hub/r_twin/` (from `SI-4_run_R_VT.R` and `SI-4c_compare_python_R.py`) and `hub/derived.py` (from `SI-2c_derived_measures_VT.py`). Golden VT test part 2: the main-analysis scalars of the locked file under engine v1.10.0, Python and R to 8 decimals.
 4. `hub/sensitivity.py` (from `SI-3a_masking_tables_VT.py` and `SI-3_sensitivity_VT.py`, and `SI-3_weighted_sensitivity.py` of ESS for weights). Golden VT test part 3: H2 to H6.
