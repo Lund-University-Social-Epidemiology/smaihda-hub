@@ -30,3 +30,4 @@ Agent: Claude (Anthropic), model claude-opus-5-5.
 | Malmö table | Added as a public engine test that runs in GitHub Actions, CC BY 4.0 with attribution (USER) | |
 | Engine layout and pin | `stata/`, `python/`, `r/`, one commit per published version mirroring its files. Pin v1.10.0 if the golden VT case is identical under v1.9.0 and v1.10.0 in Python and R (USER) | |
 | Build prompt | Version 2 written with these decisions, push permission stated in the prompt, R installed in step 0 | `docs/design/build_prompt.md` |
+| VT input | `VT_SMAIHDA_package_v1.9.1_for_hub.zip`: the VT package v1.9 full reduced to v1.9.1, with HUB_BUILD_NOTES.md, a manifest and the reconstructed Stata rebuild do-file. The ESS stratum table is not in it (USER) | Archive intact. The 8 SHA-256 recorded in the locked file match. The raw extract is identical to the project file of the waiting-time project. `SI-2c_ESS_validation.txt` compares with ESS v1.23 |
