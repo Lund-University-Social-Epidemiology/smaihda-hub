@@ -53,14 +53,14 @@ Target structure (adjust if the mapping shows a better split, and say why):
 
 ```
 smaihda-hub/
-  README.md                what the hub is, how to run it, how to cite, statement on AI use with a link to docs/build_log.md
+  README.md                what the hub is, how to run it from the command line without Claude, how to reproduce a published study from its study repository, how to cite, statement on AI use with a link to docs/build_log.md
   LICENSE                  MIT for the code, copyright line as Johan set it
   LICENSE-docs             CC BY 4.0 for the README and docs/
   CITATION.cff, .zenodo.json, CHANGELOG.md, VERSION, MANIFEST.sha256, KEYS.md (generated)
   .github/workflows/       tests.yml: fast tests on every push, the golden tests on every tag
   engine/                  git submodule: Lund-University-Social-Epidemiology/smaihda at the pinned tag
   setup.sh                 installs R and lme4 if absent, records Python, R, lme4 and package versions
-  run_analysis.py          entry points: stage1 (data report, draft spec), stage2-3 (run, report, package)
+  run_analysis.py          command line, no Claude needed: `stage1` (data file and profile to data report and draft spec), `run` (locked spec to results, reports and package)
   profiles/                source profiles (YAML)
     socialstyrelsen_sdb.yaml   wide export of Socialstyrelsen's statistical database
     long_table.yaml            generic long aggregated table
@@ -145,6 +145,7 @@ All tests run with `tests/run_tests.sh`, write `TEST_REPORT.md`, and run in GitH
 5. **Known structure.** Synthetic data with large strata: (a) the same proportion in every cell gives coAUC\* and coAUC near 50 and VPC\* near 0 after the noise correction, (b) proportions that are the sum of an area term and a stratum term give a CMI near 0, (c) modification placed in named strata gives those strata the largest γ. Tolerances are set before the run and stated in the report.
 6. **Second structure.** A long table with a different number of areas and 3 sociodemographic dimensions, and synthetic microdata that aggregate to a known stratum table, run end to end.
 7. **Planted errors.** The 13 tests of the VT check, adapted, plus a typed number in the report sheet, a key missing from the catalogue, a spec changed after locking, a file that fails the manifest, and an engine commit that differs from the pinned one. Each must be caught.
+8. **Without Claude.** In a clean environment, the commands in the README alone (clone with the submodule, `bash setup.sh`, then `python run_analysis.py run --spec tests/golden_vt/spec.yaml --out <folder>`) reproduce the golden VT results file, the full report and the report sheet. The GitHub Actions run of the golden tests is the standing proof, since no Claude takes part in it. The README documents these commands, the format of the specification, and how to reproduce a published study from the specification and data in its study repository.
 
 STOP: Johan reads `TEST_REPORT.md` and the Actions run.
 

@@ -18,3 +18,4 @@ Agent: Claude (Anthropic), model claude-opus-5-5.
 | Studies | One private repository per study in the organisation, created by Johan. Claude pushes an analysis package there only on request. At publication Johan makes it public and archives a release with a DOI (USER) | |
 | Timing | The repositories become public when the waiting-time study, the first publication to mention them, is submitted or posted as a preprint. The S-MAIHDA and ESS preprints are already public under CC BY 4.0 (USER) | medRxiv pages of both preprints read: version 2 of each, CC BY 4.0 |
 | Build inputs | The complete supplementary material of the S-MAIHDA and ESS preprints, the VT package v1.9.1 and the VT tools (USER) | |
+| Reproduction without Claude | A study's results must be reproducible from its specification and data with the commands in the README alone, without Claude. Test 8 of the build prompt, run in GitHub Actions (USER) | |
