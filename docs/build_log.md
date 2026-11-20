@@ -258,5 +258,8 @@ LibreOffice to look at the Word file, were present in build chat 5) and resumes 
    and the sheet must pass their checks on them too), the remaining planted errors (a spec changed after locking, a
    file that fails the manifest, an engine commit that differs from the pinned one; `tests/planted_errors/` holds the
    others), `.github/workflows/tests.yml`, `MANIFEST.sha256`, `CHANGELOG.md`, `.zenodo.json`, `docs/` (how the hub
-   works), and the README (how to run without Claude, the format of the specification, `templates/`). Then step 3
+   works), and the README (how to run without Claude, the format of the specification, `templates/`). Also: six tracked
+   files of `third_party/ess_si/` (SI-3, SI-4b and SI-5 outputs and `SI-5_bootstrap_comparison.py`) match output
+   patterns of `.gitignore` (`*_sensitivity.csv`, `*_bootstrap_comparison.*`, `*_RE_output.txt`); they stay tracked, but
+   the patterns should name only the outputs of the hub (`<ID>_...`) before `MANIFEST.sha256` is written. Then step 3
    (STOP).
