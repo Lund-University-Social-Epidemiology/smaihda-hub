@@ -1,0 +1,178 @@
+"""
+Planted errors: the checks of hub/check_report.py must catch every error planted in a correct report.
+
+Starts from test_check_manuscript_doc_VT.py of the VT tools (13 planted-error tests of the manuscript check).
+Adaptations: P1. the fixture is the full report of the golden VT case and its keys file, built in the test from the
+raw extract (never committed; VT: draft 1 of the manuscript, exported from Claude Docs); P2. the check is called as
+a function (hub/check_report.check()), with the formulas of the toolkit, in place of a subprocess; P3. the sentences
+that receive the planted errors are those of the full report; the unknown citation is checked against a RIS file
+written by the test; P4. new tests for the hub: a formula span that the toolkit does not generate, a typed number in a
+table cell, the references not checked, a typed number and "contextual AUC" on the report sheet, a value of a figure
+that differs from the locked file, and a key outside the catalogue.
+Unchanged: the 13 tests of VT, each with the exit status and the message that must appear.
+
+Run: python tests/planted_errors/test_planted_errors.py [--out <folder with the golden VT run>]
+Without --out, or where the folder holds no locked results, the golden VT chain is run first (about 2 minutes).
+"""
+import argparse
+import csv
+import json
+import os
+import re
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, ROOT)
+from hub import (bootstrap_compare, build_results, build_strata, catalogue, check_report as C, derived, figures,  # noqa: E402
+                 keys as K, re_compare, report_full, report_sheet, run_engine, sensitivity, spec as specmod)
+from hub.r_twin import compare as rcompare, run as rrun  # noqa: E402
+
+SPEC = os.path.join(ROOT, "tests", "golden_vt", "spec.yaml")
+
+
+def chain(out):
+    """The golden VT chain up to the reports, as tests/golden_vt/test_results.py runs it."""
+    build_strata.run(SPEC, out)
+    specmod.lock(SPEC, out)
+    run_engine.run(SPEC, out)
+    rrun.run(SPEC, out)
+    rcompare.run(SPEC, out)
+    derived.run(SPEC, out)
+    sensitivity.run(SPEC, out)
+    bootstrap_compare.run(SPEC, out)
+    re_compare.run(SPEC, out)
+    build_results.run(SPEC, out)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    out = a.out or tempfile.mkdtemp(prefix="planted_")
+    spec = specmod.load(SPEC)
+    pid = spec["id"]
+    if not os.path.exists(os.path.join(out, f"{pid}_results_locked.json")):
+        chain(out)
+    _, figs, fig_keys = figures.run(SPEC, out)
+    report_full.run(SPEC, out, figures=figs)
+    report_sheet.run(SPEC, out, pdf=False)
+    with open(os.path.join(out, f"{pid}_results_locked.json"), encoding="utf-8") as f:
+        R = K.Results(json.load(f), spec)
+    with open(os.path.join(out, f"{pid}_full_report.md"), encoding="utf-8") as f:
+        base = f.read()
+    with open(os.path.join(out, f"{pid}_keys.csv"), encoding="utf-8") as f:
+        keys = list(csv.DictReader(f))
+    formulas = report_full.formula_strings(R, spec)
+    ris = os.path.join(out, "planted_references.ris")
+    with open(ris, "w", encoding="utf-8") as f:
+        f.write("TY  - JOUR\nAU  - Merlo, Juan\nPY  - 2019\nTI  - A simple multilevel approach\nER  - \n")
+
+    def text_check(text, rows=None):
+        fails, lines = C.check(R, spec, text, rows or keys, ris=ris, formulas=formulas)
+        return (1 if fails else 0), "\n".join(lines)
+
+    def once(text, old, new):
+        assert old in text, old
+        return text.replace(old, new, 1)
+
+    anchor = "**First visit.** The analytical sample holds 2,665,119 contacts"
+    planted = lambda new: once(base, anchor, new)
+    tests = [("clean", base, None, 0, "RESULT: PASS"),
+             ("typed_number", planted("**First visit.** The analytical sample holds 2,665,119 (about 17.3%) contacts"), None, 1,
+              "NUMBER WITHOUT KEY '17.3'"),
+             ("deleted_number", planted("**First visit.** The analytical sample holds the contacts"), None, 1,
+              "KEY NUMBER NOT IN THE TEXT '2,665,119'")]
+    i = next(j for j, r in enumerate(keys) if r["key"] == "fv.N")
+    stale = [dict(r) for r in keys]
+    stale[i]["written"] = "2,665,118"
+    tests.append(("stale_key", base, stale, 1, "the keys file has '2,665,118'"))
+    unknown = [dict(r) for r in keys]
+    unknown[i]["key"] = "fv.N_typo"
+    tests.append(("unknown_key", base, unknown, 1, "fv.N_typo: not in the locked file"))
+    q4 = re.search(r"\*\*First visit\.\*\* The CCI was ([\d.]+)%.*?G, was ([\d.]+)%", base)
+    swapped = base[:q4.start(1)] + q4.group(2) + base[q4.end(1):q4.start(2)] + q4.group(1) + base[q4.end(2):]
+    tests += [("swapped_numbers", swapped, None, 0, "CONTEXT"),
+              ("semicolon", planted("**First visit.** The analytical sample holds; 2,665,119 contacts"), None, 1, "STYLE semicolon"),
+              ("em_dash", planted("**First visit.** The analytical sample holds — 2,665,119 contacts"), None, 1, "STYLE em dash"),
+              ("number_word", planted("**First visit.** The analytical sample holds three sets, 2,665,119 contacts"), None, 1,
+               "NUMBER WORD 'three'"),
+              ("bare_AUC", planted("**First visit.** The analytical sample holds the AUC and 2,665,119 contacts"), None, 1,
+               "AUC other than coAUC"),
+              ("superseded_term", planted("**First visit.** The analytical sample holds the common ARD and 2,665,119 contacts"),
+               None, 1, "superseded term"),
+              ("unknown_citation", planted("**First visit.** The analytical sample holds {Smith, 2020} 2,665,119 contacts"), None, 1,
+               "CITATION not in the RIS file: {Smith, 2020}"),
+              ("working_appendix_ignored", base + "\n\n# Working appendix\n\nThe common ARD of 12.3; three AUC values.\n", None, 0,
+               "RESULT: PASS"),
+              # new in the hub
+              ("formula_not_generated", planted('**First visit.** The analytical sample holds <span class="formula">p = 12.3</span> '
+                                                "and 2,665,119 contacts"), None, 1, "FORMULA not generated by the toolkit"),
+              ("typed_number_in_table", once(base, "| Stockholm (AB) | 903,613 | 60.5 |", "| Stockholm (AB) | 903,613 | 61.5 |"),
+               None, 1, "NUMBER WITHOUT KEY '61.5'"),
+              ("references_ignored", base.replace("## References", "## References\n\n- Smith J. A typed 12.3; three AUC. 2020.", 1),
+               None, 0, "RESULT: PASS")]
+    results = []
+    for name, text, rows, code, must in tests:
+        rc, outp = text_check(text, rows)
+        results.append((name, rc == code and must in outp, f"exit {rc} (expected {code}), '{must}' "
+                        f"{'found' if must in outp else 'NOT found'}", outp))
+
+    # the report sheet: a typed number and the superseded "contextual AUC" (Johan, 2026-11-20)
+    sheet = os.path.join(out, f"{pid}_report_sheet.html")
+    sheet_keys = os.path.join(out, f"{pid}_report_sheet_keys.csv")
+    with open(sheet, encoding="utf-8") as f:
+        h = f.read()
+    for name, old, new, must in (("sheet_clean", None, None, "RESULT: PASS"),
+                                 ("sheet_typed_number", "were long waits.", "were long waits, 17.2 in all.", "NUMBER '17.2'"),
+                                 ("sheet_contextual_AUC", "coAUC* ", "contextual AUC* ", "'contextual AUC'")):
+        hp = os.path.join(out, f"planted_{name}.html")
+        with open(hp, "w", encoding="utf-8") as f:
+            f.write(h if old is None else h.replace(old, new, 1))
+        fails, lines = C.check_sheet(R, spec, [hp], sheet_keys)
+        outp = "\n".join(lines)
+        want = 0 if old is None else 1
+        results.append((name, (1 if fails else 0) == want and must in outp, f"failures {fails}, '{must}' "
+                        f"{'found' if must in outp else 'NOT found'}", outp))
+
+    # the figures: a value drawn that differs from the locked file
+    with open(fig_keys, encoding="utf-8") as f:
+        frows = list(csv.DictReader(f))
+    for name, change, must in (("figures_clean", None, "RESULT: PASS"),
+                               ("figure_value_changed", "value", "FIGURE fig3a_fv"),
+                               ("figure_label_changed", "label", "FIGURE fig2_fv")):
+        rows = [dict(r) for r in frows]
+        if change == "value":
+            j = next(j for j, r in enumerate(rows) if r["figure"] == "fig3a_fv" and r["spec"] == "value" and r["key"].endswith(".p"))
+            rows[j]["written"] = repr(float(rows[j]["written"]) + 0.001)
+        elif change == "label":
+            j = next(j for j, r in enumerate(rows) if r["figure"] == "fig2_fv" and r["spec"] == "+1")
+            rows[j]["written"] = "+9.9"
+        kp = os.path.join(out, f"planted_{name}.csv")
+        with open(kp, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=["figure", "key", "spec", "written"])
+            w.writeheader()
+            w.writerows(rows)
+        fails, lines = C.check_figures(R, kp)
+        outp = "\n".join(lines)
+        want = 0 if change is None else 1
+        results.append((name, (1 if fails else 0) == want and must in outp, f"failures {fails}, '{must}' "
+                        f"{'found' if must in outp else 'NOT found'}", outp))
+
+    # a key outside the catalogue is refused when the results are locked (hub/build_results.py)
+    results.append(("key_outside_catalogue", catalogue.check(["fv.N", "fv.typo_key"]) == ["fv.typo_key"],
+                    "catalogue.check() returns the unknown key", ""))
+
+    nfail = 0
+    for name, ok, detail, outp in results:
+        print(f"{'PASS' if ok else 'FAIL'} {name}: {detail}")
+        if not ok:
+            print(outp)
+        nfail += not ok
+    print(f"planted_errors: {len(results) - nfail} of {len(results)} checks passed (output in {out})")
+    return 1 if nfail else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

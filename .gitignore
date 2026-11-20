@@ -37,7 +37,9 @@ TEST_REPORT_local.md
 *_fig[0-9S]*.png
 *_fig[0-9S]*.pdf
 *_figures_keys.csv
-planted_*
+planted_*.html
+planted_*.csv
+planted_references.ris
 *.lock.json
 
 # The ESS stratum table (CC BY-NC-SA 4.0) is never committed, in any form
