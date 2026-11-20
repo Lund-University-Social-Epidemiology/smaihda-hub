@@ -12,6 +12,15 @@ results_out/
 *_report_sheet.*
 *_data_report.*
 TEST_REPORT_local.md
+*_stratum_table_*.csv
+*_engine_estimates.json
+*_engine_output.txt
+*_R_output.txt
+*_R_point_estimates.csv
+*_R_compare.*
+*_derived.json
+*_derived_output.txt
+*.lock.json
 
 # The ESS stratum table (CC BY-NC-SA 4.0) is never committed, in any form
 ESS_tabla_estratos*

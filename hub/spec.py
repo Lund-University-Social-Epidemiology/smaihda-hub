@@ -189,24 +189,28 @@ def git_commit(path):
         return None
 
 
-def lock(spec_path):
+def lock(spec_path, lock_dir=None):
     sha = sha256_file(spec_path)
     rec = dict(spec=os.path.basename(spec_path), spec_sha256=sha,
                locked_at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                toolkit_commit=git_commit(HUB_ROOT), engine_commit=git_commit(os.path.join(HUB_ROOT, "engine")))
-    out = lock_path(spec_path)
+    out = lock_path(spec_path, lock_dir)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1)
     return rec
 
 
-def lock_path(spec_path):
+def lock_path(spec_path, lock_dir=None):
+    """The lock file: beside the spec, or in lock_dir (an output folder) when the spec's own folder
+    is not to be written, as for the specs of the tests."""
     root, _ = os.path.splitext(spec_path)
+    if lock_dir:
+        return os.path.join(lock_dir, os.path.basename(root) + ".lock.json")
     return root + ".lock.json"
 
 
-def check_lock(spec_path):
-    lp = lock_path(spec_path)
+def check_lock(spec_path, lock_dir=None):
+    lp = lock_path(spec_path, lock_dir)
     if not os.path.exists(lp):
         raise SpecError(f"the spec is not locked: {lp} missing")
     with open(lp, encoding="utf-8") as f:
