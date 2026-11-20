@@ -201,6 +201,15 @@ Johan's answers to section 10 of `docs/design/step1_mapping.md`, recorded there 
 | Terms on the sheet | The sheet keeps the VT wording "contextual AUC*" and "contextual AUC", which Johan chose for the VT sheet on 2026-10-09; the full report uses the terms of the ESS preprint (coAUC*, coAUC, coAUC*EAR). For Johan at the step 4 STOP | |
 | `hub/check_report.check_sheet()` | From `check_report_sheet.py`, adaptations P1 to P4: allow-list of the build prompt plus the design constants and `small_stratum`; text from the spec must equal the spec; the number check of `hub/check_numbers.py` as the second net (VT) | Golden sheet: 121 keys and 135 strings, 1,783 plotted values at their scale positions, 21 axis labels and band limits, 69 number tokens, 0 failures. Planted: a typed number (17.2) and a mark moved by 1.5 mm, each caught |
 
+## 2026-11-20. Fifth build chat: decisions since build chat 4
+
+| Step | Decision (source) | Check and result |
+|---|---|---|
+| Environment | Clone of `build/v1.0.0` with the submodule, `bash setup.sh` (build log) | Head `a921031`. `smaihda-hub` private (GitHub REST API). Engine at `1ec2dc4` without a credential. Python 3.13.18, numpy 2.5.3, scipy 1.18.1, pandas 3.0.5, matplotlib 3.11.2, openpyxl 3.1.5, PyYAML 6.0.3, python-docx 1.2.0, R 4.3.3, lme4 1.1.35.1. Inputs from the project files: SHA-256 of the VT package, both supplements, the VT tools and the ESS table equal step 1.1; 156 of 156 files of the VT package match its manifest |
+| Access in this chat | The attach with push access, permitted in the build prompt, was refused by the session's permission check; attached read-only, then with push access after Johan wrote the permission in the chat (USER) | |
+| Terms on the report sheet (closed) | The report sheet writes coAUC* and coAUC throughout, as the full report does, never "contextual AUC". Applied in part 7c and to the sheet of part 7b. Closes the first point left for the step 4 STOP by build chat 4 (USER) | |
+| Stata kit (closed) | Not run before the release. The VT results it would check are identical to those validated in Stata on 2026-10-20. The release notes state that the kit was generated and its expected values checked against the VT do-file, but not run in Stata (USER) | `docs/design/release_notes_v1.0.0.md`: sentence added under "Untested or left out" |
+
 ## Next step (written in build chat 4, 2026-11-20)
 
 State: steps 0, 1 and 2a done; step 2b parts 1 to 7b done and pushed (last commit of build chat 4: part 7b, the report
