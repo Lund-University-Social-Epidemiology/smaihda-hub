@@ -1,0 +1,101 @@
+smaihda Python v1.10.0 | minn = 10 | B = 2000 | seed = 2026 | within-context bootstrap (contexts fixed)
+N=171193  countries=24  SD=16  C-SD strata=384
+
+===== salud_mala  (prevalence 7.7%) =====  N=171193
+  cells: 384 occupied; 384 with n >= 10 (0 individuals excluded from the standardised block)
+  median n = 335, min n = 13
+  identity weighted : 0.07143719 vs 0.07143719
+  identity standard.: 0.08223563 vs 0.08223563
+  STEP 4 deviations (Wilson shift): 278 of 384 significant; range -0.137 to 0.298
+  VPC_A, crude                   1.03%  (0.94 to 1.12)
+  VPC_SD, crude                  8.82%  (8.48 to 9.17)
+  VPC/ICC_A+SD, crude            9.84%  (9.47 to 10.21)
+  CCI, crude                    10.42%  (9.64 to 11.22)
+  VPC_A std, uncorrected         0.98%  (0.82 to 1.18)
+  VPC_A std, corrected           0.93%  (0.78 to 1.14)
+  VPC_SD std, uncorrected       10.13%  (9.49 to 10.84)
+  VPC_SD std, corrected          9.47%  (8.82 to 10.21)
+  VPC/ICC_A+SD std, uncorr      11.11%  (10.37 to 11.90)
+  VPC/ICC_A+SD std, corrected   10.40%  (9.68 to 11.20)
+  CCI, std, uncorrected          8.80%  (7.66 to 10.18)
+  CCI, std, corrected            8.99%  (7.77 to 10.47)
+  coAUC (C-SD strata)           79.13%  (78.78 to 79.49)
+  coAUC (country level)         60.70%  (60.26 to 61.14)
+  coAUC* (C-SD strata)          80.12%  (79.57 to 80.63)
+  coAUC* (country, size)        61.15%  (60.60 to 61.69)
+  coAUC*EAR (country)           59.72%  (58.94 to 60.60)
+  threshold (pop. prevalence) = 7.74%
+  strata flagged high-risk    = 154
+  sensitivity / specificity   = 75.0% / 69.2%
+  positive predictive value   = 17.0%
+  TP / FP / FN / TN (indiv.)  = 9938 / 48668 / 3318 / 109269
+  contextual decomposition (standardised; CMI noise-corrected):
+    CCI  clustering   =   9.0%  (7.8 to 10.5)
+    G    additive     =  79.9%  (75.8 to 83.4)
+    CMI  modification =  11.1%  (7.9 to 14.8)
+
+===== salud_regular_mala  (prevalence 34.6%) =====  N=171193
+  cells: 384 occupied; 384 with n >= 10 (0 individuals excluded from the standardised block)
+  median n = 335, min n = 13
+  identity weighted : 0.22629160 vs 0.22629160
+  identity standard.: 0.22786239 vs 0.22786239
+  STEP 4 deviations (Wilson shift): 323 of 384 significant; range -0.445 to 0.492
+  VPC_A, crude                   3.71%  (3.56 to 3.87)
+  VPC_SD, crude                 18.17%  (17.85 to 18.49)
+  VPC/ICC_A+SD, crude           21.88%  (21.53 to 22.23)
+  CCI, crude                    16.96%  (16.32 to 17.61)
+  VPC_A std, uncorrected         3.21%  (2.99 to 3.44)
+  VPC_A std, corrected           3.18%  (2.95 to 3.41)
+  VPC_SD std, uncorrected       19.84%  (19.25 to 20.44)
+  VPC_SD std, corrected         19.32%  (18.72 to 19.93)
+  VPC/ICC_A+SD std, uncorr      23.04%  (22.45 to 23.64)
+  VPC/ICC_A+SD std, corrected   22.50%  (21.90 to 23.10)
+  CCI, std, uncorrected         13.93%  (13.03 to 14.92)
+  CCI, std, corrected           14.12%  (13.20 to 15.14)
+  coAUC (C-SD strata)           77.68%  (77.46 to 77.89)
+  coAUC (country level)         61.30%  (61.06 to 61.55)
+  coAUC* (C-SD strata)          78.44%  (78.09 to 78.78)
+  coAUC* (country, size)        62.33%  (62.04 to 62.60)
+  coAUC*EAR (country)           60.47%  (60.09 to 60.86)
+  threshold (pop. prevalence) = 34.60%
+  strata flagged high-risk    = 169
+  sensitivity / specificity   = 70.7% / 70.7%
+  positive predictive value   = 56.1%
+  TP / FP / FN / TN (indiv.)  = 41905 / 32805 / 17332 / 79151
+  contextual decomposition (standardised; CMI noise-corrected):
+    CCI  clustering   =  14.1%  (13.2 to 15.1)
+    G    additive     =  78.7%  (77.1 to 80.2)
+    CMI  modification =   7.2%  (5.9 to 8.6)
+
+===== limitacion  (prevalence 26.6%) =====  N=170823
+  cells: 384 occupied; 384 with n >= 10 (0 individuals excluded from the standardised block)
+  median n = 334, min n = 13
+  identity weighted : 0.19534555 vs 0.19534555
+  identity standard.: 0.20112381 vs 0.20112381
+  STEP 4 deviations (Wilson shift): 309 of 384 significant; range -0.342 to 0.425
+  VPC_A, crude                   2.61%  (2.48 to 2.75)
+  VPC_SD, crude                 12.21%  (11.92 to 12.51)
+  VPC/ICC_A+SD, crude           14.83%  (14.49 to 15.14)
+  CCI, crude                    17.62%  (16.80 to 18.49)
+  VPC_A std, uncorrected         3.93%  (3.65 to 4.24)
+  VPC_A std, corrected           3.90%  (3.61 to 4.20)
+  VPC_SD std, uncorrected       13.62%  (13.08 to 14.18)
+  VPC_SD std, corrected         13.06%  (12.50 to 13.63)
+  VPC/ICC_A+SD std, uncorr      17.55%  (16.88 to 18.25)
+  VPC/ICC_A+SD std, corrected   16.96%  (16.27 to 17.66)
+  CCI, std, uncorrected         22.41%  (21.08 to 23.72)
+  CCI, std, corrected           22.99%  (21.62 to 24.33)
+  coAUC (C-SD strata)           74.44%  (74.20 to 74.68)
+  coAUC (country level)         60.28%  (60.01 to 60.56)
+  coAUC* (C-SD strata)          76.33%  (75.91 to 76.74)
+  coAUC* (country, size)        60.65%  (60.34 to 60.97)
+  coAUC*EAR (country)           62.62%  (62.13 to 63.12)
+  threshold (pop. prevalence) = 26.62%
+  strata flagged high-risk    = 172
+  sensitivity / specificity   = 71.8% / 64.2%
+  positive predictive value   = 42.1%
+  TP / FP / FN / TN (indiv.)  = 32667 / 44883 / 12809 / 80464
+  contextual decomposition (standardised; CMI noise-corrected):
+    CCI  clustering   =  23.0%  (21.6 to 24.3)
+    G    additive     =  69.3%  (67.0 to 71.6)
+    CMI  modification =   7.7%  (6.0 to 9.7)

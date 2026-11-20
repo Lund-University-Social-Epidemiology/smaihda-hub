@@ -1,0 +1,115 @@
+SI-4b (R 4.6.1, lme4 2.0.6, glmer nAGQ = 7) from the stratum table ESS_tabla_estratos_n_casos.csv.
+The model is fitted in binomial form, cbind(cases, n - cases).
+
+Comparison: simple-means vs random-effects MAIHDA (outcome salud_mala)
+  N = 171193 | A-SD strata = 384 | prevalence = 7.74% | glmer nAGQ = 7
+  RE between-stratum variance (logit) = 1.7385 | latent ICC = 34.57% | MOR = 3.517
+
+Per-stratum predictions (A-SD level):
+  Quantity                             Simple-means Random-effects
+  Min predicted prevalence (%)                 0.00           0.37
+  Max predicted prevalence (%)                40.86          40.34
+  Range of predictions (pp)                   40.86          39.97
+  Range compression (RE/SM, %)                               97.81
+  SD of predictions (pp)                       9.57           9.13
+  Mean abs. attenuation (pp)                                  0.38
+  Max abs. attenuation (pp)                                   6.81   (n=17)
+
+General contextual effect (probability-scale VPC):
+  Random-effects VPC (simulation)              14.410
+  (simple-means size-standardised VPC, uncorrected and corrected: see smaihda output)
+
+Discrimination and classification at the population-prevalence threshold:
+  Quantity                             Simple-means Random-effects
+  AUC (%)                                     79.13          79.12
+  Sensitivity (%)                              75.0           74.9
+  Specificity (%)                              69.2           69.3
+  PPV (%)                                      17.0           17.0
+  Strata flagged high-risk                      154            152
+  TP / FP / FN / TN                    9938/48668/3318/109269 9924/48504/3332/109433
+  Context with the largest attenuation: DK 6
+
+Comparison: simple-means vs random-effects MAIHDA (outcome salud_regular_mala)
+  N = 171193 | A-SD strata = 384 | prevalence = 34.60% | glmer nAGQ = 7
+  RE between-stratum variance (logit) = 1.4823 | latent ICC = 31.06% | MOR = 3.194
+
+Per-stratum predictions (A-SD level):
+  Quantity                             Simple-means Random-effects
+  Min predicted prevalence (%)                 0.77           2.30
+  Max predicted prevalence (%)                90.97          90.33
+  Range of predictions (pp)                   90.20          88.03
+  Range compression (RE/SM, %)                               97.60
+  SD of predictions (pp)                      22.94          22.53
+  Mean abs. attenuation (pp)                                  0.37
+  Max abs. attenuation (pp)                                   5.61   (n=17)
+
+General contextual effect (probability-scale VPC):
+  Random-effects VPC (simulation)              21.731
+  (simple-means size-standardised VPC, uncorrected and corrected: see smaihda output)
+
+Discrimination and classification at the population-prevalence threshold:
+  Quantity                             Simple-means Random-effects
+  AUC (%)                                     77.68          77.68
+  Sensitivity (%)                              70.7           70.7
+  Specificity (%)                              70.7           70.7
+  PPV (%)                                      56.1           56.1
+  Strata flagged high-risk                      169            169
+  TP / FP / FN / TN                    41905/32805/17332/79151 41905/32805/17332/79151
+  Context with the largest attenuation: DK 16
+
+Comparison: simple-means vs random-effects MAIHDA (outcome limitacion)
+  N = 170823 | A-SD strata = 384 | prevalence = 26.62% | glmer nAGQ = 7
+  RE between-stratum variance (logit) = 1.2012 | latent ICC = 26.75% | MOR = 2.845
+
+Per-stratum predictions (A-SD level):
+  Quantity                             Simple-means Random-effects
+  Min predicted prevalence (%)                 0.97           2.05
+  Max predicted prevalence (%)                75.86          75.68
+  Range of predictions (pp)                   74.88          73.63
+  Range compression (RE/SM, %)                               98.32
+  SD of predictions (pp)                      18.81          18.23
+  Mean abs. attenuation (pp)                                  0.47
+  Max abs. attenuation (pp)                                   8.45   (n=13)
+
+General contextual effect (probability-scale VPC):
+  Random-effects VPC (simulation)              17.506
+  (simple-means size-standardised VPC, uncorrected and corrected: see smaihda output)
+
+Discrimination and classification at the population-prevalence threshold:
+  Quantity                             Simple-means Random-effects
+  AUC (%)                                     74.44          74.44
+  Sensitivity (%)                              71.8           71.2
+  Specificity (%)                              64.2           64.8
+  PPV (%)                                      42.1           42.3
+  Strata flagged high-risk                      172            168
+  TP / FP / FN / TN                    32667/44883/12809/80464 32371/44068/13105/81279
+  Context with the largest attenuation: DK 4
+
+COUNTRY LEVEL (contexts = the 24 countries; Bryan and Jenkins 2016)
+Comparison: simple-means vs random-effects MAIHDA (outcome salud_mala)
+  N = 171193 | A-SD strata = 24 | prevalence = 7.74% | glmer nAGQ = 7
+  RE between-stratum variance (logit) = 0.1682 | latent ICC = 4.86% | MOR = 1.479
+
+Per-stratum predictions (A-SD level):
+  Quantity                             Simple-means Random-effects
+  Min predicted prevalence (%)                 3.81           3.88
+  Max predicted prevalence (%)                15.02          14.81
+  Range of predictions (pp)                   11.22          10.93
+  Range compression (RE/SM, %)                               97.41
+  SD of predictions (pp)                       2.98           2.93
+  Mean abs. attenuation (pp)                                  0.04
+  Max abs. attenuation (pp)                                   0.21   (n=2110)
+
+General contextual effect (probability-scale VPC):
+  Random-effects VPC (simulation)               1.275
+  (simple-means size-standardised VPC, uncorrected and corrected: see smaihda output)
+
+Discrimination and classification at the population-prevalence threshold:
+  Quantity                             Simple-means Random-effects
+  AUC (%)                                     60.70          60.70
+  Sensitivity (%)                              68.9           68.9
+  Specificity (%)                              48.1           48.1
+  PPV (%)                                      10.0           10.0
+  Strata flagged high-risk                       13             13
+  TP / FP / FN / TN                    9130/81920/4126/76017 9130/81920/4126/76017
+  Context with the largest attenuation: LV

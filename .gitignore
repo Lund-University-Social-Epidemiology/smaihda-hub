@@ -1,0 +1,30 @@
+# Analysis outputs and uploads never enter the repository
+analyses/
+uploads/
+out/
+output/
+results_out/
+*_package.zip
+*_results_locked.json
+!data/golden_vt/*_results_locked*.json
+*_keys.csv
+*_full_report.*
+*_report_sheet.*
+*_data_report.*
+TEST_REPORT_local.md
+
+# The ESS stratum table (CC BY-NC-SA 4.0) is never committed, in any form
+ESS_tabla_estratos*
+*ess_stratum_table*
+*ESS_stratum_table*
+
+# Python, R, editors
+__pycache__/
+*.pyc
+.Rhistory
+.RData
+.ipynb_checkpoints/
+.DS_Store
+
+# Written by setup.sh
+environment_versions.txt

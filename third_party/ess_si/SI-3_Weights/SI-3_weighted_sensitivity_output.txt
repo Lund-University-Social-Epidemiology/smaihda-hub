@@ -1,0 +1,102 @@
+﻿SI-3 weighted sensitivity | engine v1.10.0 | B = 2000 | seed = 2026 | minn = 10 | N = 171193 | countries = 24 | C-SD strata = 384
+
+===== salud_mala =====
+                            unweighted                post-strat.               anweight                  
+  prevalence (%)            7.74                      7.18                      7.89                      
+  mean design effect n/n_ef 1.000                     1.224                     1.248                     
+  smallest n_ef             13.0                      12.1                      12.1                      
+  strata with n >= minn     384                       384                       384                       
+  VPC_CSD_crude             9.84 (9.47 to 10.21)      9.77 (9.37 to 10.16)      8.29 (7.74 to 8.89)       
+  CCI_crude                 10.42 (9.64 to 11.22)     9.04 (8.22 to 9.88)       7.12 (6.02 to 8.43)       
+  VPC_CSD_std_uncorr        11.11 (10.37 to 11.90)    11.09 (10.34 to 11.99)    11.05 (10.24 to 12.02)    
+  VPC_CSD_std_corr          10.40 (9.68 to 11.20)     10.22 (9.47 to 11.10)     10.15 (9.35 to 11.11)     
+  VPC_country_std_corr      0.93 (0.78 to 1.14)       1.02 (0.84 to 1.25)       1.01 (0.82 to 1.23)       
+  CCI_std_corr              8.99 (7.77 to 10.47)      9.99 (8.54 to 11.68)      9.96 (8.47 to 11.65)      
+  coAUC                     79.13 (78.78 to 79.49)    79.67 (79.24 to 80.09)    77.18 (76.59 to 77.79)    
+  coAUC_country             60.70 (60.26 to 61.14)    60.41 (59.88 to 60.94)    57.97 (57.26 to 58.73)    
+  coAUC_star                80.12 (79.57 to 80.63)    80.13 (79.57 to 80.69)    80.09 (79.50 to 80.71)    
+  coAUC_star_EAR_country    59.72 (58.94 to 60.60)    60.09 (59.24 to 60.99)    60.04 (59.17 to 60.95)    
+  decomp_CCI                9.0 (7.8 to 10.5)         10.0 (8.5 to 11.7)        10.0 (8.5 to 11.6)        
+  decomp_G                  79.9 (75.8 to 83.4)       79.6 (75.5 to 83.3)       79.9 (75.6 to 84.0)       
+  decomp_CMI                11.1 (7.9 to 14.8)        10.4 (7.2 to 14.2)        10.1 (6.6 to 14.2)        
+  sensitivity (%)           75.0                      74.1                      77.5                      
+
+===== salud_regular_mala =====
+                            unweighted                post-strat.               anweight                  
+  prevalence (%)            34.60                     32.79                     34.67                     
+  mean design effect n/n_ef 1.000                     1.236                     1.256                     
+  smallest n_ef             13.0                      12.1                      12.1                      
+  strata with n >= minn     384                       384                       384                       
+  VPC_CSD_crude             21.88 (21.53 to 22.23)    21.93 (21.54 to 22.32)    16.91 (16.41 to 17.41)    
+  CCI_crude                 16.96 (16.32 to 17.61)    15.04 (14.33 to 15.78)    8.86 (8.13 to 9.62)       
+  VPC_CSD_std_uncorr        23.04 (22.45 to 23.64)    23.36 (22.69 to 24.02)    23.27 (22.61 to 23.93)    
+  VPC_CSD_std_corr          22.50 (21.90 to 23.10)    22.71 (22.03 to 23.38)    22.61 (21.92 to 23.28)    
+  VPC_country_std_corr      3.18 (2.95 to 3.41)       3.36 (3.10 to 3.64)       3.36 (3.08 to 3.64)       
+  CCI_std_corr              14.12 (13.20 to 15.14)    14.78 (13.72 to 15.93)    14.85 (13.75 to 16.01)    
+  coAUC                     77.68 (77.46 to 77.89)    77.91 (77.66 to 78.17)    74.52 (74.15 to 74.88)    
+  coAUC_country             61.30 (61.06 to 61.55)    60.89 (60.59 to 61.18)    56.80 (56.40 to 57.20)    
+  coAUC_star                78.44 (78.09 to 78.78)    78.62 (78.23 to 79.01)    78.56 (78.16 to 78.94)    
+  coAUC_star_EAR_country    60.47 (60.09 to 60.86)    60.79 (60.36 to 61.22)    60.78 (60.33 to 61.23)    
+  decomp_CCI                14.1 (13.2 to 15.1)       14.8 (13.7 to 15.9)       14.9 (13.8 to 16.0)       
+  decomp_G                  78.7 (77.1 to 80.2)       78.2 (76.5 to 79.8)       78.2 (76.4 to 79.9)       
+  decomp_CMI                7.2 (5.9 to 8.6)          7.0 (5.7 to 8.4)          6.9 (5.6 to 8.4)          
+  sensitivity (%)           70.7                      72.0                      73.1                      
+
+===== limitacion =====
+                            unweighted                post-strat.               anweight                  
+  prevalence (%)            26.62                     25.29                     24.70                     
+  mean design effect n/n_ef 1.000                     1.238                     1.258                     
+  smallest n_ef             13.0                      9.5                       9.5                       
+  strata with n >= minn     384                       384                       384                       
+  VPC_CSD_crude             14.83 (14.49 to 15.14)    14.84 (14.48 to 15.21)    12.79 (12.28 to 13.32)    
+  CCI_crude                 17.62 (16.80 to 18.49)    16.89 (15.96 to 17.82)    20.41 (18.77 to 22.21)    
+  VPC_CSD_std_uncorr        17.55 (16.88 to 18.25)    17.64 (16.90 to 18.43)    17.63 (16.90 to 18.40)    
+  VPC_CSD_std_corr          16.96 (16.27 to 17.66)    16.92 (16.16 to 17.71)    16.89 (16.15 to 17.68)    
+  VPC_country_std_corr      3.90 (3.61 to 4.20)       4.05 (3.71 to 4.42)       4.12 (3.77 to 4.48)       
+  CCI_std_corr              22.99 (21.62 to 24.33)    23.94 (22.36 to 25.65)    24.39 (22.82 to 26.00)    
+  coAUC                     74.44 (74.20 to 74.68)    74.75 (74.46 to 75.03)    73.29 (72.87 to 73.72)    
+  coAUC_country             60.28 (60.01 to 60.56)    60.40 (60.08 to 60.70)    60.56 (60.08 to 61.06)    
+  coAUC_star                76.33 (75.91 to 76.74)    76.38 (75.91 to 76.83)    76.36 (75.88 to 76.82)    
+  coAUC_star_EAR_country    62.62 (62.13 to 63.12)    62.92 (62.36 to 63.49)    63.02 (62.45 to 63.58)    
+  decomp_CCI                23.0 (21.6 to 24.3)       23.9 (22.4 to 25.6)       24.4 (22.8 to 26.0)       
+  decomp_G                  69.3 (67.0 to 71.6)       69.2 (66.5 to 71.5)       68.9 (66.2 to 71.3)       
+  decomp_CMI                7.7 (6.0 to 9.7)          6.9 (5.1 to 9.0)          6.7 (4.9 to 9.0)          
+  sensitivity (%)           71.8                      71.1                      69.2                      
+
+unweighted rows against SI-2: 117 values checked (estimates and limits), all identical
+
+post-stratification (within country-round) minus unweighted (percentage points):
+outcome                 salud_mala  salud_regular_mala  limitacion
+prevalence                   -0.56               -1.81       -1.33
+VPC_CSD_crude                -0.07                0.05        0.01
+CCI_crude                    -1.38               -1.92       -0.73
+VPC_CSD_std_uncorr           -0.02                0.32        0.09
+VPC_CSD_std_corr             -0.18                0.21       -0.04
+VPC_country_std_corr          0.09                0.18        0.15
+CCI_std_corr                  1.00                0.66        0.95
+coAUC                         0.54                0.23        0.31
+coAUC_country                -0.29               -0.41        0.12
+coAUC_star                    0.01                0.18        0.05
+coAUC_star_EAR_country        0.37                0.32        0.30
+decomp_CCI                    1.00                0.70        0.90
+decomp_G                     -0.30               -0.50       -0.10
+decomp_CMI                   -0.70               -0.20       -0.80
+largest absolute movement: ('salud_regular_mala', 'CCI_crude') 1.92
+
+anweight (population-weighted) minus unweighted (percentage points):
+outcome                 salud_mala  salud_regular_mala  limitacion
+prevalence                    0.15                0.07       -1.92
+VPC_CSD_crude                -1.55               -4.97       -2.04
+CCI_crude                    -3.30               -8.10        2.79
+VPC_CSD_std_uncorr           -0.06                0.23        0.08
+VPC_CSD_std_corr             -0.25                0.11       -0.07
+VPC_country_std_corr          0.08                0.18        0.22
+CCI_std_corr                  0.97                0.73        1.40
+coAUC                        -1.95               -3.16       -1.15
+coAUC_country                -2.73               -4.50        0.28
+coAUC_star                   -0.03                0.12        0.03
+coAUC_star_EAR_country        0.32                0.31        0.40
+decomp_CCI                    1.00                0.80        1.40
+decomp_G                      0.00               -0.50       -0.40
+decomp_CMI                   -1.00               -0.30       -1.00
+largest absolute movement: ('salud_regular_mala', 'CCI_crude') 8.10

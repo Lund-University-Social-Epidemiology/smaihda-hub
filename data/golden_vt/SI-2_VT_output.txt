@@ -1,0 +1,73 @@
+smaihda Python v1.9.0 | minn = 10 | B = 2000 | seed = 2026 | within-context bootstrap (contexts fixed)
+
+######## first_visit (VT_stratum_table_first_visit.csv)
+N=2665119  regions=21  SD=12  A-SD strata=252
+
+===== first_visit  (prevalence 16.5%) =====  N=2665119
+  cells: 252 occupied; 252 with n >= 10 (0 contacts excluded from the standardised block)
+  median n = 4892, min n = 1309
+  identity weighted : 0.13763578 vs 0.13763578
+  identity standard.: 0.17796825 vs 0.17796825
+  STEP 4 deviations (Wilson shift): 159 of 252 significant; range -0.094 to 0.088
+  VPC_A, crude                   7.34%  (7.28 to 7.40)
+  VPC_SD, crude                  0.48%  (0.46 to 0.50)
+  VPC/ICC_A+SD, crude            7.82%  (7.75 to 7.88)
+  CCI, crude                    93.85%  (93.65 to 94.07)
+  VPC_A std, uncorrected         4.79%  (4.72 to 4.87)
+  VPC_A std, corrected           4.79%  (4.72 to 4.87)
+  VPC_SD std, uncorrected        0.44%  (0.42 to 0.47)
+  VPC_SD std, corrected          0.42%  (0.40 to 0.45)
+  VPC/ICC_A+SD std, uncorr       5.24%  (5.16 to 5.32)
+  VPC/ICC_A+SD std, corrected    5.21%  (5.14 to 5.29)
+  CCI, std, uncorrected         91.51%  (91.08 to 91.95)
+  CCI, std, corrected           91.86%  (91.43 to 92.30)
+  coAUC (A-SD strata)           71.15%  (71.07 to 71.23)
+  coAUC (region level)          70.18%  (70.10 to 70.25)
+  coAUC* (A-SD strata)          65.56%  (65.45 to 65.68)
+  coAUC* (region, size)         65.01%  (64.90 to 65.13)
+  coAUC*EAR (region)            64.80%  (64.69 to 64.92)
+  threshold (pop. prevalence) = 16.48%
+  strata flagged high-risk    = 176
+  sensitivity / specificity   = 76.1% / 55.2%
+  positive predictive value   = 25.1%
+  TP / FP / FN / TN (contacts) = 334430 / 996791 / 104761 / 1229137
+  contextual decomposition (standardised; CMI noise-corrected):
+    CCI  clustering   =  91.9%  (91.4 to 92.3)
+    G    additive     =   1.4%  (1.2 to 1.6)
+    CMI  modification =   6.7%  (6.3 to 7.1)
+
+######## treatment (VT_stratum_table_treatment.csv)
+N=924126  regions=21  SD=12  A-SD strata=252
+
+===== treatment  (prevalence 13.8%) =====  N=924126
+  cells: 250 occupied; 250 with n >= 10 (0 contacts excluded from the standardised block)
+  median n = 1159, min n = 18
+  identity weighted : 0.11861232 vs 0.11861232
+  identity standard.: 0.19143901 vs 0.19143901
+  STEP 4 deviations (Wilson shift): 163 of 250 significant; range -0.290 to 0.213
+  VPC_A, crude                  12.91%  (12.78 to 13.03)
+  VPC_SD, crude                  1.26%  (1.21 to 1.32)
+  VPC/ICC_A+SD, crude           14.17%  (14.03 to 14.31)
+  CCI, crude                    91.08%  (90.70 to 91.46)
+  VPC_A std, uncorrected         5.69%  (5.39 to 6.02)
+  VPC_A std, corrected           5.68%  (5.38 to 6.00)
+  VPC_SD std, uncorrected        2.16%  (1.91 to 2.46)
+  VPC_SD std, corrected          1.95%  (1.69 to 2.26)
+  VPC/ICC_A+SD std, uncorr       7.85%  (7.58 to 8.14)
+  VPC/ICC_A+SD std, corrected    7.62%  (7.34 to 7.91)
+  CCI, std, uncorrected         72.53%  (69.16 to 75.55)
+  CCI, std, corrected           74.46%  (70.86 to 77.64)
+  coAUC (A-SD strata)           79.29%  (79.17 to 79.40)
+  coAUC (region level)          77.87%  (77.76 to 77.98)
+  coAUC* (A-SD strata)          67.96%  (67.64 to 68.28)
+  coAUC* (region, size)         67.53%  (67.31 to 67.76)
+  coAUC*EAR (region)            65.15%  (64.76 to 65.55)
+  threshold (pop. prevalence) = 13.75%
+  strata flagged high-risk    = 217
+  sensitivity / specificity   = 88.1% / 60.0%
+  positive predictive value   = 26.0%
+  TP / FP / FN / TN (contacts) = 111986 / 319070 / 15105 / 477965
+  contextual decomposition (standardised; CMI noise-corrected):
+    CCI  clustering   =  74.5%  (70.9 to 77.6)
+    G    additive     =   0.8%  (0.4 to 1.3)
+    CMI  modification =  24.7%  (21.6 to 28.3)

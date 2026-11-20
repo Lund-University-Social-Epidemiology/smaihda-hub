@@ -18,6 +18,13 @@ The hub is built and run with Claude (Anthropic). The design, the decisions and 
 - Code: MIT, see `LICENSE`.
 - Documentation (this README and `docs/`): CC BY 4.0, see `LICENSE-docs`.
 - Data under `data/`: each file carries its own licence, listed in `data/LICENSES.md`.
+- Material under `third_party/`: published by others and used unchanged, each file under its own licence (CC BY 4.0 with attribution), listed in `third_party/LICENSES.md`.
+- The engine under `engine/` (the `smaihda` submodule): CC BY 4.0, see its own `LICENSE`.
+
+The stratum table of the European Social Survey used by the golden ESS test is never part of the repository: it is derived from ESS data licensed under CC BY-NC-SA 4.0, and is rebuilt from the ESS files with the program in `third_party/ess_si/SI-7_Data/` (see `data/README.md`).
 
 ## Authors
-Unit for Social Epidemiology, Faculty of Medicine, Lund University. Contact: Johan Öberg.
+Johan Öberg, Unit for Social Epidemiology, Faculty of Medicine, Lund University (ORCID 0000-0002-0701-5155). See `CITATION.cff`.
+
+## Acknowledgements
+Juan Merlo and Raquel Perez-Vicente.
