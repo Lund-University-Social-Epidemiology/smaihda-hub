@@ -11,6 +11,12 @@ time, and the commits of the toolkit and the engine are written to <ID>_spec.loc
 in an output folder. An invalid spec is refused and not locked. Every later stage checks the spec
 against the lock and stops on a mismatch.
 
+Sensitivity analyses (hub/sensitivity.py): masking.sensitivity lists the masking handlings H2 to H6 (VT
+SI-3a); sensitivity_extra lists further versions, each a transformation of numerator and denominator of the
+reported stratum-periods, stated as measures of the source to add (plus) and subtract (minus), with an
+optional floor; weights lists survey-weight versions of a stratum table that carries the engine's four weight
+sums per stratum (<prefix>_sum, _cases, _sq_cases, _sq_noncases; ESS SI-3). The main analysis is unweighted.
+
 twin_dimension (optional): the sociodemographic dimension, by its name, over which hub/derived.py forms
 the pair of the most evident modifications (rule D5). It must have two categories, or the spec is refused.
 Without it, the first dimension is used when it has two categories (source DEFAULT); otherwise no pair is
@@ -39,6 +45,8 @@ DEFAULT_SETTINGS = {
     "anomaly": {"rule": "national_share", "low": 0.5, "high": 2.0},
 }
 DEFAULT_MASKING = {"primary": "complete_case", "sensitivity": ["H2", "H3", "H4", "H5", "H6"]}
+MASKING_HANDLINGS = ("H2", "H3", "H4", "H5", "H6")     # hub/sensitivity.py (VT SI-3a)
+TAG_RE = re.compile(r"^[A-Z][A-Z0-9]{1,5}$")
 
 REQUIRED = ["id", "purpose", "level", "report_language", "source", "outcomes", "area",
             "sociodemographic", "period"]
@@ -78,7 +86,8 @@ def with_defaults(spec):
     m = copy.deepcopy(DEFAULT_MASKING)
     m.update(s.get("masking") or {})
     s["masking"] = m
-    s.setdefault("sensitivity_extra", [])
+    s["sensitivity_extra"] = s.get("sensitivity_extra") or []
+    s["weights"] = s.get("weights") or []
     s.setdefault("design_constants", [])
     s.setdefault("figures", {})
     s.setdefault("toolkit", {})
@@ -147,6 +156,35 @@ def validate(spec, base_dir="."):
     for dc in spec["design_constants"]:
         if "value" not in dc or "meaning" not in dc:
             _err(e, "design_constants entries need value and meaning")
+    m = spec["masking"]
+    if m.get("primary") != "complete_case":
+        _err(e, "masking.primary must be complete_case (the only primary handling of v1.0.0)")
+    bad = [h for h in m.get("sensitivity") or [] if h not in MASKING_HANDLINGS]
+    if bad:
+        _err(e, f"masking.sensitivity: unknown handling(s) {bad}; known: {sorted(MASKING_HANDLINGS)}")
+    measures = spec["source"].get("measures")
+    tags = set()
+    for x in spec["sensitivity_extra"]:
+        tag = x.get("tag")
+        if not (isinstance(tag, str) and TAG_RE.match(tag)) or tag in MASKING_HANDLINGS or tag in tags:
+            _err(e, f"sensitivity_extra: tag {tag!r} must be unique, 2 to 6 upper-case letters or digits, and not H2 to H6")
+        tags.add(tag)
+        if not x.get("label"):
+            _err(e, f"sensitivity_extra {tag}: label missing")
+        for part in ("case", "denominator"):
+            t = x.get(part)
+            if not isinstance(t, dict) or not t.get("plus"):
+                _err(e, f"sensitivity_extra {tag}: {part} needs plus (a list of measures) and may have minus and floor")
+                continue
+            unknown = [mm for mm in (t.get("plus") or []) + (t.get("minus") or []) if measures and mm not in measures]
+            if unknown:
+                _err(e, f"sensitivity_extra {tag}: {part}: measures {unknown} are not in source.measures")
+        for al in x.get("outcomes") or []:
+            if al not in aliases:
+                _err(e, f"sensitivity_extra {tag}: outcome {al!r} is not an outcome alias")
+    for w in spec["weights"]:
+        if not (isinstance(w.get("prefix"), str) and w["prefix"]) or not w.get("label"):
+            _err(e, "weights entries need prefix (the engine's column prefix: <prefix>_sum, _cases, _sq_cases, _sq_noncases) and label")
     if spec.get("twin_dimension") is not None:
         names = {d.get("name"): d for d in spec["sociodemographic"]}
         tw = spec["twin_dimension"]

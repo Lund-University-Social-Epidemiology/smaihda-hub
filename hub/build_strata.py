@@ -444,14 +444,20 @@ def data_report_md(spec, rep):
     return "\n".join(L) + "\n"
 
 
-def run(spec_path, outdir):
+def load_and_build(spec_path):
+    """The spec, the source as read with its profile, and the build, in memory (also used by
+    hub/sensitivity.py, which needs the stratum-period rows, the margins and every measure)."""
     spec = specmod.load(spec_path)
     profile = load_profile(spec["source"]["profile"])
     base = os.path.dirname(os.path.abspath(spec_path))
     f0 = spec["source"]["files"][0]["path"]
     src_path = f0 if os.path.isabs(f0) else os.path.join(base, f0)
     src = ingest.read_source(src_path, profile, spec)
-    res = build(spec, profile, src)
+    return spec, src, build(spec, profile, src)
+
+
+def run(spec_path, outdir):
+    spec, _, res = load_and_build(spec_path)
     files = write_outputs(spec, res, outdir)
     return spec, res, files
 

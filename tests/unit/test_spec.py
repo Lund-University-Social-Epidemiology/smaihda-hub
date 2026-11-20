@@ -53,6 +53,25 @@ check("no default pair when the first dimension has more than two categories",
 age_first_named = dict(age_first, twin_dimension="sex")
 tm2 = S.twin_map(age_first_named)
 check("named second dimension: pairs formed within each age group", all(tm2[tm2[s]] == s and tm2[s] != s for s in tm2))
+# sensitivity analyses: masking handlings, sensitivity_extra and weights (hub/sensitivity.py)
+O90, TOT = "Antal med väntetid över 90 dagar", "Totalt antal"
+good_x = dict(tag="ID", label="identity", case=dict(plus=[O90]), denominator=dict(plus=[TOT]), outcomes=["tr"])
+S.validate(dict(sp, sensitivity_extra=[good_x], weights=[dict(prefix="w_post", label="post-stratification")]), os.path.dirname(src))
+check("valid sensitivity_extra and weights accepted", True)
+for bad_spec, what, word in (
+        (dict(sp, masking=dict(sp["masking"], sensitivity=["H2", "H7"])), "unknown masking handling H7", "H7"),
+        (dict(sp, masking=dict(sp["masking"], primary="H2")), "primary handling other than complete case", "primary"),
+        (dict(sp, sensitivity_extra=[dict(good_x, tag="H2")]), "extra tag H2", "tag"),
+        (dict(sp, sensitivity_extra=[good_x, good_x]), "duplicate extra tag", "tag"),
+        (dict(sp, sensitivity_extra=[dict(good_x, case=dict(plus=["Antal okänt"]))]), "extra measure not in the source", "Antal okänt"),
+        (dict(sp, sensitivity_extra=[dict(good_x, denominator=dict(minus=[TOT]))]), "extra without plus", "plus"),
+        (dict(sp, sensitivity_extra=[dict(good_x, outcomes=["xx"])]), "extra for an unknown outcome", "xx"),
+        (dict(sp, weights=[dict(prefix="w_post")]), "weights without label", "weights")):
+    try:
+        S.validate(S.with_defaults(bad_spec), os.path.dirname(src))
+        check(f"refused: {what}", False, "no error")
+    except S.SpecError as e:
+        check(f"refused: {what}", word in str(e), str(e))
 # locking: a copy beside the data path so that relative paths still resolve
 tmpd = tempfile.mkdtemp(dir=os.path.dirname(src))
 try:

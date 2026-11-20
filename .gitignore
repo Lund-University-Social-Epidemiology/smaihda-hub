@@ -20,6 +20,10 @@ TEST_REPORT_local.md
 *_R_compare.*
 *_derived.json
 *_derived_output.txt
+*_sensitivity.json
+*_sensitivity.csv
+*_sensitivity_output.txt
+*_sens_table_*.csv
 *.lock.json
 
 # The ESS stratum table (CC BY-NC-SA 4.0) is never committed, in any form
