@@ -10,8 +10,8 @@ I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda` and 
 ## Situation
 1. The GitHub organisation of the Unit for Social Epidemiology, `Lund-University-Social-Epidemiology`, exists, with Johan as owner and Juan Merlo invited as the second owner. Only owners can change the visibility of a repository or delete or transfer one. Before publication: Raquel Perez Vicente as a member, and two-factor authentication required for members.
 2. Two private repositories exist in the organisation:
-   - `smaihda` (the engine): no licence file. Its last commit deleted a CC BY-NC 4.0 `LICENSE.md`.
-   - `smaihda-hub` (the pipeline): the MIT `LICENSE` on `main`, and the branch `build/v1.0.0` with the design documents in `docs/design/`, `LICENSE-docs` (CC BY 4.0 for documentation), a README and the build log.
+   - `smaihda` (the engine): no files on `main`, and the branch `build/v1.0.0` with `LICENSE`, the full CC BY 4.0 legal code.
+   - `smaihda-hub` (the pipeline): the branch `build/v1.0.0` with the design documents in `docs/design/`, `LICENSE` (MIT for the code), `LICENSE-docs` (the full CC BY 4.0 legal code for the README and `docs/`), a README and the build log.
 3. Johan's personal GitHub account is connected to Claude, and the Claude GitHub App is installed on the organisation with access to both repositories.
 4. A first build chat stopped at step 1 because the VT package was missing. It committed nothing. Its findings and Johan's answers are built into this version.
 
@@ -20,7 +20,7 @@ Build version 1.0.0 of the SMAIHDA analysis hub in the two repositories, test it
 
 The pipeline is extracted and generalised from the waiting-times package (VT package v1.9.1) and the ESS package. It is not written from scratch. Every program starts as a copy of its VT or ESS counterpart, changed only where generalisation requires, with a header "Adaptations" that lists each change, as in the ESS-faithful rebuild of the VT package.
 
-Decisions already taken (Johan, with Juan Merlo, 2026-11-20): both repositories in the organisation, private until the first publication that mentions them, the waiting-time study, is submitted or posted as a preprint and the co-authors agree. The engine lives in its own repository and its licence is chosen by its authors. The hub code is under the MIT licence and the hub documentation under CC BY 4.0. Creative Commons advises against its licences for software, so CC BY 4.0 covers text, not code.
+Decisions already taken (Johan, with Juan Merlo, 2026-11-20): both repositories in the organisation, private until the first publication that mentions them, the waiting-time study, is submitted or posted as a preprint and the co-authors agree. The engine lives in its own repository under CC BY 4.0, the licence under which its authors published it with both preprints. The hub code is under the MIT licence and the hub documentation under CC BY 4.0. The licence files are final (Johan, 2026-11-20).
 
 Report to Johan at each STOP and wait for his approval before the next step.
 
@@ -40,10 +40,10 @@ Report to Johan at each STOP and wait for his approval before the next step.
 
 ## Step 0. Environment and repositories
 1. Install R and lme4 if absent (`apt-get install -y r-base-core r-cran-lme4`, as in the VT analysis), and record the versions of Python, R, lme4 and the Python packages.
-2. Attach both repositories with push access (permission above). Confirm that both are private. In `smaihda-hub`, check out `build/v1.0.0` and continue on it. In `smaihda`, create `build/v1.0.0`.
-3. Licence files:
-   - `smaihda-hub`: in place. `LICENSE` (MIT) covers the code, `LICENSE-docs` (CC BY 4.0) the README and `docs/`, and every file under `data/` carries its own licence, given in `data/LICENSES.md`. Keep the README's statement of this up to date.
-   - `smaihda`: no licence file until the authors decide (Johan, 2026-11-20). The README states that the published versions are available under CC BY 4.0 with the two preprints.
+2. Attach both repositories with push access (permission above). Confirm that both are private. In `smaihda-hub`, check out `build/v1.0.0` and continue on it. In `smaihda`, check out `build/v1.0.0` and continue on it.
+3. Licence files are in place and final in both repositories (Johan, 2026-11-20). Do not change them:
+   - `smaihda`: `LICENSE`, CC BY 4.0.
+   - `smaihda-hub`: `LICENSE` (MIT, "The smaihda-hub authors (see CITATION.cff)") covers the code, `LICENSE-docs` (CC BY 4.0) the README and `docs/`, and every file under `data/` carries its own licence, given in `data/LICENSES.md`. Keep the README's statement of this up to date.
 
 ## Step 1. Inventory and mapping (STOP)
 1. Unpack the inputs byte for byte. Record the SHA-256 of every input file.
@@ -63,9 +63,8 @@ STOP: Johan approves the mapping and gives his go for the version tags of the en
 ## Step 2a. The engine repository `smaihda`
 - Folders `stata/`, `python/` and `r/` (Johan, 2026-11-20).
 - One commit per published version, each mirroring exactly the files published with that version: v1.9.0 from the S-MAIHDA supplement, v1.10.0 from the ESS supplement. The v1.10.0 commit therefore drops the v1.9.0 `.pkg` and test do-file, which v1.10.0 was published without. Each commit gets its version tag (`v1.9.0`, `v1.10.0`) after Johan's go at the step 1 STOP.
-- `README.md`: what smaihda is, the authors, the programs and their languages, how to install each version, how to cite (the S-MAIHDA preprint with its DOI), and that the licence is under review by the authors while the published versions are available under CC BY 4.0 with the preprints.
+- `README.md`: what smaihda is, the authors, the programs and their languages, how to install each version, how to cite (the S-MAIHDA preprint with its DOI), and that it is licensed under CC BY 4.0, as its published versions are, with attribution to its authors and the two preprints.
 - `CITATION.cff` with the authors as Johan supplies them.
-- No `LICENSE` file until Juan Merlo, Raquel Perez Vicente and Johan have chosen one. Before publication they are asked to choose a software licence, since Creative Commons advises against CC licences for software.
 
 ## Step 2b. The hub repository `smaihda-hub`
 Target structure (adjust if the mapping shows a better split, and say why):
@@ -73,8 +72,8 @@ Target structure (adjust if the mapping shows a better split, and say why):
 ```
 smaihda-hub/
   README.md                what the hub is, how to run it from the command line without Claude, how to reproduce a published study from its study repository, how to cite, statement on AI use with a link to docs/build_log.md
-  LICENSE                  MIT for the code, copyright line as Johan set it
-  LICENSE-docs             CC BY 4.0 for the README and docs/
+  LICENSE                  MIT for the code (in place, final)
+  LICENSE-docs             CC BY 4.0 for the README and docs/ (in place, final)
   CITATION.cff, .zenodo.json, CHANGELOG.md, VERSION, MANIFEST.sha256, KEYS.md (generated)
   .github/workflows/       tests.yml: fast tests on every push, the golden tests on every tag
   engine/                  git submodule: Lund-University-Social-Epidemiology/smaihda at the pinned tag
@@ -188,7 +187,7 @@ STOP: Johan approves the layout and the wording rules.
 ## Going public (later, by Johan's decision)
 A checklist in `docs/publication_checklist.md`, to be worked through before either repository becomes public:
 - The waiting-time study, the first publication that mentions the repositories, is submitted or posted as a preprint. The S-MAIHDA and ESS preprints are already public (version 2 of each, CC BY 4.0).
-- Juan Merlo and Raquel Perez Vicente agree, and the engine repository has the licence they chose.
+- Juan Merlo and Raquel Perez Vicente agree to the publication. The licence files are final (2026-11-20).
 - Every data file has its source, licence and attribution in `data/LICENSES.md`, no file holds personal data, and the ESS stratum table is in no commit of the history.
 - README, CITATION.cff and `.zenodo.json` are complete, and the AI-use statement matches the build log.
 - The Zenodo GitHub integration is switched on before the first public release, so that the release gets a DOI.

@@ -6,7 +6,7 @@ An analysis hub for Simple-Means MAIHDA (S-MAIHDA). It takes published aggregate
 
 ## Repositories
 - `smaihda-hub` (this repository): the pipeline, templates, tests and documentation.
-- `smaihda`: the S-MAIHDA engine (Python, R and Stata), pinned here as a submodule at a fixed version. Its licence is chosen by its authors.
+- `smaihda`: the S-MAIHDA engine (Python, R and Stata), pinned here as a submodule at a fixed version. Licensed under CC BY 4.0, the licence under which its authors published it with the S-MAIHDA and ESS preprints.
 
 ## Method
 S-MAIHDA is described in the S-MAIHDA preprint by Merlo and colleagues (reference and DOI to be added once verified). The hub follows the measures and the six questions of the ESS application of S-MAIHDA.
