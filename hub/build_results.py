@@ -36,6 +36,9 @@ Adaptations (each change from the VT program):
       toolkit (version, commit), the engine (version, commit, SHA-256 of its Python and R files), the settings and
       the versions of Python, numpy and R. The arrays use generic names and fields (areas, area_name, group).
   R10. The Excel overview is new.
+  R11. For the full report (hub/report_full.py), new: the area and stratum of the smallest stratum
+      (build.smallest_area, build.smallest_sd) and the anomaly flags of the data report as an array (flags.<o>:
+      area, area_name, period, ratio, direction), so that the report names them through keys.
 Unchanged: put() and its refusal of a duplicate key; the bands of ESS Table 5; the scales (percent for shares,
 the decomposition as printed); the assertions of the engine against SI-2b and SI-2c; the rules of the
 quantities computed here from other scalars (bands, AUC_added_by_SD, AUC_s_minus_AUC, AUC_area_s_minus_EAR,
@@ -164,6 +167,9 @@ def build(spec_path, outdir):
         put(f"{al}.build.empty_strata", len(c["empty_strata"]), "count", "data report")
         put(f"{al}.build.strata_below_minn", len(c["strata_below_minn"]), "count", "data report")
         put(f"{al}.build.smallest_n", c["smallest_stratum"]["n"] if c["smallest_stratum"] else 0, "count", "data report")
+        if c["smallest_stratum"]:                                                                       # R11
+            put(f"{al}.build.smallest_area", c["smallest_stratum"]["area_label"], "text", "data report")
+            put(f"{al}.build.smallest_sd", int(c["smallest_stratum"]["strata_sociodem_id"]), "stratum", "data report")
         put(f"{al}.build.table_rows", len(rcsv(f"stratum_table_{al}.csv")), "count", "stratum table")
 
     # ---- SI-2: the engine estimates with their intervals ----------------------------------------------------------------
@@ -207,6 +213,8 @@ def build(spec_path, outdir):
     # ---- SI-2c: the derived quantities --------------------------------------------------------------------------------
     dv = J("derived.json")
     ARR.update(areas={}, sd={}, cells={}, top_modifications={}, examples={}, table1={}, tableA={}, series={})
+    ARR["flags"] = {al: [dict(area=int(f["area"]), area_name=f["area_label"], period=str(f["period"]), ratio=float(f["ratio"]),
+                              direction=f["direction"]) for f in dr["flags"] if f["outcome"] == al] for al in aliases}   # R11
     for al in aliases:
         o = dv["outcomes"][al]
         names = {r["cntry"]: r["region"] for r in o["regions"]}

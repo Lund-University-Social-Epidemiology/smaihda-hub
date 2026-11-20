@@ -1,0 +1,95 @@
+"""
+hub/figures/fig1_flow.py: Figure 1 of the ESS article, the flow into the analytical sample, CONSORT style. Main flow
+vertical, exclusions to the right: the source and its extract, the published totals, the masked cells left out, the
+analytical sample (complete case) and one box per outcome, with the empty strata where there are any.
+
+Starts from SI-6_Figures/fig1_flow_VT.py (VT package v1.9.1). Adaptations: L1. every count and period from the
+locked file through Fig.lab() (VT: from VT_build_checks.json and VT_stratum_month.csv); L2. the source, unit, areas,
+dimensions, outcomes and period word of the spec, one box per outcome (VT: the two phases); L3. the box on the empty
+strata gives their number per outcome (VT: named Gävleborg 0-17 and counted its masked months); L4. the dashed box of
+the patient-chosen sensitivity analysis is replaced by one that names the sensitivity analyses of the spec, where
+there are any; L5. the output <ID>_fig1_flow.png and .pdf. Unchanged: the layout, the boxes and the arrows.
+"""
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+
+from hub.figures.common import Fig, outfile, save
+
+FS = 7.8
+
+
+def draw(R, spec, outdir, log):
+    F = Fig(R, spec, "fig1", log)
+    outs = spec["outcomes"]
+    P = spec["period"].get("label", "period")
+    al0 = outs[0]["alias"]
+    L = F.lab
+    fig = plt.figure(figsize=(7.6, 8.4))
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, 100)
+    ax.set_ylim(8, 100)
+    ax.axis("off")
+
+    def box(x, y, w, h, lines, fs=FS, lw=1.0, bold=(), ls="-"):
+        ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle="round,pad=0,rounding_size=0.6", fc="white",
+                                    ec="black", lw=lw, ls=ls))
+        step = 2.05 * fs / 8.2
+        for kx, l in enumerate(lines):
+            yy = y + (len(lines) - 1) * step / 2 - kx * step
+            ax.text(x, yy, l, ha="center", va="center", fontsize=fs, fontweight=("bold" if kx in bold else "normal"))
+
+    def arrow(x0, y0, x1, y1, ls="-"):
+        ax.add_patch(FancyArrowPatch((x0, y0), (x1, y1), arrowstyle="-|>", mutation_scale=11, lw=1.0, color="black",
+                                     shrinkA=0, shrinkB=0, ls=ls))
+
+    X, W, XR, WR = 34, 54, 81, 34
+    dims = " x ".join(d["label"] for d in spec["sociodemographic"])
+    src = [L("spec.source.dataset", "t"), f"extracted {L('build.extract_date', 'date')}",
+           f"{L('periods.first', 'period')} to {L('periods.last', 'period')} ({L('periods.n', 'n')} {P}s)",
+           f"{L(al0 + '.d.n_areas', 'n')} {F.Ap} x {dims}"]
+    for o in outs:
+        al = o["alias"]
+        src.append(f"{o['label']}: {L(al + '.build.area_periods_reported', 'n')} of {L(al + '.build.area_periods', 'n')} "
+                   f"{F.A}-{P}s reported")
+    box(X, 89, W, 3.0 + 2.05 * len(src), src, fs=7.4, bold=(0,))
+    arrow(X, 89 - (3.0 + 2.05 * len(src)) / 2, X, 76.5)
+    tot = ["Published national totals"] + [f"{o['label'].lower()} N = {L(o['alias'] + '.build.published_national_total', 'n')}" for o in outs]
+    box(X, 72.5, W, 2.6 + 2.05 * len(tot), tot, bold=(0,))
+    arrow(X, 72.5 - (2.6 + 2.05 * len(tot)) / 2, X, 57.5)
+    arrow(X, 63, XR - WR / 2, 63)
+    exc = ["Excluded: masked stratum-" + P + "s"]
+    for o in outs:
+        al = o["alias"]
+        if R.S[al + ".build.masked_n"]["value"] > 0:
+            exc.append(f"{o['label'].lower()}: {L(al + '.build.stratum_periods_masked', 'n')} stratum-{P}s,")
+            exc.append(f"{L(al + '.build.masked_n', 'n')} {F.U} ({L(al + '.build.masked_share', '2%')})")
+        else:
+            exc.append(f"{o['label'].lower()}: none")
+    box(XR, 63, WR, 2.6 + 2.05 * len(exc), exc, fs=7.4)
+    ns = ", ".join(f"{o['label'].lower()} N = {L(o['alias'] + '.N', 'n')}" for o in outs)
+    box(X, 53, W, 9, ["Analytical sample (complete case)", ns,
+                      f"{L(al0 + '.d.n_areas', 'n')} {F.Ap} x {L(al0 + '.d.n_sd', 'n')} sociodemographic strata"],
+        lw=1.6, bold=(0, 1), fs=7.4)
+    arrow(X, 48.5, X, 44)
+    k = len(outs)
+    xs = [X - W / 2 + W * (i + 0.5) / k for i in range(k)]
+    ax.plot([xs[0], xs[-1]], [44, 44], color="black", lw=1.0)
+    for i, (x, o) in enumerate(zip(xs, outs)):
+        al = o["alias"]
+        arrow(x, 44, x, 39)
+        box(x, 34, W / k - 2, 10, [o["label"], f"N = {L(al + '.N', 'n')}, {L(al + '.K_all', 'n')} strata",
+                                  f"{L(al + '.cases', 'n')} {o['case_words']['plural']}",
+                                  f"({L(al + '.prevalence', '1%')})"], fs=7.2, bold=(0,))
+    emp = [o for o in outs if R.S[o["alias"] + ".build.empty_strata"]["value"] > 0]
+    if emp:
+        arrow(X + W / 2, 34, XR - WR / 2, 34)
+        box(XR, 34, WR, 2.6 + 2.05 * (len(emp) + 1), ["Empty A-SD strata"] +
+            [f"{o['label'].lower()}: {L(o['alias'] + '.build.empty_strata', 'n')}, masked or zero in every {P}" for o in emp], fs=7.0)
+    vers = [r for r in (R.A.get("sensitivity") or []) if r["tag"] != "H1"]
+    if vers:
+        tags = sorted({r["tag"] for r in vers})
+        arrow(X, 29, X, 22.5, ls="--")
+        box(X, 17.5, W + 10, 9, ["Sensitivity analyses (Table SI-3)", ", ".join(tags)], fs=7.6, ls="--", bold=(0,))
+    out = outfile(outdir, spec["id"], "fig1_flow")
+    save(fig, out, bbox_inches="tight", pad_inches=0.05)
+    return out + ".png"

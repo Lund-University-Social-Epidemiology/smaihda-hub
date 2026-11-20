@@ -5,7 +5,8 @@ Starts from manuscript/template/ms_keys.py and lib/vtfmt.py (VT package v1.9.1).
 result: a key is looked up in <ID>_results_locked.json and written by its spec.
 
 A key is written {key|spec}. The key is a scalar key of the locked file (for example fv.VPC_ASD_c), a field
-of its metadata (meta.engine.version) or an array path (arrays.areas.fv[cntry=AB].p). The spec says how the
+of its metadata (meta.engine.version), an array path (arrays.areas.fv[cntry=AB].p, arrays.table1.fv[area=1].pct.sex.2,
+arrays.examples.fv.table3.cells[cntry=M].gamma) or a text of the spec (spec.area.plural). The spec says how the
 value is written:
 
   n            count with thousands separator                     2,665,119
@@ -34,18 +35,25 @@ Adaptations (each change from the VT programs):
       those of the hub's arrays (FRACTION_FIELDS), area for region.
   K5. sv_key() (Swedish alphabetical order) and the constants of the VT phases are removed; the order of areas
       comes from the spec.
-Unchanged: the key and path syntax, lookup(), the number formats of num() (thousands separator, Unicode minus,
-negative zero written 0) and fill().
+  K6. Array paths may name a nested array (arrays.examples.fv.table3.cells[...]) and a nested field after the selection
+      (pct.sex.2, periods.2025-07.n), for the tables of the full report (hub/tables.py). The fraction fields are those
+      of the hub's arrays: pstar, expected, Delta, d, crude, gamma_se, gammaprime, tick, dist_tick, p_sm and p_re added.
+  K7. spec.<path> reads a text of the spec (a category label, the area plural), given to Results(), so that a label
+      that holds digits (an age band) is written through a key and the checks set it aside as text. Only the spec t
+      is allowed for it.
+Unchanged: the scalar and meta keys, the selection syntax, the number formats of num() (thousands separator, Unicode
+minus, negative zero written 0) and fill().
 """
 import json
 import math
 import re
 
-KEY = re.compile(r"\{([A-Za-z][\w.]*(?:\[[^\]\s]*\])?(?:\.\w+)?)\|([^{}\s]+)\}")
-PATH = re.compile(r"arrays\.(\w+)\.(\w+)\[(.*)\]\.(\w+)$")
+KEY = re.compile(r"\{([A-Za-z][\w.]*(?:\[[^\]\s]*\])?(?:\.[\w\-]+)*)\|([^{}\s]+)\}")
+PATH = re.compile(r"arrays\.([\w.]+)\[([^\]]*)\]\.([\w.\-]+)$")
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December"]
-FRACTION_FIELDS = {"p", "p_lo", "p_hi", "EAR", "gap", "ARD", "delta", "deltaprime", "gamma", "share", "share_published"}
+FRACTION_FIELDS = {"p", "p_lo", "p_hi", "EAR", "gap", "ARD", "delta", "deltaprime", "gamma", "share", "share_published",
+                   "pstar", "expected", "Delta", "d", "crude", "gamma_se", "gammaprime", "tick", "dist_tick", "p_sm", "p_re"}
 MINUS = "−"
 EN = "–"
 SPECS = ["n", "0", "1", "2", "3", "4", "0%", "1%", "2%", "3%", "4%", "+0", "+1", "+2", "+3", "+4", "+1%", "+2%",
@@ -73,6 +81,7 @@ class Results:
 
     def __init__(self, res, spec=None):
         self.res = res
+        self.spec = spec
         self.S = res["scalars"]
         self.A = res["arrays"]
         self.labels = {int(k): v for k, v in json.loads(self.S["sd.labels"]["value"]).items()} if "sd.labels" in self.S else {}
@@ -85,17 +94,36 @@ class Results:
             for part in key[5:].split("."):
                 v = v[part]
             return v, None, None
+        if key.startswith("spec."):                      # K7
+            if self.spec is None:
+                raise KeyError(f"{key}: no spec given to Results()")
+            v = self.spec
+            for part in key[5:].split("."):
+                v = v[int(part)] if isinstance(v, list) else v[part]
+            return v, None, None
         m = PATH.match(key)
         if m:
-            arr, p, sel, field = m.groups()
-            cond = dict(x.split("=", 1) for x in sel.split(";"))
-            hits = [e for e in self.A[arr][p] if all(str(e[k]) == x for k, x in cond.items())]
+            prefix, sel, field = m.groups()                # K6
+            node, parts = self.A, prefix.split(".")
+            while parts:                                   # a name may hold a dot (arrays.re.fv.strata)
+                for j in range(len(parts), 0, -1):
+                    name = ".".join(parts[:j])
+                    if isinstance(node, dict) and name in node:
+                        node, parts = node[name], parts[j:]
+                        break
+                else:
+                    raise KeyError(f"{key}: no array {prefix} in the locked file")
+            cond = dict(x.split("=", 1) for x in sel.split(";")) if sel else {}
+            hits = [e for e in node if all(str(e[k]) == x for k, x in cond.items())]
             if len(hits) != 1:
                 raise KeyError(f"{key}: {len(hits)} matches in the locked file")
             e = hits[0]
+            v = e
+            for part in field.split("."):
+                v = v[part]
             lo = e.get(field + "_lo") if field == "p" else None
             hi = e.get(field + "_hi") if field == "p" else None
-            return e[field], lo, hi
+            return v, lo, hi
         if key not in self.S:
             raise KeyError(f"{key}: not in the locked file")
         s = self.S[key]
@@ -105,7 +133,9 @@ class Results:
         """Returns (text, numbers): the text written and the list of number strings it contains."""
         val, lo, hi = self.lookup(key)
         pm = PATH.match(key)
-        scale = 100.0 if (pm and pm.group(4) in FRACTION_FIELDS) else 1.0
+        scale = 100.0 if (pm and pm.group(3).split(".")[-1] in FRACTION_FIELDS) else 1.0
+        if key.startswith("spec.") and spec != "t":
+            raise ValueError(f"{key}: a text of the spec is written with the spec t only")
         if spec == "t":
             return str(val), []
         if spec == "period":

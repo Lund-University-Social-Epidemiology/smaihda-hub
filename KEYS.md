@@ -39,6 +39,8 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `<o>.build.table_rows` | count | Rows of the stratum table (the full area by stratum grid) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.strata_below_minn` | count | Strata with 0 < n < minn | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.smallest_n` | count | Size of the smallest occupied stratum | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.smallest_area` | text | Area of the smallest occupied stratum | data report | `hub/build_results.py` |
+| `<o>.build.smallest_sd` | stratum | Sociodemographic stratum of the smallest occupied stratum | data report | `hub/build_results.py` |
 | `<o>.build.additivity_checked` | count | Area-periods with every stratum cell visible, where the margins can be added up | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.additivity_pass` | count | Of these, area-periods whose strata add up to the published area margin | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.anomaly_flags` | count | Area-periods flagged by the anomaly rule of the data report (reported, not acted on) | data report | `hub/build_strata.py (SI-7)` |
@@ -261,6 +263,26 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `sd.labels` | json | Label of every sociodemographic stratum by its id, from the display labels of the spec | spec | `hub/build_results.py` |
 | `sd.words` | json | Words of every sociodemographic stratum by its id, from the text of the categories of the spec | spec | `hub/build_results.py` |
 | `examples.areas` | text | The example areas of Figure 2 and Table 3 (spec figures.examples) | spec; ESS Figure 2, Table 3 | `hub/build_results.py` |
+
+## Arrays
+
+An array value is written `{arrays.<array>[<selection>].<field>|spec}`, for example `{arrays.areas.fv[cntry=AB].p|ci1%}` or `{arrays.table1.fv[area=0].pct.sex.2|1}`. The selection names one row (`field=value`, several joined by `;`). Fractions are written in percent by the number specs. A text of the spec is written `{spec.<path>|t}`, for example `{spec.sociodemographic.1.categories.0.display|t}`.
+
+| Array | Selection | Fields | Definition | Program |
+|---|---|---|---|---|
+| `areas.<o>` | `cntry` | area_name, n, cases, p, p_lo, p_hi, EAR, gap, ARD, K, gamma_mean, gammaprime_mean, group | One row per area: crude share with its Wilson interval, EAR (p*area), composition gap (EAR minus crude share), area ARD*, occupied strata, mean modification component, group flag of the spec | `hub/derived.py (SI-2c)` |
+| `sd.<o>` | `sd` | label, n, cases, p, p_lo, p_hi, delta, deltaprime, n_areas, n_Delta_neg, n_Delta_pos, n_Delta_neg_large, n_Delta_pos_large, n_large, gamma_msq, gamma_sig, floor_cells | One row per sociodemographic stratum: pooled share with its Wilson interval, shared stratum ARD component (delta), counts of the stratum ARDs by sign, mean squared modification component, modifications beyond 1.96 SE, floor cells | `hub/derived.py (SI-2c)` |
+| `cells.<o>` | `cntry;sd` | area_name, area, n, cases, p, p_lo, p_hi, EAR, crude, Delta, d, delta, gamma, gamma_se, gamma_sig, expected, floor, gammaprime, dev_std_sig, dev_crude_sig, dev_std_wald, dev_crude_wald, reading | One row per occupied area-sociodemographic stratum: share with its Wilson interval, the area EAR and crude share, stratum ARD (Delta) and deviation from the crude share (d), shared component (delta), modification component (gamma) with its standard error and the flag beyond 1.96 SE, expected share (EAR plus delta) and the floor flag, the reading of ESS Table 3 | `hub/derived.py (SI-2c)` |
+| `top_modifications.<o>` | `cntry;sd` | gamma, se, n, area_name | The most evident modifications (rule D5 of hub/derived.py) | `hub/derived.py (SI-2c)` |
+| `examples.<o>.fig2.cells` | `cntry` | the fields of cells, and pstar, ARD, tick, dist_tick | The example areas of Figure 2 in the stratum with the largest shared component (examples.<o>.fig2.sd) | `hub/build_results.py` |
+| `examples.<o>.table3.cells` | `cntry` | the fields of cells, and pstar, ARD, tick, dist_tick | The example areas of Table 3 in the stratum with the lowest shared component (examples.<o>.table3.sd) | `hub/build_results.py` |
+| `table1.<o>` | `area (0 for all {Ap})` | cntry, area_name, group, N, cases, pct.<dim>.<k>, pct_cases | Table 1: individuals, the percentage in each category of each dimension (<k> its position, from 1) and the share of cases | `hub/build_results.py` |
+| `tableA.<o>` | `area` | area_name, periods.<period>.n, periods.<period>.unreported, periods.<period>.masked, total | Table A: individuals analysed by area and period, whether the area-period was reported and the number of masked cells | `hub/build_results.py` |
+| `series.<o>` | `period` | n, cases, share, n_published, share_published | The series by period: individuals and cases analysed and published, with their shares | `hub/build_results.py` |
+| `flags.<o>` | `area;period` | area_name, ratio, direction | The anomaly flags of the data report: the area-period, its share of the national total of the period against the median share of the area (ratio), and the direction (reported, not acted on) | `hub/build_results.py` |
+| `sensitivity` | `outcome;tag` | version, kind, N, K, and the measures prevalence, VPC_ASD_crude, CCI_crude, VPC_ASD_std_uncorr, VPC_ASD_std_corr, VPC_A_std_corr, CCI_std_corr, AUC, AUC_area, AUC_s, AUC_area_ear, decomp_CCI, decomp_G, decomp_CMI | The sensitivity analyses as printed (percent to 2 decimals, decomposition to 1); H1 is the main analysis | `hub/sensitivity.py (SI-3)` |
+| `bootstrap` | `outcome;key` | measure, estimate, within_recentred_lo, within_recentred_hi, shift, within_raw_lo, within_raw_hi, cluster_lo, cluster_hi | The comparison of intervals of SI-5 (level publication), as printed | `hub/bootstrap_compare.py (SI-5)` |
+| `re.<o>.<ctx>` | `lab` | n, p_sm, p_re | Simple-means and random-effects predictions of each context (level publication) | `hub/re_compare.R (SI-4b)` |
 
 ## Formats by unit
 

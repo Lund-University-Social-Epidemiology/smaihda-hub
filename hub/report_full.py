@@ -1,0 +1,771 @@
+"""
+hub/report_full.py: the full analysis report, <ID>_full_report.md and <ID>_full_report.docx, with its keys file
+<ID>_keys.csv.
+
+Sections (build prompt, full report): analysis summary; data and strata; methods; results by the six questions of the
+ESS preprint, per outcome; sensitivity analyses; checks; tables in the structure of ESS Tables 1 to 6 and the
+supplementary tables (hub/tables.py) with the figures (hub/figures); analyst notes (empty in the template, filled in
+stage 3 from a passage written with keys, --notes); provenance; references.
+
+Every number is written as a key {key|spec} of the locked results file and rendered by
+hub/write_with_keys.render_passage(), which records one row per key in <ID>_keys.csv (key, spec, written, section,
+context). The descriptive statements that depend on a value (bands, larger or smaller, raised or lowered, above or at
+chance, the largest of CCI, G and CMI, whether a pair of strata is formed) are chosen by rules in this program from
+stored values; no number is computed here. Formulas are written as formula spans (hub/tables.py). The terms are
+those of the ESS preprint: coAUC, coAUC*, coAUC*EAR, area ARD*, shared stratum ARD component (δ), stratum ARD
+modification component (γ). The report must pass hub/check_report.py with 0 failures before delivery.
+
+Starts from review/make_review_VT.py (VT package v1.9.1), the review document of the ESS-faithful VT rebuild.
+Adaptations (each change from the VT program):
+  F1. The sections of the build prompt in place of the review document of VT (open items for the authors, fidelity
+      checks, the ESS crosswalk, the tables and figures in the order of the ESS article, the SI-8 appendix).
+  F2. Text and tables written through keys and recorded in the keys file (VT: formatted with lib/vtfmt.py, not
+      recorded); the answers to the six questions are new, written by rules in code after Section 3 of the ESS
+      preprint and the wording rules of the report sheet (hub/report_sheet.py).
+  F3. The figure captions of VT generalised with the words of the spec and written through keys; the figures of
+      hub/figures (VT: the PNG files of SI-6_Figures).
+  F4. Output Markdown and Word (python-docx) in place of HTML and PDF; the open items in square brackets, the
+      crosswalk with the ESS article v1.23, the version comparison and the SI-8 additions of VT are removed.
+Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
+Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
+
+Run: python -m hub.report_full --spec <spec.yaml> --out <folder> [--notes <notes.md>]
+     (after hub/build_results.py and python -m hub.figures)
+"""
+import argparse
+import csv
+import html
+import json
+import os
+import re
+import sys
+
+from hub import keys as K, spec as specmod, tables as T, write_with_keys as W
+
+SENS_NAMES = {"prevalence": "the overall share", "VPC_ASD_crude": "the crude VPC of the A-SD strata",
+              "CCI_crude": "the crude CCI", "VPC_ASD_std_uncorr": "the uncorrected VPC* of the A-SD strata",
+              "VPC_ASD_std_corr": "the VPC* of the A-SD strata", "VPC_A_std_corr": "the VPC* of the {A}",
+              "CCI_std_corr": "the CCI* of the variance components", "AUC": "the coAUC of the A-SD strata",
+              "AUC_area": "the coAUC of the {A}", "AUC_s": "the coAUC* of the A-SD strata",
+              "AUC_area_ear": "the coAUC*EAR of the {A}", "decomp_CCI": "the CCI", "decomp_G": "G", "decomp_CMI": "the CMI"}
+REFERENCES = [
+    "Merlo J, Bashir NZ, Rodriguez-Lopez M, Khalaf K, Öberg J, Perez-Vicente R. Describing health inequalities without "
+    "distortion: Simple-Means MAIHDA vs Random-Effects MAIHDA. Version 2. medRxiv. 2026. doi:10.64898/2026.08.17.26360592.",
+    "Merlo J, Öberg J, Rodriguez-Lopez M, Perez-Vicente R. Inequalities in self-rated health across European Union countries: "
+    "a Simple-Means MAIHDA demonstration using the European Social Survey. Version 2. medRxiv. 2026. "
+    "doi:10.64898/2026.10.20.26366006.",
+    "Merlo J, Wagner P, Leckie G. A simple multilevel approach for analysing geographical inequalities in public health "
+    "reports: The case of municipality differences in obesity. Health Place. 2019;58:102145. "
+    "doi:10.1016/j.healthplace.2019.102145.",
+    "Tjur T. Coefficients of determination in logistic regression models. A new proposal: the coefficient of "
+    "discrimination. The American Statistician. 2009;63(4):366-72.",
+    "Goldstein H, Browne W, Rasbash J. Partitioning variation in multilevel models. Understanding Statistics. "
+    "2002;1(4):223-31.",
+    "smaihda, version {engine}. Zenodo. doi:10.5281/zenodo.24404839 (version 1.10.0); all versions "
+    "doi:10.5281/zenodo.24404837.",
+]
+
+
+def k(key, spec):
+    return T.k(key, spec)
+
+
+def an(word):
+    """The indefinite article of a word of the spec."""
+    return "an" if word[:1].lower() in "aeiou" else "a"
+
+
+def cap(s):
+    return s[:1].upper() + s[1:]
+
+
+class Report:
+    """The report as blocks of templates: (kind, section, content). kind: h1, h2, h3, p, li, table, figure."""
+
+    def __init__(self, R, spec, figures=None, notes=None):
+        self.R, self.spec = R, spec
+        self.B = T.Builder(R, spec)                     # formula spans and tables share one registry
+        self.S = R.S
+        self.A, self.Ap = spec["area"]["label"], spec["area"]["plural"]
+        self.U = spec["units"]["plural"]
+        self.P = spec["period"].get("label", "period")
+        self.outs = spec["outcomes"]
+        dl = [d["label"] for d in spec["sociodemographic"]]
+        self.dimp = " and ".join(dl) if len(dl) <= 2 else ", ".join(dl[:-1]) + " and " + dl[-1]
+        self.figures = figures or []
+        self.notes = notes
+        self.blocks = []
+
+    # ---- helpers -------------------------------------------------------------------------------------------------
+    def add(self, kind, section, content):
+        self.blocks.append((kind, section, content))
+
+    def v(self, key):
+        return self.S[key]["value"]
+
+    def has(self, key):
+        return key in self.S and self.S[key]["value"] is not None
+
+    def oi(self, al):
+        return next(i for i, o in enumerate(self.outs) if o["alias"] == al)
+
+    def lab(self, al):
+        return k(f"spec.outcomes.{self.oi(al)}.label", "t")
+
+    def pl(self, key, singular, plural):
+        """The word that follows a stored count: singular for 1, plural otherwise (a rule on the stored value)."""
+        return singular if self.v(key) == 1 else plural
+
+    def cw(self, al, n="plural"):
+        return next(o for o in self.outs if o["alias"] == al)["case_words"][n]
+
+    # ---- analysis summary ----------------------------------------------------------------------------------------
+    def summary(self):
+        sec = "Analysis summary"
+        sp = self.spec
+        self.add("h2", sec, sec)
+        items = [f"Analysis: {k('meta.id', 't')}, level {k('meta.level', 't')}.",
+                 f"Purpose: {k('spec.purpose', 't')}",
+                 f"Source: {k('spec.source.dataset', 't')}, {k('spec.source.url', 't')}, extracted "
+                 f"{k('build.extract_date', 'date')}. Legal status: {k('spec.source.legal_status', 't')}. Licence: "
+                 f"{k('spec.source.licence', 't')}."]
+        for i, o in enumerate(self.outs):
+            items.append(f"Outcome {self.lab(o['alias'])}: {k(f'spec.outcomes.{i}.direction', 't')}")
+        items += [f"Toolkit: smaihda-hub {k('meta.toolkit.version', 't')}, commit {k('meta.toolkit.commit', 't')}. Engine: smaihda "
+                  f"{k('meta.engine.version', 't')}, commit {k('meta.engine.commit', 't')}.",
+                  f"Specification locked {k('meta.spec.locked_at', 'date')}, SHA-256 {k('meta.spec.sha256', 't')}."]
+        for it in items:
+            self.add("li", sec, it)
+
+    # ---- data and strata -------------------------------------------------------------------------------------------
+    def data(self):
+        sec = "Data and strata"
+        A, Ap, U, P = self.A, self.Ap, self.U, self.P
+        self.add("h2", sec, sec)
+        self.add("p", sec, f"The strata are the combinations of {A}, {self.dimp}. The {P}s are pooled, so that each stratum combines "
+                           f"the {U} of all {P}s of the analysis. Table 1 describes the analytical sample, Figure 1 the flow into "
+                           f"it, Table A the {U} by {A} and {P} and Table B the national series by {P}. The data report of the "
+                           f"package gives every check of the build.")
+        for o in self.outs:
+            al = o["alias"]
+            b = f"{al}.build."
+            t = (f"**{self.lab(al)}.** The analytical sample holds {k(al + '.N', 'n')} {U} with {k(al + '.cases', 'n')} "
+                 f"{self.cw(al)} ({k(al + '.prevalence', '1%')}) in {k(al + '.K_all', 'n')} occupied strata of the "
+                 f"{k(b + 'table_rows', 'n')} cells of the {A} by stratum grid ({k(al + '.d.n_areas', 'n')} {Ap} by "
+                 f"{k(al + '.d.n_sd', 'n')} sociodemographic strata), {k(b + 'n_periods_in_analysis', 'n')} {P}s pooled. ")
+            if self.has(b + "checksum_pass"):
+                t += ("The checksums of the specification hold. " if self.v(b + "checksum_pass") else
+                      "The checksums of the specification do not hold. ")
+            t += f"Of the {k(b + 'area_periods', 'n')} {A}-{P}s, {k(b + 'area_periods_nonreported', 'n')} were not reported by the {A}"
+            t += f" ({k(b + 'nonreported_list', 'aplist')}). " if self.v(b + "area_periods_nonreported") else ". "
+            if self.v(b + "masked_n") > 0:
+                t += (f"The publisher masked {k(b + 'stratum_periods_masked', 'n')} stratum-{P}s in {k(b + 'area_periods_masking', 'n')} "
+                      f"{A}-{P}s, {k(b + 'masked_n', 'n')} {U} ({k(b + 'masked_share', '2%')} of the published total of "
+                      f"{k(b + 'published_national_total', 'n')}), derived from the published margins of the {A}. They are left "
+                      f"out of the main analysis (complete case) and allocated or dropped in the sensitivity analyses. ")
+            else:
+                t += "No cell was masked. "
+            t += (f"Where every cell of {an(A)} {A}-{P} was visible, the strata added up to the published margin in "
+                  f"{k(b + 'additivity_pass', 'n')} of {k(b + 'additivity_checked', 'n')} {A}-{P}s. ")
+            if self.v(b + "empty_strata"):
+                t += (f"{k(b + 'empty_strata', 'n')} {self.pl(b + 'empty_strata', 'stratum holds', 'strata hold')} no {U} once the "
+                      f"masked cells are left out. ")
+            if self.v(b + "strata_below_minn"):
+                t += (f"{k(b + 'strata_below_minn', 'n')} {self.pl(b + 'strata_below_minn', 'stratum holds', 'strata hold')} fewer {U} than the minimum size of the engine, minn = "
+                      f"{k('meta.settings.minn', 'n')}. ")
+            else:
+                t += f"No stratum is below the minimum size of the engine, minn = {k('meta.settings.minn', 'n')}. "
+            if self.has(b + "smallest_area"):
+                t += (f"The smallest stratum, {k(b + 'smallest_sd', 'stratum')} in {k(b + 'smallest_area', 't')}, held "
+                      f"{k(b + 'smallest_n', 'n')} {U}.")
+            self.add("p", sec, t.strip())
+            flags = self.R.A.get("flags", {}).get(al) or []
+            ft = (f"The anomaly rule of the data report compares the share of each {A}-{P} in the national total of the {P} "
+                  f"with the median share of the {A}. It flags {k(b + 'anomaly_flags', 'n')} {A}-{P}{self.pl(b + 'anomaly_flags', '', 's')}")
+            if flags:
+                parts = []
+                for f_ in flags:
+                    s_ = f"arrays.flags.{al}[area={f_['area']};period={f_['period']}]"
+                    parts.append(f"{k(s_ + '.area_name', 't')} {k(s_ + '.period', 'period')} ({'low' if f_['direction'] == 'low' else 'high'}, "
+                                 f"{k(s_ + '.ratio', '2')} times the median share)")
+                ft += ": " + (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0])
+            ft += ". The flags are reported, not acted on (Table B)."
+            self.add("p", sec, ft)
+
+    # ---- methods -----------------------------------------------------------------------------------------------------
+    def methods(self):
+        sec = "Methods"
+        A, Ap, U, P = self.A, self.Ap, self.U, self.P
+        f = self.B.f
+        small = self.spec["settings"]["small_stratum"]
+        self.add("h2", sec, sec)
+        self.add("p", sec,
+                 f"The analysis applies Simple-Means MAIHDA (S-MAIHDA) as the S-MAIHDA preprint defines it, version 2, and reads "
+                 f"the measures by the questions of the ESS preprint, version 2, Sections 2.3.1 and 2.3.2, with their formulas "
+                 f"in S2 Text of the ESS preprint (SI-B). The {A} is the context, and the strata are the combinations of {A}, "
+                 f"{self.dimp}, kept intact. Every measure is computed from the observed shares of the {A}-sociodemographic "
+                 f"(A-SD) strata, and no model is fitted for the main results. The engine is smaihda {k('meta.engine.version', 't')} "
+                 f"in Python. Its R version recomputes every point estimate as an independent check.")
+        self.add("p", sec,
+                 f"Specific contextual effects (Table 2). The reference, p*, is the plain mean of the stratum shares. The {A} EAR, "
+                 f"p*<sub>{A}</sub>, is the share of the {A} standardised for composition, the plain mean of its stratum shares, and "
+                 f"the {A} ARD* is its difference from p*. The stratum ARD, Δ<sub>stratum</sub>, is the difference of a stratum "
+                 f"from the EAR of its {A}. Its mean over the {Ap} is the shared stratum ARD component, δ<sub>SD</sub>, and the "
+                 f"rest is the stratum ARD modification component, γ<sub>stratum</sub>. Each observed share is the exact sum "
+                 f"{f(f'p<sub>stratum</sub> = p* + {A} ARD* + δ<sub>SD</sub> + γ<sub>stratum</sub>')}. A modification component "
+                 f"beyond 1.96 standard errors, computed with {f('(cases + 1)/(n + 2)')}, is counted against the count expected by "
+                 f"chance, 5% of the strata.")
+        self.add("p", sec,
+                 f"General contextual effect (Table 4). The standardised variance partition coefficients, VPC*, of the {A} and of "
+                 f"the A-SD strata are computed as if all strata had the same size and corrected for binomial noise. The inequality "
+                 f"between the strata splits into the CCI, the part between {Ap}, G, the additive shared gradient, and the CMI, "
+                 f"the part carried by the stratum ARD modification components. The coAUC* is the contextual area under the ROC curve "
+                 f"with every context of the same size, for the "
+                 f"A-SD strata and for the {A}, and the coAUC*EAR represents each {A} by its EAR, so that it is standardised for "
+                 f"size and composition.")
+        self.add("p", sec,
+                 f"Discriminatory accuracy. The coAUC counts every {U[:-1] if U.endswith('s') else U} once, with the strata at their "
+                 f"observed sizes. At the threshold of the crude overall share, the strata at or above it are classified as high "
+                 f"risk, and the sensitivity, specificity, positive predictive value, false negatives and false positives follow. "
+                 f"The coAUC* and the coAUC are rated with the bands of Table 5 (Table 1 of the S-MAIHDA preprint, after Merlo, "
+                 f"Wagner and Leckie), an approximate guide.")
+        self.add("p", sec,
+                 f"Uncertainty (ESS preprint, Section 2.4, and S2 Text, B.6). The {Ap} and the strata are the observed set, not a "
+                 f"sample of exchangeable contexts. The 95% confidence intervals come from the within-context bootstrap: the "
+                 f"{Ap} and the strata are held fixed and the {U} are resampled within each cell, B = {k('meta.settings.B', 'n')} "
+                 f"replicates with seed {k('meta.settings.seed', 't')}, and the percentile intervals are recentred on the "
+                 f"estimate and truncated. The minimum stratum size of the engine is minn = {k('meta.settings.minn', 'n')}. Strata "
+                 f"with fewer than {small} {U} are left out of the figures and of the ranges of the text.")
+        m = self.spec.get("masking") or {}
+        sens = list(m.get("sensitivity") or []) + [x["tag"] for x in self.spec.get("sensitivity_extra") or []]
+        t = (f"Masked cells. The main analysis is complete case: the masked stratum-{P}s are left out. ")
+        if sens:
+            t += f"The sensitivity analyses ({', '.join(sens)}) are described with Table SI-3."
+        self.add("p", sec, t.strip())
+
+    # ---- results by question -------------------------------------------------------------------------------------------
+    def most_evident(self, al):
+        """The most evident modifications (rule D5 of hub/derived.py), grouped by stratum, ties merged as in the ESS text."""
+        tm = self.R.A["top_modifications"][al]
+        out, by_sd = [], []
+        for t_ in tm:
+            if not by_sd or by_sd[-1][0] != t_["sd"]:
+                by_sd.append((t_["sd"], []))
+            by_sd[-1][1].append(t_)
+        twin_key = f"{al}.d.gamma_msq_twin_sd"
+        for sd, rows in by_sd:
+            skey = f"{al}.d.gamma_msq_top_sd" if sd == self.v(f"{al}.d.gamma_msq_top_sd") else twin_key
+            groups = []
+            for t_ in rows:
+                sel = f"arrays.top_modifications.{al}[cntry={t_['cntry']};sd={t_['sd']}]"
+                written = self.R.render(sel + ".gamma", "+1")[0]
+                if groups and groups[-1][0] == written:
+                    groups[-1][1].append(sel)
+                else:
+                    groups.append((written, [sel]))
+            parts = []
+            for _, sels in groups:
+                names = [k(s + ".area_name", "t") for s in sels]
+                nm = " and ".join(names) if len(names) <= 2 else ", ".join(names[:-1]) + " and " + names[-1]
+                parts.append(f"{nm} ({k(sels[0] + '.gamma', '+1')} points{' in each' if len(sels) > 1 else ''})")
+            out.append(f"among {k(skey, 'stratum')} in " + (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]))
+        return out
+
+    def results(self):
+        sec0 = "Results"
+        A, Ap, U = self.A, self.Ap, self.U
+        self.add("h2", sec0, "Results by question")
+        self.add("p", sec0, f"The answers follow Section 3 of the ESS preprint, for each outcome. Table 6 gives every measure with its "
+                            f"95% confidence interval.")
+        Q = [("Question 1", f"How much do the averages differ between {Ap} and between strata?", self.q1),
+             ("Question 2", f"Do the {Ap} only shift the level of the outcome, or do they also change the sociodemographic differences?", self.q2),
+             ("Question 3", f"How much of the individual heterogeneity is structured by the {A} and the A-SD strata?", self.q3),
+             ("Question 4", "Where does the inequality between the strata lie?", self.q4),
+             ("Question 5", f"How well are {U} classified by the {A} and the A-SD strata?", self.q5),
+             ("Question 6", "What would be reached, and what would be left out, by a strategy directed at the high-risk strata?", self.q6)]
+        for qid, qtext, fn in Q:
+            self.add("h3", qid, f"{qid}. {qtext}")
+            for o in self.outs:
+                self.add("p", qid, f"**{self.lab(o['alias'])}.** " + fn(o["alias"]))
+
+    def q1(self, p):
+        A, Ap = self.A, self.Ap
+        d = p + ".d."
+        t = (f"The crude share of {self.cw(p)} was {k(p + '.prevalence', '1%')} and ranged from {k(d + 'crude_min', '1%')} in "
+             f"{k(d + 'crude_min_area', 't')} to {k(d + 'crude_max', '1%')} in {k(d + 'crude_max_area', 't')} (Table 1, Figure 3a, "
+             f"top band). Standardisation for composition raised the level of {k(d + 'n_raised', 'n')} {Ap} and lowered that of "
+             f"{k(d + 'n_lowered', 'n')}. The {A} EAR ranged from {k(d + 'ear_min', '1%')} in {k(d + 'ear_min_area', 't')} to "
+             f"{k(d + 'ear_max', '1%')} in {k(d + 'ear_max_area', 't')}. Pooled across {Ap}, the sociodemographic strata ranged "
+             f"from {k(d + 'sd_pooled_min', '1%')} ({k(d + 'sd_pooled_min_sd', 'stratum')}) to {k(d + 'sd_pooled_max', '1%')} "
+             f"({k(d + 'sd_pooled_max_sd', 'stratum')}). Free of composition, the shared stratum ARD components ranged from "
+             f"{k(d + 'delta_min', '+1')} points ({k(d + 'delta_min_sd', 'stratum')}) to {k(d + 'delta_max', '+1')} points "
+             f"({k(d + 'delta_max_sd', 'stratum')}), and the {A} ARD* from {k(d + 'ard_min', '+1')} points in "
+             f"{k(d + 'ear_min_area', 't')} to {k(d + 'ard_max', '+1')} points in {k(d + 'ear_max_area', 't')}, around the "
+             f"reference p* of {k(p + '.pstar', '1%')} (Table 6). ")
+        span_sd = self.v(d + "delta_max") - self.v(d + "delta_min")          # comparison of stored ranges, not reported
+        span_a = self.v(d + "ard_max") - self.v(d + "ard_min")
+        if span_sd > span_a:
+            t += f"Free of composition, the sociodemographic strata differed more than the {Ap}."
+        elif span_sd < span_a:
+            t += f"Free of composition, the {Ap} differed more than the sociodemographic strata."
+        else:
+            t += f"Free of composition, the {Ap} and the sociodemographic strata spanned the same range."
+        return t
+
+    def q2(self, p):
+        A, Ap = self.A, self.Ap
+        d = p + ".d."
+        t = (f"The stratum ARD modification components (Figure 3c) summarise whether the {Ap} change the sociodemographic "
+             f"differences. Of the {k(p + '.K_all', 'n')} components, {k(d + 'gamma_sig', 'n')} lay more than 1.96 standard errors "
+             f"from zero, against about {k(d + 'gamma_sig_chance', '0')} expected by chance if no {A} modified anything (Table 6). ")
+        t += ("The count lies above the count expected by chance, so the {Ap} changed the sociodemographic differences as "
+              "well as their level. " if self.v(d + "gamma_sig") > self.v(d + "gamma_sig_chance") else
+              "The count does not exceed the count expected by chance. ").replace("{Ap}", Ap)
+        if self.v(d + "floor_cells"):
+            t += (f"In {k(d + 'floor_cells', 'n')} {self.pl(d + 'floor_cells', 'stratum', 'strata')} the expected share is negative, so the modification component is partly "
+                  f"the floor of the scale. {self.pl(d + 'floor_cells', 'It carries', 'They carry')} {k(d + 'floor_share_Vcmi', '1')}% of the variance of the modification "
+                  f"components (Table 3). ")
+        else:
+            t += "No expected share is negative, so the floor of the scale does not enter the modification components. "
+        dim, src = specmod.twin_dimension(self.spec)
+        top = f"{k(d + 'gamma_msq_top_sd', 'stratum')}"
+        if self.has(d + "gamma_msq_twin_sd"):
+            dl = next(x["label"] for x in self.spec["sociodemographic"] if x["name"] == dim)
+            t += (f"The mean squared modification component was largest in {top}, and the stratum of the same position with "
+                  f"the other {dl} is {k(d + 'gamma_msq_twin_sd', 'stratum')} (rule D5). ")
+        else:
+            t += (f"The mean squared modification component was largest in {top}. No second stratum is paired with it, since no "
+                  f"dimension with two categories is named for the pair (rule D5). ")
+        parts = self.most_evident(p)
+        if parts:
+            t += ("The most evident modification components, large and precisely estimated, were " +
+                  (", and ".join(parts) if len(parts) > 1 else parts[0]) + ".")
+        return t.strip()
+
+    def q3(self, p):
+        A, Ap, U = self.A, self.Ap, self.U
+        t = (f"The VPC* was {k(p + '.VPC_ASD_c', '1%')} for the A-SD strata and {k(p + '.VPC_A_c', '1%')} for the {A} alone "
+             f"(Table 6). Read as proposed by Tjur, the {U} with {self.cw(p)} lived in strata whose share was on average "
+             f"{k(p + '.d.tjur_std_diff', '1')} points higher than that of the strata of the {U} without. By the categorisation of "
+             f"Table 5, the coAUC* rated the general contextual effect as {k(p + '.band.AUC_s', 't')} for the A-SD strata, "
+             f"with a coAUC* of {k(p + '.AUC_s', 'CI1%')}. For the {A}, the coAUC* was {k(p + '.AUC_area_s', '1%')} ({k(p + '.band.AUC_area_s', 't')}) "
+             f"and the coAUC*EAR {k(p + '.coAUC_EAR', '1%')} ({k(p + '.band.coAUC_EAR', 't')}). ")
+        dlt = self.v(p + ".AUC_area_s_minus_EAR")
+        if dlt > 0:
+            t += (f"Standardising the composition of the {Ap} lowered their coAUC*, so part of the general contextual effect of "
+                  f"the {A} came from the sociodemographic composition of its population.")
+        elif dlt < 0:
+            t += f"Standardising the composition of the {Ap} raised their coAUC*."
+        else:
+            t += f"Standardising the composition of the {Ap} left their coAUC* unchanged."
+        return t
+
+    def q4(self, p):
+        A, Ap = self.A, self.Ap
+        names = {"CCI": f"between {Ap}", "G": "in the additive shared gradient", "CMI": "in the stratum ARD modification components"}
+        vals = {x: self.v(f"{p}.{x}") for x in names}
+        top = max(vals, key=vals.get)                                       # comparison of stored values
+        return (f"The CCI was {k(p + '.CCI', '1%')}, the part of the inequality between the strata that lies between {Ap}. "
+                f"The additive shared gradient, G, was {k(p + '.G', '1%')}, the part that the shared stratum ARD components repeat "
+                f"in every {A}. The CMI was {k(p + '.CMI', '1%')}, the part that the stratum ARD modification components carry (Table 6). The "
+                f"largest part of the inequality between the strata lay {names[top]}.")
+
+    def q5(self, p):
+        A, U = self.A, self.U
+        return (f"The A-SD strata classified the {U} with {self.cw(p)} with a coAUC of {k(p + '.AUC', '1%')}, rated "
+                f"{k(p + '.band.AUC', 't')} by the categorisation of Table 5, and the {A} alone with a coAUC of "
+                f"{k(p + '.AUC_area', '1%')}, rated {k(p + '.band.AUC_area', 't')} (Table 6). The difference between them, the "
+                f"discriminatory information that the sociodemographic dimensions add to the {A}, was "
+                f"{k(p + '.AUC_added_by_SD', '+1')} points.")
+
+    def q6(self, p):
+        U, cw, cs = self.U, self.cw(p), self.cw(p, "singular")
+        d = p + ".d."
+        return (f"At the overall share of {k(p + '.prevalence', '1%')}, {k(d + 'flag_n', 'n')} of the {k(p + '.K_all', 'n')} strata "
+                f"were classified as high risk. They held {k(d + 'flag_share_individuals', '1%')} of the {U} and "
+                f"{k(d + 'flag_share_cases', '1%')} of the {cw}, a sensitivity of {k(p + '.sens', '1%')}, with a specificity of "
+                f"{k(p + '.spec', '1%')} and a positive predictive value of {k(p + '.ppv', '1%')}. Of the {cw}, "
+                f"{k(d + 'FN_share', '1%')} arose in strata classified as low risk (false negatives, {k(d + 'FN', 'n')} of "
+                f"{k(p + '.cases', 'n')}). Of the {U} without a {cs}, {k(d + 'FP_share', '1%')} lived in strata classified as high "
+                f"risk (false positives, {k(d + 'FP', 'n')} of {k(d + 'noncases', 'n')}).")
+
+    # ---- sensitivity analyses --------------------------------------------------------------------------------------------
+    def sensitivity(self):
+        sec = "Sensitivity analyses"
+        self.add("h2", sec, sec)
+        rows = self.R.A.get("sensitivity") or []
+        if not any(r["tag"] != "H1" for r in rows):
+            self.add("p", sec, "The specification defines no sensitivity analysis.")
+            return
+        for o in self.outs:
+            al = o["alias"]
+            if not self.has(f"{al}.sens.max_change"):
+                self.add("p", sec, f"**{self.lab(al)}.** No version of the sensitivity analyses applies to this outcome, since "
+                                   f"it has no masked cells and no other version names it.")
+                continue
+            meas = SENS_NAMES.get(self.v(f"{al}.sens.max_change_measure"), "a measure").replace("{A}", self.A)
+            t = (f"**{self.lab(al)}.** Over the versions of Table SI-3, the largest change of a measure of Table 6 from the main "
+                 f"analysis was {k(al + '.sens.max_change', '2')} points, in {meas} under {k(al + '.sens.max_change_version', 't')}.")
+            tags = [r["tag"] for r in rows if r["outcome"] == al and r["tag"] != "H1"]
+            per = []
+            for tg in tags:
+                if self.has(f"{al}.sens.{tg}.max_change"):
+                    mm = SENS_NAMES.get(self.v(f"{al}.sens.{tg}.max_change_measure"), "a measure").replace("{A}", self.A)
+                    per.append(f"{tg} {k(f'{al}.sens.{tg}.max_change', '2')} points ({mm})")
+            if per:
+                t += " By version, the largest change was " + (", ".join(per[:-1]) + " and " + per[-1] if len(per) > 1 else per[0]) + "."
+            self.add("p", sec, t)
+
+    # ---- checks -------------------------------------------------------------------------------------------------------
+    def checks(self):
+        sec = "Checks"
+        P = self.P
+        self.add("h2", sec, sec)
+        items = []
+        if self.has("build.period_count_test_pass"):
+            items.append(f"The {P}s of the analysis are those of the specification ({k('periods.n', 'n')} {P}s): "
+                         + ("passed." if self.v("build.period_count_test_pass") else "failed."))
+        for o in self.outs:
+            al = o["alias"]
+            if self.has(f"{al}.build.checksum_pass"):
+                items.append(f"{self.lab(al)}: the checksums of the specification (strata, {self.U}, cases and share) "
+                             + ("hold." if self.v(f"{al}.build.checksum_pass") else "do not hold."))
+            items.append(f"{self.lab(al)}: CCI, G and CMI sum to {k(al + '.decomp_sum', '1')}%, and the coAUC*EAR of the engine "
+                         f"equals that of the independent program SI-2b ({k(al + '.coAUC_EAR', '4')} and "
+                         f"{k(al + '.coAUC_EAR_SI2b', '4')}).")
+        if self.has("R.all_agree_8dp"):
+            items.append("Python and R: every point estimate agrees to 8 decimals" + ("." if self.v("R.all_agree_8dp") else ": no, the run stops.")
+                         + f" Interval limits differ by at most {k('R.max_interval_limit_diff', '2')} points, since the engines "
+                           f"draw different random streams.")
+        if self.has("re.auc_diff_max"):
+            items.append(f"Random-effects MAIHDA (S4 Text, Table S1, Figure S9): the coAUC of the strata differs from the simple "
+                         f"means by at most {k('re.auc_diff_max', '4')} points, and the sensitivity, specificity and positive "
+                         f"predictive value by at most {k('re.cls_diff_max', '2')} points.")
+        if self.R.A.get("bootstrap"):
+            items.append(f"Intervals (Table SI-5): the within-context intervals against the raw percentile intervals and the "
+                         f"cluster bootstrap by {self.A}.")
+        items.append("The figures draw only stored values: every value drawn and every number printed is checked against the "
+                     "locked file (hub/check_report.py --figures).")
+        for it in items:
+            self.add("li", sec, it)
+
+    # ---- tables and figures ------------------------------------------------------------------------------------------
+    def captions(self):
+        A, Ap, U = self.A, self.Ap, self.U
+        small = self.spec["settings"]["small_stratum"]
+        g = self.spec["area"].get("group")
+        grp = (f" Blue, {k('spec.area.group.label', 't')}. Orange, other {Ap}." if g else "")
+        src = f" Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}."
+        cap = {}
+        cap["fig1"] = lambda al: f"Figure 1. Flow into the analytical sample. The counts are those of the locked file.{src}"
+        cap["fig2"] = lambda al: (
+            f"Figure 2. First example, {self.lab(al)}. How an observed share splits into absolute risk "
+            f"differences. The same sociodemographic position, {k(al + '.d.delta_max_sd', 'stratum')}, the stratum with the "
+            f"largest shared stratum ARD component, in the example {Ap}. Each observed share (white bar) is the exact sum of the "
+            f"terms to its left: the reference, p*, the {A} ARD*, the shared stratum ARD component and the stratum ARD "
+            f"modification component. Across all strata, the variances of the differences give the CCI, G and CMI "
+            f"(Table 4). Differences in percentage points. No model is fitted.{src}")
+        cap["fig3a"] = lambda al: (
+            f"Figure 3a, {self.lab(al)}. Questions 1 and 2. The share of {self.cw(al)} in the {Ap} and in the A-SD strata. Top "
+            f"band: a row for each {A}, ordered by crude share. Filled dot, crude share with its Wilson 95% confidence interval. "
+            f"Open dot, EAR. The segment between them is the composition gap. Lower bands: each dot is {an(A)} {A} within a "
+            f"sociodemographic stratum, with its Wilson 95% confidence interval, sorted by share. The black tick marks the "
+            f"share of the stratum in all {Ap} pooled. Strata with fewer than {small} {U} are not shown "
+            f"({k(al + '.n_lt30', 'n')} of {k(al + '.K_all', 'n')}). The vertical dashed line marks the overall share "
+            f"({k(al + '.prevalence', '1%')}).{grp}{src}") if small == 30 else (
+            f"Figure 3a, {self.lab(al)}. Questions 1 and 2. The share of {self.cw(al)} in the {Ap} and in the A-SD strata, as in "
+            f"the ESS article. Strata with fewer than {small} {U} are not shown.{grp}{src}")
+        cap["fig3b"] = lambda al: (
+            f"Figure 3b, {self.lab(al)}. Question 2. The stratum ARD of each A-SD stratum, its deviation from the EAR of its {A} "
+            f"(in brackets), in percentage points. Rows: the {Ap}, ordered by EAR. Bottom row: the shared stratum ARD component "
+            f"of each sociodemographic stratum, the mean of its column over the {Ap}. Red, above the EAR of the {A}. Blue, "
+            f"below. Bold: the Wilson 95% confidence interval of the stratum, shifted by the EAR of its {A}, excludes zero "
+            f"({k(al + '.d.dev_std_wilson', 'n')} of {k(al + '.K_all', 'n')}). Dotted outline: strata with fewer than {small} "
+            f"{U}.{src}")
+        cap["fig3c"] = lambda al: (
+            f"Figure 3c, {self.lab(al)}. Question 2. The stratum ARD modification component, γ, of each A-SD stratum in "
+            f"percentage points: the observed share minus the share expected if the {A} only shifted the level, its EAR (in "
+            f"brackets) plus the shared stratum ARD component. Where the shared component is positive, red means that the {A} "
+            f"widens the difference and blue that it narrows it, and where it is negative, the reverse. Bold: |γ| beyond 1.96 "
+            f"standard errors ({k(al + '.d.gamma_sig', 'n')} of {k(al + '.K_all', 'n')}). Dotted outline: strata with fewer "
+            f"than {small} {U}.{src}")
+        cap["figS1"] = lambda al: (
+            f"Figure S1 (SI-B), {self.lab(al)}. The deviation of each A-SD stratum from the crude share of its {A} (in "
+            f"brackets), which carries its composition, in percentage points. Rows and columns as in Figure 3b. Bold: the "
+            f"Wilson 95% confidence interval of the stratum, shifted by the crude share of its {A}, excludes zero "
+            f"({k(al + '.d.dev_crude_wilson', 'n')} of {k(al + '.K_all', 'n')}). Dotted outline: strata with fewer than {small} "
+            f"{U}.{src}")
+        cap["figS2"] = lambda al: (
+            f"Figure S2 (SI-B), {self.lab(al)}. The stratum ARD modification components as observed and expected shares, a "
+            f"panel for each sociodemographic stratum, the {Ap} as spokes ordered clockwise by EAR. Blue line, the {A} EAR. Green "
+            f"line, the expected share, EAR plus the shared stratum ARD component. Black line, the observed share. The orange "
+            f"area between the green and the black lines is the modification component. Filled dots and {A} codes in bold: "
+            f"beyond 1.96 standard errors. Expected shares below zero are drawn at zero.{src}")
+        cap["figS9"] = lambda al: (
+            f"Figure S9 (S4 Text). Observed stratum shares (simple means, black) and shrunken predictions of the random-effects "
+            f"MAIHDA (orange) of the A-SD strata, ordered by the shrunken prediction. Each vertical segment joins the values "
+            f"of a stratum. Hollow markers: strata with fewer than {small} {U}. Dashed line: the overall share, the threshold of "
+            f"the classification.{src}")
+        return cap
+
+    def tables_and_figures(self):
+        sec = "Tables and figures"
+        self.add("h2", sec, sec)
+        tabs = {t["id"]: t for t in self.B.build()}
+        figs = {}
+        for fid, al, path in self.figures:
+            figs.setdefault(fid, []).append((al, path))
+        cap = self.captions()
+        order = (["Table1", "fig1", "fig2", "Table2"] + [t for t in tabs if t.startswith("Table3")] + ["Table4", "Table5", "Table6",
+                 "fig3a", "fig3b", "fig3c"] + [t for t in tabs if t.startswith("TableA")] + ["TableB", "figS1", "figS2", "TableS1",
+                 "figS9", "TableSI3", "TableSI5"])
+        for item in order:
+            if item in tabs:
+                self.add("table", tabs[item]["title"].split(".")[0], tabs[item])
+            elif item in figs:
+                for al, path in figs[item]:
+                    self.add("figure", item + ("" if al is None else "_" + al), (path, cap[item](al)))
+
+    # ---- analyst notes, provenance, references -------------------------------------------------------------------------
+    def analyst_notes(self):
+        sec = "Analyst notes"
+        self.add("h2", sec, sec)
+        if self.notes:
+            for para in [x.strip() for x in self.notes.split("\n\n") if x.strip()]:
+                self.add("p", sec, para)
+        else:
+            self.add("p", sec, "*None. Notes are drafted with keys and rendered with the toolkit in the delivery stage of an analysis "
+                               "(hub/write_with_keys.py, --notes of hub/report_full.py).*")
+
+    def provenance(self):
+        sec = "Provenance"
+        self.add("h2", sec, sec)
+        items = [f"Specification: {k('meta.spec.file', 't')}, SHA-256 {k('meta.spec.sha256', 't')}, locked "
+                 f"{k('meta.spec.locked_at', 'date')}."]
+        for i, _ in enumerate(self.spec["source"].get("files") or []):
+            items.append(f"Data file: {k(f'spec.source.files.{i}.path', 't')}, SHA-256 {k(f'spec.source.files.{i}.sha256', 't')}.")
+        for o in self.outs:
+            items.append(f"Stratum table of {self.lab(o['alias'])}: SHA-256 "
+                         f"{k('meta.tables.' + o['alias'], 't')}.")
+        items += [f"Toolkit: smaihda-hub {k('meta.toolkit.version', 't')}, commit {k('meta.toolkit.commit', 't')}, repository "
+                  f"{k('meta.toolkit.repository', 't')}.",
+                  f"Engine: smaihda {k('meta.engine.version', 't')}, commit {k('meta.engine.commit', 't')}, Python file SHA-256 "
+                  f"{k('meta.engine.python_sha256', 't')}, R file SHA-256 {k('meta.engine.r_sha256', 't')}.",
+                  f"Environment: Python {k('meta.python', 't')}, numpy {k('meta.numpy', 't')}, R {k('meta.R', 't')}.",
+                  f"Results locked {k('meta.created', 'date')}."]
+        for it in items:
+            self.add("li", sec, it)
+        self.add("h2", "References", "References")
+        for r in REFERENCES:
+            self.add("li", "References", r.replace("{engine}", str(self.R.res["meta"]["engine"]["version"])))
+
+    def build(self):
+        title = (k("spec.report.title", "t") if self.spec["report"].get("title") else k("meta.id", "t"))
+        self.add("h1", "Title", f"Full analysis report: {title}")
+        self.summary(); self.data(); self.methods(); self.results(); self.sensitivity(); self.checks()
+        self.tables_and_figures(); self.analyst_notes(); self.provenance()
+        return self.blocks
+
+
+def formula_strings(R, spec):
+    """Every formula span that the full report and its tables hold for this spec (hub/check_report.py)."""
+    rp = Report(R, spec)
+    rp.build()
+    return rp.B.formulas
+
+
+# ---- rendering ---------------------------------------------------------------------------------------------------------
+def render(R, blocks):
+    """Renders every template. Returns the rendered blocks and the key rows."""
+    out, rows = [], []
+
+    def r(text, section):
+        txt, rr = W.render_passage(R, text, section)
+        rows.extend(rr)
+        return txt
+    for kind, sec, c in blocks:
+        if kind == "table":
+            t = dict(c)
+            t["title"] = r(c["title"], sec)
+            t["head"] = [[(r(x, sec), sp) for x, sp in hr] for hr in c["head"]]
+            t["body"] = [dict(section=r(b["section"], sec)) if isinstance(b, dict) else [r(x, sec) for x in b] for b in c["body"]]
+            t["note"] = r(c["note"], sec)
+            out.append((kind, sec, t))
+        elif kind == "figure":
+            out.append((kind, sec, (c[0], r(c[1], sec))))
+        else:
+            out.append((kind, sec, r(c, sec)))
+    return out, rows
+
+
+def to_markdown(blocks):
+    L = []
+    for kind, sec, c in blocks:
+        if kind == "h1":
+            L += [f"# {c}", ""]
+        elif kind == "h2":
+            L += [f"## {c}", ""]
+        elif kind == "h3":
+            L += [f"### {c}", ""]
+        elif kind == "p":
+            L += [c, ""]
+        elif kind == "li":
+            L.append(f"- {c}")
+        elif kind == "table":
+            if L and L[-1].startswith("- "):
+                L.append("")
+            L += [T.md(c), ""]
+        elif kind == "figure":
+            if L and L[-1].startswith("- "):
+                L.append("")
+            L += [f"![{sec}]({os.path.basename(c[0])})", "", c[1], ""]
+    md = "\n".join(L)
+    md = re.sub(r"(\n- [^\n]*)\n(?!- |\n)", r"\1\n\n", md)
+    return md.rstrip() + "\n"
+
+
+INLINE = re.compile(r"(\*\*|<sub>|</sub>|<sup>|</sup>|<span class=\"formula\">|</span>)")
+
+
+def _runs(par, text, size=None):
+    """Writes text with **bold**, <sub>, <sup> and formula spans as runs of a docx paragraph; a text wholly in single
+    asterisks is italic. A single asterisk inside a text is part of a term (p*, coAUC*) and is written as it stands."""
+    from docx.shared import Pt
+    bold = sub = sup = False
+    ital = len(text) > 2 and text.startswith("*") and text.endswith("*") and not text.startswith("**")
+    if ital:
+        text = text[1:-1]
+    for tok in INLINE.split(html.unescape(text) if "&" in text else text):
+        if tok == "**":
+            bold = not bold
+        elif tok in ("<sub>", "</sub>"):
+            sub = tok == "<sub>"
+        elif tok in ("<sup>", "</sup>"):
+            sup = tok == "<sup>"
+        elif tok in ('<span class="formula">', "</span>"):
+            continue
+        elif tok:
+            run = par.add_run(tok)
+            run.bold, run.italic = bold or None, ital or None
+            run.font.subscript, run.font.superscript = sub or None, sup or None
+            if size:
+                run.font.size = Pt(size)
+
+
+def to_docx(blocks, path):
+    from docx import Document
+    from docx.enum.section import WD_ORIENT
+    from docx.shared import Cm, Pt
+    doc = Document()
+    st = doc.styles["Normal"]
+    st.font.name = "Calibri"
+    st.font.size = Pt(10.5)
+    sec0 = doc.sections[0]
+    sec0.page_width, sec0.page_height = Cm(21.0), Cm(29.7)
+    for s in (sec0,):
+        s.left_margin = s.right_margin = Cm(2.0)
+        s.top_margin = s.bottom_margin = Cm(2.0)
+    landscape = False
+
+    def orient(land):
+        nonlocal landscape
+        if land == landscape:
+            return
+        s = doc.add_section()
+        if land:
+            s.orientation, s.page_width, s.page_height = WD_ORIENT.LANDSCAPE, Cm(29.7), Cm(21.0)
+        else:
+            s.orientation, s.page_width, s.page_height = WD_ORIENT.PORTRAIT, Cm(21.0), Cm(29.7)
+        s.left_margin = s.right_margin = s.top_margin = s.bottom_margin = Cm(2.0 if not land else 1.5)
+        landscape = land
+    for kind, sec, c in blocks:
+        if kind in ("h1", "h2", "h3"):
+            orient(False) if kind == "h2" else None
+            _runs(doc.add_heading(level={"h1": 0, "h2": 1, "h3": 2}[kind]), c)
+        elif kind == "p":
+            _runs(doc.add_paragraph(), c)
+        elif kind == "li":
+            _runs(doc.add_paragraph(style="List Bullet"), c)
+        elif kind == "table":
+            ncol = sum(sp for _, sp in c["head"][0])
+            orient(ncol > 7)
+            _runs(doc.add_paragraph(), f"**{c['title']}**", 9)
+            tb = doc.add_table(rows=0, cols=ncol)
+            tb.style = "Table Grid"
+            size = 7 if ncol > 7 else 8
+            for hr in c["head"]:
+                cells = tb.add_row().cells
+                j = 0
+                for txt, sp in hr:
+                    if sp > 1:
+                        cells[j].merge(cells[j + sp - 1])
+                    _runs(cells[j].paragraphs[0], f"**{txt}**" if txt else "", size)
+                    j += sp
+            for b in c["body"]:
+                cells = tb.add_row().cells
+                if isinstance(b, dict):
+                    m = cells[0].merge(cells[-1])
+                    _runs(m.paragraphs[0], f"*{b['section']}*", size)
+                else:
+                    for j, x in enumerate(b):
+                        _runs(cells[j].paragraphs[0], x, size)
+            _runs(doc.add_paragraph(), c["note"], 8)
+        elif kind == "figure":
+            png, caption = c
+            from PIL import Image
+            with Image.open(png) as im:
+                w, h = im.size
+            maxw, maxh = (16.5, 22.0)
+            width = min(maxw, maxh * w / h)
+            orient(False)
+            doc.add_picture(png, width=Cm(width))
+            _runs(doc.add_paragraph(), caption, 8.5)
+    doc.save(path)
+    return path
+
+
+def run(spec_path, outdir, notes_path=None, figures=None):
+    spec = specmod.load(spec_path)
+    specmod.check_lock(spec_path, outdir if os.path.exists(specmod.lock_path(spec_path, outdir)) else None)
+    pid = spec["id"]
+    with open(os.path.join(outdir, f"{pid}_results_locked.json"), encoding="utf-8") as f:
+        R = K.Results(json.load(f), spec)
+    if figures is None:
+        from hub import figures as figmod
+        _, figures, _ = figmod.run(spec_path, outdir)
+    notes = None
+    if notes_path:
+        with open(notes_path, encoding="utf-8") as f:
+            notes = f.read()
+    blocks = Report(R, spec, figures, notes).build()
+    rendered, rows = render(R, blocks)
+    md_path = os.path.join(outdir, f"{pid}_full_report.md")
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write(to_markdown(rendered))
+    keys_path = os.path.join(outdir, f"{pid}_keys.csv")
+    with open(keys_path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=W.FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+    docx_path = to_docx(rendered, os.path.join(outdir, f"{pid}_full_report.docx"))
+    return spec, dict(md=md_path, docx=docx_path, keys=keys_path, n_keys=len(rows))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="The full analysis report")
+    ap.add_argument("--spec", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--notes", default=None, help="the analyst notes, a passage written with keys")
+    a = ap.parse_args(argv)
+    try:
+        _, files = run(a.spec, a.out, a.notes)
+    except specmod.SpecError as e:
+        print(f"STOP: {e}", file=sys.stderr)
+        return 1
+    for kx, v in files.items():
+        print(f"{kx}: {v}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

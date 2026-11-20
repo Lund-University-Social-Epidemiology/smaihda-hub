@@ -210,56 +210,53 @@ Johan's answers to section 10 of `docs/design/step1_mapping.md`, recorded there 
 | Terms on the report sheet (closed) | The report sheet writes coAUC* and coAUC throughout, as the full report does, never "contextual AUC". Applied in part 7c and to the sheet of part 7b. Closes the first point left for the step 4 STOP by build chat 4 (USER) | |
 | Stata kit (closed) | Not run before the release. The VT results it would check are identical to those validated in Stata on 2026-10-20. The release notes state that the kit was generated and its expected values checked against the VT do-file, but not run in Stata (USER) | `docs/design/release_notes_v1.0.0.md`: sentence added under "Untested or left out" |
 
-## Next step (written in build chat 4, 2026-11-20)
+## 2026-11-20. Fifth build chat: step 2b, part 7c, tables, figures and the full report
 
-State: steps 0, 1 and 2a done; step 2b parts 1 to 7b done and pushed (last commit of build chat 4: part 7b, the report
-sheet). The golden VT test is complete for the results: `tests/golden_vt/test_results.py` runs the whole chain in
-about 70 s and passes 31 of 31. The weighting path passes against the published ESS SI-3 where the ESS table is
-supplied. The draft pull request `smaihda-hub` #1 is open. No question is open; two points wait for the step 4 STOP
-(below).
-
-A new build chat reads this log, sets up the environment (clone with `--recurse-submodules`, `bash setup.sh`; the
-build inputs are project files of the hub project; Playwright with Chromium and the Carlito font are needed for the
-report sheet and were present in build chat 4) and resumes at **step 2b, part 7c**:
-
-7c. Tables, figures and the full report.
-- `hub/tables.py` from `tables/make_tables_VT.py`: the tables in the layout of ESS Tables 1 to 6, from the locked
-  file through keys, for section 7 of the full report.
-- `hub/figures/` from the ESS figure programs (`third_party/ess_si/SI-6_Figures/`) and their VT adaptations: labels,
-  colour group, example areas and the order of the categories from the spec (`figures.*`); Figure 1 (flow) from the
-  data report. Every plotted mark carries its key, as on the report sheet.
-- `hub/report_full.py` (model: `review/make_review_VT.py`), Markdown and docx, with the sections of the build
-  prompt: analysis summary, data and strata, methods, results by the six questions per outcome, sensitivity
-  analyses, checks, tables and figures, analyst notes (empty in the template), provenance. Every number written
-  through a key and recorded in `<ID>_keys.csv` (`hub/write_with_keys.render_passage`); descriptive statements by
-  rules in code. Terms of the ESS preprint (coAUC*, coAUC, coAUC*EAR, area ARD*, shared stratum ARD component (δ),
-  stratum ARD modification component (γ)). Measures by question, from Section 2.3.2 and Table 6 of the ESS
-  preprint: Q1 prevalence, p*, range of the area ARD*, range of δ; Q2 the count of γ beyond 1.96 SE against the count
-  expected by chance, the floor, the most evident modifications (say when no pair is formed: `twin_dimension` of
-  `<ID>_derived.json`, rule D5); Q3 VPC* of the strata and of the area, coAUC* of the strata and of the area,
-  coAUC*EAR and the composition part; Q4 CCI, G, CMI; Q5 coAUC of the strata and of the area and the difference; Q6
-  sensitivity, specificity, PPV, false negatives and false positives. The full report must pass
-  `hub/check_report.py` with 0 failures.
-- `templates/`: full report, report sheet notes, `spec_template.yaml`, `analysis_log.md`, `HANDOFF.md`, and the
-  request template (from `docs/design/request_template.md`, with the new optional fields of the spec).
-- `tests/planted_errors/`: the 13 tests of `test_check_manuscript_doc_VT.py`, adapted, on the full report of the
-  golden VT case as fixture (built in the test, never committed), plus a typed number in the report sheet (checked
-  in build chat 4 by hand: caught).
-
-8. Profiles `long_table` and `microdata_csv` (optional weights; the weighted versions of `hub/sensitivity.py` need
-   the four weight sums per stratum), synthetic data, `run_analysis.py` (`stage1`, `run`; the analysis log records
-   the twin dimension of D5 with its source), `tests/run_tests.sh` writing `TEST_REPORT.md`, and the remaining tests:
-   golden ESS (the ESS programs of `third_party/` with the pinned engine; the derived measures against the numbers of
-   the ESS preprint, from SI-2c's validation; `tests/golden_ess/test_weighted.py` is written), golden Malmö (R output
-   of S6 Text; `text_numbers_decomposition.py`), the S8 toy spreadsheet, the engine version test (golden VT and Malmö
-   under both engine tags, in Python and R, in the manner of `diff_versions_VT.py`), known structure, second
-   structure, planted errors (a key missing from the catalogue, a spec changed after locking, a file that fails the
-   manifest, an engine commit that differs from the pinned one), `.github/workflows/tests.yml`, `MANIFEST.sha256`,
-   `CHANGELOG.md`, `.zenodo.json`, `docs/`, and the README (how to run without Claude). Then step 3 (STOP).
+| Step | Decision (source) | Check and result |
+|---|---|---|
+| Report sheet, terms | coAUC* and coAUC throughout, as decided above: `hub/report_sheet.py` adaptation S4 extended; `check_sheet()` adaptation P5 accepts AUC only as coAUC, coAUC* or coAUC*EAR and refuses "contextual AUC" (USER) | Golden sheet: 121 keys, 1,783 plotted values, 0 failures. Planted "contextual AUC*" caught |
+| `hub/keys.py` | K6: array paths into nested arrays (`arrays.examples.fv.table3.cells[...]`) and nested fields (`pct.sex.2`, `periods.2025-07.n`), an array name that holds a dot (`re.fv.strata`), the fraction fields of the hub's arrays. K7: `spec.<path>` reads a text of the spec, written with the spec t only, so that a label with digits (an age band) passes through a key (build prompt: every number through a key) | Unit test 38 of 38 |
+| `hub/catalogue.py` | The arrays that the reports write through array paths are documented (`ARRAYS`), with a section of `KEYS.md`; keys `build.smallest_area` and `build.smallest_sd` (build prompt: the templates and the sheet use only catalogue keys) | `KEYS.md` equals the output of the code |
+| `hub/build_results.py` | R11: the smallest stratum by area and stratum, and the anomaly flags of the data report as the array `flags.<o>`, so that the full report names them through keys | Golden VT results 31 of 31 |
+| `hub/tables.py` | Copy of `tables/make_tables_VT.py`, adaptations T1 to T7: the layout of the ESS preprint, version 2 (VT followed ESS v1.23: its Table 2 gave the four levels, its Table 4 the components of variance, its Table 6 the measures by component), every number a key, formulas and the band limits of Table 5 as formula spans, the words of the spec, one panel or column per outcome, Table B (the national series by period, new), Tables SI-5 and S1 at level publication; the patient-chosen column, the league table and the open flags of VT removed (VT; ESS) | Against the VT tables: Table 1, 396 values of 44 rows identical; Table 3b identical; Table A, 616 cells identical with their masked counts; Table 6, every VT value present (the hub adds K to the Q2 row) |
+| `hub/figures/` | Copies of the VT figure programs (`fig1_flow_VT.py`, `fig2_`, `fig3a_`, `fig3b_`, `fig3c_`, `figS1_`, `figS2_`, `fig4_shrinkage_`), adaptations in each header: the values from the arrays of the locked file (VT: recomputed from the stratum tables with the rules that `hub/derived.py` now applies), the grid of areas by strata from the spec, the colour group of the spec. Every value drawn and every number printed passes through `Fig.val()` or `Fig.lab()` and is recorded in `<ID>_figures_keys.csv`. Level standard: Figures 1, 2, 3a; level publication adds 3b, 3c, S1, S2, S9 (project instructions) (VT) | `check_report.py --figures`: 14 figures, 9,803 values drawn and 1,970 labels printed, 0 failures. Figure 3b of treatment equal to the VT figure cell by cell (values, bold cells, outlines, empty cells), compared by eye |
+| Check of the figures | By value and printed label, not by position: the figures are drawn with matplotlib, whose marks carry no keys (the sheet's SVG marks do). For Johan at the step 4 STOP | Planted: a value drawn and a label printed that differ from the locked file, each caught |
+| `hub/report_full.py` | From `review/make_review_VT.py`, adaptations F1 to F4: the sections of the build prompt; text and tables through keys, recorded in `<ID>_keys.csv`; the answers to Questions 1 to 6 by rules in code after Section 3 of the ESS preprint (bands, raised or lowered, above or at chance, the largest of CCI, G and CMI, the pair of rule D5 or the statement that none is formed, singular or plural by the stored count); captions of VT generalised; Markdown and Word; `--notes` renders the analyst notes, a passage written with keys (build prompt; ESS; VT) | Golden VT full report: 2,222 key rows, 1,854 numbers in the text, all from keys, 52 formula spans, 0 failures of `check_report.py`. The Word file opened in LibreOffice: tables, figures and captions in place |
+| `hub/check_report.py` | C7: the phrase "fewer than / at least <small_stratum> <unit>" with the unit of the spec, "version <n>" of a cited document set aside. C8: the references not checked. C9: formula spans checked against the formulas of the toolkit; spec keys; text written through keys set aside as whole words only (a one-letter area code cut "SI-5" before). C10: the context warning cleans the context as it cleans the text. `check_figures()` and `--figures`, new (VT tools; build prompt) | |
+| Templates | `templates/`: `spec_template.yaml`, `request_template.md` (from `docs/design/request_template.md`, with the words of the reports and the twin dimension), `analysis_log.md`, `HANDOFF.md`, `full_report.md` (the sections and the analyst notes), `report_sheet.md` (build prompt) | The spec template parses as YAML |
+| Planted errors | `tests/planted_errors/test_planted_errors.py`: the 13 tests of `test_check_manuscript_doc_VT.py`, adapted, on the full report of the golden VT case, built in the test and never committed; new: a formula span not generated by the toolkit, a typed number in a table cell, the references not checked, a typed number and "contextual AUC" on the sheet, a figure value and a figure label changed, a key outside the catalogue (VT tools; build prompt) | 23 of 23 |
+| All tests | | Unit 38 of 38 and 24 of 24; golden VT 47 of 47, 25 of 25, 21 of 21, 31 of 31; golden ESS weighted 9 of 9 (ESS table from the project file); planted errors 23 of 23 |
 
 For Johan at the step 4 STOP (layout and wording rules):
-- The report sheet keeps "contextual AUC*" and "contextual AUC" (his VT wording of 2026-10-09); the full report uses
-  coAUC*, coAUC and coAUC*EAR (ESS preprint). Keep the two, or use the preprint terms on the sheet as well?
-- For information, from part 4: the withdrawn patient-chosen version of VT has a negative denominator in one treatment
-  stratum-month (Kronoberg, women 0-17, September 2025: 15 patient-chosen of 10 contacts), which VT summed without a
-  check (`tr.build.pc_N` includes -5). Relevant to the pending rerun in the waiting-time study, not to the hub.
+- The full report and the sheet write "share" (the crude share, the overall share), the ESS preprint "prevalence". Keep "share", or write "prevalence" in the full report?
+- The check of `hub/check_report.py` is stricter than the ESS preprint in a few places, and the full report follows the check: "modification" only as "modification component" ("the most evident modification components", the reading "Almost no modification component"), no number without a key ("Second example" for "Example 2"), no AUC other than coAUC (Table 5 is titled "categorisation of the VPC and of the area under the ROC curve"), no semicolons (the abbreviations under Table 6 as sentences).
+- `check()` still accepts "contextual AUC" in a text of a writing project (the VT rule); the sheet refuses it, and the full report does not use it. Refuse it in every text as well?
+- Figure S2 has its panels row by row in the order of the figures, four per row (VT: men in columns 1 and 2, women in 3 and 4, by pairs of age groups).
+- `templates/` falls under the MIT licence of the code, as the README states it. Or under CC BY 4.0 with `docs/`?
+- For information, from part 4 (unchanged): the withdrawn patient-chosen version of VT has a negative denominator in one treatment stratum-month (Kronoberg, women 0-17, September 2025: 15 patient-chosen of 10 contacts), which VT summed without a check (`tr.build.pc_N` includes -5). Relevant to the pending rerun in the waiting-time study, not to the hub.
+
+## Next step (written in build chat 5, 2026-11-20)
+
+State: steps 0, 1 and 2a done; step 2b parts 1 to 7c done and pushed (last commit of build chat 5: part 7c, tables, figures,
+the full report, templates and planted errors). Every test passes (above). The draft pull request `smaihda-hub` #1 is open.
+No question is open; the points above wait for the step 4 STOP.
+
+A new build chat reads this log, sets up the environment (clone with `--recurse-submodules`, `bash setup.sh`; the build
+inputs are project files of the hub project; Playwright with Chromium and the Carlito font for the report sheet, and
+LibreOffice to look at the Word file, were present in build chat 5) and resumes at **step 2b, part 8**:
+
+8. Profiles `long_table` and `microdata_csv` (optional weights; the weighted versions of `hub/sensitivity.py` need the
+   four weight sums per stratum), synthetic data, `run_analysis.py` (`stage1`: data report and draft spec; `run`: lock
+   check, engine, R twin, derived, sensitivity, level publication, results, figures, full report, report sheet, the
+   three checks of `hub/check_report.py` (text, sheet, figures), package with `MANIFEST.sha256`; the analysis log
+   records the twin dimension of D5 with its source), `tests/run_tests.sh` writing `TEST_REPORT.md`, and the remaining
+   tests: golden ESS (the ESS programs of `third_party/` with the pinned engine; the derived measures against the
+   numbers of the ESS preprint, from SI-2c's validation; `tests/golden_ess/test_weighted.py` is written), golden Malmö
+   (R output of S6 Text; `text_numbers_decomposition.py`), the S8 toy spreadsheet, the engine version test (golden VT
+   and Malmö under both engine tags, in Python and R, in the manner of `diff_versions_VT.py`), known structure, second
+   structure (a long table with another number of areas and three dimensions, synthetic microdata; the full report
+   and the sheet must pass their checks on them too), the remaining planted errors (a spec changed after locking, a
+   file that fails the manifest, an engine commit that differs from the pinned one; `tests/planted_errors/` holds the
+   others), `.github/workflows/tests.yml`, `MANIFEST.sha256`, `CHANGELOG.md`, `.zenodo.json`, `docs/` (how the hub
+   works), and the README (how to run without Claude, the format of the specification, `templates/`). Then step 3
+   (STOP).

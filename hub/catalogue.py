@@ -1,7 +1,8 @@
 """
 hub/catalogue.py: the key catalogue. Every scalar key of <ID>_results_locked.json is defined here, with its
-unit, definition, formula reference and the program that computes it. hub/build_results.py refuses a key that
-matches no entry, and KEYS.md is generated from this module.
+unit, definition, formula reference and the program that computes it, and so is every array that the reports
+write through array paths (ARRAYS). hub/build_results.py refuses a key that matches no entry, and KEYS.md is
+generated from this module.
 
 Started from the keys of VT_results_locked.json and ms_keys.py (VT package v1.9.1): the phase prefixes fv and tr
 became the outcome alias of the spec (<o>), the area-specific names became generic ones (region and country
@@ -89,6 +90,8 @@ ENTRIES = [
     ("<o>.build.table_rows", "count", "Rows of the stratum table (the full {A} by stratum grid)", "data report", BLD),
     ("<o>.build.strata_below_minn", "count", "Strata with 0 < n < minn", "data report", BLD),
     ("<o>.build.smallest_n", "count", "Size of the smallest occupied stratum", "data report", BLD),
+    ("<o>.build.smallest_area", "text", "{A} of the smallest occupied stratum", "data report", RES),
+    ("<o>.build.smallest_sd", "stratum", "Sociodemographic stratum of the smallest occupied stratum", "data report", RES),
     ("<o>.build.additivity_checked", "count", "{A}-periods with every stratum cell visible, where the margins can be added up", "data report", BLD),
     ("<o>.build.additivity_pass", "count", "Of these, {A}-periods whose strata add up to the published {A} margin", "data report", BLD),
     ("<o>.build.anomaly_flags", "count", "{A}-periods flagged by the anomaly rule of the data report (reported, not acted on)", "data report", BLD),
@@ -309,6 +312,45 @@ ENTRIES = [
     ("examples.areas", "text", "The example {Ap} of Figure 2 and Table 3 (spec figures.examples)", "spec; ESS Figure 2, Table 3", RES),
 ]
 
+# The arrays of the locked file, written through array paths (hub/keys.py): arrays.<array>[<selection>].<field>.
+# (array, selection, fields, definition, program); fractions (0 to 1) are written in percent by the number specs.
+ARRAYS = [
+    ("areas.<o>", "cntry", "area_name, n, cases, p, p_lo, p_hi, EAR, gap, ARD, K, gamma_mean, gammaprime_mean, group",
+     "One row per {A}: crude share with its Wilson interval, EAR (p*{A}), composition gap (EAR minus crude share), {A} ARD*, "
+     "occupied strata, mean modification component, group flag of the spec", DER),
+    ("sd.<o>", "sd", "label, n, cases, p, p_lo, p_hi, delta, deltaprime, n_areas, n_Delta_neg, n_Delta_pos, n_Delta_neg_large, "
+     "n_Delta_pos_large, n_large, gamma_msq, gamma_sig, floor_cells",
+     "One row per sociodemographic stratum: pooled share with its Wilson interval, shared stratum ARD component (delta), counts "
+     "of the stratum ARDs by sign, mean squared modification component, modifications beyond 1.96 SE, floor cells", DER),
+    ("cells.<o>", "cntry;sd", "area_name, area, n, cases, p, p_lo, p_hi, EAR, crude, Delta, d, delta, gamma, gamma_se, gamma_sig, "
+     "expected, floor, gammaprime, dev_std_sig, dev_crude_sig, dev_std_wald, dev_crude_wald, reading",
+     "One row per occupied {A}-sociodemographic stratum: share with its Wilson interval, the {A} EAR and crude share, stratum ARD "
+     "(Delta) and deviation from the crude share (d), shared component (delta), modification component (gamma) with its "
+     "standard error and the flag beyond 1.96 SE, expected share (EAR plus delta) and the floor flag, the reading of ESS Table 3", DER),
+    ("top_modifications.<o>", "cntry;sd", "gamma, se, n, area_name",
+     "The most evident modifications (rule D5 of hub/derived.py)", DER),
+    ("examples.<o>.fig2.cells", "cntry", "the fields of cells, and pstar, ARD, tick, dist_tick",
+     "The example {Ap} of Figure 2 in the stratum with the largest shared component (examples.<o>.fig2.sd)", RES),
+    ("examples.<o>.table3.cells", "cntry", "the fields of cells, and pstar, ARD, tick, dist_tick",
+     "The example {Ap} of Table 3 in the stratum with the lowest shared component (examples.<o>.table3.sd)", RES),
+    ("table1.<o>", "area (0 for all {Ap})", "cntry, area_name, group, N, cases, pct.<dim>.<k>, pct_cases",
+     "Table 1: individuals, the percentage in each category of each dimension (<k> its position, from 1) and the share of cases", RES),
+    ("tableA.<o>", "area", "area_name, periods.<period>.n, periods.<period>.unreported, periods.<period>.masked, total",
+     "Table A: individuals analysed by {A} and period, whether the {A}-period was reported and the number of masked cells", RES),
+    ("series.<o>", "period", "n, cases, share, n_published, share_published",
+     "The series by period: individuals and cases analysed and published, with their shares", RES),
+    ("flags.<o>", "area;period", "area_name, ratio, direction",
+     "The anomaly flags of the data report: the {A}-period, its share of the national total of the period against the median "
+     "share of the {A} (ratio), and the direction (reported, not acted on)", RES),
+    ("sensitivity", "outcome;tag", "version, kind, N, K, and the measures " + ", ".join(
+        ["prevalence", "VPC_ASD_crude", "CCI_crude", "VPC_ASD_std_uncorr", "VPC_ASD_std_corr", "VPC_A_std_corr", "CCI_std_corr",
+         "AUC", "AUC_area", "AUC_s", "AUC_area_ear", "decomp_CCI", "decomp_G", "decomp_CMI"]),
+     "The sensitivity analyses as printed (percent to 2 decimals, decomposition to 1); H1 is the main analysis", SEN),
+    ("bootstrap", "outcome;key", "measure, estimate, within_recentred_lo, within_recentred_hi, shift, within_raw_lo, within_raw_hi, "
+     "cluster_lo, cluster_hi", "The comparison of intervals of SI-5 (level publication), as printed", BOO),
+    ("re.<o>.<ctx>", "lab", "n, p_sm, p_re", "Simple-means and random-effects predictions of each context (level publication)", REC),
+]
+
 SENS_MEASURES = ["prevalence", "VPC_ASD_crude", "CCI_crude", "VPC_ASD_std_uncorr", "VPC_ASD_std_corr", "VPC_A_std_corr",
                  "CCI_std_corr", "AUC", "AUC_area", "AUC_s", "AUC_area_ear", "decomp_CCI", "decomp_G", "decomp_CMI"]
 BANDED = ["AUC_s", "AUC_area_s", "coAUC_EAR", "AUC", "AUC_area"]
@@ -361,6 +403,15 @@ def keys_md(area="area", areas="areas"):
         d = d.replace("{Ap}", areas).replace("{A}", area)
         d = d[0].upper() + d[1:]
         L.append(f"| `{p}` | {u} | {d} | {r} | `{prog}` |")
+    L += ["", "## Arrays", "",
+          "An array value is written `{arrays.<array>[<selection>].<field>|spec}`, for example "
+          "`{arrays.areas.fv[cntry=AB].p|ci1%}` or `{arrays.table1.fv[area=0].pct.sex.2|1}`. The selection names one row "
+          "(`field=value`, several joined by `;`). Fractions are written in percent by the number specs. A text of the spec "
+          "is written `{spec.<path>|t}`, for example `{spec.sociodemographic.1.categories.0.display|t}`.", "",
+          "| Array | Selection | Fields | Definition | Program |", "|---|---|---|---|---|"]
+    for arr, sel, fields, d, prog in ARRAYS:
+        d = d.replace("{Ap}", areas).replace("{A}", area)
+        L.append(f"| `{arr}` | `{sel}` | {fields} | {d[0].upper() + d[1:]} | `{prog}` |")
     L += ["", "## Formats by unit", "", "| Unit | Specs |", "|---|---|"]
     L += [f"| {u} | {f} |" for u, f in FORMATS.items()]
     L += ["", "## Specs", "", "The specs of `hub/keys.py`: " + ", ".join(f"`{s}`" for s in K.SPECS) + ".", ""]

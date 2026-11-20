@@ -1,7 +1,7 @@
 """
 hub/report_sheet.py: the report sheet, two A4 pages, point estimates only, one column per outcome (at most 3; more
 outcomes give one sheet per group of 3).
-  Page 1  Contextual AUC* (general contextual effect) and contextual AUC (discriminatory accuracy) on the band scale
+  Page 1  coAUC* (general contextual effect) and coAUC (discriminatory accuracy) on the band scale
           of ESS Table 5, and Figure 3a of the ESS article for each outcome side by side, redrawn from the arrays of
           the locked results file on a common axis.
   Page 2  The six questions of the ESS article, a one-sentence answer per outcome and the measure behind it.
@@ -25,7 +25,8 @@ Adaptations (each change from the VT program):
       the definition of a case and the note on the data (report.title, report.case_definition, report.data_note).
   S4. Terms of the ESS preprint where VT used superseded ones: "shared" for "common" in Q2, the measure column of Q2
       names the stratum ARD modification components; "overall share" for "national share" (the crude share of the
-      outcome over all areas).
+      outcome over all areas); coAUC* and coAUC for "contextual AUC*" and "contextual AUC", as in the full report
+      (Johan, 2026-11-20).
   S5. The Stockholm footnote, the banner "Prototype, not for circulation" and the manuscript Figure 2 export are
       removed. A provenance line (analysis ID, toolkit and engine versions, date of locking) is added to page 2.
   S6. The note on strata without individuals names the outcome; missing() names the area-periods of the spec.
@@ -49,7 +50,7 @@ from hub import keys as K, spec as specmod
 
 INK, MUTED, RULE, GRID = "#16181d", "#555a63", "#d9dbe0", "#ecebe8"
 GROUP_C, OTHER_C = "#2a78d6", "#eb6834"   # dataviz reference slots 1 and 2, validated as a pair (light mode)
-# Categorisation of contextual AUC* and contextual AUC, ESS Table 5 (constants of the method, not results)
+# Categorisation of coAUC* and coAUC, ESS Table 5 (constants of the method, not results)
 BANDS = [(50, 55, "absent"), (55, 61, "very small"), (61, 66, "small"), (66, 72, "moderate"), (72, 77, "large"),
          (77, 100, "very large")]
 BAND_FILL = ["#f3f3f0", "#e8e8e4", "#dddcd7", "#d0cfc9", "#c3c2bb", "#b5b4ad"]
@@ -188,7 +189,7 @@ class Sheet:
         bs, br = self.txt(p + ".band.AUC_s"), self.txt(p + ".band.AUC_area_s")
         lead = (f"Contextual structuring was {bs}" if bs == br
                 else f"Contextual structuring was {bs} for the strata and {br} for the {self.A} alone")
-        return (f"{lead}: contextual AUC* {self.pct(p + '.AUC_s')} for the strata and {self.pct(p + '.AUC_area_s')} for "
+        return (f"{lead}: coAUC* {self.pct(p + '.AUC_s')} for the strata and {self.pct(p + '.AUC_area_s')} for "
                 f"the {self.A} alone. The strata held {self.pct(p + '.VPC_ASD_c')} of the variance between "
                 f"{self.U['plural']} (VPC*).")
 
@@ -205,10 +206,10 @@ class Sheet:
     def q5(self, p):
         bs, br = self.txt(p + ".band.AUC"), self.txt(p + ".band.AUC_area")
         if bs == br:
-            return (f"Discriminatory accuracy was {bs} for the strata (contextual AUC {self.pct(p + '.AUC')}) and for the "
-                    f"{self.A} alone (contextual AUC {self.pct(p + '.AUC_area')}).")
-        return (f"Discriminatory accuracy was {bs} for the strata (contextual AUC {self.pct(p + '.AUC')}) and {br} for "
-                f"the {self.A} alone (contextual AUC {self.pct(p + '.AUC_area')}).")
+            return (f"Discriminatory accuracy was {bs} for the strata (coAUC {self.pct(p + '.AUC')}) and for the "
+                    f"{self.A} alone (coAUC {self.pct(p + '.AUC_area')}).")
+        return (f"Discriminatory accuracy was {bs} for the strata (coAUC {self.pct(p + '.AUC')}) and {br} for "
+                f"the {self.A} alone (coAUC {self.pct(p + '.AUC_area')}).")
 
     def q6(self, p):
         cw = self.o(p)["case_words"]["plural"]
@@ -223,10 +224,10 @@ class Sheet:
             ("Q2", f"Is the {self.dimc} pattern the same in every {A}?", self.q2,
              "Stratum ARD modification components (γ) beyond 1.96 SE. Stratum with the largest mean squared γ"),
             ("Q3", f"How much of the heterogeneity between {self.U['plural']} is structured by the {A} and the "
-                   f"{self.dimc} strata?", self.q3, "General contextual effect: contextual AUC*, VPC*"),
+                   f"{self.dimc} strata?", self.q3, "General contextual effect: coAUC*, VPC*"),
             ("Q4", "Where do the differences between strata lie?", self.q4, "Shares of the variance between strata: CCI, G, CMI"),
             ("Q5", f"How well are {c} classified by the {A} and the {self.dimc} strata?", self.q5,
-             "Discriminatory accuracy: contextual AUC"),
+             "Discriminatory accuracy: coAUC"),
             ("Q6", "What would be reached, and what would be left out, by a strategy directed at the high-risk strata?",
              self.q6, "Classification at the overall share: sensitivity, false negatives"),
         ]
@@ -315,12 +316,12 @@ class Sheet:
         return "".join(o)
 
     def gauges_svg(self):
-        """Band scale of ESS Table 5 with a row for each outcome, for contextual AUC* (general contextual effect) and
-        contextual AUC (discriminatory accuracy) on one shared scale. The area alone is given beside each row."""
+        """Band scale of ESS Table 5 with a row for each outcome, for coAUC* (general contextual effect) and
+        coAUC (discriminatory accuracy) on one shared scale. The area alone is given beside each row."""
         W, LW, X0, X1 = 184.0, 22.0, 24.0, 134.0
         sc = Scale(50.0, 100.0, X0, X1)
-        groups = [("AUC_s", "AUC_area_s", "General contextual effect", "contextual AUC*"),
-                  ("AUC", "AUC_area", "Discriminatory accuracy", "contextual AUC")]
+        groups = [("AUC_s", "AUC_area_s", "General contextual effect", "coAUC*"),
+                  ("AUC", "AUC_area", "Discriminatory accuracy", "coAUC")]
         o = []
         for (a_, b_, name) in BANDS:
             o.append(text((sc(a_) + sc(b_)) / 2, 1.6, name, 2.25, "middle", MUTED))
@@ -398,8 +399,8 @@ class Sheet:
                f"{self.period('periods.first')} to {self.period('periods.last')}. {esc(cdef)} "
                f"Strata are the combinations of {self.A}, {self.dimp}.")
         kpi = (f"<section class='kpi'><h2>How much do {self.A}, {self.dimp} matter for {self.cases}?</h2>{self.gauges_svg()}"
-               f"<p class='note'>Contextual AUC* gives every stratum the same size and shows how strongly {self.A}, "
-               f"{self.dimp} structure the risk of a {self.case_singular}. Contextual AUC counts {self.U['plural']} and shows "
+               f"<p class='note'>coAUC* gives every stratum the same size and shows how strongly {self.A}, "
+               f"{self.dimp} structure the risk of a {self.case_singular}. coAUC counts {self.U['plural']} and shows "
                f"how well {self.A}, {self.dimp} identify the {self.U['plural']} with {self.cases}. Both run from 50% (no separation) to "
                f"100% (complete separation). {self.A[0].upper()}{self.A[1:]} alone: the same measure with the {self.A} as "
                f"the only context.</p></section>")
@@ -444,8 +445,8 @@ class Sheet:
         note = self.spectext("report.data_note") if self.spec["report"].get("data_note") else ""
         data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
                 f"{self.cnt('periods.n')} {P}s pooled, licence {self.spectext('source.licence')}. {note} {self.missing()}")
-        method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. Contextual AUC* gives every "
-                  f"stratum the same size and rates the general contextual effect. Contextual AUC counts {self.U['plural']} "
+        method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "
+                  f"stratum the same size and rates the general contextual effect. coAUC counts {self.U['plural']} "
                   f"and rates the discriminatory accuracy. Both are rated by the bands absent, very small, small, moderate, "
                   f"large and very large, an approximate guide. Overall share: the share of {self.cases} among all "
                   f"{self.U['plural']} of the outcome. The 95% intervals of every measure are given in the full report.")
