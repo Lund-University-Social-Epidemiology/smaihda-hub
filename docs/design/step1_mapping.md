@@ -1,6 +1,6 @@
 # Step 1. Inventory and mapping
 
-Build chat 2, 2026-11-20, on `build/v1.0.0`. Build prompt version 2 (`docs/design/build_prompt.md`, identical to the prompt pasted in the chat). The file-by-file proposal is in `step1_inventory.csv` (232 files: package, path, size, SHA-256, proposal, target, reason). This document summarises it and lists the decisions that wait for Johan.
+Build chat 2, 2026-11-20, on `build/v1.0.0`. Build prompt version 2 (`docs/design/build_prompt.md`, identical to the prompt pasted in the chat). The file-by-file proposal is in `step1_inventory.csv` (237 files, the VT tools included: package, path, size, SHA-256, proposal, target, reason). This document summarises it and lists the decisions that wait for Johan.
 
 ## 1. Environment and repositories (step 0)
 
@@ -23,8 +23,8 @@ Build chat 2, 2026-11-20, on `build/v1.0.0`. Build prompt version 2 (`docs/desig
 | `ESS Manuscript and files.zip` (ESS preprint v2 and its 7 supplementary files) | Project file | `696b1c15288f5258e6ab9f095657e35c41a34dfa007fea07502fc0afa849b80c` |
 | `ESS_tabla_estratos_n_casos.csv` | Project file, never committed | `e55ee0abd45db660ced8b46f1144689a78d73343af79026159b4c9c29cffd3e2` |
 | Build prompt v2 | Attached to the chat; identical to `docs/design/build_prompt.md` apart from the final newline | `262af01064c2419ec27dcdf90e6e5fdcb2ae79473e5d733231b677ed4bf2b035` |
-| `VT_tools_for_hub_build_2026-11-20.zip` | **Missing**: not attached and not a project file | |
-| ESS v1.39 (`Article_ESS_S-MAIHDA_v1.39.pdf`) | **Missing**: not attached and not a project file | |
+| `VT_tools_for_hub_build_2026-11-20.zip` | Project file, added after the STOP (section 11) | `6f6286c6508da861f39ab4b4611ac2453762e45cd3ea15381fb6fec1207f933b` |
+| ESS v1.39 (`Article_ESS_S-MAIHDA_v1.39.pdf`) | Project file, added after the STOP (section 11) | `e9a72db6ecd2a1ab23cccba43cb2f9c87186ced70b0da62e60643db15f60d33c` |
 
 The S-MAIHDA preprint is version 2, posted 16 October 2026, CC BY 4.0. The ESS preprint is version 2, posted 30 October 2026, CC BY 4.0. Archives were unpacked byte for byte, nested archives included. The project file `Merlo 2019_obesity.pdf` is not an input of the build.
 
@@ -146,7 +146,7 @@ The condition for pinning v1.10.0 holds for the main analysis. H2 to H6 are comp
 6. **`SI-2d`** was written for the ESS package v1.23, which has `SI-2b_coAUC_EAR_ESS.py`. The published ESS supplement has no SI-2b, since v1.10.0 computes coAUC*EAR itself.
 7. **The number 30** (smallest stratum shown in the ESS figures and in the ranges of the text) is on the report-sheet allow-list of VT. In the hub it becomes a setting of the spec (default 30, ESS), written through a key.
 
-## 10. Decisions for Johan
+## 10. Decisions put to Johan at the STOP (answered in section 12)
 
 1. Approve the mapping (sections 5 to 7 and `step1_inventory.csv`).
 2. Supply the VT tools zip and ESS v1.39, or say that the build goes on without them.
@@ -157,3 +157,32 @@ The condition for pinning v1.10.0 holds for the main analysis. H2 to H6 are comp
 7. The weighting path tested by golden ESS test (a) where the ESS table is supplied (it reproduces SI-3), not in GitHub Actions; SI-3b (individual records) left out of v1.0.0.
 8. The anomaly rule: as written (own median), relative to the national total of the period, or both.
 9. The phases of the Södermanland flag, and what "child and adolescent psychiatry" refers to.
+
+## 11. Inputs received after the STOP
+
+**VT tools.** Five files: `README.md` (left out), `VT_writing_rules.md` (generalised into `claude/HUB_rules.md` in step 5), `check_manuscript_doc_VT.py` (into `hub/check_report.py`), `test_check_manuscript_doc_VT.py` (into `tests/planted_errors/`), `write_with_keys_VT.py` (into `hub/write_with_keys.py`). They were carried over through a chat and are sources for generalisation, not byte-exact references. Their fixtures (draft 1 of the VT manuscript and its keys file) are not included; the hub builds its own fixture from the full report of the golden VT case.
+
+**ESS v1.39 against the ESS preprint (version 2).** The two texts were compared word by word from the title to the end of the Discussion (98% of the tokens identical, 81 regions of difference), and sections 2.3.1 (the measures), 2.3.2 (the questions), 2.4 (uncertainty and weights) and 3 (results) separately.
+
+| Kind of difference | Where | Effect on the measures, the six questions or the golden ESS values |
+|---|---|---|
+| Names of the supplements: SI-A, SI-B, SI-C, SI-D and SI-1 to SI-8 became S1 to S4 Text, S1 File (SI-1 to SI-7) and S2 File (SI-8, the toy spreadsheet) | Throughout | None. Formula references in the hub cite S2 Text, whose sections B.1 to B.7 keep their numbers |
+| Abstract reworded: the three components spelled out, abbreviations removed, "and elsewhere" added | Abstract | None; no number changed |
+| Ethics statement expanded, access date of the ESS files added | 2.1 | None |
+| The stratum table is no longer distributed; S1 File holds the program that builds it | 2.1, 2.2 | None for the values; it is why the golden ESS test reads the table from a path |
+| The weighted Stata results, unverified in v1.39, gave the same point estimates as Python and R | 2.5 | None |
+| Statement on the use of generative AI added | 2.5 | None |
+
+Sections 2.3.1, 2.3.2, 2.4 and 3 differ only in the names of the supplements and in hyphenation: every number and every sentence of the measures, the six questions and the results is the same in v1.39 and the preprint. The golden ESS values are therefore those of the preprint, and v1.39 adds no difference to list. The comparison with ESS v1.23 (the base of `SI-2c_ESS_validation.txt`) belongs to golden ESS test (b) in step 3.
+
+## 12. Decisions (Johan, 2026-11-20)
+
+1. Mapping approved, with `hub/tables.py`, the changes of 5.2 and the terms of the ESS preprint (keys keep their names; labels and text follow the preprint).
+2. The VT tools and ESS v1.39 supplied as project files; v1.39 checked against the preprint (section 11).
+3. Go for the tags `v1.9.0` and `v1.10.0` of `smaihda` and for the pin v1.10.0; commit layout approved. `CITATION.cff` of `smaihda`: the six authors of the S-MAIHDA preprint in its order, with ORCID iDs, and the preprint as preferred citation. `CITATION.cff` of `smaihda-hub`: Johan Öberg; the README thanks Juan Merlo and Raquel Perez-Vicente; the preferred citation is added when the waiting-time study is published.
+4. `third_party/` approved, with its own `LICENSES.md` and the README's licence statement extended to it. The ESS stratum table never goes there.
+5. Golden VT values in `data/golden_vt/`, CC BY 4.0, attribution to the waiting-time study (Öberg, Perez Vicente, Midlöv, Merlo), noted as unpublished results until the study is submitted or posted.
+6. The S8 toy spreadsheet as a hand-computed test and `text_numbers_decomposition.py` as a check of `hub/derived.py` on the Malmö table: both test references, never sources of the hub's computations.
+7. Weighting path tested where the ESS table is supplied, not in GitHub Actions. SI-3b out of v1.0.0, stated in the changelog.
+8. Anomaly rule: an area-period is flagged when its share of the national total of the same period deviates from the area's median share (thresholds 50% and 200%, configurable). The data report also shows the national series by period, so that a change that hits all areas at once stays visible.
+9. Södermanland September 2025 is an expected flag in both phases (Socialstyrelsen confirmed the change of record system for the region). "Child and adolescent psychiatry" was an error in the build prompt: it is a definition of the published statistics that concerns only the text of the waiting-time study, with no logic to remove.

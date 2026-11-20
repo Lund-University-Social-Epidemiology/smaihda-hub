@@ -52,3 +52,23 @@ Build prompt version 2. Details in `docs/design/step1_mapping.md` and `docs/desi
 | 1.6 ESS table | | The ESS programs of the ESS supplement, run with v1.10.0 on the supplied table, reproduce the published SI-2, SI-3 (weighted), SI-4, SI-4b and SI-5 outputs, apart from line endings, a byte-order mark and the R and lme4 version line |
 | 1.x Anomaly rule | | On the VT extract the rule as written flags 35 region-months, 25 of them Julys; relative to the national total of the period it flags 11, 4 in July. Both flag the confirmed record-system changes |
 | STOP, step 1 | Mapping, engine tags and nine decisions put to Johan (`step1_mapping.md`, section 10) | |
+
+## 2026-11-20. Step 1 STOP: decisions
+
+Johan's answers to section 10 of `docs/design/step1_mapping.md`, recorded there in section 12.
+
+| Step | Decision (source) | Check and result |
+|---|---|---|
+| Mapping | Approved, with `hub/tables.py`, `third_party/`, `data/golden_vt/` and `hub/r_twin/` as proposed. Terms of the ESS preprint; keys keep their names, labels and text follow the preprint (USER) | |
+| Inputs | `VT_tools_for_hub_build_2026-11-20.zip` and `Article_ESS_S-MAIHDA_v1.39.pdf` added as project files (USER) | SHA-256 6f6286c6… and e9a72db6…. VT tools added to the inventory (237 files) |
+| ESS v1.39 against the preprint | Checked as the build prompt asks (USER) | Word-by-word comparison: sections 2.3.1, 2.3.2, 2.4 and 3 differ only in the names of the supplements and in hyphenation. No difference in the measures, the six questions or any number. Other differences are editorial (abstract, ethics, data availability, Stata weighted check, AI statement) |
+| Engine tags and pin | Go for `v1.9.0` and `v1.10.0`; pin v1.10.0; one commit per version with the published files plus `README.md` and `CITATION.cff` for that version (USER) | |
+| `CITATION.cff`, `smaihda` | The six authors of the S-MAIHDA preprint in its order with ORCID iDs; preferred citation the S-MAIHDA preprint, version 2, doi:10.64898/2026.08.17.26360592 (USER) | |
+| `CITATION.cff`, `smaihda-hub` | Author Johan Öberg, Unit for Social Epidemiology, Faculty of Medicine, Lund University, ORCID 0000-0002-0701-5155. The README thanks Juan Merlo and Raquel Perez-Vicente. Preferred citation added when the waiting-time study is published (USER) | |
+| `third_party/` | Approved, with its own `LICENSES.md` and the README's licence statement extended to it. The ESS stratum table never goes there (USER) | |
+| Golden VT values | `data/golden_vt/`, CC BY 4.0, attribution to the waiting-time study (Öberg, Perez Vicente, Midlöv, Merlo), noted as unpublished results until the study is submitted or posted (USER) | |
+| Extra test references | The S8 toy spreadsheet as a hand-computed test; `text_numbers_decomposition.py` as a check of `hub/derived.py` on the Malmö table. Test references only, never sources of the hub's computations (USER) | |
+| Weighting path | Tested by golden ESS test (a) where the ESS table is supplied, not in GitHub Actions. SI-3b out of v1.0.0, stated in the changelog (USER) | |
+| Anomaly rule | Share of the national total of the same period against the area's median share, thresholds 50% and 200%, configurable; the data report also shows the national series by period (USER) | `build_prompt.md` updated (version 2.1) |
+| Expected flags, golden VT | Södermanland September 2025 in both phases; Blekinge treatment February and March 2026 (USER, Socialstyrelsen) | `build_prompt.md` updated |
+| Child and adolescent psychiatry | An error in the build prompt: a definition of the published statistics that concerns only the text of the waiting-time study. No logic to remove (USER) | Removed from step 1.4 of `build_prompt.md` |
