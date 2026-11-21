@@ -2,7 +2,7 @@
 
 An analysis hub for Simple-Means MAIHDA (S-MAIHDA). It takes published aggregated statistics or open survey microdata, structures them into intersectional strata, runs the smaihda program, and delivers a locked results file, a full analysis report and a report sheet. Every number in a report is written from the locked results file through a key, and every report is checked against that file before delivery.
 
-**Status: under construction, private.** The design is in `docs/design/`. Version 1.0.0 is built from the analysis package of a study of waiting times in Swedish specialised care and from the package of an S-MAIHDA application to the European Social Survey, and is tested against both before release.
+**Status: version 1.0.0 in preparation, private.** The design is in `docs/design/`, the build in `docs/build_log.md`, the changes in `CHANGELOG.md`. Version 1.0.0 is built from the analysis package of a study of waiting times in Swedish specialised care and from the package of an S-MAIHDA application to the European Social Survey, and is tested against both before release.
 
 ## Repositories
 - `smaihda-hub` (this repository): the pipeline, templates, tests and documentation. Private until the study of waiting times, the first publication that mentions it, is submitted or posted as a preprint.
@@ -20,7 +20,36 @@ git clone --recurse-submodules https://github.com/Lund-University-Social-Epidemi
 cd smaihda-hub
 bash setup.sh
 ```
-Cloning this repository needs read access to it while it is private. The engine is fetched from the public `smaihda` repository without a credential, so GitHub Actions and the analysis chats need no token or repository secret for it. `setup.sh` stops if `engine/` is not at the pinned commit, installs R and lme4 and the Python packages if they are absent, and records the versions in `environment_versions.txt`. The commands that run an analysis are documented here when the command line is complete (step 8 of the build).
+Cloning this repository needs read access to it while it is private. The engine is fetched from the public `smaihda` repository without a credential, so GitHub Actions and the analysis chats need no token or repository secret for it. `setup.sh` stops if `engine/` is not at the pinned commit, installs R and lme4, the Python packages, Chromium for Playwright and the Carlito font if they are absent (the last two render the report sheet as PDF), and records the versions in `environment_versions.txt`.
+
+## Running an analysis
+The hub runs without Claude. `docs/how_the_hub_works.md` describes the pipeline, the keys and the checks.
+```
+python run_analysis.py inspect --data <file> --profile <name>       # columns and values, to draft a spec
+python run_analysis.py stage1  --spec <spec.yaml> --out <folder>    # stratum tables, data report, <ID>_spec_draft.yaml
+python run_analysis.py run     --spec <spec.yaml> --out <folder>    # the analysis, the reports, the checks, the package
+```
+`stage1` estimates nothing: it reads the data with the source profile, builds the stratum tables and writes the data report and a draft of the specification, for approval. `run` locks the approved specification with its SHA-256 in the output folder (or checks the lock already there), checks the toolkit (the engine commit, every file against `MANIFEST.sha256`), runs the engine in Python and R, the derived quantities and the sensitivity analyses, writes `<ID>_results_locked.json`, renders the full report and the report sheet from it, checks them, and builds `<ID>_package.zip`. A failed check stops the run with exit status 1; nothing is corrected. `--no-pdf` writes the report sheet as HTML only. The golden VT case is a complete example:
+```
+python run_analysis.py run --spec tests/golden_vt/spec.yaml --out <folder>
+```
+
+## The specification
+One YAML file per analysis, `<ID>_spec.yaml`, validated and locked by `hub/spec.py`. `templates/spec_template.yaml` explains every field; the specs of `tests/` are complete examples. In short: `id`, `purpose`, `level` (`standard` or `publication`); `source` (the profile of `profiles/` that reads the data, the dataset, URL, extract date, legal status, licence, and each file with its SHA-256); `outcomes` (alias, label, the measures of the numerator and denominator, the direction, optional published totals as checksums); `area` and `sociodemographic` (the dimensions and their categories, in the order that numbers the strata); `period` (the periods and whether they are pooled); `masking` (the primary handling of masked cells and the sensitivity handlings); `settings` (the engine settings and the size below which a stratum counts as small; defaults apply when omitted); `figures` and `report` (examples and texts). The source profiles are `socialstyrelsen_sdb` (wide Excel exports of Socialstyrelsen's statistical database), `long_table` (a long CSV, one row per area, period, category and measure), `stratum_table` (a stratum table in the ESS column schema) and `microdata_csv` (open respondent records, with optional survey weights).
+
+## Reproducing a published study
+Each published study has its own repository, which holds the specification, the data whose licence allows redistribution (the others are referenced by source and DOI or URL), the locked results and the reports, and which names the toolkit release that produced them. Clone that release of smaihda-hub with its submodule, run `bash setup.sh`, place the data at the paths of the specification (the SHA-256 of each file is checked), and run:
+```
+git clone --recurse-submodules --branch <release tag> https://github.com/Lund-University-Social-Epidemiology/smaihda-hub
+python run_analysis.py run --spec <study repository>/<ID>_spec.yaml --out <folder>
+```
+The scalars and arrays of the new `<ID>_results_locked.json` must equal those of the study repository; its `meta` block differs only in the time of creation and the paths.
+
+## Tests
+```
+bash tests/run_tests.sh [fast|golden|all]
+```
+writes `TEST_REPORT.md`. GitHub Actions (`.github/workflows/tests.yml`) runs the fast tests on every push and all tests on every tag, after the commands above, with no Claude taking part. The golden ESS tests need the ESS stratum table, given with the environment variable `SMAIHDA_ESS_TABLE`; without it they are skipped and the report says why.
 
 ## Method
 S-MAIHDA is described in Merlo J, Bashir NZ, Rodriguez-Lopez M, Khalaf K, Öberg J, Perez-Vicente R. Describing health inequalities without distortion: Simple-Means MAIHDA vs Random-Effects MAIHDA. Version 2. medRxiv. 2026. doi:10.64898/2026.08.17.26360592. The hub follows the measures and the six questions of Merlo J, Öberg J, Rodriguez-Lopez M, Perez-Vicente R. Inequalities in self-rated health across European Union countries: a Simple-Means MAIHDA demonstration using the European Social Survey. Version 2. medRxiv. 2026. doi:10.64898/2026.10.20.26366006.

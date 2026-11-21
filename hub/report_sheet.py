@@ -32,6 +32,7 @@ Adaptations (each change from the VT program):
   S6. The note on strata without individuals names the outcome; missing() names the area-periods of the spec.
   S7. The keys file is <ID>_report_sheet_keys.csv; the PDF is <ID>_report_sheet.pdf (with -1, -2 for more sheets),
       the HTML beside it, and PNG images of the pages for review.
+  S8. With one period, the subtitle names it once and the data line leaves out the number of periods pooled.
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -395,8 +396,11 @@ class Sheet:
         notes = Notes()
         al0 = self.outcomes[0]["alias"]
         cdef = self.spectext("report.case_definition") if self.spec["report"].get("case_definition") else ""
+        single = len(self.spec["period"]["periods"]) == 1
+        when = (self.period('periods.first') if single
+                else f"{self.period('periods.first')} to {self.period('periods.last')}")         # S8: one period, named once
         sub = (f"{self.U['plural'][0].upper()}{self.U['plural'][1:]} in the {self.cnt(al0 + '.d.n_areas')} {self.Ap}, "
-               f"{self.period('periods.first')} to {self.period('periods.last')}. {esc(cdef)} "
+               f"{when}. {esc(cdef)} "
                f"Strata are the combinations of {self.A}, {self.dimp}.")
         kpi = (f"<section class='kpi'><h2>How much do {self.A}, {self.dimp} matter for {self.cases}?</h2>{self.gauges_svg()}"
                f"<p class='note'>coAUC* gives every stratum the same size and shows how strongly {self.A}, "
@@ -443,8 +447,9 @@ class Sheet:
         src = self.spec["source"]
         P = self.spec["period"].get("label", "period")
         note = self.spectext("report.data_note") if self.spec["report"].get("data_note") else ""
+        pooled = "" if len(self.spec["period"]["periods"]) == 1 else f"{self.cnt('periods.n')} {P}s pooled, "   # S8
         data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
-                f"{self.cnt('periods.n')} {P}s pooled, licence {self.spectext('source.licence')}. {note} {self.missing()}")
+                f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}")
         method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "
                   f"stratum the same size and rates the general contextual effect. coAUC counts {self.U['plural']} "
                   f"and rates the discriminatory accuracy. Both are rated by the bands absent, very small, small, moderate, "

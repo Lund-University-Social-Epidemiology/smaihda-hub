@@ -18,6 +18,8 @@ Adaptations (each change from the VT program):
       and sections, short codes such as S1 or H6), with version strings (v1.10.0) and commit hashes added.
   N4. The VT entry point that read the VT tables, crosswalk, review and simplified report is replaced by check_files(),
       which checks the files given to it.
+  N5. The numbers inside the texts of the spec that the reports write through text keys (the dataset, the licence,
+      the title, the data note, the case definition) are allowed: "CC BY 4.0" is a name, not a result.
 Unchanged: the formats tried for every stored value (0 to 4 and 8 decimals, with and without sign and thousands
 separator), the token pattern and the report of unmatched tokens with their context.
 
@@ -60,6 +62,11 @@ def allow_list(spec):
         for t in re.findall(r"\d+", str(p)):
             out.setdefault(t, "period of the spec")
             out.setdefault(str(int(t)), "period of the spec")
+    texts = [spec["source"].get(k) for k in ("dataset", "licence")] + \
+            [(spec.get("report") or {}).get(k) for k in ("title", "data_note", "case_definition")]
+    for t in texts:                                                                       # N5
+        for tok in re.findall(r"\d+(?:\.\d+)?", str(t or "")):
+            out.setdefault(tok, "number in a text of the spec")
     for i in range(10):
         out.setdefault(str(i), "position or count of structure")
     return out

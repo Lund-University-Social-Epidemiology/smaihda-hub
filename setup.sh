@@ -3,6 +3,7 @@
 #   - checks that the engine submodule is present at the pinned commit
 #   - installs R and lme4 if absent (Debian or Ubuntu, with apt-get; elsewhere it stops and says what is missing)
 #   - installs the Python packages of requirements.txt if absent
+#   - installs Chromium for Playwright and the Carlito font if absent (the report sheet is rendered to PDF with them)
 #   - writes the versions of Python, the Python packages, R and lme4 to environment_versions.txt
 # Usage: bash setup.sh            (from the root of a clone made with --recurse-submodules)
 set -euo pipefail
@@ -33,20 +34,36 @@ if ! command -v Rscript >/dev/null 2>&1 || ! Rscript -e 'quit(status = !requireN
 fi
 
 # 3. Python packages
-if ! python3 -c 'import numpy, scipy, pandas, matplotlib, openpyxl, yaml, docx' >/dev/null 2>&1; then
+if ! python3 -c 'import numpy, scipy, pandas, matplotlib, openpyxl, yaml, docx, playwright' >/dev/null 2>&1; then
   python3 -m pip install -q -r requirements.txt || python3 -m pip install -q --break-system-packages -r requirements.txt
 fi
 
-# 4. Versions
+# 4. Chromium for Playwright and the Carlito font (the report sheet PDF; run_analysis.py --no-pdf works without them)
+if ! python3 -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); p.chromium.launch().close(); p.stop()' >/dev/null 2>&1; then
+  python3 -m playwright install --with-deps chromium || python3 -m playwright install chromium
+fi
+if ! fc-list 2>/dev/null | grep -qi carlito; then
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y -qq fonts-crosextra-carlito
+  else
+    echo "setup.sh: the Carlito font is missing; the report sheet falls back to Liberation Sans" >&2
+  fi
+fi
+
+# 5. Versions
 {
   echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "engine_commit: $ENGINE_COMMIT"
   echo "python: $(python3 -c 'import sys; print(sys.version.split()[0])')"
   python3 - <<'EOF'
 import importlib
-for m in ("numpy", "scipy", "pandas", "matplotlib", "openpyxl", "yaml", "docx"):
-    mod = importlib.import_module(m)
-    print(f"{m}: {getattr(mod, '__version__', 'unknown')}")
+import importlib.metadata as md
+for m, dist in (("numpy", "numpy"), ("scipy", "scipy"), ("pandas", "pandas"), ("matplotlib", "matplotlib"),
+                ("openpyxl", "openpyxl"), ("yaml", "PyYAML"), ("docx", "python-docx"), ("playwright", "playwright")):
+    try:
+        print(f"{m}: {md.version(dist)}")
+    except md.PackageNotFoundError:
+        print(f"{m}: not installed")
 EOF
   echo "R: $(Rscript -e 'cat(R.version$major, R.version$minor, sep = ".")')"
   echo "lme4: $(Rscript -e 'cat(as.character(packageVersion("lme4")))')"

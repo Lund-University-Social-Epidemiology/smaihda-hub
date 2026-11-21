@@ -42,6 +42,10 @@ planted_*.csv
 planted_references.ris
 *.lock.json
 
+# The published files of third_party/ (the ESS supplement, S6 and S8 of the S-MAIHDA preprint) are not analysis
+# outputs, although some share their names with the patterns above
+!third_party/ess_si/SI-*/*
+
 # The ESS stratum table (CC BY-NC-SA 4.0) is never committed, in any form
 ESS_tabla_estratos*
 *ess_stratum_table*
