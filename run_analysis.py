@@ -47,6 +47,28 @@ def git(*args, cwd=ROOT):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def check_pdf_tools():
+    """The tools of the report sheet PDF, checked before the analysis (Johan, 2026-11-21, decision b): Playwright's
+    Chromium renders the PDF, pdftoppm (poppler-utils) writes its PNG previews. Returns a line for the analysis log;
+    raises RunError with what to install when either is missing. Not called with --no-pdf."""
+    missing = []
+    if shutil.which("pdftoppm") is None:
+        missing.append("pdftoppm (poppler-utils; bash setup.sh installs it, or apt-get install poppler-utils)")
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            b = pw.chromium.launch()
+            version = b.version
+            b.close()
+    except Exception as e:                                           # noqa: BLE001
+        version = None
+        missing.append(f"Chromium for Playwright (python -m playwright install chromium): {str(e).splitlines()[0][:200]}")
+    if missing:
+        raise RunError("the report sheet PDF needs tools that are missing: " + "; ".join(missing)
+                       + ". Install them (bash setup.sh) or run with --no-pdf.")
+    return f"pdftoppm at {shutil.which('pdftoppm')}, Chromium {version}"
+
+
 def check_toolkit(skip_manifest=False, engine_dir=None, manifest_root=None, manifest_path=None):
     """The engine commit must equal the commit the repository pins, and every file must match MANIFEST.sha256.
     Returns lines for the analysis log; raises RunError on a mismatch. engine_dir, manifest_root and manifest_path
@@ -133,6 +155,8 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
     os.makedirs(out, exist_ok=True)
     log = []                                       # (stage, step, decision with source, check and result)
     L = lambda st, step, dec, chk: log.append((st, step, dec, chk))
+    if pdf:                                        # before the analysis, not at the end (decision b)
+        L("Toolkit", "PDF tools", "The report sheet is rendered as PDF with PNG previews (DEFAULT)", check_pdf_tools())
     for x in check_toolkit(skip_manifest):
         L("Toolkit", "Clone", "", x)
     spec = specmod.load(spec_path)

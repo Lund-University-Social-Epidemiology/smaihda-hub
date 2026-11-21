@@ -20,7 +20,9 @@ git clone --recurse-submodules https://github.com/Lund-University-Social-Epidemi
 cd smaihda-hub
 bash setup.sh
 ```
-Cloning this repository needs read access to it while it is private. The engine is fetched from the public `smaihda` repository without a credential, so GitHub Actions and the analysis chats need no token or repository secret for it. `setup.sh` stops if `engine/` is not at the pinned commit, installs R and lme4, the Python packages, Chromium for Playwright and the Carlito font if they are absent (the last two render the report sheet as PDF), and records the versions in `environment_versions.txt`.
+Cloning this repository needs read access to it while it is private. The engine is fetched from the public `smaihda` repository without a credential, so GitHub Actions and the analysis chats need no token or repository secret for it. `setup.sh` stops if `engine/` is not at the pinned commit, installs R and lme4, the Python packages, Chromium for Playwright, the Carlito font and `pdftoppm` (poppler-utils) if they are absent, and records the versions in `environment_versions.txt`.
+
+System requirements: Python 3.13 with the packages of `requirements.txt` (pinned at the tested versions), R with lme4, and, for the report sheet as PDF, Chromium for Playwright, the Carlito font and `pdftoppm` from poppler-utils (which writes the PNG previews of the sheet). `setup.sh` installs them with apt-get where they are absent. `run_analysis.py run` checks for Chromium and `pdftoppm` before the analysis and stops with a message if either is missing; `--no-pdf` runs without them.
 
 ## Running an analysis
 The hub runs without Claude. `docs/how_the_hub_works.md` describes the pipeline, the keys and the checks.

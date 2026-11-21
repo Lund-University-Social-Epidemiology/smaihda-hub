@@ -58,12 +58,15 @@ TESTS = [
      "The masking handlings H2 to H6 reproduce those of the VT package v1.9.1."),
     ("golden_vt/test_results", "golden", ["tests/golden_vt/test_results.py", "--out", "{ref}"],
      "The locked results reproduce every kept scalar of VT_results_locked.json (v1.9.1), value and interval limits, "
-     "and its arrays; every key is in the catalogue; KEYS.md is generated from the code; the Stata kit's expected "
+     "and its arrays, with ==; the values of the glmer fits of the random-effects comparison, fixed by pattern, pass "
+     "when they are identical at the precision at which the reports print them and within a relative difference of "
+     "1e-5 (floor 1e-12), since the optimiser stops at a convergence tolerance; every key is in the catalogue; KEYS.md is generated from the code; the Stata kit's expected "
      "values equal those of the VT do-file (the kit is not run in Stata)."),
     ("readme_run/test_readme", "golden", ["tests/readme_run/test_readme.py", "--reference", "{ref}", "--out", "{out}"],
      "Without Claude: the command of the README on the golden VT spec ends with every check passed, its package holds "
-     "the full report, the report sheet, the keys, the log and the manifest, and its locked results equal those of "
-     "golden_vt/test_results."),
+     "the full report, the report sheet, the keys, the log and the manifest, its locked results equal those of "
+     "golden_vt/test_results with ==, and the precision at which its reports print the glmer values is the one that "
+     "golden_vt/test_results applies."),
     ("engine_version/diff_results", "golden", ["tests/engine_version/diff_results.py", "--out", "{out}"],
      "The golden VT and Malmö cases under smaihda v1.9.0 (6daa022) and v1.10.0 (1ec2dc4), in Python and R: every "
      "estimate compared with a tolerance of 1e-9 (a larger difference counts as a change) and every printed line word "
@@ -140,7 +143,11 @@ def main(argv=None):
         status = "PASS" if p.returncode == 0 else "SKIP" if p.returncode == 77 else "FAIL"
         rows.append((tid, group, what, status, summary.strip(), time.time() - t))
         details[tid] = txt
-        print(f"{status} {tid} ({time.time() - t:.0f} s): {summary.strip()[:200]}", flush=True)
+        notes = [l[5:].strip() for l in p.stdout.splitlines() if l.startswith("NOTE ")]
+        rows[-1] = rows[-1] + (notes,)
+        print(f"{status} {tid} ({time.time() - t:.0f} s): {summary.strip()[:300]}", flush=True)
+        for nl in notes:
+            print(f"    NOTE {nl[:600]}", flush=True)
         if status == "FAIL":                       # the failing lines in the log too, not only in the report artifact
             bad = [l for l in txt.splitlines() if l.startswith("FAIL") or "Error" in l][:40] or txt.splitlines()[-25:]
             print("\n".join("    " + l[:400] for l in bad), flush=True)
@@ -158,8 +165,10 @@ def main(argv=None):
           f"Result: {n['PASS']} passed, {n['FAIL']} failed, {n['SKIP']} skipped, of {len(rows)} tests "
           f"({(time.time() - t0) / 60:.0f} minutes).", "",
           "| Test | Group | What it checks | Status | Summary line |", "|---|---|---|---|---|"]
-    for tid, group, what, status, summary, _ in rows:
+    for tid, group, what, status, summary, _, _ in rows:
         L.append(f"| `{tid}` | {group} | {what} | {status} | {summary.replace('|', '/')} |")
+    if any(r[6] for r in rows):
+        L += ["", "## Notes of the tests", ""] + [f"- `{r[0]}`: {nl}" for r in rows for nl in r[6]]
     if "planted_errors/test_planted_errors" in details:
         kinds = {"error": [], "warning": [], "control": []}
         for m in re.finditer(r"^(PASS|FAIL) \[(error|warning|control)\] (\w+)", details["planted_errors/test_planted_errors"], re.M):

@@ -5,7 +5,9 @@ From the raw extract and tests/golden_vt/spec.yaml the whole chain runs (build, 
 comparison, derived quantities, sensitivity analyses, results), and <ID>_results_locked.json must reproduce
 data/golden_vt/VT_results_locked_v1.9.1.json:
   1. every scalar of the VT file whose key is kept or renamed in the hub (tests/golden_vt/key_map.py): value and
-     interval limits identical as floating-point numbers, texts identical;
+     interval limits identical as floating-point numbers, texts identical; the values of the glmer fits of the
+     random-effects comparison under the rule of re_tolerance.py instead (Johan, 2026-11-21, decision a): identical
+     at the precision at which the reports print them, and within a relative difference of 1e-5 (floor 1e-12);
   2. the arrays, field by field with the renames of the map: areas (VT regions), sd, cells, top_modifications,
      examples, table1, tableA, sensitivity (main analysis and H2 to H6), series (VT monthly), bootstrap and re;
   3. every key of the hub file matches an entry of the key catalogue (hub/catalogue.py), and KEYS.md and
@@ -22,6 +24,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 import tempfile
 
@@ -33,6 +36,7 @@ from hub import (bootstrap_compare, build_results, build_strata, catalogue, deri
                  sensitivity, spec as specmod, stata_kit)
 from hub.r_twin import compare as rcompare, run as rrun  # noqa: E402
 import key_map  # noqa: E402
+import re_tolerance as RT  # noqa: E402
 
 LOCKED = os.path.join(ROOT, "data", "golden_vt", "VT_results_locked_v1.9.1.json")
 PH = {"fv": "first_visit", "tr": "treatment"}
@@ -110,6 +114,8 @@ def main(argv=None):
     # 1. scalars
     status = {}
     diffs, missing, compared = [], [], 0
+    T = RT.Tally()
+    unclassified = []
     for k, v in S.items():
         hk, st, _ = key_map.hub_key(k)
         status[st] = status.get(st, 0) + 1
@@ -118,12 +124,24 @@ def main(argv=None):
         if hk not in H:
             missing.append((k, hk)); continue
         h = H[hk]
+        try:
+            cls = RT.kind(hk)
+        except KeyError as e:
+            unclassified.append(str(e)); cls = None
+        if cls == "glmer":                                   # rules (1) and (2) of decision a
+            for f in ("value", "lo", "hi"):
+                if f != "value" and h[f] is None and v[f] is None:
+                    continue
+                T.value(hk if f == "value" else f"{hk}.{f}", h[f], v[f],
+                        RT.PRINTED.get(RT.bare(hk)) if f == "value" else None)
+            continue
         compared += 1
         if not (same(h["value"], v["value"]) and same(h["lo"], v["lo"]) and same(h["hi"], v["hi"])):
             diffs.append((k, hk, (h["value"], h["lo"], h["hi"]), (v["value"], v["lo"], v["hi"])))
-    check(f"scalars: {compared} of the VT file identical in the hub (value and interval limits; "
-          f"{status.get('same', 0)} same name, {status.get('renamed', 0)} renamed)", not diffs and not missing,
-          f"missing {missing[:4]}; {len(diffs)} differ: {diffs[:4]}")
+    check(f"scalars: {compared} of the VT file identical in the hub with == (value and interval limits; the simple "
+          f"means of the random-effects comparison included; {status.get('same', 0)} same name, "
+          f"{status.get('renamed', 0)} renamed in all)", not diffs and not missing and not unclassified,
+          f"missing {missing[:4]}; {len(diffs)} differ: {diffs[:4]}; {unclassified[:2]}")
     check(f"scalars not compared: {status.get('removed', 0)} removed (patient-chosen, league table)", True)
     new = sorted(k for k in H if k not in {key_map.hub_key(x)[0] for x in S})
     check(f"keys new in the hub: {len(new)} (sensitivity estimates, new data-report items, stratum words, ...)", True)
@@ -153,9 +171,30 @@ def main(argv=None):
     check(f"array bootstrap (SI-5), {len(ARR['bootstrap'])} rows, {n} values identical", not d, str(d[:3]))
     for vk, rows in ARR["re"].items():
         hk = vk.replace(".region", ".area")
-        d = []
-        n = walk(HA["re"][hk], rows, "", d)
-        check(f"array re {hk} (VT {vk}), {len(rows)} contexts, {n} values identical", not d, str(d[:3]))
+        d, n = [], 0
+        hrows = HA["re"][hk]
+        if len(hrows) != len(rows):
+            d.append(("rows", len(hrows), len(rows)))
+        for i, (hr, vr) in enumerate(zip(hrows, rows)):
+            for f in vr:
+                if f in RT.GLMER_ARRAY_FIELDS:               # rule (2); p_re is drawn (Figure S9), not printed
+                    T.value(f"arrays.re.{hk}[{i}].{f}", hr.get(f), vr[f])
+                else:
+                    n += 1
+                    if not same(hr.get(f), vr[f]):
+                        d.append((i, f, hr.get(f), vr[f]))
+        check(f"array re {hk} (VT {vk}), {len(rows)} contexts: {n} values of the simple means identical with ==; p_re "
+              f"under the rule for the glmer values", not d, str(d[:3]))
+    check("glmer values of the random-effects comparison (decision a): " + T.summary(), T.ok(),
+          f"beyond 1e-5: {T.beyond[:3]}; changed at the printed precision: {T.print_changes[:3]}")
+    groups = {}
+    for w in T.differing:
+        g = re.sub(r"^(?:fv|tr)\.", "<o>.", re.sub(r"\[\d+\]", "[i]", w))
+        groups[g] = groups.get(g, 0) + 1
+    print("NOTE glmer values that differ from VT, by key: "
+          + (", ".join(f"{g} {c}" for g, c in sorted(groups.items())) if groups else "none"))
+    print(f"NOTE glmer scalars that differ from VT: {sum(1 for w in T.differing if not w.startswith('arrays.'))}; "
+          f"array values: {sum(1 for w in T.differing if w.startswith('arrays.'))}")
     # sensitivity rows: main analysis and H2 to H6 (the patient-chosen rows are out of scope)
     rows_h = HA["sensitivity"]
     d, n = [], 0
@@ -212,7 +251,8 @@ def main(argv=None):
     for name, ok, detail in results:
         print(("PASS " if ok else "FAIL ") + name + ("" if ok or not detail else f": {detail}"))
         nfail += not ok
-    print(f"golden_vt/test_results: {len(results) - nfail} of {len(results)} checks passed (output in {out})")
+    print(f"golden_vt/test_results: {len(results) - nfail} of {len(results)} checks passed; {T.summary()} "
+          f"(output in {out})")
     return 1 if nfail else 0
 
 

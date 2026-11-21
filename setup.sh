@@ -3,7 +3,8 @@
 #   - checks that the engine submodule is present at the pinned commit
 #   - installs R and lme4 if absent (Debian or Ubuntu, with apt-get; elsewhere it stops and says what is missing)
 #   - installs the Python packages of requirements.txt if absent
-#   - installs Chromium for Playwright and the Carlito font if absent (the report sheet is rendered to PDF with them)
+#   - installs Chromium for Playwright, the Carlito font and pdftoppm (poppler-utils) if absent (the report sheet
+#     is rendered to PDF with them, and pdftoppm writes its PNG previews)
 #   - writes the versions of Python, the Python packages, R and lme4 to environment_versions.txt
 # Usage: bash setup.sh            (from the root of a clone made with --recurse-submodules)
 set -euo pipefail
@@ -38,9 +39,17 @@ if ! python3 -c 'import numpy, scipy, pandas, matplotlib, openpyxl, yaml, docx, 
   python3 -m pip install -q -r requirements.txt || python3 -m pip install -q --break-system-packages -r requirements.txt
 fi
 
-# 4. Chromium for Playwright and the Carlito font (the report sheet PDF; run_analysis.py --no-pdf works without them)
+# 4. Chromium for Playwright, pdftoppm and the Carlito font (the report sheet PDF and its previews;
+#    run_analysis.py --no-pdf works without them)
 if ! python3 -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); p.chromium.launch().close(); p.stop()' >/dev/null 2>&1; then
   python3 -m playwright install --with-deps chromium || python3 -m playwright install chromium
+fi
+if ! command -v pdftoppm >/dev/null 2>&1; then
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y -qq poppler-utils
+  else
+    echo "setup.sh: pdftoppm (poppler-utils) is missing; install it, or run run_analysis.py with --no-pdf" >&2
+  fi
 fi
 if ! fc-list 2>/dev/null | grep -qi carlito; then
   if command -v apt-get >/dev/null 2>&1; then

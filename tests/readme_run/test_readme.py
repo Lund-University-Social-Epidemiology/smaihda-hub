@@ -4,7 +4,10 @@ Without Claude (build prompt, step 3, test 9): the command of the README, run as
 must end with every check passed and a package, and its locked results must equal those of the golden VT test
 (tests/golden_vt/test_results.py, which checks them against the VT file): every scalar and every array identical, the
 meta block (time of creation, paths) aside. The package must hold the full report (Markdown and Word), the report
-sheet (PDF and HTML), the keys files, the analysis log and MANIFEST.sha256. In GitHub Actions the same command runs
+sheet (PDF and HTML), the keys files, the analysis log and MANIFEST.sha256. The precision at which the reports print
+the glmer values (PRINTED of tests/golden_vt/re_tolerance.py, rule (1) of decision a) must be that of the keys files of
+this run: every glmer key written in the full report with the spec of PRINTED, every key of PRINTED written, and no
+glmer key on the report sheet. In GitHub Actions the same command runs
 after the README's setup commands, with no Claude taking part, which is the standing proof.
 
 Run: python tests/readme_run/test_readme.py --reference <folder of the golden VT results test> [--out <folder>]
@@ -12,6 +15,7 @@ Run: python tests/readme_run/test_readme.py --reference <folder of the golden VT
 Without --reference, the results are checked for the package only.
 """
 import argparse
+import csv
 import json
 import os
 import subprocess
@@ -23,6 +27,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SPEC = os.path.join("tests", "golden_vt", "spec.yaml")
 PID = "SDB-20260917-vt-specialised"
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests", "golden_vt"))
+import re_tolerance as RT  # noqa: E402
 
 
 def main(argv=None):
@@ -51,6 +58,23 @@ def main(argv=None):
             f"{len(names)} files" + (f"; missing {missing}" if missing else ""))
     else:
         chk("the package holds the full report, the sheet, the keys, the log and the manifest", False, "no package")
+    if p.returncode == 0:                                  # PRINTED against the keys files of this run
+        with open(os.path.join(out, f"{PID}_keys.csv"), encoding="utf-8") as f:
+            rows = [r for r in csv.DictReader(f) if RT.GLMER.match(r["key"])]
+        with open(os.path.join(out, f"{PID}_results_locked.json"), encoding="utf-8") as f:
+            S = json.load(f)["scalars"]
+        bad = []
+        for r in rows:
+            want = RT.PRINTED.get(RT.bare(r["key"]))
+            want = RT.dmax_spec(S[r["key"]]["value"]) if want == "dmax" else want
+            if r["spec"] != want:
+                bad.append(f"{r['key']} written with {r['spec']}, PRINTED {want}")
+        written = {RT.bare(r["key"]) for r in rows}
+        bad += [f"{k} in PRINTED, not written" for k in RT.PRINTED if k not in written]
+        with open(os.path.join(out, f"{PID}_report_sheet_keys.csv"), encoding="utf-8") as f:
+            bad += [f"{r['key']} on the report sheet" for r in csv.DictReader(f) if RT.GLMER.match(r["key"])]
+        chk("the printed precision of the glmer values (re_tolerance.PRINTED) is that of the keys files of this run",
+            not bad, f"{len(rows)} glmer keys written" + (f"; {bad[:4]}" if bad else ""))
     if a.reference and p.returncode == 0:
         with open(os.path.join(out, f"{PID}_results_locked.json"), encoding="utf-8") as f:
             new = json.load(f)

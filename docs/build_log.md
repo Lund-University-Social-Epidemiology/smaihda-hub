@@ -425,3 +425,34 @@ Find why `golden_vt/test_results` and `readme_run/test_readme` fail in the golde
 artifact TEST_REPORT-golden of run 44905918253, or from a new golden run (Johan's permission), whose log now carries
 the failing lines. Fix, then the golden job must pass (step 3 condition), then the step 4 STOP with the rendered golden
 VT files, then all tests on the final commit as listed above.
+
+## 2026-11-21. The failing lines of golden run 44905918253; decisions a to d
+
+Johan downloaded the artifact TEST_REPORT-golden of run 44905918253 (USER). Its failing lines:
+`golden_vt/test_results`: 54 of the 637 scalars compared differ, those shown re.* model estimates (for example
+`fv.re.strata.tau2` 0.389466500200534 against 0.389466438717478, `fv.re.strata.icc_latent` 10.5852426852523 against
+10.5852411910983, relative differences about 2e-7; `fv.re.strata.mor` and `fv.re.strata.VPC_re` also differ), and the
+four re arrays, where `p_re` differs from about the tenth decimal. `readme_run/test_readme`: `FileNotFoundError: [Errno 2]
+No such file or directory: 'pdftoppm'`, so no package.
+
+Diagnosis (Johan and his review agree): (1) only values of the random-effects comparison differ; every simple-means
+value, interval limit and other array is identical on the runner, and the runner's package versions give 31 of 31
+here. The cause is the processor: glmer (bobyqa, nAGQ 7, `hub/re_compare.R` with SI-4b of ESS) stops at a convergence
+tolerance, and another floating-point path stops a little elsewhere; digits beyond the optimiser's tolerance carry no
+information, so exact equality is the wrong comparison for these values. (2) `pdftoppm` (poppler-utils) is an
+undeclared system dependency of `hub/report_sheet.py` (PNG previews of the sheet PDF), present in the build and review
+sessions and absent on the runner; the README test exists to catch this.
+
+Decisions (USER, Johan, 2026-11-21):
+
+| | Decision | Done |
+|---|---|---|
+| a | The golden comparison of the random effects. Every simple-means value stays compared with ==, the re.* keys that are simple means included. The values from the glmer fits (model estimates, values derived from them such as the differences from the simple means, and the arrays re) pass when (1) they are identical when rounded to the precision at which the full report, the tables and the report sheet print them, and (2) \|hub - VT\| <= 1e-5 x max(\|hub\|, \|VT\|), with an absolute floor of 1e-12. Set before the remaining differences are inspected; it rests on the convergence of the optimiser. The keys under rule (2) fixed by pattern. Stop and report if a simple-means key differs, a glmer value exceeds the tolerance, or a value changes at the printed precision. The README test keeps comparing its results with those of `test_results` with ==. `TEST_REPORT.md`, the description of the test and the release notes state the rule | `tests/golden_vt/re_tolerance.py`: `SIMPLE_MEANS` (`<o>.re.<level>.AUC_sm`, `K`, `sm.*`), `GLMER` (`<o>.re.<level>.tau2`, `icc_latent`, `icc_band`, `mor`, `VPC_re`, `AUC_re`, `auc_diff`, `absdiff_max`, `absdiff_mean`, `atten_max`, `atten_max_n`, `atten_mean`, `compress`, `cls_maxdiff`, `same_classification`, `re.*`; `<o>.re.VPC_re_minus_VPCstar`; `re.auc_diff_max`, `re.cls_diff_max`; in the arrays re the field `p_re`), a re.* key in neither pattern fails; `PRINTED`, the specs of the 19 glmer keys that the full report and its tables print (the report sheet prints none, `p_re` is only drawn), taken from the keys file of the golden VT full report and checked by `test_readme` against the keys files of its run. `test_results` applies the rule and prints the number compared, the number that differ, the largest relative difference and the keys that differ |
+| b | `setup.sh` installs poppler-utils when `pdftoppm` is absent; the README lists it among the system requirements; `run_analysis.py` checks, at the start of a run that makes the PDF, that `pdftoppm` and Playwright's Chromium are present, and stops with a clear message before the analysis | `setup.sh`, README "System requirements", `run_analysis.check_pdf_tools()` (logged under Toolkit) |
+| c | Pin the tested Python packages with == in `requirements.txt` at the versions of `TEST_REPORT.md`; if a pin does not install on the runner, report it instead of loosening it | numpy 2.5.3, scipy 1.18.1, pandas 3.0.5, matplotlib 3.11.2, openpyxl 3.1.5, PyYAML 6.0.3, python-docx 1.2.0, playwright 1.63.0 |
+| d | Claude may dispatch the golden job on `build/v1.0.0` whenever needed until the release, and reports each run with its ID, its commit and its counts | |
+
+`tests/run_tests.py` prints the NOTE lines of each test into the log and `TEST_REPORT.md` (the glmer comparison of
+`test_results`). The rule of decision a, checked by hand on planted values: the runner's `tau2` and `icc_latent` pass
+(largest relative difference 1.6e-7); a relative difference of 1e-4 fails rule (2); 12.344999 against 12.345001 printed
+with 2 decimals fails rule (1); a re.* key in neither pattern fails.
