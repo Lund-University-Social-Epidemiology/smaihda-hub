@@ -23,6 +23,13 @@ of the ESS package (third_party/ess_si/SI-6_Figures). Adaptations (each change f
       each recorded with Fig.mark_small(), and the sentence of the full report is written from the same rule
       (small_sentence()), so that hub/check_report.check_figures() can compare the sentence, the rule and the
       figures (Johan's review of part 7c, item 1).
+  G6. The strata below settings.minn (P7, Johan, 2026-11-21) are treated in each figure that draws the size-standardised
+      decomposition as MINN_RULE states, since their stratum ARD, modification component and expected share do not
+      exist (hub/derived.py D10): hatched in Figures 3b and 3c, their spoke left out of Figure S2. Each is recorded
+      with Fig.mark_minn(), and the sentence of the full report is written from the same rule (minn_sentence()), so
+      that hub/check_report.check_figures() compares the sentence, the rule and the figures as for G5. Every other
+      figure draws them by their share or their deviation from the crude share, as the other strata (Figures 3a, S1
+      and S9, under the rule of G5), and Figure 2 never shows one (hub/build_results.py R14).
 Unchanged: the grid of dibujar() (colour map RdBu_r centred on zero, values in the cells, bold for the flagged cells,
 the dotted outline, the extra row of Figure 3b, the line between the groups of columns, the colour bar, the legend),
 the colours of Figure 3a (blue for the group, orange for the other areas) and the formats of the cell labels.
@@ -47,6 +54,9 @@ SMALL_RULE = {"fig2": "drawn", "fig3a": "left out", "fig3b": "outlined", "fig3c"
               "figS2": "drawn", "figS9": "hollow"}
 SMALL_WORDS = [("left out", "left out of"), ("outlined", "outlined with a dotted line in"), ("hollow", "drawn hollow in"),
                ("drawn", "drawn as the other strata in")]
+# G6: how each figure that draws the size-standardised decomposition treats the strata below settings.minn
+MINN_RULE = {"fig3b": "hatched", "fig3c": "hatched", "figS2": "left out"}
+MINN_WORDS = [("hatched", "hatched in"), ("left out", "left out of")]
 FIG_ORDER = ["fig1", "fig2", "fig3a", "fig3b", "fig3c", "figS1", "figS2", "figS9"]
 
 
@@ -69,6 +79,22 @@ def small_sentence(spec, fids):
             parts.append(f"{words} {fig_label(fs)}")
     body = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
     return f"Strata with fewer than {spec['settings']['small_stratum']} {spec['units']['plural']} are {body}."
+
+
+def minn_sentence(spec, fids):
+    """The sentence of the full report on the strata below settings.minn, for the figures produced (G6). Empty when no
+    figure of the rule is produced; the full report writes it only where an outcome has such strata."""
+    have = [f for f in set(fids) if f in MINN_RULE]
+    if not have:
+        return ""
+    parts = []
+    for how, words in MINN_WORDS:
+        fs = [f for f in have if MINN_RULE[f] == how]
+        if fs:
+            parts.append(f"{words} {fig_label(fs)}")
+    body = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return (f"Strata with fewer than {spec['settings']['minn']} {spec['units']['plural']}, which have no stratum ARD, "
+            f"modification component or expected share, are {body}.")
 plt.rcParams["font.family"] = "DejaVu Sans"
 
 
@@ -84,6 +110,7 @@ class Fig:
         self.A, self.Ap = spec["area"]["label"], spec["area"]["plural"]
         self.U = spec["units"]["plural"]
         self.small = spec["settings"]["small_stratum"]
+        self.minn = spec["settings"]["minn"]
         g = spec["area"].get("group")
         self.group_label = g["label"] if g else None
 
@@ -102,6 +129,12 @@ class Fig:
         if how != SMALL_RULE[self.name.split("_")[0]]:
             raise ValueError(f"{self.name}: a small stratum {how}, the rule says {SMALL_RULE[self.name.split('_')[0]]}")
         self.log.append((self.name, key, "small", how))
+
+    def mark_minn(self, key, how):
+        """Records a stratum below settings.minn and how the figure treats it (G6); key ends in .n."""
+        if how != MINN_RULE[self.name.split("_")[0]]:
+            raise ValueError(f"{self.name}: a stratum below minn {how}, the rule says {MINN_RULE[self.name.split('_')[0]]}")
+        self.log.append((self.name, key, "minn", how))
 
     def outcome(self, al):
         return next(o for o in self.spec["outcomes"] if o["alias"] == al)
@@ -150,10 +183,11 @@ def fmt_cell(F, key):
     return F.lab(key, "+1")
 
 
-def heatmap(F, M, keys, bold, n, row_labels, row_group, ticks, groups, lim, bar_label, out, extra=None):
+def heatmap(F, M, keys, bold, n, row_labels, row_group, ticks, groups, lim, bar_label, out, extra=None, below=None):
     """dibujar() of the VT module: M (rows x columns) in percentage points, keys of the cells (None where empty),
     bold flags, sizes, row labels, the group flag of each row, the column ticks and groups, the colour limit, the
-    label of the colour bar, the output path without extension, and an extra row (label, values, keys)."""
+    label of the colour bar, the output path without extension, an extra row (label, values, keys), and the cells
+    below settings.minn whose value does not exist (G6: hatched, recorded with mark_minn)."""
     R_, C_ = M.shape
     fig = plt.figure(figsize=(max(7.3, 0.42 * C_ + 2.6), max(8.2, 0.33 * R_ + 1.3)))
     ax = fig.add_axes([0.235, 0.215, 0.75, 0.735])
@@ -168,6 +202,13 @@ def heatmap(F, M, keys, bold, n, row_labels, row_group, ticks, groups, lim, bar_
     for i in range(R_):
         for j in range(C_):
             v = M[i, j]
+            if below is not None and below[i][j]:                                              # G6
+                ax.add_patch(Rectangle((j - 0.5, i - 0.5), 1, 1, fc="0.97", ec="0.55", hatch="////", lw=0, zorder=0.5))
+                F.mark_minn(below[i][j], "hatched")
+                if n[i, j] < F.small:
+                    ax.add_patch(Rectangle((j - 0.43, i - 0.40), 0.86, 0.80, fill=False, ls=(0, (1, 1)), ec="0.1", lw=0.8))
+                    F.mark_small(below[i][j], "outlined")
+                continue
             if v != v:
                 ax.add_patch(Rectangle((j - 0.5, i - 0.5), 1, 1, fc="0.9", ec="none", zorder=0.5))
                 ax.text(j, i, "no\ndata", ha="center", va="center", fontsize=4.6, color="0.1")
@@ -217,7 +258,10 @@ def heatmap(F, M, keys, bold, n, row_labels, row_group, ticks, groups, lim, bar_
         h += [plt.Line2D([], [], marker="s", ls="", color=C_OTHER, ms=5, label=f"Other {F.Ap}"),
               plt.Line2D([], [], marker="s", ls="", color=C_GROUP, ms=5, label=F.group_label)]
     h += [Rectangle((0, 0), 1, 1, fill=False, ls=(0, (1, 1)), ec="0.1", lw=0.8, label=f"Fewer than {F.small} {F.U}")]
-    fig.legend(handles=h, loc="lower center", ncol=3, frameon=False, fontsize=7, bbox_to_anchor=(0.59, 0.005))
+    if below is not None and any(any(r) for r in below):                                       # G6
+        h += [Rectangle((0, 0), 1, 1, fc="0.97", ec="0.55", hatch="////", lw=0,
+                        label=f"Fewer than {F.minn} {F.U}: no value (minn)")]
+    fig.legend(handles=h, loc="lower center", ncol=4 if len(h) > 3 else 3, frameon=False, fontsize=7, bbox_to_anchor=(0.59, 0.005))
     save(fig, out)
 
 

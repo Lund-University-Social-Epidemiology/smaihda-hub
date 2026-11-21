@@ -18,7 +18,8 @@ all its figures; VT: women in columns 1 and 2, as in Figures 3b and 3c, where fi
 pair of the other strata in the order of the figures, with a half row at the end when their count is odd; when no
 pair is formed, the order of the figures, four per row; each panel titled with the stratum label and its shared
 component; S3. the output <ID>_figS2_<o>.png and .pdf; S4. every stratum with individuals is drawn, as in VT, and
-those below settings.small_stratum are recorded (hub/figures/common.py, G5). Unchanged: the spirals, the fill, the
+those below settings.small_stratum are recorded (hub/figures/common.py, G5); S5. a stratum below settings.minn has no
+expected share and no modification component (hub/derived.py D10): its spoke is left out and recorded (G6). Unchanged: the spirals, the fill, the
 markers, the radial limit (the largest observed or expected value, rounded up to the next 5 points, plus 6) and the
 legend.
 """
@@ -65,7 +66,7 @@ def draw(R, spec, al, outdir, log):
     order = [r["cntry"] for r in sorted(A["areas"][al], key=lambda r: r["EAR"])]
     ids, _ = sd_order(spec, [s["sd"] for s in A["sd"][al]])
     cells = {(c["cntry"], c["sd"]): c for c in A["cells"][al]}
-    top = max(max(c["p"], c["expected"]) for c in A["cells"][al]) * 100
+    top = max(max(c["p"], c["expected"]) for c in A["cells"][al] if not c.get("below_minn")) * 100
     rmax = float(np.ceil(top / 5) * 5 + 6)
     ticks = [v for v in range(10, int(rmax), 10)]
     place = layout(R, spec, al, ids)
@@ -77,7 +78,10 @@ def draw(R, spec, al, outdir, log):
     fs = 7.5
     for s in ids:
         ax = axes[place[s]]
-        cs = [c for c in order if (c, s) in cells]
+        for c in order:                                                                       # S5
+            if (c, s) in cells and cells[(c, s)].get("below_minn"):
+                F.mark_minn(akey(f"cells.{al}", {"cntry": c, "sd": s}) + ".n", "left out")
+        cs = [c for c in order if (c, s) in cells and not cells[(c, s)].get("below_minn")]
         base = [akey(f"cells.{al}", {"cntry": c, "sd": s}) for c in cs]
         for c, b in zip(cs, base):
             if cells[(c, s)]["n"] < F.small:

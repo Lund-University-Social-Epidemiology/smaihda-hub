@@ -40,6 +40,14 @@ Adaptations (each change from the VT program):
       raised) is stored as null, not refused.
   R12. An example area of the spec that has no individuals in the stratum of Figure 2 or Table 3 stops the run with
       a message (the example areas are a decision of the spec); VT's examples always held both strata.
+  R14. P7 (Johan, 2026-11-21): the derived quantities apply the minn rule of the engine (hub/derived.py D10). Their
+      K_std must equal the engine's, and an example area whose stratum of Figure 2 or Table 3 holds fewer than minn
+      individuals stops the run as in R12, since the figure and the table show the size-standardised decomposition of
+      that stratum, which does not exist below minn.
+  R15. The benchmark of an outcome (spec outcomes[].benchmark, optional; Johan, 2026-11-21): its value (and the value
+      stated for the published direction, where given) and its source are stored, and compared by rule with the
+      overall share, the crude shares and the EARs of the areas and the shares of the A-SD strata. It is met at or
+      below the benchmark, since a higher share is worse (V2). Keys <o>.bm.*.
   R11. For the full report (hub/report_full.py), new: the area and stratum of the smallest stratum
       (build.smallest_area, build.smallest_sd) and the anomaly flags of the data report as an array (flags.<o>:
       area, area_name, period, ratio, direction), so that the report names them through keys.
@@ -95,6 +103,7 @@ PCT_KEYS = {"prevalence", "pstar", "pstar_mean_of_ears", "crude_min", "crude_max
 # arrays of the derived quantities: field renames (R9)
 FIELD = {"region": "area_name", "n_regions": "n_areas", "n_Delta_neg_ge30": "n_Delta_neg_large",
          "n_Delta_pos_ge30": "n_Delta_pos_large", "n_ge30": "n_large"}
+BM_TOL = 1e-9          # R15: a share equal to the benchmark up to rounding of the floating point meets it
 MAX_CHANGE_MEASURES = [m for m in catalogue.SENS_MEASURES if m not in ("prevalence", "VPC_ASD_std_uncorr")]
 
 
@@ -236,7 +245,8 @@ def build(spec_path, outdir):
                 put(f"{al}.d.{kk}", v, unit, "SI-2c")
         e = est["outcomes"][al]
         if not (abs(o["scalars"]["pstar"] - e["pbar_s"]) < 1e-12 and o["scalars"]["dev_crude_wilson"] == e["step4_sig"]
-                and abs(o["scalars"]["sens"] - e["classification"]["sens"]) < 1e-12):
+                and abs(o["scalars"]["sens"] - e["classification"]["sens"]) < 1e-12 and o["scalars"]["K_std"] == e["K_std"]
+                and o["scalars"]["N_below_minn"] == e["N_excl"]):                                     # R14
             raise ResultsError(f"{al}: the derived quantities disagree with the engine")
         ren = lambda r: {FIELD.get(k, k): v for k, v in r.items()}
         ARR["areas"][al] = [ren(r) for r in o["regions"]]
@@ -247,6 +257,26 @@ def build(spec_path, outdir):
     for al in aliases:
         put(f"{al}.d.crude_ratio", S[f"{al}.d.crude_max"]["value"] / S[f"{al}.d.crude_min"]["value"], "ratio", "crude maximum over crude minimum")
         put(f"{al}.d.flag_share_cases", 100 * S[f"{al}.TP"]["value"] / S[f"{al}.cases"]["value"], "percent", "TP over all cases (= sensitivity)")
+    for i, o in enumerate(spec["outcomes"]):                                                          # R15
+        bm = o.get("benchmark")
+        if not bm:
+            continue
+        al = o["alias"]
+        b = float(bm["value"])
+        src_ = f"spec outcomes.{i}.benchmark"
+        put(f"{al}.bm.value", b, "percent", src_ + ".value")
+        put(f"{al}.bm.source", str(bm["source"]), "text", src_ + ".source")
+        if bm.get("published") is not None:
+            put(f"{al}.bm.published", float(bm["published"]["value"]), "percent", src_ + ".published.value")
+        prev = S[f"{al}.prevalence"]["value"]
+        put(f"{al}.bm.diff", prev - b, "points", "overall share minus the benchmark")
+        put(f"{al}.bm.diff_abs", abs(prev - b), "points", "absolute difference of the overall share and the benchmark")
+        met = lambda x: x <= b + BM_TOL                                    # at or below, in percent (R15)
+        put(f"{al}.bm.met", 1 if met(prev) else 0, "flag", "the overall share is at or below the benchmark")
+        rows_a = ARR["areas"][al]
+        put(f"{al}.bm.areas_crude_met", sum(met(100 * r["p"]) for r in rows_a), "count", "areas whose crude share is at or below the benchmark")
+        put(f"{al}.bm.areas_ear_met", sum(met(100 * r["EAR"]) for r in rows_a), "count", "areas whose EAR is at or below the benchmark")
+        put(f"{al}.bm.strata_met", sum(met(100 * c["p"]) for c in ARR["cells"][al]), "count", "A-SD strata whose share is at or below the benchmark")
     labels, words = keysmod.stratum_texts(spec)
     put("sd.labels", json.dumps(labels, ensure_ascii=False), "json", "spec, display labels")
     put("sd.words", json.dumps(words, ensure_ascii=False), "json", "spec, category texts")
@@ -335,6 +365,13 @@ def build(spec_path, outdir):
                                            f"stratum {s_} ({labels[s_]}), the stratum of {'Figure 2' if which == 'fig2' else 'Table 3'}; "
                                            f"choose example areas that hold it")
                     c = hit[0]
+                    if c.get("below_minn"):                                                      # R14
+                        raise ResultsError(f"{al}: the example area {c3} of the spec (figures.examples) holds {c['n']:.0f} "
+                                           f"individuals in stratum {s_} ({labels[s_]}), the stratum of "
+                                           f"{'Figure 2' if which == 'fig2' else 'Table 3'}, fewer than settings.minn "
+                                           f"({est['minn']}); the figure and the table show its size-standardised "
+                                           f"decomposition, which does not exist below minn. Question for the user: choose "
+                                           f"example areas that hold this stratum with at least {est['minn']} individuals")
                     ex[which]["cells"].append(dict({FIELD.get(k, k): v for k, v in c.items()}, pstar=o["scalars"]["pstar"],
                                                    ARD=c["EAR"] - o["scalars"]["pstar"], tick=sdp[s_]["p"], dist_tick=c["p"] - sdp[s_]["p"]))
             ARR["examples"][al] = ex

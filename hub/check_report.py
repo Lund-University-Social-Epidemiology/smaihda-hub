@@ -60,6 +60,17 @@ Adaptations (each change from the VT program):
       treated as the rule of hub/figures/common.py states, every such stratum of the outcome is recorded in each
       figure that draws the outcome, and, given the text of the full report, the text holds the sentence written
       from the rule for the figures produced (Johan's review of part 7c, item 1).
+  C15. check_figures() checks the strata below settings.minn as C12 checks the small strata (P7, Johan, 2026-11-21):
+      each recorded stratum is below minn and treated as MINN_RULE of hub/figures/common.py states (hatched in Figures
+      3b and 3c, left out of Figure S2), every such stratum of the outcome is recorded in each of these figures, a
+      stratum left out of Figure S2 is not expected among its small strata, and, given the text of the full report and
+      a stratum below minn, the text holds the sentence written from the rule.
+  C16. check_sheet() checks the benchmark of the spec (R15): for each outcome with a benchmark, each panel of page 1
+      draws one benchmark line whose key is <o>.bm.value, and the stored value equals the spec; an outcome without a
+      benchmark draws none. With the PDF tools (Playwright), check_sheet_layout() checks that every label of page 1
+      lies inside its column and the page (P2).
+  C17. The phrase "fewer than / at least <minn> <unit>" is set aside as the phrase of small_stratum is (C2, C7), since
+      the sentence of the strata below minn is written from the rule of the figures (C15), as that of the small strata.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -115,8 +126,10 @@ def allow(spec):
 def remove_patterns(spec):
     small = spec["settings"]["small_stratum"]
     unit = re.escape((spec.get("units") or {}).get("plural", "individuals"))
+    minn = spec["settings"]["minn"]
     phrases = [r"\bto 8 decimals\b", r"\b5% of the strata\b",
-               rf"\b(?:fewer than|at least) {small} (?:individuals|{unit})\b", r"\bversion \d+\b"]
+               rf"\b(?:fewer than|at least) {small} (?:individuals|{unit})\b",
+               rf"\b(?:fewer than|at least) {minn} (?:individuals|{unit})\b", r"\bversion \d+\b"]   # C17
     return phrases + [
         r"\{[^{}]*\}",                                                       # temporary citations
         r"ORCID:?\s*\d{4}-\d{4}-\d{4}-\d{3}[\dX]",
@@ -439,14 +452,39 @@ def check_sheet(R, spec, html_paths, keys_path):
         h = re.sub(r'<text class="(tick|blim)"[^>]*>[^<]*</text>', " ", h)
         return h, bad, n_marks, n_lab
 
+    def check_benchmark(h):
+        """C16: one benchmark line per panel of an outcome with a benchmark, whose stored value is that of the spec; none
+        for an outcome without one."""
+        bad, n = 0, 0
+        for m in re.finditer(r'<svg\b([^>]*data-panel="([a-z]{2,3})"[^>]*)>(.*?)</svg>', h, flags=re.S):
+            al = m.group(2)
+            o = next((x for x in spec["outcomes"] if x["alias"] == al), None)
+            lines = re.findall(r'data-k="' + re.escape(al) + r'\.bm\.value"', m.group(3))
+            if o is None:
+                continue
+            if o.get("benchmark"):
+                n += 1
+                if len(lines) != 1:
+                    p(f"   BENCHMARK {al}: {len(lines)} benchmark lines in the panel, 1 expected"); bad += 1
+                key = f"{al}.bm.value"
+                if key not in R.S or abs(R.S[key]["value"] - float(o["benchmark"]["value"])) > 1e-12:
+                    p(f"   BENCHMARK {al}: the locked value {R.S.get(key, {}).get('value')!r} differs from the spec "
+                      f"{o['benchmark']['value']!r}"); bad += 1
+            elif lines:
+                p(f"   BENCHMARK {al}: a benchmark line in the panel of an outcome without a benchmark"); bad += 1
+        return bad, n
+
     ok_all, allow_all = check_numbers.acceptable(R.res, spec), check_numbers.allow_list(spec)
     for path in html_paths:
         name = os.path.basename(path)
         with open(path, encoding="utf-8") as f:
             h = f.read()
+        bbad, nb = check_benchmark(h)
         h, bad, n_marks, n_lab = check_svgs(h)
+        bad += bbad
         fails += bad
-        p(f"2. plotted marks, {name}: {n_marks} values checked, {n_lab} axis labels and band limits checked, {bad} failures")
+        p(f"2. plotted marks, {name}: {n_marks} values checked, {n_lab} axis labels and band limits checked, {nb} benchmark "
+          f"lines checked against the spec, {bad} failures")
         h = re.sub(r"<style>.*?</style>", " ", h, flags=re.S)
         h = re.sub(r"<title>.*?</title>", " ", h, flags=re.S)
         t = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", h)))
@@ -487,13 +525,70 @@ def check_sheet(R, spec, html_paths, keys_path):
     return fails, out
 
 
+LAYOUT_JS = """() => {
+  const out = [];
+  const tol = 0.75;                                   // px, about 0.2 mm
+  document.querySelectorAll('.page').forEach((pg, pi) => {
+    const P = pg.getBoundingClientRect();
+    pg.querySelectorAll('svg').forEach(svg => {
+      const r = svg.getBoundingClientRect();
+      const col = svg.getAttribute('data-panel') || svg.getAttribute('class') || 'svg';
+      svg.querySelectorAll('text').forEach(t => {
+        const b = t.getBoundingClientRect();
+        if (b.width === 0 && b.height === 0) return;
+        const inCol = b.left >= r.left - tol && b.right <= r.right + tol && b.top >= r.top - tol && b.bottom <= r.bottom + tol;
+        const inPage = b.left >= P.left - tol && b.right <= P.right + tol;
+        out.push({page: pi + 1, col: col, text: t.textContent, ok: inCol && inPage,
+                  over: [r.left - b.left, b.right - r.right, r.top - b.top, b.bottom - r.bottom].map(x => Math.round(x * 10) / 10)});
+      });
+    });
+    pg.querySelectorAll('.ph-t, .ph-k, .li, h1, h2, .cap, .note, .sub').forEach(e => {
+      const b = e.getBoundingClientRect();
+      out.push({page: pi + 1, col: e.className || e.tagName, text: e.textContent.slice(0, 60),
+                ok: b.left >= P.left - tol && b.right <= P.right + tol && e.scrollWidth <= e.clientWidth + 1, over: []});
+    });
+  });
+  return out;
+}"""
+
+
+def check_sheet_layout(html_paths):
+    """P2: every label of the report sheet lies inside its column (the SVG of its panel or of the band scale) and inside
+    the page, measured in Chromium (Playwright) on the HTML that is printed. Returns (failures, lines); without
+    Playwright, (0, a line saying the check was not run)."""
+    out = []
+    p = out.append
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return 0, ["7. layout: not checked (Playwright is not installed)"]
+    fails = 0
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        pg = b.new_page()
+        pg.emulate_media(media="print")
+        for path in html_paths:
+            pg.goto("file://" + os.path.abspath(path))
+            rows = pg.evaluate(LAYOUT_JS)
+            bad = [r for r in rows if not r["ok"]]
+            for r in bad[:20]:
+                p(f"   LABEL OUTSIDE page {r['page']} {r['col']}: {r['text'][:50]!r} by {r['over']} px (left, right, top, bottom)")
+            fails += len(bad)
+            p(f"7. layout, {os.path.basename(path)}: {len(rows)} labels inside their column and the page, {len(bad)} outside")
+        b.close()
+    return fails, out
+
+
 # ---- the figures --------------------------------------------------------------------------------------------------------
 def small_expected(R, spec, fig):
     """The keys (ending in .n) of the strata below settings.small_stratum that figure fig must record (C12)."""
     small = spec["settings"]["small_stratum"]
     base, _, al = fig.partition("_")
     A = R.A
-    if base in ("fig3a", "fig3b", "fig3c", "figS1", "figS2"):
+    if base == "figS2":                                                    # C15: a stratum left out by the minn rule
+        return {f"arrays.cells.{al}[cntry={c['cntry']};sd={c['sd']}].n" for c in A["cells"][al]
+                if c["n"] < small and not c.get("below_minn")}
+    if base in ("fig3a", "fig3b", "fig3c", "figS1"):
         return {f"arrays.cells.{al}[cntry={c['cntry']};sd={c['sd']}].n" for c in A["cells"][al] if c["n"] < small}
     if base == "fig2":
         return {f"arrays.examples.{al}.fig2.cells[cntry={c['cntry']}].n" for c in A["examples"][al]["fig2"]["cells"] if c["n"] < small}
@@ -503,20 +598,40 @@ def small_expected(R, spec, fig):
     return set()
 
 
+def minn_expected(R, spec, fig):
+    """The keys (ending in .n) of the strata below settings.minn that figure fig must record (C15)."""
+    from hub.figures.common import MINN_RULE
+    base, _, al = fig.partition("_")
+    if base not in MINN_RULE:
+        return set()
+    return {f"arrays.cells.{al}[cntry={c['cntry']};sd={c['sd']}].n" for c in R.A["cells"][al] if c.get("below_minn")}
+
+
 def check_figures(R, keys_path, spec=None, text=None):
     """The record of the figures (<ID>_figures_keys.csv, hub/figures): every value drawn must equal the stored value
     (repr), and every number printed must equal the key rendered by its spec. With the spec, the strata below
     settings.small_stratum (C12), and with the text of the full report, its sentence on them. Returns (failures,
     lines)."""
-    from hub.figures.common import SMALL_RULE, small_sentence
+    from hub.figures.common import MINN_RULE, SMALL_RULE, minn_sentence, small_sentence
     out = []
     p = out.append
-    fails, n_val, n_lab, n_small, figs = 0, 0, 0, 0, set()
+    fails, n_val, n_lab, n_small, n_minn, figs = 0, 0, 0, 0, 0, set()
     with open(keys_path, encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    small_seen = {}
+    small_seen, minn_seen = {}, {}
     for r in rows:
         figs.add(r["figure"])
+        if r["spec"] == "minn":                                                              # C15
+            n_minn += 1
+            minn_seen.setdefault(r["figure"], set()).add(r["key"])
+            rule = MINN_RULE.get(r["figure"].split("_")[0])
+            ok = r["written"] == rule
+            if spec is not None:
+                ok = ok and R.lookup(r["key"])[0] < spec["settings"]["minn"]
+            if not ok:
+                fails += 1
+                p(f"   STRATUM BELOW MINN {r['figure']} {r['key']}: {r['written']!r}, the rule says {rule!r}")
+            continue
         if r["spec"] == "small":
             n_small += 1
             small_seen.setdefault(r["figure"], set()).add(r["key"])
@@ -549,14 +664,26 @@ def check_figures(R, keys_path, spec=None, text=None):
                 fails += 1
                 p(f"   SMALL STRATA {fig}: {len(want - got)} not recorded, {len(got - want)} recorded that the locked file "
                   f"does not give")
+        for fig in sorted(figs):
+            want, got = minn_expected(R, spec, fig), minn_seen.get(fig, set())
+            if fig.split("_")[0] in MINN_RULE and want != got:
+                fails += 1
+                p(f"   STRATA BELOW MINN {fig}: {len(want - got)} not recorded, {len(got - want)} recorded that the locked "
+                  f"file does not give")
     if text is not None and spec is not None:
         sent = small_sentence(spec, [f.split("_")[0] for f in figs])
         if sent and sent not in text:
             fails += 1
             p(f"   SMALL STRATA: the full report does not hold the sentence written from the rule: {sent!r}")
         p(f"   the sentence on the small strata: {'found' if sent in text else 'NOT found'}")
-    p(f"figures: {len(figs)} figures, {n_val} values drawn, {n_lab} labels printed and {n_small} small strata checked, "
-      f"{fails} failures")
+        if any(c.get("below_minn") for cs in R.A["cells"].values() for c in cs):                 # C15
+            sent = minn_sentence(spec, [f.split("_")[0] for f in figs])
+            if sent and sent not in text:
+                fails += 1
+                p(f"   STRATA BELOW MINN: the full report does not hold the sentence written from the rule: {sent!r}")
+            p(f"   the sentence on the strata below minn: {'found' if sent in text else 'NOT found'}")
+    p(f"figures: {len(figs)} figures, {n_val} values drawn, {n_lab} labels printed, {n_small} small strata and {n_minn} "
+      f"strata below minn checked, {fails} failures")
     p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
     return fails, out
 

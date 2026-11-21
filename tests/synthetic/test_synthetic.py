@@ -21,6 +21,13 @@ Second structure:
   second_microdata    respondent records with missing outcomes, a record outside the spec and a survey weight: the
                       stratum table of the hub equals the table the records were drawn to, the records left out are
                       counted, and the weighted version is made
+The benchmark (spec V6; Johan, 2026-11-21): second_long carries one stated for the analysed case (at most 20% events),
+second_microdata one stated for the published direction and converted (at least 65% in fair or good health, so at most
+35% in poor health). For each: the locked keys equal the spec and the comparisons recomputed from the arrays (overall
+share, areas by crude share and by EAR, A-SD strata); the full report states the benchmark, its source, the statement
+for the published direction where given, and the comparisons of Question 1; the report sheet draws one benchmark line,
+names it in the legend and in the answer to Question 1; the analysis log records it (with the stated value and its
+conversion); and, both runs being rendered as PDF, the labels of the report sheet lie inside their column and the page.
 Run: python tests/synthetic/test_synthetic.py [--out <folder>]
 """
 import argparse
@@ -75,6 +82,55 @@ def load(out, pid):
         return json.load(f)
 
 
+def benchmark_checks(chk, o, pid, spec_path, sub):
+    """The benchmark of the outcome (spec V6, results R15, full report F8, sheet S10, analysis log): stated for the
+    analysed case in second_long, stated for the published direction and converted in second_microdata."""
+    sp = specmod.load(spec_path)
+    oc = sp["outcomes"][0]
+    al, bm = oc["alias"], oc["benchmark"]
+    L = load(o, pid)
+    S, A = L["scalars"], L["arrays"]
+    v = lambda k: S[k]["value"]
+    prev = v(f"{al}.prevalence")
+    b = float(bm["value"])
+    met = lambda x: x <= b + 1e-9
+    ok = (v(f"{al}.bm.value") == b and v(f"{al}.bm.met") == (1 if met(prev) else 0) and abs(v(f"{al}.bm.diff") - (prev - b)) < 1e-12
+          and v(f"{al}.bm.areas_crude_met") == sum(met(100 * r["p"]) for r in A["areas"][al])
+          and v(f"{al}.bm.areas_ear_met") == sum(met(100 * r["EAR"]) for r in A["areas"][al])
+          and v(f"{al}.bm.strata_met") == sum(met(100 * c["p"]) for c in A["cells"][al])
+          and (f"{al}.bm.published" in S) == ("published" in bm))
+    chk(f"{sub}: benchmark {b:g}%: the locked keys equal the spec and the comparisons recomputed from the arrays "
+        f"(overall share {prev:.1f}%, {'met' if met(prev) else 'not met'})", ok, "")
+    with open(os.path.join(o, f"{pid}_full_report.md"), encoding="utf-8") as f:
+        text = f.read()
+    want = [f"The benchmark is a share of {oc['case_words']['plural']} of at most {b:.1f}%, met at or below it, from {bm['source']}.",
+            ("The overall share met the benchmark of" if met(prev) else "The overall share did not meet the benchmark of"),
+            "met it by their crude share and"]
+    if "published" in bm:
+        want.append(f"It was stated for the published direction as {float(bm['published']['value']):.1f}% and is converted to "
+                    f"the analysed case as 100% minus that value.")
+    miss = [w for w in want if w not in text]
+    chk(f"{sub}: the full report states the benchmark, its source{', its statement for the published direction' if 'published' in bm else ''} "
+        f"and the comparisons of Question 1", not miss, f"missing: {miss[:2]}")
+    with open(os.path.join(o, f"{pid}_report_sheet.html"), encoding="utf-8") as f:
+        h = f.read()
+    chk(f"{sub}: the report sheet draws one benchmark line, names it in the legend and in the answer to Question 1",
+        h.count(f'data-k="{al}.bm.value"') == 1 and "Benchmark, met at or below it" in h and "The benchmark, at most" in h,
+        f"{h.count(f'data-k=\"{al}.bm.value\"')} lines")
+    with open(os.path.join(o, f"{pid}_analysis_log.md"), encoding="utf-8") as f:
+        log = f.read()
+    row = [l for l in log.splitlines() if l.startswith("| Stage 1 | Benchmark |")]
+    ok = len(row) == 1 and f"at most {bm['value']}%" in row[0]
+    if "published" in bm:
+        ok = ok and f"Stated for the published direction as {bm['published']['value']}% ({bm['published']['wording']})" in row[0]
+    chk(f"{sub}: the analysis log records the benchmark{' with the stated value and its conversion' if 'published' in bm else ''}",
+        ok, row[0][:200] if row else "no row")
+    with open(os.path.join(o, f"{pid}_checks.txt"), encoding="utf-8") as f:
+        lay = [l.strip() for l in f if l.startswith("7. layout")]
+    chk(f"{sub}: the labels of the report sheet lie inside their column and the page", lay and all(l.endswith(" 0 outside") for l in lay),
+        "; ".join(lay))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=None)
@@ -84,10 +140,10 @@ def main(argv=None):
     res = []
     chk = lambda name, ok, d="": res.append((name, bool(ok), d))
 
-    def run(spec_path, sub):
+    def run(spec_path, sub, pdf=False):
         o = os.path.join(out, sub)
         try:
-            r = run_analysis.run(spec_path, o, pdf=False, skip_manifest=True)
+            r = run_analysis.run(spec_path, o, pdf=pdf, skip_manifest=True)
             chk(f"{sub}: the run passes every check and builds the package", r["package"], "")
             return o
         except Exception as e:                                       # noqa: BLE001
@@ -116,7 +172,9 @@ def main(argv=None):
             chk("(c) stratum 5 has the largest mean squared modification component", int(v("kn.d.gamma_msq_top_sd")) == 5,
                 f"{v('kn.d.gamma_msq_top_sd')}")
     # second structure, long table
-    o = run(os.path.join(HERE, "second_long.yaml"), "second_long")
+    o = run(os.path.join(HERE, "second_long.yaml"), "second_long", pdf=True)
+    if o:
+        benchmark_checks(chk, o, "SYN-20261121-second-long", os.path.join(HERE, "second_long.yaml"), "second_long")
     if o:
         pid = "SYN-20261121-second-long"
         with open(os.path.join(o, f"{pid}_data_report.json"), encoding="utf-8") as f:
@@ -154,8 +212,9 @@ def main(argv=None):
             "publishes no area total" in str(e) and "Question for the user: does the source publish these margins" in str(e),
             str(e)[:200])
     # second structure, microdata
-    o = run(os.path.join(HERE, "second_microdata.yaml"), "second_microdata")
+    o = run(os.path.join(HERE, "second_microdata.yaml"), "second_microdata", pdf=True)
     if o:
+        benchmark_checks(chk, o, "SYN-20261121-second-micro", os.path.join(HERE, "second_microdata.yaml"), "second_microdata")
         pid = "SYN-20261121-second-micro"
         with open(os.path.join(DATA, "second_microdata_table.csv"), encoding="utf-8") as f:
             want = {(r["region"], r["sex"], r["agegroup"]): (int(r["n"]), int(r["cases"])) for r in csv.DictReader(f)}

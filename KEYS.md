@@ -109,6 +109,9 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `<o>.d.n_small` | count | Cells smaller than settings.small_stratum (30 by default), left out of the ranges of the text | ESS 2.3.1 | `hub/derived.py (SI-2c)` |
 | `<o>.d.K_large` | count | Cells of at least settings.small_stratum individuals | ESS 2.3.1 | `hub/derived.py (SI-2c)` |
 | `<o>.d.n_lt10` | count | Cells with fewer than 10 individuals | B.0 | `hub/derived.py (SI-2c)` |
+| `<o>.d.K_std` | count | Cells with n >= settings.minn, the strata of the size-standardised decomposition (equals the engine's K_std) | engine v1.6.2 note; B.0 | `hub/derived.py (SI-2c)` |
+| `<o>.d.n_below_minn` | count | Cells with n < settings.minn, left out of the measures that give every stratum the same weight, as in the engine | engine v1.6.2 note; B.0 | `hub/derived.py (SI-2c)` |
+| `<o>.d.N_below_minn` | count | Individuals in the cells with n < settings.minn (equals the engine's N_excl) | engine v1.6.2 note; B.0 | `hub/derived.py (SI-2c)` |
 | `<o>.d.cells_p0` | count | Cells with no case | B.0 | `hub/derived.py (SI-2c)` |
 | `<o>.d.crude_min` | percent | Lowest crude share of an area | ESS 2.3.2 Q1 | `hub/derived.py (SI-2c)` |
 | `<o>.d.crude_min_area` | text | The area with the lowest crude share | ESS 2.3.2 Q1 | `hub/derived.py (SI-2c)` |
@@ -201,6 +204,15 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `<o>.d.flag_n` | count | Strata flagged high-risk at the threshold | ESS 2.3.2 Q6; B.4 | `hub/derived.py (SI-2c)` |
 | `<o>.d.flag_share_individuals` | percent | Share of individuals in the strata flagged high-risk | ESS 2.3.2 Q6 | `hub/derived.py (SI-2c)` |
 | `<o>.d.flag_share_cases` | percent | Share of cases in the strata flagged high-risk (equal to the sensitivity) | ESS 2.3.2 Q6 | `hub/build_results.py` |
+| `<o>.bm.value` | percent | Benchmark (target) share of the analysed case, met at or below it (spec outcomes[].benchmark.value) | spec | `hub/build_results.py` |
+| `<o>.bm.published` | percent | The benchmark as stated for the published direction, before its conversion to the analysed case (100 minus bm.value) | spec | `hub/build_results.py` |
+| `<o>.bm.source` | text | Source of the benchmark, in words (spec outcomes[].benchmark.source) | spec | `hub/build_results.py` |
+| `<o>.bm.diff` | points | Overall share minus the benchmark (negative or zero: met) | spec; ESS 2.3.2 Q1 | `hub/build_results.py` |
+| `<o>.bm.diff_abs` | points | Absolute difference of the overall share and the benchmark | spec; ESS 2.3.2 Q1 | `hub/build_results.py` |
+| `<o>.bm.met` | flag | The overall share is at or below the benchmark | spec; ESS 2.3.2 Q1 | `hub/build_results.py` |
+| `<o>.bm.areas_crude_met` | count | Areas whose crude share is at or below the benchmark | spec; ESS 2.3.2 Q1 | `hub/build_results.py` |
+| `<o>.bm.areas_ear_met` | count | Areas whose EAR is at or below the benchmark | spec; ESS 2.3.2 Q1 | `hub/build_results.py` |
+| `<o>.bm.strata_met` | count | A-SD strata whose share is at or below the benchmark | spec; ESS 2.3.2 Q1 | `hub/build_results.py` |
 | `<o>.d.sens` | percent | Sensitivity | ESS Table 6 Q6; B.4 | `hub/derived.py (SI-2c)` |
 | `<o>.d.spec` | percent | Specificity | ESS Table 6 Q6; B.4 | `hub/derived.py (SI-2c)` |
 | `<o>.d.ppv` | percent | Positive predictive value | ESS Table 6 Q6 | `hub/derived.py (SI-2c)` |
@@ -270,9 +282,9 @@ An array value is written `{arrays.<array>[<selection>].<field>|spec}`, for exam
 
 | Array | Selection | Fields | Definition | Program |
 |---|---|---|---|---|
-| `areas.<o>` | `cntry` | area_name, n, cases, p, p_lo, p_hi, EAR, gap, ARD, K, gamma_mean, gammaprime_mean, group | One row per area: crude share with its Wilson interval, EAR (p*area), composition gap (EAR minus crude share), area ARD*, occupied strata, mean modification component, group flag of the spec | `hub/derived.py (SI-2c)` |
-| `sd.<o>` | `sd` | label, n, cases, p, p_lo, p_hi, delta, deltaprime, n_areas, n_Delta_neg, n_Delta_pos, n_Delta_neg_large, n_Delta_pos_large, n_large, gamma_msq, gamma_sig, floor_cells | One row per sociodemographic stratum: pooled share with its Wilson interval, shared stratum ARD component (delta), counts of the stratum ARDs by sign, mean squared modification component, modifications beyond 1.96 SE, floor cells | `hub/derived.py (SI-2c)` |
-| `cells.<o>` | `cntry;sd` | area_name, area, n, cases, p, p_lo, p_hi, EAR, crude, Delta, d, delta, gamma, gamma_se, gamma_sig, expected, floor, gammaprime, dev_std_sig, dev_crude_sig, dev_std_wald, dev_crude_wald, reading | One row per occupied area-sociodemographic stratum: share with its Wilson interval, the area EAR and crude share, stratum ARD (Delta) and deviation from the crude share (d), shared component (delta), modification component (gamma) with its standard error and the flag beyond 1.96 SE, expected share (EAR plus delta) and the floor flag, the reading of ESS Table 3 | `hub/derived.py (SI-2c)` |
+| `areas.<o>` | `cntry` | area_name, n, cases, p, p_lo, p_hi, EAR, gap, ARD, K, K_std, gamma_mean, gammaprime_mean, group | One row per area: crude share with its Wilson interval, EAR (p*area, the plain mean of its strata with n >= minn), composition gap (EAR minus crude share), area ARD*, occupied strata and those with n >= minn, mean modification component, group flag of the spec | `hub/derived.py (SI-2c)` |
+| `sd.<o>` | `sd` | label, n, cases, p, p_lo, p_hi, delta, deltaprime, n_areas, n_std, n_Delta_neg, n_Delta_pos, n_Delta_neg_large, n_Delta_pos_large, n_large, gamma_msq, gamma_sig, floor_cells | One row per sociodemographic stratum: pooled share with its Wilson interval (every stratum), shared stratum ARD component (delta, over the strata with n >= minn), the areas that hold it and those with n >= minn, counts of the stratum ARDs by sign, mean squared modification component, modifications beyond 1.96 SE, floor cells | `hub/derived.py (SI-2c)` |
+| `cells.<o>` | `cntry;sd` | area_name, area, n, cases, p, p_lo, p_hi, EAR, crude, Delta, d, delta, gamma, gamma_se, gamma_sig, expected, floor, gammaprime, dev_std_sig, dev_crude_sig, dev_std_wald, dev_crude_wald, reading, below_minn | One row per occupied area-sociodemographic stratum: share with its Wilson interval, the area EAR and crude share, stratum ARD (Delta) and deviation from the crude share (d), shared component (delta), modification component (gamma) with its standard error and the flag beyond 1.96 SE, expected share (EAR plus delta) and the floor flag, the reading of ESS Table 3. For a stratum with n < settings.minn (below_minn true) the fields of the size-standardised decomposition (Delta, gamma, gamma_se, gamma_sig, expected, floor, gammaprime, dev_std_sig, dev_std_wald, reading) are null, as in the engine | `hub/derived.py (SI-2c)` |
 | `top_modifications.<o>` | `cntry;sd` | gamma, se, n, area_name | The most evident modifications (rule D5 of hub/derived.py) | `hub/derived.py (SI-2c)` |
 | `examples.<o>.fig2.cells` | `cntry` | the fields of cells, and pstar, ARD, tick, dist_tick | The example areas of Figure 2 in the stratum with the largest shared component (examples.<o>.fig2.sd) | `hub/build_results.py` |
 | `examples.<o>.table3.cells` | `cntry` | the fields of cells, and pstar, ARD, tick, dist_tick | The example areas of Table 3 in the stratum with the lowest shared component (examples.<o>.table3.sd) | `hub/build_results.py` |

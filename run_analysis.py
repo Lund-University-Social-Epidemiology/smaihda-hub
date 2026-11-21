@@ -187,6 +187,25 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
           f"anomaly flags {c['anomaly_flags']} (reported, not acted on)")
     dim, src = specmod.twin_dimension(spec)
     L("Stage 1", "Twin dimension (rule D5)", f"{dim or 'none, no pair is formed'} ({src})", "")
+    for o in spec["outcomes"]:                     # V6: the benchmark, and its conversion from the published direction
+        bm = o.get("benchmark")
+        if bm:
+            dec = (f"{o['alias']}: at most {bm['value']}% {o['case_words']['plural']}, met at or below it; source: "
+                   f"{bm['source']} (USER)")
+            if bm.get("published") is not None:
+                dec += (f". Stated for the published direction as {bm['published']['value']}% ({bm['published']['wording']}) "
+                        f"and converted to the analysed case as 100 minus it (USER)")
+            L("Stage 1", "Benchmark", dec, "Validated at locking: a share from 0 to 100, a source in words"
+              + (", and the value 100 minus the stated one" if bm.get("published") is not None else ""))
+    minn_src = "USER" if "minn" in (yaml_settings(spec_path) or {}) else "DEFAULT"
+    for o in spec["outcomes"]:                     # P7: the strata below minn, by the rule of the engine
+        c = res["checks"][o["alias"]]
+        nb = len(c["strata_below_minn"])
+        L("Stage 1", f"Strata below minn {o['alias']}", f"settings.minn = {spec['settings']['minn']} ({minn_src}); "
+          f"settings.small_stratum = {spec['settings']['small_stratum']}",
+          f"{nb} of {c['K_n_gt_0']} strata below minn: " + ("left out of the measures that give every stratum the same "
+          "weight (VPC*, coAUC*, coAUC*EAR, EAR, the decomposition, CCI, G, CMI) and kept in those that count individuals, "
+          "as in the engine" if nb else "every stratum enters every measure"))
     run_engine.run(spec_path, out)
     L("Stage 2", "Engine", "", "Python estimates written")
     rrun.run(spec_path, out)
@@ -220,8 +239,15 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
     fails_f, lines_f = C.check_figures(R, fig_keys, spec, text)
     htmls = sorted(os.path.join(out, x) for x in os.listdir(out) if x.startswith(f"{pid}_report_sheet") and x.endswith(".html"))
     fails_s, lines_s = C.check_sheet(R, spec, htmls, os.path.join(out, f"{pid}_report_sheet_keys.csv"))
+    if pdf:                                        # P2: the labels of the sheet inside their column and the page
+        fl_, ln_ = C.check_sheet_layout(htmls)
+        fails_s += fl_
+        lines_s = [x for x in lines_s if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails_s == 0 else f"FAIL ({fails_s})")]
+    else:
+        lines_s = [x for x in lines_s if not x.startswith("RESULT")] + ["7. layout: not checked (--no-pdf)"] + \
+            [x for x in lines_s if x.startswith("RESULT")]
     for name, fl, ln, key in (("Full report", fails_t, lines_t, "2. numbers"), ("Figures", fails_f, lines_f, "figures:"),
-                              ("Report sheet", fails_s, lines_s, "2. plotted marks")):
+                              ("Report sheet", fails_s, lines_s, ("2. plotted marks", "7. layout"))):
         summ = "; ".join(x.strip() for x in ln if x.strip().startswith(key))
         L("Stage 3", name, "", f"hub/check_report.py: {fl} failures. {summ}")
     with open(os.path.join(out, f"{pid}_checks.txt"), "w", encoding="utf-8") as f:
@@ -236,6 +262,13 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
         pkg = build_package(spec, spec_path, out, log)
     write_log(spec, out, log)
     return dict(spec=spec, package=pkg, log=log)
+
+
+def yaml_settings(spec_path):
+    """The settings written in the spec file itself, before the defaults (the source of a decision: USER or DEFAULT)."""
+    import yaml
+    with open(spec_path, encoding="utf-8") as f:
+        return (yaml.safe_load(f) or {}).get("settings") or {}
 
 
 def write_log(spec, out, log):

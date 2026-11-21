@@ -39,6 +39,12 @@ refuses it with a message that names the question for the user, and run_analysis
   V5. scope_warnings(): areas, sociodemographic strata or outcomes beyond the ranges whose layout the tests have
       rendered (TESTED) give a warning in the analysis log, not a stop, with the question of how the report sheet and
       the figures should present them.
+  V6. outcomes[].benchmark (optional; Johan, 2026-11-21): a benchmark (target) share for the analysed case, where a
+      higher share is worse, so that it is met at or below it: value, a share from 0 to 100 (percent), and source, where
+      it comes from in words. A benchmark stated for the published direction (at least 80% completed within 90 days)
+      is converted by the analysis chat to the case (at most 20% long waits) and recorded with published: value (the
+      stated share, 0 to 100) and wording (the statement in words); value must then be 100 minus published.value.
+      Anything else is refused at locking with its question.
 """
 import copy
 import datetime
@@ -181,6 +187,31 @@ def validate(spec, base_dir="."):
                     "a higher share is worse. Question for the user: is a higher share worse? If not, which unfavourable "
                     "case is analysed instead (as the waiting-time study counts waits over 90 days instead of the "
                     "published share within 90 days)?")
+        bm = o.get("benchmark")                                                             # V6
+        if bm is not None:
+            pre = f"outcome {o.get('alias')}: benchmark"
+            isnum = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+            if not isinstance(bm, dict):
+                _err(e, f"{pre} must be a mapping with value and source")
+            else:
+                extra = sorted(set(bm) - {"value", "source", "published"})
+                if extra:
+                    _err(e, f"{pre}: unknown field(s) {extra}; the fields are value, source and published")
+                if not (isnum(bm.get("value")) and 0 <= bm["value"] <= 100):
+                    _err(e, f"{pre}.value must be a share from 0 to 100 (percent) of the analysed case, met at or below it")
+                if not (isinstance(bm.get("source"), str) and bm["source"].strip()):
+                    _err(e, f"{pre}.source must say where the benchmark comes from, in words")
+                pub = bm.get("published")
+                if pub is not None:
+                    if not (isinstance(pub, dict) and isnum(pub.get("value")) and 0 <= pub["value"] <= 100
+                            and isinstance(pub.get("wording"), str) and pub["wording"].strip()):
+                        _err(e, f"{pre}.published needs value (the share stated for the published direction, 0 to 100) "
+                                "and wording (the statement in words)")
+                    elif isnum(bm.get("value")) and abs(bm["value"] - (100 - pub["value"])) > 1e-9:
+                        _err(e, f"{pre}.value {bm['value']} is not 100 minus published.value {pub['value']}. A benchmark "
+                                "stated for the published direction is converted to the analysed case, where a higher share "
+                                "is worse (at least 80% completed within 90 days is at most 20% long waits). Question for "
+                                "the user: which value applies to the analysed case?")
         if not ALIAS_RE.match(str(o.get("alias", ""))):
             _err(e, f"outcome alias {o.get('alias')!r} is not 2 to 3 lower-case letters")
         elif o["alias"] in RESERVED_ALIASES:

@@ -15,8 +15,13 @@ pinned as the submodule `engine/`.
 - The measures of the S-MAIHDA preprint and of the ESS preprint (version 2): the engine in Python and R (agreement to
   8 decimals), the derived quantities of SI-B, the sensitivity analyses of masked cells and weights, and at level
   publication the bootstrap comparison, the random-effects comparison and a Stata validation kit.
+- Strata below `settings.minn` by the rule of the engine: left out of the measures that give every stratum the same
+  weight, kept in those that count individuals, stated in the full report and marked in the figures; `settings.minn: 1`
+  puts every stratum in every measure.
+- An optional benchmark (target) per outcome, validated at locking, compared in the full report with the overall share,
+  the areas and the strata, and drawn on the report sheet.
 - The key system (`{key|spec}`), the key catalogue (`KEYS.md`), and three checks of every report against the locked
-  results: the full report, the report sheet and the figures.
+  results: the full report, the report sheet (with the layout of its labels) and the figures.
 - Tests: golden cases (the waiting-time study, the ESS application, the Malmö table, the S8 toy spreadsheet), the
   engine version test (v1.9.0 against v1.10.0), synthetic data of known and of a second structure, planted errors,
   and the run of the README commands without Claude (`tests/run_tests.sh`, GitHub Actions).

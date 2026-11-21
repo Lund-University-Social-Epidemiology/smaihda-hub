@@ -15,6 +15,8 @@ v1.9.0; step 1.6 found v1.10.0 identical to v1.9.0 without weights):
      by field (the fields that build_results_VT.py added later, norra and region_name, are left to
      part 5).
 "Exactly" means equal as floating-point numbers; the largest absolute difference is printed.
+The derived scalars new in P7 (hub/derived.py D10: K_std, n_below_minn, N_below_minn) have no VT counterpart; they are
+checked against the engine (K_std and N_excl) and against no stratum below minn in VT (n_below_minn 0).
 The scalars that build_results_VT.py computes itself (bands, differences, crude_ratio,
 flag_share_cases) are checked in part 5, with hub/build_results.py.
 
@@ -57,6 +59,8 @@ PCT_KEYS = {"prevalence", "pstar", "pstar_mean_of_ears", "crude_min", "crude_max
             "tjur_std_diff", "VPC_ASD_noise", "VPC_A_crude", "VPC_ASD_crude", "VPC_A_std_unc", "VPC_ASD_std_unc", "VPC_A_std_c",
             "VPC_ASD_std_c", "VPC_SD_std_c", "flag_share_individuals", "sens", "spec", "ppv", "FN_share", "FP_share"}
 ARRAYS = ["regions", "sd", "cells", "top_modifications"]
+# derived scalars new in P7 (hub/derived.py D10), without a VT counterpart
+NEW_P7 = {"K_std", "n_below_minn", "N_below_minn"}
 # computed by build_results_VT.py from other scalars, not taken from an output of SI-2, SI-2b, SI-2c or SI-4c
 BUILD_RESULTS_ONLY = {"AUC_added_by_SD", "AUC_s_minus_AUC", "AUC_area_s_minus_EAR", "decomp_sum", "VPC_ASD_share_region",
                       "d.crude_ratio", "d.flag_share_cases"}
@@ -211,7 +215,13 @@ def main(argv=None):
         put(f"{al}.coAUC_EAR_SI2b", 100 * b["coAUC_EAR"], 100 * b["coAUC_EAR_ci"][0], 100 * b["coAUC_EAR_ci"][1])
         o = der["outcomes"][al]
         names = {r["cntry"]: r["region"] for r in o["regions"]}
+        for k in NEW_P7:                                                    # P7: against the engine
+            check(f"{al}: derived {k} equals the engine (K_std {e['K_std']}, N_excl {e['N_excl']})",
+                  o["scalars"][k] == {"K_std": e["K_std"], "n_below_minn": e["K_all"] - e["K_std"], "N_below_minn": e["N_excl"]}[k],
+                  f"{o['scalars'][k]}")
         for k, v in o["scalars"].items():
+            if k in NEW_P7:
+                continue
             if isinstance(v, str):
                 put(f"{al}.d.{k}", names.get(v, v))
             elif k in PCT_KEYS:

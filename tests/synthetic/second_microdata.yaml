@@ -24,6 +24,10 @@ outcomes:
     direction: A case is a respondent who rates his or her health as poor. A higher share is worse.
     higher_is_worse: true
     case_words: {singular: respondent in poor health, plural: respondents in poor health}
+    benchmark:                       # a benchmark stated for the published direction and converted (V6), invented
+      value: 35                      # 100 minus the stated 65
+      source: an invented target of the hub tests, not a real target
+      published: {value: 65, wording: at least 65% of respondents rate their health as fair or good}
 area:
   variable: region
   label: region

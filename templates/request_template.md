@@ -22,9 +22,9 @@ Paste into a new chat in the hub project, fill in what you know and attach the d
 ## Outcomes
 One line per outcome. Outcomes are analysed apart and never pooled.
 
-| Alias (2–3 letters) | Label | Case (numerator) | Denominator | Direction in words | Is a higher share worse? (must be yes) | Filter | Case in words (singular, plural) |
-|---|---|---|---|---|---|---|---|
-| | | | | | | | |
+| Alias (2–3 letters) | Label | Case (numerator) | Denominator | Direction in words | Is a higher share worse? (must be yes) | Benchmark: value, source, and the direction it was stated for (optional) | Filter | Case in words (singular, plural) |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | |
 
 ## Contexts and strata
 - Area: variable, label (region, country, municipality) and plural, categories to keep:
@@ -43,17 +43,22 @@ One line per outcome. Outcomes are analysed apart and never pooled.
 The analysis chat asks these before it drafts or locks a specification, and records each answer in the analysis log. Each comes with what v1.0.0 can do.
 
 1. **Language of the reports** v1.0.0 writes the full report and the report sheet in English (`report_language: en`). Swedish is refused, and is a request for a later version.
-2. **Is a higher share worse?** v1.0.0 classifies high-risk strata and words its reports (Question 6, the high-risk and low-risk strata, false negatives and positives, the red of the heatmaps) for a share where higher is worse, and needs `higher_is_worse: true` for every outcome. If a higher published share is better, which unfavourable case is analysed instead (as the waiting-time study counts waits over 90 days instead of the published share within 90 days)? Anything else is refused.
+2. **Direction and benchmark.** Is a low or a high share desirable? v1.0.0 classifies high-risk strata and words its reports (Question 6, the high-risk and low-risk strata, false negatives and positives, the red of the heatmaps) for a share where a higher share is worse, and needs `higher_is_worse: true` for every outcome.
+   - If a higher published share is better, which unfavourable case is analysed instead (as the waiting-time study counts waits over 90 days instead of the published share within 90 days)? Anything else is refused.
+   - An outcome whose direction is not a judgement (as the choice of a private general practitioner in the S-MAIHDA preprint) is worded in v1.0.0 as a share where a higher share is worse. The analysis chat tells the user so and records it in the analysis log. Neutral wording is a request for a later version.
+   - Does a benchmark (target) value exist, and what is its source? v1.0.0 states it in the full report and compares it with the overall share (met or not, and by how many points), with the areas (by crude share and by EAR) and with the strata, and draws it as a line on page 1 of the report sheet (`outcomes[].benchmark`: a share from 0 to 100 and its source in words). It applies to the analysed case, where a higher share is worse, so it is met at or below it. A benchmark stated for the published direction (at least 80% completed within 90 days) is converted to the analysed case (at most 20% long waits), and the analysis log records both. A strategy of universal or targeted interventions worded from the benchmark is a request for a later version.
 3. **Which area level?** S-MAIHDA needs areas: a region, a municipality, a care unit or another organisational unit, at least two. A design without a geographic or organisational context, such as strata only, is outside v1.0.0 and is refused.
 4. **Many areas, strata or outcomes?** The layout of the report sheet, Figure S2 and the heatmaps is tested for 3 to 25 areas, 2 to 12 strata and 1 to 2 outcomes. Beyond that, how should the sheet and the figures present them? v1.0.0 can render all of them (every number checked, but the sheet may run beyond two pages and Figure S2 is crowded), the strata can be reduced by merging categories, or a group of areas can be analysed in a spec of its own. Other presentations (the highest and lowest only, the larger areas, one sheet per group within one analysis) are requests for a later version. The choice is recorded in the analysis log; the run writes a warning there.
 5. **Does the source publish its margins?** With masked cells, v1.0.0 needs the published area totals, national totals and one-way margins, to check the stratum table and to run the masking handlings H2 to H6; without them the build stops. A table of strata only, with no masked cell, is read with the profile `stratum_table`, which builds the margins from the strata.
-6. **Are there strata with fewer than 10 individuals (`settings.minn`)?** The engine leaves such strata out of the measures that count strata, and the derived quantities of v1.0.0 do not yet: the run stops. Can categories be merged so that every stratum has at least 10 individuals? Otherwise the analysis waits for a later version.
+6. **Strata with fewer than 10 individuals (`settings.minn`)?** v1.0.0 handles them by the rule of the engine. A stratum below minn is left out of the measures that give every stratum the same weight: the size-standardised VPC\*, the coAUC\*, the coAUC\*EAR, the EAR of the areas, and the size-standardised decomposition with its shares CCI, G and CMI. It keeps its own share with its (wide) Wilson interval and its place in every measure that counts individuals (the crude shares, the crude VPC, the coAUC, the classification of Question 6), in the tables and in the figures. The full report states how many strata this concerns. minn is 10 by default, the method's minimum for the equal-weight measures. Keep the default? It can be lowered: minn = 1 puts every stratum in every measure, at the cost of binomial noise. Merging categories is another option. An area in which no stratum reaches minn, or a sociodemographic stratum that reaches it in no area, has no EAR or no shared component, and the build stops with this question.
 7. **Pool the periods?** v1.0.0 pools the periods of a spec into one analysis (`period.pooled: true`). An analysis per period is a spec per period; several unpooled periods in one spec are refused.
 8. **Primary handling of masked cells** v1.0.0 uses complete case as the primary handling and H2 to H6 as sensitivity analyses; another primary handling is refused.
 9. **Shares near 100%?** v1.0.0 treats the floor of the scale (an expected share below 0%) in its readings, not a ceiling (an expected share above 100%). If some strata have shares near 100%, the analysis runs, and the analyst notes say that the ceiling is not treated.
+10. **Strata with fewer than 30 individuals (`settings.small_stratum`)?** v1.0.0 keeps every such stratum in every measure. It does not draw a stratum below small_stratum in Figure 3a or in the strip plots of the report sheet, and leaves it out of the range of stratum shares in the text and of the most evident modification components of Question 2. The full report states how many strata this concerns. small_stratum is 30 by default, an ESS convention for what is drawn. Keep the default? It can be lowered, so that more small strata are drawn with their wide intervals.
 
 ## Settings (change only what differs from the defaults)
-- Minimum stratum size:
+- Minimum stratum size for the equal-weight measures (`minn`, default 10; question 6):
+- Smallest stratum drawn in Figure 3a and on the report sheet (`small_stratum`, default 30; question 10):
 - Bootstrap (B, seed):
 - Classification threshold:
 - Weights (microdata only):

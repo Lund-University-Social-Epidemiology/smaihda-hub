@@ -34,6 +34,22 @@ Adaptations (each change from the VT program):
       the figure number and not after a comma inside a sentence.
   F6. The heading of Question 2 takes its words from the spec: "Do the <areas> only shift the share of <plural case
       words>, ..." when the outcomes share their case words, else "the level of the outcome" (q2_level()).
+  F7. Strata below settings.minn and below settings.small_stratum (P7, Johan, 2026-11-21). The data section states for
+      each outcome, by rule from keys, how many strata hold fewer than minn individuals and which measures leave them
+      out (those that give every stratum the same weight, as in the engine) and which keep them (those that count
+      individuals), and how many hold fewer than small_stratum and where they are not drawn or not counted (Figure 3a,
+      the strip plots of the report sheet, the range of stratum shares of Question 1, the most evident modification
+      components of Question 2). Question 1 gives that range, among the strata with at least small_stratum individuals,
+      as the ESS text does. The methods give the rule of the engine and, where a stratum is below minn, the sentence of
+      hub/figures/common.minn_sentence(). The counts of modification components (Question 2, Figure 3c) and of
+      deviations from the EAR (Figure 3b) are out of K_std, the strata that have them.
+  F8. The benchmark of an outcome (spec outcomes[].benchmark, R15 of hub/build_results.py): the data section states it,
+      its source and, where it was stated for the published direction, that value and its conversion; Question 1
+      compares it with the overall share (met or not, and by how many points) and gives how many areas meet it by
+      their crude share and by their EAR, and how many A-SD strata by their share.
+  F9. Question 2 without a pair says that the first dimension is "not binary" in place of "has more than two
+      categories", a number word that the check of the full report refuses (found by tests/minn/test_minn.py, the first
+      spec of the tests whose first dimension has more than two categories).
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -49,7 +65,7 @@ import re
 import sys
 
 from hub import keys as K, spec as specmod, tables as T, write_with_keys as W
-from hub.figures.common import small_sentence
+from hub.figures.common import minn_sentence, small_sentence
 
 SENS_NAMES = {"prevalence": "the overall share", "VPC_ASD_crude": "the crude VPC of the A-SD strata",
               "CCI_crude": "the crude CCI", "VPC_ASD_std_uncorr": "the uncorrected VPC* of the A-SD strata",
@@ -193,11 +209,32 @@ class Report:
             if self.v(b + "empty_strata"):
                 t += (f"{k(b + 'empty_strata', 'n')} {self.pl(b + 'empty_strata', 'stratum holds', 'strata hold')} no {U} once the "
                       f"masked cells are left out. ")
-            if self.v(b + "strata_below_minn"):
-                t += (f"{k(b + 'strata_below_minn', 'n')} {self.pl(b + 'strata_below_minn', 'stratum holds', 'strata hold')} fewer {U} than the minimum size of the engine, minn = "
-                      f"{k('meta.settings.minn', 'n')}. ")
+            d = f"{al}.d."
+            if self.v(d + "n_below_minn"):                                                              # F7
+                t += (f"{k(d + 'n_below_minn', 'n')} of the {k(al + '.K_all', 'n')} strata {self.pl(d + 'n_below_minn', 'holds', 'hold')} "
+                      f"fewer {U} than the minimum size of the engine, minn = {k('meta.settings.minn', 'n')} "
+                      f"({k(d + 'N_below_minn', 'n')} {U}). As in the engine, {self.pl(d + 'n_below_minn', 'it is', 'they are')} left out of "
+                      f"the measures that give every stratum the same weight: the size-standardised variance partition (VPC*), "
+                      f"the coAUC* and the coAUC*EAR, the EAR of the {Ap} and the {A} ARD*, the shared stratum ARD components "
+                      f"and the stratum ARD modification components, and the CCI, G and CMI. {self.pl(d + 'n_below_minn', 'It enters', 'They enter')}, "
+                      f"with {self.pl(d + 'n_below_minn', 'its', 'their')} own share and Wilson interval, every measure that counts {U}: the crude shares "
+                      f"of the {Ap} and of the sociodemographic strata, the crude VPC, the coAUC and the classification of "
+                      f"Question 6. ")
             else:
                 t += f"No stratum is below the minimum size of the engine, minn = {k('meta.settings.minn', 'n')}. "
+            if self.v(d + "n_small"):
+                t += (f"{k(d + 'n_small', 'n')} of the {k(al + '.K_all', 'n')} strata {self.pl(d + 'n_small', 'holds', 'hold')} fewer than "
+                      f"{self.spec['settings']['small_stratum']} {U} (settings.small_stratum). {self.pl(d + 'n_small', 'It is', 'They are')} not "
+                      f"drawn in Figure 3a or in the strip plots of the report sheet, and {self.pl(d + 'n_small', 'it is', 'they are')} left out of "
+                      f"the range of stratum shares of Question 1 and of the most evident modification components of "
+                      f"Question 2. ")
+            bm = o.get("benchmark")
+            if bm:                                                                                      # F8
+                t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it, "
+                      f"from {k(al + '.bm.source', 't')}. ")
+                if bm.get("published") is not None:
+                    t += (f"It was stated for the published direction as {k(al + '.bm.published', '1%')} and is converted to "
+                          f"the analysed case as 100% minus that value. ")
             if self.has(b + "smallest_area"):
                 t += (f"The smallest stratum, {k(b + 'smallest_sd', 'stratum')} in {k(b + 'smallest_area', 't')}, held "
                       f"{k(b + 'smallest_n', 'n')} {U}.")
@@ -257,10 +294,14 @@ class Report:
                  f"sample of exchangeable contexts. The 95% confidence intervals come from the within-context bootstrap: the "
                  f"{Ap} and the strata are held fixed and the {U} are resampled within each cell, B = {k('meta.settings.B', 'n')} "
                  f"replicates with seed {k('meta.settings.seed', 't')}, and the percentile intervals are recentred on the "
-                 f"estimate and truncated. The minimum stratum size of the engine is minn = {k('meta.settings.minn', 'n')}. "
+                 f"estimate and truncated. The minimum stratum size of the engine is minn = {k('meta.settings.minn', 'n')}: "
+                 f"a measure that gives every stratum the same weight uses the strata with at least minn {U}, and a measure "
+                 f"that counts {U} uses every stratum (smaihda, note of version 1.6.2). "                       # F7
                  + (small_sentence(self.spec, [f[0] for f in self.figures]) + " " if self.figures else "")
                  + f"{'They' if self.figures else f'Strata with fewer than {small} {U}'} are also left out of the selection "
-                   f"of the most evident modification components of Question 2.")
+                   f"of the most evident modification components of Question 2."
+                 + (" " + minn_sentence(self.spec, [f[0] for f in self.figures])
+                    if self.figures and any(self.v(o["alias"] + ".d.n_below_minn") for o in self.outs) else ""))
         m = self.spec.get("masking") or {}
         sens = list(m.get("sensitivity") or []) + [x["tag"] for x in self.spec.get("sensitivity_extra") or []]
         t = (f"Masked cells. The main analysis is complete case: the masked stratum-{P}s are left out. ")
@@ -322,7 +363,10 @@ class Report:
              f"{k(d + 'n_lowered', 'n')}. The {A} EAR ranged from {k(d + 'ear_min', '1%')} in {k(d + 'ear_min_area', 't')} to "
              f"{k(d + 'ear_max', '1%')} in {k(d + 'ear_max_area', 't')}. Pooled across {Ap}, the sociodemographic strata ranged "
              f"from {k(d + 'sd_pooled_min', '1%')} ({k(d + 'sd_pooled_min_sd', 'stratum')}) to {k(d + 'sd_pooled_max', '1%')} "
-             f"({k(d + 'sd_pooled_max_sd', 'stratum')}). Free of composition, the shared stratum ARD components ranged from "
+             f"({k(d + 'sd_pooled_max_sd', 'stratum')}). Among the A-SD strata with at least {self.spec['settings']['small_stratum']} "
+             f"{self.U}, the share ranged from {k(d + 'cell_large_min', '1%')} ({k(d + 'cell_large_min_sd', 'stratum')} in "
+             f"{k(d + 'cell_large_min_area', 't')}) to {k(d + 'cell_large_max', '1%')} ({k(d + 'cell_large_max_sd', 'stratum')} "
+             f"in {k(d + 'cell_large_max_area', 't')}). Free of composition, the shared stratum ARD components ranged from "
              f"{k(d + 'delta_min', '+1')} points ({k(d + 'delta_min_sd', 'stratum')}) to {k(d + 'delta_max', '+1')} points "
              f"({k(d + 'delta_max_sd', 'stratum')}), and the {A} ARD* from {k(d + 'ard_min', '+1')} points in "
              f"{k(d + 'ear_min_area', 't')} to {k(d + 'ard_max', '+1')} points in {k(d + 'ear_max_area', 't')}, around the "
@@ -335,13 +379,24 @@ class Report:
             t += f"Free of composition, the {Ap} differed more than the sociodemographic strata."
         else:
             t += f"Free of composition, the {Ap} and the sociodemographic strata spanned the same range."
+        if self.has(p + ".bm.value"):                                                                    # F8
+            b = p + ".bm."
+            if self.v(b + "met") and round(self.v(b + "diff_abs"), 1) == 0:
+                t += f" The overall share lay at the benchmark of {k(b + 'value', '1%')}, which meets it."
+            elif self.v(b + "met"):
+                t += f" The overall share met the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points below it."
+            else:
+                t += f" The overall share did not meet the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points above it."
+            t += (f" Of the {k(d + 'n_areas', 'n')} {Ap}, {k(b + 'areas_crude_met', 'n')} met it by their crude share and "
+                  f"{k(b + 'areas_ear_met', 'n')} by their EAR, and {k(b + 'strata_met', 'n')} of the {k(p + '.K_all', 'n')} A-SD "
+                  f"strata by their share.")
         return t
 
     def q2(self, p):
         A, Ap = self.A, self.Ap
         d = p + ".d."
         t = (f"The stratum ARD modification components (Figure 3c) summarise whether the {Ap} change the sociodemographic "
-             f"differences. Of the {k(p + '.K_all', 'n')} components, {k(d + 'gamma_sig', 'n')} lay more than 1.96 standard errors "
+             f"differences. Of the {k(d + 'K_std', 'n')} components, {k(d + 'gamma_sig', 'n')} lay more than 1.96 standard errors "
              f"from zero, against about {k(d + 'gamma_sig_chance', '0')} expected by chance if no {A} modified anything (Table 6). ")
         t += ("The count lies above the count expected by chance, so the {Ap} changed the sociodemographic differences as "
               "well as their level. " if self.v(d + "gamma_sig") > self.v(d + "gamma_sig_chance") else
@@ -360,8 +415,8 @@ class Report:
                   f"in {dl} is {k(d + 'gamma_msq_twin_sd', 'stratum')}. ")                                  # F5
         else:
             t += (f"The mean squared modification component was largest in {top}. No second stratum is paired with it, since "
-                  f"the first sociodemographic dimension has more than two categories and the spec names no other "
-                  f"dimension for the pair. ")                                                              # F5
+                  f"the first sociodemographic dimension is not binary and the spec names no other dimension for the "
+                  f"pair. ")                                                              # F5 (F9: no number word)
         parts = self.most_evident(p)
         if parts:
             t += ("The most evident modification components, large and precisely estimated, were " +
@@ -483,6 +538,9 @@ class Report:
         g = self.spec["area"].get("group")
         grp = (f" Blue, {k('spec.area.group.label', 't')}. Orange, other {Ap}." if g else "")
         src = f" Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}."
+        minn = self.spec["settings"]["minn"]
+        hatch = lambda al, what: (f" Hatched: strata with fewer than {minn} {U}, which have no {what} (minn)."
+                                  if self.v(al + ".d.n_below_minn") else "")                                         # F7
         cap = {}
         cap["fig1"] = lambda al: f"Figure 1. Flow into the analytical sample. The counts are those of the locked file.{src}"
         cap["fig2"] = lambda al: (
@@ -507,15 +565,15 @@ class Report:
             f"(in brackets), in percentage points. Rows: the {Ap}, ordered by EAR. Bottom row: the shared stratum ARD component "
             f"of each sociodemographic stratum, the mean of its column over the {Ap}. Red, above the EAR of the {A}. Blue, "
             f"below. Bold: the Wilson 95% confidence interval of the stratum, shifted by the EAR of its {A}, excludes zero "
-            f"({k(al + '.d.dev_std_wilson', 'n')} of {k(al + '.K_all', 'n')}). Dotted outline: strata with fewer than {small} "
-            f"{U}.{src}")
+            f"({k(al + '.d.dev_std_wilson', 'n')} of {k(al + '.d.K_std', 'n')}). Dotted outline: strata with fewer than {small} "
+            f"{U}.{hatch(al, 'stratum ARD')}{src}")
         cap["fig3c"] = lambda al: (
             f"Figure 3c, {self.lab(al)}. Question 2. The stratum ARD modification component, γ, of each A-SD stratum in "
             f"percentage points: the observed share minus the share expected if the {A} only shifted the level, its EAR (in "
             f"brackets) plus the shared stratum ARD component. Where the shared component is positive, red means that the {A} "
             f"widens the difference and blue that it narrows it, and where it is negative, the reverse. Bold: |γ| beyond 1.96 "
-            f"standard errors ({k(al + '.d.gamma_sig', 'n')} of {k(al + '.K_all', 'n')}). Dotted outline: strata with fewer "
-            f"than {small} {U}.{src}")
+            f"standard errors ({k(al + '.d.gamma_sig', 'n')} of {k(al + '.d.K_std', 'n')}). Dotted outline: strata with fewer "
+            f"than {small} {U}.{hatch(al, 'modification component')}{src}")
         cap["figS1"] = lambda al: (
             f"Figure S1 (SI-B), {self.lab(al)}. The deviation of each A-SD stratum from the crude share of its {A} (in "
             f"brackets), which carries its composition, in percentage points. Rows and columns as in Figure 3b. Bold: the "

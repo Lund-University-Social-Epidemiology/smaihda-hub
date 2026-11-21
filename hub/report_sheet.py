@@ -33,6 +33,19 @@ Adaptations (each change from the VT program):
   S7. The keys file is <ID>_report_sheet_keys.csv; the PDF is <ID>_report_sheet.pdf (with -1, -2 for more sheets),
       the HTML beside it, and PNG images of the pages for review.
   S8. With one period, the subtitle names it once and the data line leaves out the number of periods pooled.
+  S9. Labels (P2, Johan, 2026-11-21): the width of every label of page 1 is measured with the metrics of the font
+      (Carlito, as embedded; measure()), and the label column of each panel and of the band scale is widened to the
+      widest label, up to 45% of the panel (60 mm for the band scale), the stratum labels wrapped onto two or more
+      lines at a comma or a space with the band of the stratum made taller where needed, a heading wider than its
+      panel wrapped, and the label of the overall share kept inside the panel. VT clipped labels of three dimensions
+      and long outcome labels at the left. Three panels are 57.3 mm wide (VT: 58, so that three panels and their two
+      gaps ran 2 mm beyond the page; found by the check of the layout on the stress case). hub/check_report.check_sheet_layout() checks the boxes in the browser.
+  S10. The benchmark of an outcome (spec outcomes[].benchmark, R15 of hub/build_results.py): a solid green line in its
+      panel of page 1, beside the dashed line of the overall share, with its label on a row of its own, carrying the
+      key <o>.bm.value like every mark; the legend names it, and the answer to Question 1 says whether the overall
+      share meets it and how many areas do.
+  S11. The count of Question 2 is out of K_std, the strata with at least settings.minn individuals, which alone have a
+      modification component (P7).
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -50,6 +63,8 @@ import sys
 from hub import keys as K, spec as specmod
 
 INK, MUTED, RULE, GRID = "#16181d", "#555a63", "#d9dbe0", "#ecebe8"
+BM_C = "#1d7a46"                          # S10: the benchmark line, distinct from the dashed overall share and the groups
+LH = 1.17                                 # S9: line height of a wrapped label, in units of its font size
 GROUP_C, OTHER_C = "#2a78d6", "#eb6834"   # dataviz reference slots 1 and 2, validated as a pair (light mode)
 # Categorisation of coAUC* and coAUC, ESS Table 5 (constants of the method, not results)
 BANDS = [(50, 55, "absent"), (55, 61, "very small"), (61, 66, "small"), (66, 72, "moderate"), (72, 77, "large"),
@@ -104,6 +119,92 @@ def text(x, y, s, size, anchor="start", fill=INK, weight=400, cls=None, halo=Fal
     h = ' stroke="#ffffff" stroke-width="0.9" paint-order="stroke" stroke-linejoin="round"' if halo else ""
     return (f'<text{c} x="{f3(x)}" y="{f3(y)}" font-size="{size}" text-anchor="{anchor}" fill="{fill}" '
             f'font-weight="{weight}" dominant-baseline="middle"{h}>{s}</text>')
+
+
+def text_lines(x, yc, lines, size, anchor="end", fill=INK, weight=400, halo=False):
+    """S9: a label of one or more lines (escaped strings), centred vertically on yc."""
+    if len(lines) == 1:
+        return text(x, yc, lines[0], size, anchor, fill, weight, halo=halo)
+    h = ' stroke="#ffffff" stroke-width="0.9" paint-order="stroke" stroke-linejoin="round"' if halo else ""
+    y0 = yc - (len(lines) - 1) * LH * size / 2
+    sp = "".join(f'<tspan x="{f3(x)}" {"y" if i == 0 else "dy"}="{f3(y0) if i == 0 else f3(LH * size)}">{ln}</tspan>'
+                 for i, ln in enumerate(lines))
+    return (f'<text x="{f3(x)}" y="{f3(y0)}" font-size="{size}" text-anchor="{anchor}" fill="{fill}" '
+            f'font-weight="{weight}" dominant-baseline="middle"{h}>{sp}</text>')
+
+
+_FONTS = {}
+
+
+def _font(bold):
+    """The Carlito font of the sheet (regular or bold), for its advance widths (S9); None if it is not installed."""
+    if bold not in _FONTS:
+        _FONTS[bold] = None
+        try:
+            from fontTools.ttLib import TTFont
+            path = subprocess.run(["fc-match", "-f", "%{file}", "Carlito:bold" if bold else "Carlito"], capture_output=True,
+                                  text=True).stdout.strip()
+            if path and "carlito" in os.path.basename(path).lower():
+                f = TTFont(path)
+                _FONTS[bold] = (f.getBestCmap(), f["hmtx"].metrics, f["head"].unitsPerEm)
+        except Exception:                                                                       # noqa: BLE001
+            pass
+    return _FONTS[bold]
+
+
+def measure(s, size, bold=False):
+    """S9: the width in mm of the string s at the font size size (mm), from the advance widths of Carlito, with a margin
+    of 3% for kerning and hinting; without the font, 0.6 of the size per character (wider than Carlito)."""
+    f = _font(bold)
+    if f is None:
+        return 0.6 * size * len(s)
+    cmap, hm, upm = f
+    w = sum(hm.get(cmap.get(ord(ch), ".notdef"), hm.get(".notdef", (upm // 2, 0)))[0] for ch in s)
+    return 1.03 * w * size / upm
+
+
+def tokens(s, size=None, bold=False, maxw=None):
+    """The pieces of a label between which it may wrap: the categories, at the commas that join them, and the words of a
+    category only where the category alone is wider than maxw."""
+    parts = s.split(", ")
+    parts = [x + ("," if i < len(parts) - 1 else "") for i, x in enumerate(parts)]
+    if maxw is None:
+        return parts
+    out = []
+    for x in parts:
+        out += x.split(" ") if measure(x, size, bold) > maxw else [x]
+    return out
+
+
+def wrap(s, size, bold, maxw):
+    """S9: the lines of s, greedy, each at most maxw mm wide where a word allows it; a line breaks after the comma
+    between two categories, and inside a category only where the category does not fit on a line."""
+    words = tokens(s, size, bold, maxw)
+    lines, cur = [], ""
+    for w in words:
+        cand = w if not cur else cur + " " + w
+        if cur and measure(cand, size, bold) > maxw:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = cand
+    lines.append(cur)
+    return lines
+
+
+def min_width(s, size, bold, nlines):
+    """S9: the smallest width at which s fits on nlines lines (the widest word at least)."""
+    lo = max(measure(w, size, bold) for w in s.split(" "))
+    hi = measure(s, size, bold)
+    if len(wrap(s, size, bold, lo)) <= nlines:
+        return lo
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        if len(wrap(s, size, bold, mid)) <= nlines:
+            hi = mid
+        else:
+            lo = mid
+    return hi
 
 
 class Sheet:
@@ -178,10 +279,18 @@ class Sheet:
                 f"By {self.A} the share ranged from {self.pct(p + '.d.crude_min')} in {esc(self.txt(p + '.d.crude_min_area'))} "
                 f"to {self.pct(p + '.d.crude_max')} in {esc(self.txt(p + '.d.crude_max_area'))}, and by {self.dimp} from "
                 f"{self.pct(p + '.d.sd_pooled_min')} in {self.stratum(p + '.d.sd_pooled_min_sd')} to "
-                f"{self.pct(p + '.d.sd_pooled_max')} in {self.stratum(p + '.d.sd_pooled_max_sd')}.")
+                f"{self.pct(p + '.d.sd_pooled_max')} in {self.stratum(p + '.d.sd_pooled_max_sd')}." + self.q1_benchmark(p))
+
+    def q1_benchmark(self, p):
+        """S10: the benchmark in the answer to Question 1, where the spec gives one."""
+        if p + ".bm.value" not in self.S:
+            return ""
+        met = self.v(p + ".bm.met")
+        return (f" The benchmark, at most {self.pct(p + '.bm.value')}, was {'met' if met else 'not met'} overall and in "
+                f"{self.cnt(p + '.bm.areas_crude_met')} of {self.cnt(p + '.d.n_areas')} {self.Ap}.")
 
     def q2(self, p):
-        return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.K_all')} strata the {self.dimc} difference in the "
+        return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.d.K_std')} strata the {self.dimc} difference in the "
                 f"{self.A} departed from the shared {self.dimc} difference by more than 1.96 standard errors, against "
                 f"{self.dec(p + '.d.gamma_sig_chance')} expected by chance. "
                 f"The departures were largest for {self.stratum(p + '.d.gamma_msq_top_sd')}.")
@@ -258,13 +367,25 @@ class Sheet:
         return sorted(self.ARR["sd"][p], key=lambda s: key_of[s["sd"]])
 
     def panel_svg(self, p, xmax, W):
-        LW = 23.0 if W >= 80 else 19.0
-        sc = Scale(0.0, xmax, LW + 1.2, W - 2.0)
         areas = sorted(self.ARR["areas"][p], key=lambda r: r["p"])
-        ROW, Y_REG = 1.76, 8.2
-        y_sep = Y_REG + ROW * len(areas) + 1.2
-        Y_SD, BH, GAP = y_sep + 5.0, 6.75, 0.75
         order = self.sd_order(p)
+        FA, FS, FH = 2.04, 2.53, 2.48                                   # font sizes: areas, strata, headings
+        # S9: the label column is widened to the widest label (stratum labels on two lines), up to 45% of the panel
+        cap = 0.45 * W
+        need = max([measure(r["area_name"], FA) for r in areas] + [min_width(s["label"], FS, True, 2) for s in order])
+        LW = min(max(23.0 if W >= 80 else 19.0, need + 0.6), cap)
+        sd_lines = {s["sd"]: wrap(s["label"], FS, True, LW - 0.6) for s in order}
+        nl = max(len(x) for x in sd_lines.values())
+        sc = Scale(0.0, xmax, LW + 1.2, W - 2.0)
+        head_a = wrap(f"{self.Ap[0].upper()}{self.Ap[1:]}, ordered by share", FH, True, W - 0.5)
+        head_s = wrap(f"{self.dimp[0].upper()}{self.dimp[1:]} stratum, a dot for each {self.A}", FH, True, W - 0.5)
+        bm = (p + ".bm.value") in self.S                                       # S10
+        off = 3.2 if bm else 0.0                                               # a row for the label of the benchmark
+        ROW = 1.76
+        Y_REG = 8.2 + off + (len(head_a) - 1) * LH * FH
+        y_sep = Y_REG + ROW * len(areas) + 1.2
+        BH, GAP = max(6.75, nl * LH * FS + 0.9), 0.75
+        Y_SD = y_sep + 5.0 + (len(head_s) - 1) * LH * FH
         y_end = Y_SD + len(order) * (BH + GAP) - GAP
         H = y_end + 8.4
         o = [f'<svg class="fig" xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{f3(H)}mm" '
@@ -279,31 +400,44 @@ class Sheet:
                  f'stroke="{INK}" stroke-width="0.25"/>')
         cw = self.o(p)["case_words"]["plural"]
         o.append(text((sc(0) + sc(xmax)) / 2, y_end + 6.6, esc(f"{cw[0].upper()}{cw[1:]} (%)"), 2.64, "middle", INK))
+
+        def top_label(val, y, s_, fill):
+            """S9: a label centred on its line, moved inside the panel at either edge."""
+            x, w = sc(val / 100), measure(s_, 2.53, True)
+            if x + w / 2 > W - 0.3:
+                return text(W - 0.3, y, s_, 2.53, "end", fill, 600, halo=True)
+            if x - w / 2 < 0.3:
+                return text(0.3, y, s_, 2.53, "start", fill, 600, halo=True)
+            return text(x, y, s_, 2.53, "middle", fill, 600, halo=True)
         prev = self.v(p + ".prevalence")
-        o.append(vline(sc, p + ".prevalence", prev, 3.6, y_end, INK, 0.25, dash="0.9 0.7", unit=100.0))
-        o.append(text(sc(prev / 100), 2.0, self.pct(p + ".prevalence"), 2.53, "middle", INK, 600, halo=True))
-        o.append(text(0, 6.2, esc(f"{self.Ap[0].upper()}{self.Ap[1:]}, ordered by share"), 2.48, "start", MUTED, 600, halo=True))
+        o.append(vline(sc, p + ".prevalence", prev, 3.6 + off, y_end, INK, 0.25, dash="0.9 0.7", unit=100.0))
+        o.append(top_label(prev, 2.0, self.pct(p + ".prevalence"), INK))
+        if bm:                                                                  # S10
+            b = self.v(p + ".bm.value")
+            o.append(vline(sc, p + ".bm.value", b, 3.6 + off, y_end, BM_C, 0.35, unit=100.0))
+            o.append(top_label(b, 2.0 + off, f"Benchmark {self.pct(p + '.bm.value')}", BM_C))
+        o.append(text_lines(0, 6.2 + off, [esc(x) for x in head_a], FH, "start", MUTED, 600, halo=True))
         gflag = {r["cntry"]: r.get("group") for r in areas}
         for i, r in enumerate(areas):
             y = Y_REG + (i + 0.5) * ROW
             col = GROUP_C if gflag.get(r["cntry"]) else OTHER_C
             sel = {"cntry": r["cntry"]}
             name = self._log(akey("areas", p, sel, "area_name"), r["area_name"])
-            o.append(text(LW, y, esc(name), 2.04, "end", INK))
+            o.append(text(LW, y, esc(name), FA, "end", INK))
             o.append(seg(sc, akey("areas", p, sel, "p_lo"), r["p_lo"], akey("areas", p, sel, "p_hi"), r["p_hi"], y, col, 0.3, 0.4))
             o.append(seg(sc, akey("areas", p, sel, "p"), r["p"], akey("areas", p, sel, "EAR"), r["EAR"], y, col, 0.35))
             o.append(dot(sc, akey("areas", p, sel, "EAR"), r["EAR"], y, 0.58, "#ffffff", col, 0.3))
             o.append(dot(sc, akey("areas", p, sel, "p"), r["p"], y, 0.62, col))
         o.append(f'<line x1="0" x2="{W}" y1="{f3(y_sep)}" y2="{f3(y_sep)}" stroke="{INK}" stroke-width="0.3"/>')
-        head = f"{self.dimp[0].upper()}{self.dimp[1:]} stratum, a dot for each {self.A}"
-        o.append(text(0, y_sep + 3.0, esc(head), 2.48, "start", MUTED, 600, halo=True))
+        o.append(text_lines(0, y_sep + 3.0 + (len(head_s) - 1) * LH * FH / 2, [esc(x) for x in head_s], FH, "start", MUTED,
+                            600, halo=True))
         cells = [c for c in self.ARR["cells"][p] if c["n"] >= self.small]
-        for b, s in enumerate(order):
-            y0 = Y_SD + b * (BH + GAP)
-            if b:
+        for b_, s in enumerate(order):
+            y0 = Y_SD + b_ * (BH + GAP)
+            if b_:
                 o.append(f'<line x1="0" x2="{W}" y1="{f3(y0 - GAP / 2)}" y2="{f3(y0 - GAP / 2)}" stroke="{RULE}" stroke-width="0.2"/>')
-            lab = self._log("sd.labels", s["label"])
-            o.append(text(LW, y0 + BH / 2, esc(lab), 2.53, "end", INK, 600))
+            self._log("sd.labels", s["label"])
+            o.append(text_lines(LW, y0 + BH / 2, [esc(x) for x in sd_lines[s["sd"]]], FS, "end", INK, 600))
             xs = sorted([c for c in cells if c["sd"] == s["sd"]], key=lambda c: c["p"])
             k = len(xs)
             for i, c in enumerate(xs):
@@ -319,7 +453,18 @@ class Sheet:
     def gauges_svg(self):
         """Band scale of ESS Table 5 with a row for each outcome, for coAUC* (general contextual effect) and
         coAUC (discriminatory accuracy) on one shared scale. The area alone is given beside each row."""
-        W, LW, X0, X1 = 184.0, 22.0, 24.0, 134.0
+        W = 184.0
+        # S9: the label column fits the widest outcome label (up to 60 mm, wrapped beyond), and the right column the
+        # widest value, band and area text
+        labs = {oc["alias"]: wrap(oc["label"], 2.75, True, 60.0) for oc in self.outcomes}
+        LW = max(22.0, max(measure(x, 2.75, True) for v in labs.values() for x in v) + 0.6)
+        right = 0.0
+        for oc in self.outcomes:
+            for m_, a_ in (("AUC_s", "AUC_area_s"), ("AUC", "AUC_area")):
+                right = max(right, measure(K.num(self.v(oc["alias"] + "." + m_), 1) + "%", 2.86, True)
+                            + measure(" " + str(self.v(oc["alias"] + ".band." + m_)), 2.86)
+                            + measure(f"  ·  {self.A} alone " + K.num(self.v(oc["alias"] + "." + a_), 1) + "%", 2.53))
+        X0, X1 = LW + 2.0, min(134.0, W - 0.5 - 3.0 - right)
         sc = Scale(50.0, 100.0, X0, X1)
         groups = [("AUC_s", "AUC_area_s", "General contextual effect", "coAUC*"),
                   ("AUC", "AUC_area", "Discriminatory accuracy", "coAUC")]
@@ -327,7 +472,7 @@ class Sheet:
         for (a_, b_, name) in BANDS:
             o.append(text((sc(a_) + sc(b_)) / 2, 1.6, name, 2.25, "middle", MUTED))
         y = 3.6
-        for measure, area_key, head, short in groups:
+        for meas, area_key, head, short in groups:
             o.append(text(0, y + 1.6, f'<tspan font-weight="700">{head}</tspan><tspan fill="{MUTED}">, {short}</tspan>',
                           2.6, "start", INK))
             y += 4.0
@@ -336,16 +481,16 @@ class Sheet:
                 yc = y + 2.0
                 for (a_, b_, _), fill in zip(BANDS, BAND_FILL):
                     o.append(f'<rect x="{f3(sc(a_) + 0.15)}" y="{f3(y)}" width="{f3(sc(b_) - sc(a_) - 0.3)}" height="4.0" fill="{fill}"/>')
-                val = self.v(p + "." + measure)
-                o.append(text(LW, yc, esc(lab), 2.75, "end", INK, 600))
+                val = self.v(p + "." + meas)
+                o.append(text_lines(LW, yc, [esc(x) for x in labs[p]], 2.75, "end", INK, 600))
                 o.append(f'<line x1="{f3(sc(val))}" x2="{f3(sc(val))}" y1="{f3(yc - 2.5)}" y2="{f3(yc + 2.5)}" stroke="#ffffff" stroke-width="1.3"/>')
-                o.append(vline(sc, p + "." + measure, val, yc - 2.5, yc + 2.5, INK, 0.7))
-                o.append(dot(sc, p + "." + measure, val, yc, 1.05, INK, "#ffffff", 0.35))
-                band = self.txt(p + ".band." + measure)
+                o.append(vline(sc, p + "." + meas, val, yc - 2.5, yc + 2.5, INK, 0.7))
+                o.append(dot(sc, p + "." + meas, val, yc, 1.05, INK, "#ffffff", 0.35))
+                band = self.txt(p + ".band." + meas)
                 o.append(f'<text x="{X1 + 3.0}" y="{f3(yc)}" font-size="2.86" fill="{INK}" dominant-baseline="middle">'
-                         f'<tspan font-weight="700">{self.pct(p + "." + measure)}</tspan> {esc(band)}'
+                         f'<tspan font-weight="700">{self.pct(p + "." + meas)}</tspan> {esc(band)}'
                          f'<tspan fill="{MUTED}" font-size="2.53">  ·  {esc(self.A)} alone {self.pct(p + "." + area_key)}</tspan></text>')
-                y += 5.0
+                y += max(5.0, len(labs[p]) * LH * 2.75 + 0.6)                                   # S9
             y += 0.6
         for lim in sorted({a_ for a_, _, _ in BANDS} | {b_ for _, b_, _ in BANDS}):
             x = sc(lim)
@@ -370,6 +515,9 @@ class Sheet:
             (sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{INK}" stroke-width="0.3" stroke-dasharray="0.9 0.7"/>'),
              "Overall share"),
         ]
+        if any(o["alias"] + ".bm.value" in self.S for o in self.outcomes):                       # S10
+            items.append((sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{BM_C}" stroke-width="0.45"/>'),
+                          "Benchmark, met at or below it"))
         return "<div class='legend'>" + "".join(f"<span class='li'>{s}<span>{esc(t)}</span></span>" for s, t in items) + "</div>"
 
     # ---- pages -------------------------------------------------------------------------------------------------------------
@@ -410,7 +558,7 @@ class Sheet:
                f"the only context.</p></section>")
         xmax = self.xmax_common()
         k = len(self.outcomes)
-        W = {1: 184.0, 2: 89.0, 3: 58.0}[k]
+        W = {1: 184.0, 2: 89.0, 3: 57.3}[k]                     # S9: 3 x 57.3 + 2 gaps of 6 = 183.9 mm (VT: 58, 2 mm too wide)
         panels = "".join(f"<div class='pn' style='width:{W}mm'>{self.panel_head(o['alias'], o['label'], notes)}"
                          f"{self.panel_svg(o['alias'], xmax, W)}</div>" for o in self.outcomes)
         cap = (f"Share of {self.cases} by {self.A} and by {self.dimp}. Top of each panel: the {self.Ap} ordered by their "

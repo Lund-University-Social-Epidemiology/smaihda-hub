@@ -1,6 +1,9 @@
 """
 The scope of v1.0.0 (Johan, 2026-11-21): each refusal of hub/spec.py names the question for the user (V1 to V4), and
-scope_warnings() warns outside the tested ranges (V5). The golden VT spec is copied with absolute data paths and changed
+scope_warnings() warns outside the tested ranges (V5). The benchmark of an outcome (V6) is validated at locking: a valid
+benchmark, with and without its statement for the published direction, loads; a value outside 0 to 100, a missing
+source, an unknown field, an incomplete statement for the published direction and a value that is not 100 minus the
+published one are refused. The golden VT spec is copied with absolute data paths and changed
 one field at a time; each changed spec must be refused with its question, and the unchanged spec must load.
 Run: python tests/unit/test_scope.py
 """
@@ -66,6 +69,36 @@ def main():
             lambda s: s["period"].update(pooled=False), "Question for the user: should the periods be pooled")
     refused("V4 a primary masking handling other than complete_case refused with its question",
             lambda s: s.setdefault("masking", {}).update(primary="H2"), "Question for the user: is complete case acceptable")
+
+    def loads(name, change):
+        s = copy.deepcopy(vt)
+        change(s)
+        try:
+            load(s, tmp)
+            res.append((name, True, ""))
+        except specmod.SpecError as e:
+            res.append((name, False, str(e)[:200]))
+    src = "Socialstyrelsen, the target of the waiting-time guarantee"
+    loads("V6 a benchmark with value and source loads",
+          lambda s: s["outcomes"][0].update(benchmark=dict(value=20, source=src)))
+    loads("V6 a benchmark stated for the published direction and converted loads",
+          lambda s: s["outcomes"][0].update(benchmark=dict(value=20, source=src, published=dict(
+              value=80, wording="at least 80% of first visits within 90 days"))))
+    refused("V6 a benchmark value above 100 refused", lambda s: s["outcomes"][0].update(benchmark=dict(value=120, source=src)),
+            "benchmark.value must be a share from 0 to 100")
+    refused("V6 a benchmark value that is not a number refused",
+            lambda s: s["outcomes"][0].update(benchmark=dict(value="20%", source=src)), "benchmark.value must be a share from 0 to 100")
+    refused("V6 a benchmark without its source refused", lambda s: s["outcomes"][0].update(benchmark=dict(value=20)),
+            "benchmark.source must say where the benchmark comes from")
+    refused("V6 a benchmark with an unknown field refused",
+            lambda s: s["outcomes"][0].update(benchmark=dict(value=20, source=src, direction="lower")), "unknown field(s) ['direction']")
+    refused("V6 a statement for the published direction without its wording refused",
+            lambda s: s["outcomes"][0].update(benchmark=dict(value=20, source=src, published=dict(value=80))),
+            "benchmark.published needs value")
+    refused("V6 a benchmark not converted from the published direction refused with its question",
+            lambda s: s["outcomes"][0].update(benchmark=dict(value=80, source=src, published=dict(
+                value=80, wording="at least 80% of first visits within 90 days"))),
+            "Question for the user: which value applies to the analysed case?")
 
     def warned(name, change, n_warn, word):
         s = copy.deepcopy(vt)

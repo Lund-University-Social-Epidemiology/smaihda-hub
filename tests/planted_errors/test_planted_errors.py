@@ -13,7 +13,10 @@ AUC*" in a text (decision c), and the small strata (item 1): a figure that treat
 small stratum drawn without its record, and a sentence of the full report that the rule does not give; P6. the
 planted errors of the toolkit (build prompt, step 3, test 8): a spec changed after locking (run_analysis.run stops), a
 file that differs from MANIFEST.sha256, and an engine commit that differs from the pinned one
-(run_analysis.check_toolkit stops), each with a clean control.
+(run_analysis.check_toolkit stops), each with a clean control; P7. the benchmark (Johan, 2026-11-21): on a small case of
+its own with a benchmark (3 areas by 2 strata, written by the test), a benchmark typed in the full report in place of its
+key, and on the report sheet a benchmark line that differs from the spec and a panel without its benchmark line, each
+with a clean control.
 Unchanged: the 13 tests of VT, each with the exit status and the message that must appear.
 
 Run: python tests/planted_errors/test_planted_errors.py [--out <folder with the golden VT run>]
@@ -54,6 +57,73 @@ def chain(out):
     bootstrap_compare.run(SPEC, out)
     re_compare.run(SPEC, out)
     build_results.run(SPEC, out)
+
+
+def benchmark_errors(out):
+    """P7. The planted errors of the benchmark, on a small case with a benchmark: (name, ok, detail, output)."""
+    d = os.path.join(out, "benchmark_case")
+    os.makedirs(d, exist_ok=True)
+    table = os.path.join(d, "bm_stratum_table.csv")
+    cells = [(1, 1, 100, 10), (1, 2, 100, 30), (2, 1, 100, 20), (2, 2, 100, 40), (3, 1, 100, 15), (3, 2, 100, 35)]
+    with open(table, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["area", "strata_sociodem_id", "strata_global_id", "grp", "outcome", "n", "cases"])
+        for a, g, n, c in cells:
+            w.writerow([a, g, a * 10 + g, g, "bm", n, c])
+    pid = "BM-20261121-planted"
+    sp = dict(id=pid, purpose="Planted errors of the benchmark.", level="standard", report_language="en",
+              source=dict(profile="stratum_table", dataset="Invented stratum table of the planted errors", url="https://github.com/"
+                          "Lund-University-Social-Epidemiology/smaihda-hub", extract_date="2026-11-21",
+                          legal_status="Invented counts made by the code of the repository", licence="MIT",
+                          files=[dict(path=table, sha256=specmod.sha256_file(table))], measures=["n", "cases"]),
+              outcomes=[dict(alias="bm", label="Test outcome", filter=dict(outcome="bm"), case="cases", denominator="n",
+                             direction="A case is an individual with the outcome. A higher share is worse.", higher_is_worse=True,
+                             benchmark=dict(value=20, source="an invented target of the planted errors"))],
+              area=dict(variable="area", label="area", plural="areas", margin="All areas",
+                        categories=[dict(label=f"Area {x}", code=i + 1, short=x) for i, x in enumerate("ABC")]),
+              sociodemographic=[dict(variable="grp", name="grp", label="group", margin="All",
+                                     categories=[dict(label=f"Group {i}", text=f"in group {i}", code=i) for i in (1, 2)])],
+              period=dict(variable="none", label="table", periods=["cross-section"], pooled=True),
+              settings=dict(B=200), masking=dict(primary="complete_case", sensitivity=[]), report=dict(title="Benchmark"))
+    spec_path = os.path.join(d, "spec.yaml")
+    with open(spec_path, "w", encoding="utf-8") as f:
+        yaml.safe_dump(sp, f, sort_keys=False, allow_unicode=True)
+    run = os.path.join(d, "run")
+    run_analysis.run(spec_path, run, pdf=False, package=False, skip_manifest=True)
+    spec = specmod.load(spec_path)
+    with open(os.path.join(run, f"{pid}_results_locked.json"), encoding="utf-8") as f:
+        R = K.Results(json.load(f), spec)
+    with open(os.path.join(run, f"{pid}_full_report.md"), encoding="utf-8") as f:
+        text = f.read()
+    with open(os.path.join(run, f"{pid}_keys.csv"), encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    out_ = []
+    formulas = report_full.formula_strings(R, spec)
+    for name, t, must, want in (("benchmark_text_clean", text, "RESULT: PASS", 0),
+                                ("benchmark_typed_in_text", text.replace("of at most 20.0%", "of at most 20%", 1),
+                                 "NUMBER WITHOUT KEY '20'", 1)):
+        fails, lines = C.check(R, spec, t, rows, formulas=formulas)
+        o = "\n".join(lines)
+        out_.append((name, (1 if fails else 0) == want and must in o and (want == 0 or t != text),
+                     f"failures {fails}, '{must}' {'found' if must in o else 'NOT found'}", o))
+    sheet = os.path.join(run, f"{pid}_report_sheet.html")
+    with open(sheet, encoding="utf-8") as f:
+        h = f.read()
+    m = re.search(r'<line class="mk" x1="([\d.]+)" x2="([\d.]+)"([^>]*data-k="bm\.bm\.value" data-v="([^"]+)"[^>]*)/>', h)
+    moved = h.replace(m.group(0), m.group(0).replace(f'x1="{m.group(1)}" x2="{m.group(2)}"', 'x1="60.000" x2="60.000"')
+                      .replace(f'data-v="{m.group(4)}"', 'data-v="25.0"'), 1)
+    for name, hh, must in (("benchmark_sheet_clean", h, "RESULT: PASS"),
+                           ("benchmark_line_differs_from_spec", moved, "MARK VALUE bm.bm.value: carries 25.0, stored 20.0"),
+                           ("benchmark_line_missing", h.replace(m.group(0), "", 1), "BENCHMARK bm: 0 benchmark lines")):
+        hp = os.path.join(d, f"planted_{name}.html")
+        with open(hp, "w", encoding="utf-8") as f:
+            f.write(hh)
+        fails, lines = C.check_sheet(R, spec, [hp], os.path.join(run, f"{pid}_report_sheet_keys.csv"))
+        o = "\n".join(lines)
+        want = 0 if hh is h else 1
+        out_.append((name, (1 if fails else 0) == want and must in o, f"failures {fails}, '{must}' "
+                     f"{'found' if must in o else 'NOT found'}", o))
+    return out_
 
 
 def toolkit_errors(out):
@@ -255,11 +325,13 @@ def main(argv=None):
                     "catalogue.check() returns the unknown key", ""))
 
     results += toolkit_errors(out)
+    results += benchmark_errors(out)
 
     # the kind of each check (Johan's review of part 7c, item 4): a planted error that must fail, the swapped numbers
     # that must give the CONTEXT warning, or a clean control that must pass
     CONTROLS = {"clean", "working_appendix_ignored", "references_ignored", "sheet_clean", "figures_clean",
-                "spec_unchanged_after_lock", "manifest_matches", "engine_commit_pinned"}
+                "spec_unchanged_after_lock", "manifest_matches", "engine_commit_pinned", "benchmark_text_clean",
+                "benchmark_sheet_clean"}
     WARNINGS = {"swapped_numbers"}
     kind = lambda n: "control" if n in CONTROLS else "warning" if n in WARNINGS else "error"
     nfail = 0

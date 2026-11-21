@@ -40,6 +40,12 @@ outcomes:                              # analysed apart, never pooled
                                        # instead of the share within 90 days); anything else is refused
     checksums: {K: 0, N: 0, cases: 0, share_pct: 0.0}    # (optional) published totals that the build must reproduce
     case_words: {singular: case, plural: cases}         # (optional) the case in running text
+    benchmark:                         # (optional) a benchmark (target) share for the analysed case, met at or below it
+      value: 20                        # percent, 0 to 100, for the analysed case (where a higher share is worse)
+      source: Source of the benchmark, in words
+      published:                       # (optional) when the benchmark was stated for the published direction: the
+        value: 80                      # stated share (percent); value above must then be 100 minus it
+        wording: at least 80% completed within 90 days
 
 area:
   variable: Region                     # the column of the source
@@ -69,6 +75,12 @@ period:
   pooled: true                         # the only option of v1.0.0
 
 settings: {}                           # (optional) minn, B, seed, small_stratum, anomaly {rule, low, high}
+                                       # minn (10): a measure that gives every stratum the same weight (VPC*, coAUC*,
+                                       #   coAUC*EAR, EAR, the decomposition, CCI, G, CMI) uses the strata with n >= minn,
+                                       #   as in the engine; every other measure uses every stratum. minn: 1 puts every
+                                       #   stratum in every measure, at the cost of binomial noise
+                                       # small_stratum (30): strata below it are not drawn in Figure 3a or the strip
+                                       #   plots of the report sheet, and are left out of the ranges of the text
 
 masking:                               # (optional)
   primary: complete_case               # the only primary handling of v1.0.0

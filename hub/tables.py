@@ -39,6 +39,9 @@ Adaptations (each change from the VT program):
   T7. Table SI-5 and Table S1 only at level publication.
   T8. The note of the example table (Table 3a) when no expected share is negative states that, in place of "This
       happens in 0 of the ... strata, which carry 0.0% ..." (Johan, 2026-11-21, step 4 STOP).
+  T9. Table 6 counts the modification components of Question 2 against K_std, the strata with at least settings.minn
+      individuals, which alone have one (hub/derived.py D10); the note defines K by that rule where an outcome has a
+      stratum below minn, and as the occupied strata otherwise, where the two are equal (P7, Johan, 2026-11-21).
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -296,7 +299,7 @@ class Builder:
                 R6(f"Q1. {Ac} ARD*, range over the {self.Ap} (percentage points)", rng("ard_min", "ard_max")),
                 R6("Q1. Shared stratum ARD components, range over the SD strata (percentage points)", rng("delta_min", "delta_max")),
                 R6("Q2. Stratum ARD modification components more than 1.96 SE from zero (n of K)",
-                   lambda p: f"{k(p + '.d.gamma_sig', 'n')} of {k(p + '.K_all', 'n')}"),
+                   lambda p: f"{k(p + '.d.gamma_sig', 'n')} of {k(p + '.d.K_std', 'n')}"),                     # T9
                 {"section": "General contextual effect (GCE), Questions 3 and 4"},
                 R6("Q3. VPC*, A-SD strata (%)", lambda p: k(p + ".VPC_ASD_c", "ci2")),
                 R6(f"Q3. VPC*, {A} (%)", lambda p: k(p + ".VPC_A_c", "ci2")),
@@ -316,8 +319,11 @@ class Builder:
                 R6("Q6. False positives (%)", lambda p: k(p + ".d.FP_share", "1"))]
         title = (f"Table 6. Simple-Means MAIHDA summary measures by question, {', '.join(o['label'].lower() for o in self.outs)}. "
                  f"{k(al0 + '.d.n_areas', 'n')} {self.Ap}, {self.period_text()}.")
-        chance = " and ".join(f"about {k(o['alias'] + '.d.gamma_sig_chance', '0')} of the {k(o['alias'] + '.K_all', 'n')} "
+        chance = " and ".join(f"about {k(o['alias'] + '.d.gamma_sig_chance', '0')} of the {k(o['alias'] + '.d.K_std', 'n')} "
                               f"strata of {o['label'].lower()}" for o in self.outs)
+        below = any(self.R.S[o["alias"] + ".d.n_below_minn"]["value"] for o in self.outs)             # T9
+        kdef = (f"K, the number of A-SD strata with at least {self.spec['settings']['minn']} {self.U}, those of the "
+                f"size-standardised decomposition" if below else "K, the number of occupied A-SD strata")
         note = (f"Q1 to Q6, the question of Section 2.3.2 of the ESS preprint that each row answers. An asterisk marks a measure "
                 f"computed as if all contexts had the same size, that is, all A-SD strata or, for the coAUC* of the {A}, all "
                 f"{self.Ap}. The subscript EAR marks that each {A} is also represented by its equivalent average rate (EAR), the "
@@ -327,7 +333,7 @@ class Builder:
                 f"{self.Ap} of the deviation of an SD stratum from the EAR of its {A}. VPC*, standardised variance partition "
                 f"coefficient. coAUC, contextual area under the ROC curve, with the strata at their observed sizes. CCI, "
                 f"contextual clustering of inequalities. G, additive shared gradient. CMI, contextual modification of "
-                f"inequalities. SE, standard error. K, the number of occupied A-SD strata. 95% confidence intervals in "
+                f"inequalities. SE, standard error. {kdef}. 95% confidence intervals in "
                 f"parentheses, from the within-context bootstrap ({self.Ap} and strata fixed, {self.U} resampled within each "
                 f"cell, B = {k('meta.settings.B', 'n')}, recentred and truncated percentile intervals, S2 Text, S1 File, SI-5). "
                 f"The SCE rows are point estimates, shown stratum by stratum in Figures 3a to 3c. By chance alone, {chance} "

@@ -5,9 +5,9 @@ The full report is written by `hub/report_full.py` from the locked results file,
 | Section | Content | Written by |
 |---|---|---|
 | Analysis summary | ID and level, purpose, source and extract date, legal status and licence, outcomes and their direction, toolkit and engine with commits, the locked specification | `Report.summary()` |
-| Data and strata | Per outcome: sample, strata occupied of the grid, periods, checksums, area-periods not reported, masked cells, additivity of the margins, empty strata, strata below minn, smallest stratum, anomaly flags (reported, not acted on) | `Report.data()` |
+| Data and strata | Per outcome: sample, strata occupied of the grid, periods, checksums, area-periods not reported, masked cells, additivity of the margins, empty strata, strata below minn with the measures that leave them out and those that keep them, strata below small_stratum with where they are not drawn, smallest stratum, the benchmark with its source (and its statement for the published direction), anomaly flags (reported, not acted on) | `Report.data()` |
 | Methods | S-MAIHDA and the ESS questions with section references, the terms of Table 2 and Table 4, the classification, the bands of Table 5, the bootstrap, the handling of masked cells | `Report.methods()` |
-| Results by question | Questions 1 to 6 of the ESS preprint, a paragraph per outcome | `Report.q1()` to `Report.q6()` |
+| Results by question | Questions 1 to 6 of the ESS preprint, a paragraph per outcome; Question 1 compares the benchmark, where given, with the overall share, the areas and the strata | `Report.q1()` to `Report.q6()` |
 | Sensitivity analyses | Per outcome, the largest change of a measure of Table 6, overall and per version | `Report.sensitivity()` |
 | Checks | Period count, checksums, decomposition and coAUC*EAR, Python against R, random effects and intervals at level publication, the figure check | `Report.checks()` |
 | Tables and figures | Tables 1 to 6, Table A, Table B, Table SI-3 and at level publication Tables SI-5 and S1; Figures 1, 2 and 3a, and at level publication 3b, 3c, S1, S2 and S9 | `hub/tables.py`, `hub/figures`, `Report.captions()` |

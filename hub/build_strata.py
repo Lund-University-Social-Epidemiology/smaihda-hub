@@ -38,6 +38,9 @@ Adaptations (each change from the VT program):
       (<prefix>_sum, _cases, _noncases, _sq_cases, _sq_noncases per stratum, for each weight of the spec) are summed
       over the periods into the stratum table, for the weighted versions of hub/sensitivity.py; the records that
       the microdata reader left out are counted in the data report.
+  B11. An area with no stratum of settings.minn or more individuals, or a sociodemographic stratum that reaches minn in
+       no area, stops the build with a message that names the question for the user (P7, Johan, 2026-11-21; the case of
+       hub/derived.py D9, asked here at the STOP of stage 1, before the spec is locked).
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -239,6 +242,26 @@ def build(spec, profile, src):
                                      for t in rows if 0 < t["n"] < minn],
                   smallest_stratum=min(({"area_label": t["area_label"], "strata_sociodem_id": t["strata_sociodem_id"], "n": t["n"]}
                                         for t in rows if t["n"] > 0), key=lambda x: x["n"], default=None))
+        # B11 (P7): an area with no stratum of minn or more has no EAR, and a sociodemographic stratum that reaches minn
+        # in no area has no shared component; the size-standardised decomposition does not exist for them
+        # (hub/derived.py D9). Stopped here, so that the question is asked at the STOP of stage 1, before the spec is
+        # locked and the engine is run.
+        occ = [t for t in rows if t["n"] > 0]
+        no_a = sorted({t["area_label"] for t in occ} - {t["area_label"] for t in occ if t["n"] >= minn})
+        no_s = sorted({t["strata_sociodem_id"] for t in occ} - {t["strata_sociodem_id"] for t in occ if t["n"] >= minn})
+        if no_a or no_s:
+            what = []
+            if no_a:
+                what.append(f"{len(no_a)} {'area has' if len(no_a) == 1 else 'areas have'} no stratum of {minn} or more "
+                            f"individuals ({', '.join(map(str, no_a))}), so no EAR")
+            if no_s:
+                what.append(f"{len(no_s)} sociodemographic {'stratum reaches' if len(no_s) == 1 else 'strata reach'} {minn} "
+                            f"individuals in no area (strata_sociodem_id {', '.join(map(str, no_s))}), so no shared stratum "
+                            f"ARD component")
+            stop.append(f"{al}: " + "; ".join(what) + f" (settings.minn {minn}). The engine leaves strata below minn out of "
+                        f"the measures that give every stratum the same weight, and the size-standardised decomposition "
+                        f"does not exist there. Question for the user: lower settings.minn (minn = 1 puts every stratum in "
+                        f"every measure, at the cost of binomial noise), merge categories, or leave the area out?")
         exp = o.get("checksums")
         if exp:
             ok = (K == exp["K"] and N == exp["N"] and C == exp["cases"] and share == exp["share_pct"])

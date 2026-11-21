@@ -20,6 +20,9 @@ Adaptations (each change from the VT program):
       which checks the files given to it.
   N5. The numbers inside the texts of the spec that the reports write through text keys (the dataset, the licence,
       the title, the data note, the case definition) are allowed: "CC BY 4.0" is a name, not a result.
+  N6. The day and the year of the extract date of the spec are allowed, since the report sheet writes the date in words
+      ("21 November 2026"; found by tests/minn/test_minn.py: VT, Malmö and the synthetic cases passed only because a
+      stored value equalled the day).
 Unchanged: the formats tried for every stored value (0 to 4 and 8 decimals, with and without sign and thousands
 separator), the token pattern and the report of unmatched tokens with their context.
 
@@ -67,6 +70,10 @@ def allow_list(spec):
     for t in texts:                                                                       # N5
         for tok in re.findall(r"\d+(?:\.\d+)?", str(t or "")):
             out.setdefault(tok, "number in a text of the spec")
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(spec["source"].get("extract_date", "")))       # N6
+    if m:
+        out.setdefault(str(int(m.group(3))), "day of the extract date of the spec, written as a date")
+        out.setdefault(m.group(1), "year of the extract date of the spec, written as a date")
     for i in range(10):
         out.setdefault(str(i), "position or count of structure")
     return out

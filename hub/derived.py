@@ -41,12 +41,32 @@ Adaptations (each change from the VT program):
       ESS preprint instead of ESS v1.23.
   D7. Output: <ID>_derived.json (keyed by outcome alias in place of phase, with each cell's reading)
       and <ID>_derived_output.txt (the printed lines), in the output folder.
-  D9. A stratum table with strata of 1 to minn - 1 individuals stops with a message that names the question
-      (scope D, 2026-11-21): the engine leaves such strata out of the measures that count strata, and the derived
-      quantities of v1.0.0 do not yet (found by the stress case; the identity of the Tjur reading failed).
   D8. The run stops if the spec is not locked or was changed after locking (hub/spec.check_lock).
+  D10. Strata below settings.minn (P7, Johan, 2026-11-21), by the rule of the engine (note of v1.6.2: a measure that
+      counts cells applies minn, a measure that counts individuals uses every cell). SI-2c took every stratum, which
+      equals the engine wherever no stratum is below minn (ESS, VT, Malmö). Here the measures that give every stratum
+      the same weight use the strata with n >= minn, as decompose(), auc_std(), auc_area_ear() and three_way() of the
+      engine do: p*, the EAR of each area, and so the area ARD* and the composition gap; the size-standardised
+      decomposition (Delta, delta, gamma, the expected share, the floor, the reading) and every quantity that
+      summarises it (the ranges of delta and gamma, the counts beyond 1.96 SE, the mean squared gamma and the stratum
+      of Question 2, the most evident modifications, the correlations, the uncorrected chain std_unc_*, the crude
+      chain of SI-B B.1 with delta' and gamma', and the standardised Tjur reading). Every other quantity uses every
+      stratum: the shares with their Wilson intervals (cells, areas, sociodemographic strata), the crude area shares
+      and their range, the deviations from the crude share of the area (the engine's Step 4), the crude Tjur reading,
+      the classification of Question 6 and the diagnostics of B.0. For a stratum below minn the fields of the
+      decomposition are null (cells: Delta, gamma, gamma_se, gamma_sig, expected, floor, gammaprime, dev_std_sig,
+      dev_std_wald, reading) and below_minn is true; its own share, its interval, the EAR and crude share of its area,
+      the shared component of its sociodemographic stratum (delta), d and the crude flags keep their values. New
+      scalars: K_std, n_below_minn, N_below_minn. New identities, asserted beside the Tjur reading: p* equals the
+      engine's pbar_s, the uncorrected area and within-area components equal V_A_s and V_SD_s of decompose(), and the
+      coAUC*EAR of the EARs computed here equals the engine's auc_area_ear(). The tables and figures show a stratum
+      below minn as hub/figures/common.MINN_RULE states.
+  D9. Kept for one case that D10 cannot handle (scope D, 2026-11-21; narrowed by P7): an area in which no stratum
+      reaches minn has no EAR, and a sociodemographic stratum that reaches minn in no area has no shared component, so
+      the decomposition does not exist for them. The run stops with a message that names the question for the user
+      (lower minn, merge categories, or leave the area out).
 Unchanged: derive() and reading(), apart from the three lines of D5 (the second stratum, the skip when it
-is not defined, and gamma_msq_twin_sd), and the printed lines.
+is not defined, and gamma_msq_twin_sd), the restriction of D10 and the printed lines.
 
 Run: python -m hub.derived --spec <spec.yaml> --out <folder>
      (after hub/build_strata.py has written the stratum tables to <folder> and the spec is locked)
@@ -75,51 +95,60 @@ def derive(rows, outcome, region_name, sd_label):
     """All derived quantities of one table and outcome. rows: the stratum table;
     region_name: cntry -> printed name; sd_label: sd -> label."""
     area, sd, n, ev, p = sm.per_cell(rows, outcome)
-    below = int(((n > 0) & (n < sm.MINN)).sum())
-    if below:                                                                                    # D9
-        raise DerivedError(
-            f"{outcome}: {below} strata have between 1 and {sm.MINN - 1} individuals (settings.minn {sm.MINN}). The engine "
-            f"leaves them out of every measure that counts strata (the size-standardised partition, coAUC*, the CCI, G "
-            f"and CMI shares); hub/derived.py in v1.0.0 uses every stratum, as SI-2c of ESS did (ESS, VT and Malmö have "
-            f"no stratum below 10), so its standardised derived quantities would not match the engine. Question for the "
-            f"user: can categories be merged so that every stratum has at least {sm.MINN} individuals? Otherwise the "
-            f"analysis waits for a version of the hub whose derived quantities apply the minn rule of the engine.")
+    keep = n >= sm.MINN                                                     # D10: the strata of the standardised block
     sd = sd.astype(int)
     code = {}
     for r in rows:
         code[r["area"]] = r["cntry"]
     cc = np.array([code[a] for a in area])
-    K = len(p); N = n.sum(); C = ev.sum(); prev = C / N
-    lo, hi = sm.wilson_vec(ev, n)
     areas = list(dict.fromkeys(cc))                     # in area order
     sds = sorted(set(sd.tolist()))
-    # regions: crude share, EAR (plain mean of the region's stratum proportions)
+    no_a = [c for c in areas if not keep[cc == c].any()]
+    no_s = [s for s in sds if not keep[sd == s].any()]
+    if no_a or no_s:                                                                             # D9
+        what = []
+        if no_a:
+            what.append(f"{len(no_a)} {'area has' if len(no_a) == 1 else 'areas have'} no stratum of {sm.MINN} or more individuals "
+                        f"({', '.join(str(region_name(c)) for c in no_a)}), so no EAR")
+        if no_s:
+            what.append(f"{len(no_s)} sociodemographic {'stratum reaches' if len(no_s) == 1 else 'strata reach'} {sm.MINN} individuals in "
+                        f"no area ({', '.join(sd_label(s) for s in no_s)}), so no shared stratum ARD component")
+        raise DerivedError(
+            f"{outcome}: " + "; ".join(what) + f" (settings.minn {sm.MINN}). The engine leaves strata below minn out of the "
+            f"measures that give every stratum the same weight, and the size-standardised decomposition does not exist "
+            f"there. Question for the user: lower settings.minn (minn = 1 puts every stratum in every measure, at the cost "
+            f"of binomial noise), merge categories, or leave the area out?")
+    K = len(p); N = n.sum(); C = ev.sum(); prev = C / N
+    Ks = int(keep.sum())
+    lo, hi = sm.wilson_vec(ev, n)
+    # regions: crude share (every stratum), EAR (plain mean of the region's stratum proportions with n >= minn, D10)
     crude = {c: ev[cc == c].sum() / n[cc == c].sum() for c in areas}
-    ear = {c: p[cc == c].mean() for c in areas}
-    pstar = p.mean()                                     # p*, the plain mean of the K stratum proportions
+    ear = {c: p[(cc == c) & keep].mean() for c in areas}
+    pstar = p[keep].mean()                               # p*, the plain mean of the K_std stratum proportions (D10)
     pstar_ear = float(np.mean(list(ear.values())))       # mean of the region levels (= p* in a complete design)
     EAR = np.array([ear[c] for c in cc]); CR = np.array([crude[c] for c in cc])
     Delta = p - EAR; d = p - CR
-    delta = {s: Delta[sd == s].mean() for s in sds}; deltap = {s: d[sd == s].mean() for s in sds}
+    delta = {s: Delta[(sd == s) & keep].mean() for s in sds}; deltap = {s: d[(sd == s) & keep].mean() for s in sds}
     DEL = np.array([delta[s] for s in sd]); DELP = np.array([deltap[s] for s in sd])
     gamma = Delta - DEL; gammap = d - DELP
     expected = EAR + DEL
     pa = (ev + 1) / (n + 2); se_g = np.sqrt(pa * (1 - pa) / n)
-    g_sig = np.abs(gamma) > Z * se_g
+    g_sig = (np.abs(gamma) > Z * se_g) & keep
     # deviations: Wilson shift (engine rule, SI-B B.6) and Wald, crude and standardised references
-    sig_w_std = (lo - EAR > 0) | (hi - EAR < 0)
+    sig_w_std = ((lo - EAR > 0) | (hi - EAR < 0)) & keep
     _dev, _dlo, _dhi, sig_w_crude = sm.deviations(area, n, ev)
     se_wald = np.sqrt(p * (1 - p) / n)
-    sig_wald_std = np.abs(Delta) > Z * se_wald
+    sig_wald_std = (np.abs(Delta) > Z * se_wald) & keep
     sig_wald_crude = np.abs(d) > Z * se_wald
     big = n >= SMALL
-    floor = expected < 0
+    floor = (expected < 0) & keep
+    gk, Dk, sdk, cck, EARk = gamma[keep], Delta[keep], sd[keep], cc[keep], EAR[keep]
     out = {}
     S = out.setdefault("scalars", {})
     S.update(N=float(N), cases=float(C), prevalence=float(prev), K=int(K), n_regions=len(areas), n_sd=len(sds),
              pstar=float(pstar), pstar_mean_of_ears=float(pstar_ear), median_n=float(np.median(n)), min_n=float(n.min()),
              max_n=float(n.max()), n_lt30=int((~big).sum()), n_lt10=int((n < 10).sum()), cells_p0=int((ev == 0).sum()),
-             K_ge30=int(big.sum()))
+             K_ge30=int(big.sum()), K_std=Ks, n_below_minn=int(K - Ks), N_below_minn=float(n[~keep].sum()))
     # ---- Question 1: ranges ------------------------------------------------------------------------
     rc = sorted(areas, key=lambda c: crude[c])
     S.update(crude_min=float(crude[rc[0]]), crude_min_region=rc[0], crude_max=float(crude[rc[-1]]), crude_max_region=rc[-1])
@@ -144,23 +173,26 @@ def derive(rows, outcome, region_name, sd_label):
              ard_min=float(ear[re_[0]] - pstar), ard_max=float(ear[re_[-1]] - pstar))
     rd = sorted(sds, key=lambda s: delta[s])
     S.update(delta_min=float(delta[rd[0]]), delta_min_sd=int(rd[0]), delta_max=float(delta[rd[-1]]), delta_max_sd=int(rd[-1]))
-    # range of Delta in the stratum with the largest common ARD, strata with n >= 30
-    m = (sd == rd[-1]) & big
-    jm, jM = np.where(m)[0][np.argmin(Delta[m])], np.where(m)[0][np.argmax(Delta[m])]
-    S.update(Delta_topsd_min=float(Delta[jm]), Delta_topsd_min_region=cc[jm], Delta_topsd_max=float(Delta[jM]), Delta_topsd_max_region=cc[jM])
-    # ---- modification ------------------------------------------------------------------------------
-    S.update(gamma_sig=int(g_sig.sum()), gamma_sig_chance=float(0.05 * K), gamma_min=float(gamma.min()), gamma_max=float(gamma.max()),
-             floor_cells=int(floor.sum()), floor_share_Vcmi=float((gamma[floor] ** 2).sum() / (gamma ** 2).sum()),
+    # range of Delta in the stratum with the largest common ARD, strata with n >= 30 (and n >= minn, D10)
+    m = (sd == rd[-1]) & big & keep
+    if m.any():
+        jm, jM = np.where(m)[0][np.argmin(Delta[m])], np.where(m)[0][np.argmax(Delta[m])]
+        S.update(Delta_topsd_min=float(Delta[jm]), Delta_topsd_min_region=cc[jm], Delta_topsd_max=float(Delta[jM]), Delta_topsd_max_region=cc[jM])
+    else:                                                                           # D10: none large enough (R13: null)
+        S.update(Delta_topsd_min=None, Delta_topsd_min_region=None, Delta_topsd_max=None, Delta_topsd_max_region=None)
+    # ---- modification (strata with n >= minn, D10) ----------------------------------------------------
+    S.update(gamma_sig=int(g_sig.sum()), gamma_sig_chance=float(0.05 * Ks), gamma_min=float(gk.min()), gamma_max=float(gk.max()),
+             floor_cells=int(floor.sum()), floor_share_Vcmi=float((gamma[floor] ** 2).sum() / (gk ** 2).sum()),
              n_regions_ear_below_mindelta=int(sum(ear[c] < -delta[rd[0]] for c in areas)),
-             gamma_rowmean_absmax=float(max(abs(gamma[cc == c].mean()) for c in areas)),
-             gamma_rowmean_absmax_region=max(areas, key=lambda c: abs(gamma[cc == c].mean())),
-             gamma_colmean_absmax=float(max(abs(gamma[sd == s].mean()) for s in sds)))
-    msq = {s: float(np.mean(gamma[sd == s] ** 2)) for s in sds}
+             gamma_rowmean_absmax=float(max(abs(gk[cck == c].mean()) for c in areas)),
+             gamma_rowmean_absmax_region=max(areas, key=lambda c: abs(gk[cck == c].mean())),
+             gamma_colmean_absmax=float(max(abs(gk[sdk == s].mean()) for s in sds)))
+    msq = {s: float(np.mean(gk[sdk == s] ** 2)) for s in sds}
     stop = max(sds, key=lambda s: msq[s])
-    msk = sd == stop
+    msk = sdk == stop
     S.update(gamma_msq_top_sd=int(stop), gamma_msq_top=msq[stop],
-             gamma_ear_corr_top_sd=float(np.corrcoef(EAR[msk], gamma[msk])[0, 1]),
-             gamma_ear_corr_all=float(np.corrcoef(EAR, gamma)[0, 1]))
+             gamma_ear_corr_top_sd=float(np.corrcoef(EARk[msk], gk[msk])[0, 1]) if msk.sum() > 1 else None,
+             gamma_ear_corr_all=float(np.corrcoef(EARk, gk)[0, 1]))
     # most evident modifications (stated rule, built to reproduce the editorial selection of the ESS text, which
     # names the modifications of the strata aged 60 or over with income difficulties, women and men): the sex-age
     # stratum with the largest modification variance and the stratum of the same position in the other sex; in
@@ -179,56 +211,68 @@ def derive(rows, outcome, region_name, sd_label):
     S.update(dev_std_wilson=int(sig_w_std.sum()), dev_std_wald=int(sig_wald_std.sum()),
              dev_crude_wilson=int(sig_w_crude.sum()), dev_crude_wald=int(sig_wald_crude.sum()),
              dev_std_wilson_ge30=int((sig_w_std & big).sum()), dev_crude_wilson_ge30=int((sig_w_crude & big).sum()))
-    # ---- crude-level chain (SI-B B.1) -------------------------------------------------------------
-    Vb = np.mean((p - pstar) ** 2)                               # between-stratum variance, standardised, uncorrected
-    vC = np.mean((CR - pstar) ** 2); vG = np.mean(DELP ** 2); vM = np.mean(gammap ** 2)
-    vCs = np.mean((EAR - pstar) ** 2); vGs = np.mean(DEL ** 2); vMs = np.mean(gamma ** 2)
+    # ---- crude-level chain (SI-B B.1), on the strata with n >= minn (D10) --------------------------
+    Vb = np.mean((p[keep] - pstar) ** 2)                         # between-stratum variance, standardised, uncorrected
+    vC = np.mean((CR[keep] - pstar) ** 2); vG = np.mean(DELP[keep] ** 2); vM = np.mean(gammap[keep] ** 2)
+    vCs = np.mean((EARk - pstar) ** 2); vGs = np.mean(DEL[keep] ** 2); vMs = np.mean(gk ** 2)
     S.update(crude_chain_country=float(vC / Vb), crude_chain_common=float(vG / Vb), crude_chain_mod=float(vM / Vb),
              crude_chain_sum=float((vC + vG + vM) / Vb),
              std_unc_cci=float(vCs / Vb), std_unc_g=float(vGs / Vb), std_unc_cmi=float(vMs / Vb), std_unc_sum=float((vCs + vGs + vMs) / Vb),
-             corr_gammaprime_gamma=float(np.corrcoef(gammap, gamma)[0, 1]), mean_deltaprime=float(np.mean(list(deltap.values()))))
-    out["gammaprime_mean"] = {c: float(gammap[cc == c].mean()) for c in areas}
-    # ---- Tjur reading of the VPC (SI-B B.3a) ---------------------------------------------------
-    for lab, w in (("crude", n / N), ("std", np.full(K, 1.0 / K))):
-        pb = (w * p).sum()
-        rc_ = (w * p * p).sum() / pb; rn_ = (w * p * (1 - p)).sum() / (1 - pb)
+             corr_gammaprime_gamma=float(np.corrcoef(gammap[keep], gk)[0, 1]), mean_deltaprime=float(np.mean(list(deltap.values()))))
+    out["gammaprime_mean"] = {c: float(gammap[(cc == c) & keep].mean()) for c in areas}
+    # ---- Tjur reading of the VPC (SI-B B.3a): crude on every stratum, standardised on n >= minn (D10) -------
+    for lab, w, pp in (("crude", n / N, p), ("std", np.full(Ks, 1.0 / Ks), p[keep])):
+        pb = (w * pp).sum()
+        rc_ = (w * pp * pp).sum() / pb; rn_ = (w * pp * (1 - pp)).sum() / (1 - pb)
         S.update(**{f"tjur_{lab}_cases": float(rc_), f"tjur_{lab}_noncases": float(rn_), f"tjur_{lab}_diff": float(rc_ - rn_)})
     dcmp = sm.decompose(area, n, p); cf = sm.coefficients(dcmp)
     assert abs(S["tjur_crude_diff"] - cf["VPC_ASD"]) < 1e-12 and abs(S["tjur_std_diff"] - cf["VPC_ASD_s"]) < 1e-12
+    # D10: the identities of the standardised block with the engine
+    assert dcmp["K_std"] == Ks and abs(pstar - dcmp["pbar_s"]) < 1e-12, "p* and K_std differ from the engine"
+    assert abs(vCs - dcmp["V_A_s"]) < 1e-12 and abs(vGs + vMs - dcmp["V_SD_s"]) < 1e-12, "the decomposition differs from the engine"
+    assert abs(sm.auc(np.ones(len(areas)), np.array([ear[c] for c in areas])) - sm.auc_area_ear(area, n, p)) < 1e-12, \
+        "the EARs differ from those of the engine's coAUC*EAR"
     S.update(VPC_ASD_noise=float(cf["VPC_ASD_s"] - cf["VPC_ASD_c"]), VPC_A_crude=float(cf["VPC_A"]), VPC_ASD_crude=float(cf["VPC_ASD"]),
              VPC_A_std_unc=float(cf["VPC_A_s"]), VPC_ASD_std_unc=float(cf["VPC_ASD_s"]), VPC_A_std_c=float(cf["VPC_A_c"]),
              VPC_ASD_std_c=float(cf["VPC_ASD_c"]), VPC_SD_std_c=float(cf["VPC_SD_c"]))
-    # ---- classification at the prevalence threshold (Question 6) ----------------------------------
+    # ---- classification at the prevalence threshold (Question 6), every stratum ---------------------
     cl = sm.classify(n, p, prev)
     S.update(flag_n=int(cl["n_flag"]), flag_share_individuals=float((cl["TP"] + cl["FP"]) / N), sens=float(cl["sens"]),
              spec=float(cl["spec"]), ppv=float(cl["ppv"]), FN=float(cl["FN"]), FP=float(cl["FP"]), TP=float(cl["TP"]), TN=float(cl["TN"]),
              FN_share=float(cl["FN"] / C), FP_share=float(cl["FP"] / (N - C)), noncases=float(N - C))
     # ---- arrays ---------------------------------------------------------------------------------
+    nul = lambda i, x: x if keep[i] else None                                      # D10: null below minn
     out["regions"] = [dict(cntry=c, region=region_name(c), n=float(n[cc == c].sum()), cases=float(ev[cc == c].sum()),
                            p=float(crude[c]), p_lo=float(sm.wilson(ev[cc == c].sum(), n[cc == c].sum())[0]),
                            p_hi=float(sm.wilson(ev[cc == c].sum(), n[cc == c].sum())[1]), EAR=float(ear[c]), gap=float(gap[c]),
-                           ARD=float(ear[c] - pstar), K=int((cc == c).sum()), gammaprime_mean=float(gammap[cc == c].mean()),
-                           gamma_mean=float(gamma[cc == c].mean())) for c in areas]
+                           ARD=float(ear[c] - pstar), K=int((cc == c).sum()), K_std=int(((cc == c) & keep).sum()),
+                           gammaprime_mean=float(gammap[(cc == c) & keep].mean()),
+                           gamma_mean=float(gk[cck == c].mean())) for c in areas]
     out["sd"] = [dict(sd=int(s), label=sd_label(s), n=float(n[sd == s].sum()), cases=float(ev[sd == s].sum()), p=float(sd_p[s]),
                       p_lo=float(sm.wilson(ev[sd == s].sum(), n[sd == s].sum())[0]), p_hi=float(sm.wilson(ev[sd == s].sum(), n[sd == s].sum())[1]),
-                      delta=float(delta[s]), deltaprime=float(deltap[s]), n_regions=int((sd == s).sum()),
-                      n_Delta_neg=int((Delta[sd == s] < 0).sum()), n_Delta_pos=int((Delta[sd == s] > 0).sum()),
-                      n_Delta_neg_ge30=int(((Delta < 0) & (sd == s) & big).sum()), n_Delta_pos_ge30=int(((Delta > 0) & (sd == s) & big).sum()),
+                      delta=float(delta[s]), deltaprime=float(deltap[s]), n_regions=int((sd == s).sum()), n_std=int(((sd == s) & keep).sum()),
+                      n_Delta_neg=int((Dk[sdk == s] < 0).sum()), n_Delta_pos=int((Dk[sdk == s] > 0).sum()),
+                      n_Delta_neg_ge30=int(((Delta < 0) & (sd == s) & big & keep).sum()), n_Delta_pos_ge30=int(((Delta > 0) & (sd == s) & big & keep).sum()),
                       n_ge30=int(((sd == s) & big).sum()), gamma_msq=msq[s], gamma_sig=int((g_sig & (sd == s)).sum()),
                       floor_cells=int((floor & (sd == s)).sum())) for s in sds]
     out["cells"] = [dict(cntry=cc[i], region=region_name(cc[i]), area=str(area[i]), sd=int(sd[i]), n=float(n[i]), cases=float(ev[i]),
-                         p=float(p[i]), p_lo=float(lo[i]), p_hi=float(hi[i]), EAR=float(EAR[i]), crude=float(CR[i]), Delta=float(Delta[i]),
-                         d=float(d[i]), delta=float(DEL[i]), gamma=float(gamma[i]), gamma_se=float(se_g[i]), gamma_sig=bool(g_sig[i]),
-                         expected=float(expected[i]), floor=bool(floor[i]), gammaprime=float(gammap[i]),
-                         dev_std_sig=bool(sig_w_std[i]), dev_crude_sig=bool(sig_w_crude[i]),
-                         dev_std_wald=bool(sig_wald_std[i]), dev_crude_wald=bool(sig_wald_crude[i])) for i in range(K)]
+                         p=float(p[i]), p_lo=float(lo[i]), p_hi=float(hi[i]), EAR=float(EAR[i]), crude=float(CR[i]),
+                         Delta=nul(i, float(Delta[i])), d=float(d[i]), delta=float(DEL[i]), gamma=nul(i, float(gamma[i])),
+                         gamma_se=nul(i, float(se_g[i])), gamma_sig=nul(i, bool(g_sig[i])), expected=nul(i, float(expected[i])),
+                         floor=nul(i, bool(floor[i])), gammaprime=nul(i, float(gammap[i])),
+                         dev_std_sig=nul(i, bool(sig_w_std[i])), dev_crude_sig=bool(sig_w_crude[i]),
+                         dev_std_wald=nul(i, bool(sig_wald_std[i])), dev_crude_wald=bool(sig_wald_crude[i]),
+                         below_minn=bool(not keep[i])) for i in range(K)]
     return out
 
 
 def reading(c):
     """The 'Reading' row of ESS Table 3, by the rule the ESS readings follow: a negative expected share is the
     floor; a modification within 1.96 SE is almost no modification; otherwise the sign of gamma against the sign
-    of the common ARD says whether the region widens or narrows the common difference."""
+    of the common ARD says whether the region widens or narrows the common difference. A stratum below minn has no
+    reading (D10)."""
+    if c.get("below_minn"):
+        return None
     if c["expected"] < 0:
         return "Floor: the share cannot fall further"
     if not c["gamma_sig"]:
@@ -298,7 +342,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         _, _, files = run(a.spec, a.out)
-    except (run_engine.EngineError, specmod.SpecError) as e:
+    except (run_engine.EngineError, specmod.SpecError, DerivedError) as e:
         print(f"STOP: {e}", file=sys.stderr)
         return 1
     for k, v in files.items():

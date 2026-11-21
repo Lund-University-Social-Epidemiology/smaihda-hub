@@ -24,6 +24,9 @@ outcomes:
     direction: A case is a person with the event. A higher share is worse.
     higher_is_worse: true
     case_words: {singular: event, plural: events}
+    benchmark:                       # a benchmark stated for the analysed case (V6), invented for the test
+      value: 20
+      source: an invented target of the hub tests, not a real target
 area:
   variable: area
   label: area
