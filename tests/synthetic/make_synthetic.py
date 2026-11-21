@@ -13,8 +13,10 @@ individuals in every cell, cases drawn binomially:
 Second structure:
   second_long.csv        a long table with 7 areas, 3 dimensions (sex 2 x age 3 x education 2 = 12 strata) and 4
                          periods; cells of fewer than 20 individuals are masked ("X") and one area-period is not
-                         reported (".."), with the margins of every area and of the nation as a publisher gives
-                         them (the national margin of a period leaves out the area-period not reported)
+                         reported (".."), with the margins a publisher such as Socialstyrelsen gives: for every
+                         area-period the total and the margin of each category of each dimension, and for the nation
+                         every stratum, the margins of each category and the total (the national figures of a period
+                         leave out the area-period not reported); the masking handlings H2 to H6 need them
   second_microdata.csv   respondent records of 6 areas by 8 strata (sex 2 x age 4), one period, a binary outcome
                          with missing values and a survey weight; second_microdata_table.csv is the stratum table
                          that the records aggregate to, the reference of the test
@@ -78,29 +80,42 @@ def second_long(out, rng):
     s_eff = np.array([0.0, -0.3, 0.4, 0.1, 0.6, 0.2, -0.2, -0.5, 0.3, 0.0, 0.7, 0.4])
     size = rng.integers(8, 260, size=(len(areas), len(strata)))
     unrep = (3, "2026-Q2")                                            # Area E, second quarter, not reported
+
+    def margins(label, vals, dots=False):
+        """The total and the one-way margins of a set of cells (sex, age, edu, cases, n)."""
+        out = []
+        for j, cats in ((0, SEX), (1, ages), (2, edu)):
+            for cat in cats:
+                c = sum(v[3] for v in vals if v[j] == cat)
+                n = sum(v[4] for v in vals if v[j] == cat)
+                key = ["All", "All", "All"]
+                key[j] = cat
+                out.append([label] + key + [".." if dots else c, ".." if dots else n])
+        out.append([label, "All", "All", "All", ".." if dots else sum(v[3] for v in vals), ".." if dots else sum(v[4] for v in vals)])
+        return out
     rows = []
     for pi, per in enumerate(periods):
-        nat = [0, 0]
+        nat = []
         for a, area in enumerate(areas):
-            vals, tot = [], [0, 0]
+            vals = []
             for s, (sex, age, ed) in enumerate(strata):
                 n = int(rng.poisson(size[a, s]))
                 lp = -1.6 + a_eff[a] + s_eff[s] + rng.normal(0, 0.12)
                 c = int(rng.binomial(n, 1 / (1 + np.exp(-lp)))) if n else 0
                 vals.append((sex, age, ed, c, n))
-                tot[0] += c
-                tot[1] += n
             if (a, per) == unrep:
                 rows += [[area, sex, age, ed, per, "..", ".."] for sex, age, ed, _, _ in vals]
-                rows.append([area, "All", "All", "All", per, "..", ".."])
+                rows += [m[:4] + [per] + m[4:] for m in margins(area, vals, dots=True)]
                 continue
+            nat += vals
             for sex, age, ed, c, n in vals:
                 masked = n < 20
                 rows.append([area, sex, age, ed, per, "X" if masked else c, "X" if masked else n])
-            rows.append([area, "All", "All", "All", per, tot[0], tot[1]])
-            nat[0] += tot[0]
-            nat[1] += tot[1]
-        rows.append(["All areas", "All", "All", "All", per, nat[0], nat[1]])
+            rows += [m[:4] + [per] + m[4:] for m in margins(area, vals)]
+        for sex, age, ed in strata:
+            rows.append(["All areas", sex, age, ed, per, sum(v[3] for v in nat if v[:3] == (sex, age, ed)),
+                         sum(v[4] for v in nat if v[:3] == (sex, age, ed))])
+        rows += [m[:4] + [per] + m[4:] for m in margins("All areas", nat)]
     write(os.path.join(out, "second_long.csv"), ["area", "sex", "age", "education", "quarter", "cases", "total"], rows)
 
 

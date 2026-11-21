@@ -36,6 +36,10 @@ Adaptations (each change from the VT program):
       toolkit (version, commit), the engine (version, commit, SHA-256 of its Python and R files), the settings and
       the versions of Python, numpy and R. The arrays use generic names and fields (areas, area_name, group).
   R10. The Excel overview is new.
+  R13. A derived quantity that does not exist for the data (the largest rise by standardisation where no area is
+      raised) is stored as null, not refused.
+  R12. An example area of the spec that has no individuals in the stratum of Figure 2 or Table 3 stops the run with
+      a message (the example areas are a decision of the spec); VT's examples always held both strata.
   R11. For the full report (hub/report_full.py), new: the area and stratum of the smallest stratum
       (build.smallest_area, build.smallest_sd) and the anomaly flags of the data report as an array (flags.<o>:
       area, area_name, period, ratio, direction), so that the report names them through keys.
@@ -227,7 +231,7 @@ def build(spec_path, outdir):
             if k.endswith("_sd"):
                 put(f"{al}.d.{kk}", v, unit, "SI-2c")
             elif k in PCT_KEYS:
-                put(f"{al}.d.{kk}", 100 * v, unit, "SI-2c")
+                put(f"{al}.d.{kk}", None if v is None else 100 * v, unit, "SI-2c")     # R13: none raised, none lowered
             else:
                 put(f"{al}.d.{kk}", v, unit, "SI-2c")
         e = est["outcomes"][al]
@@ -325,7 +329,12 @@ def build(spec_path, outdir):
                 s_ = o["scalars"][key]
                 ex[which] = dict(sd=s_, label=labels[s_], cells=[])
                 for c3 in ex_areas:
-                    c = [x for x in o["cells"] if x["cntry"] == c3 and x["sd"] == s_][0]
+                    hit = [x for x in o["cells"] if x["cntry"] == c3 and x["sd"] == s_]
+                    if not hit:                                                                  # R12
+                        raise ResultsError(f"{al}: the example area {c3} of the spec (figures.examples) has no individuals in "
+                                           f"stratum {s_} ({labels[s_]}), the stratum of {'Figure 2' if which == 'fig2' else 'Table 3'}; "
+                                           f"choose example areas that hold it")
+                    c = hit[0]
                     ex[which]["cells"].append(dict({FIELD.get(k, k): v for k, v in c.items()}, pstar=o["scalars"]["pstar"],
                                                    ARD=c["EAR"] - o["scalars"]["pstar"], tick=sdp[s_]["p"], dist_tick=c["p"] - sdp[s_]["p"]))
             ARR["examples"][al] = ex

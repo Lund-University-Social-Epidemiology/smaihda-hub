@@ -53,6 +53,9 @@ Adaptations (each change from the VT program):
       curve" passes.
   C13. A text written through a key that is itself a number (an area code such as 18) counts as a number of the
       keys file, not as text set aside: set aside, it would cut the same digits out of every number of the text.
+  C14. The words of the spec for the period, the unit and the area are not number words (a period called "quarter").
+      In the check of the report sheet, the text written through keys is set aside before the patterns, so that a
+      period such as 2026-Q1 is not cut by the pattern of the questions (Q1 to Q6).
   C12. check_figures() checks the strata below settings.small_stratum: each recorded stratum is below it and is
       treated as the rule of hub/figures/common.py states, every such stratum of the outcome is recorded in each
       figure that draws the outcome, and, given the text of the full report, the text holds the sentence written
@@ -83,6 +86,18 @@ WORDS = set(UNITS + TEENS + TENS + [f"{t}-{u}" for t in TENS for u in UNITS] +
 NUMWORD = re.compile(r"(?<![\w])(" + "|".join(sorted(map(re.escape, WORDS), key=len, reverse=True)) +
                      r")(?![\w])|\b\w+-fold\b", re.I)
 TOKEN = re.compile(r"(?<![\w.])[−+\-]?\d[\d,]*(?:\.\d+)?(?![\w])")
+
+
+def spec_words(spec):
+    """The words of the spec for the period, the unit and the area, singular and plural (C14): a period word such as
+    "quarter" is not a number word."""
+    w = set()
+    per = (spec.get("period") or {}).get("label", "period")
+    w |= {per, per + "s"}
+    for d in ((spec.get("units") or {}), ):
+        w |= {str(x) for x in d.values()}
+    w |= {spec["area"]["label"], spec["area"]["plural"]}
+    return {x.lower() for x in w}
 WARN = ["crucial", "critical", "robust", "novel", "powerful", "comprehensive", "groundbreaking", "notably",
         "importantly", "it should be emphasized", "it is worth noting", "highlights", "underscores", "shed light",
         "pave the way", "landscape", "delve", "not only", "rather than merely", "key "]
@@ -235,7 +250,8 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
       f"{sum(extra.values())} without a key, {sum(missing.values())} keyed but not in the text")
 
     # 3. number words
-    nw = [(m.group(0), ctx(nocite, m.start(), m.end(), 40, 20)) for m in NUMWORD.finditer(nocite)]
+    sw = spec_words(spec)
+    nw = [(m.group(0), ctx(nocite, m.start(), m.end(), 40, 20)) for m in NUMWORD.finditer(nocite) if m.group(0).lower() not in sw]
     for w, cx in nw:
         p(f"   NUMBER WORD {w!r} ... {cx}")
     fails += len(nw)
@@ -434,9 +450,10 @@ def check_sheet(R, spec, html_paths, keys_path):
         h = re.sub(r"<style>.*?</style>", " ", h, flags=re.S)
         h = re.sub(r"<title>.*?</title>", " ", h, flags=re.S)
         t = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", h)))
-        probe = re.sub(r"\bQ[1-6]\b|\bTable \d+\b", " ", t)
-        for sp in sorted(spans, key=len, reverse=True):
+        probe = t
+        for sp in sorted(spans, key=len, reverse=True):                                  # C14: the spans first
             probe = whole(sp).sub(" ", probe)
+        probe = re.sub(r"\bQ[1-6]\b|\bTable \d+\b", " ", probe)
         badn = []
         for m in TOKEN.finditer(probe):
             tok = m.group(0).replace("−", "-").rstrip(",")
@@ -448,7 +465,8 @@ def check_sheet(R, spec, html_paths, keys_path):
         fails += len(badn)
         p(f"3. strict number check, {name}: {len(TOKEN.findall(probe))} tokens, {len(badn)} unmatched")
         fails += check_numbers.check_text(t, ok_all, allow_all, f"4. number check (hub/check_numbers.py), {name}", p)
-        nw = [(m.group(0), t[max(0, m.start() - 30):m.end() + 20]) for m in NUMWORD.finditer(t)]
+        nw = [(m.group(0), t[max(0, m.start() - 30):m.end() + 20]) for m in NUMWORD.finditer(t)
+              if m.group(0).lower() not in spec_words(spec)]
         for w, cx in nw:
             p(f"   NUMBER WORD {w!r} ... {cx}")
         fails += len(nw)

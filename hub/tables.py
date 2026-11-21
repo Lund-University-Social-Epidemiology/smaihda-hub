@@ -360,7 +360,8 @@ class Builder:
             title = f"Table A{letter} (SI-A). {cap(self.U)} in the analytical sample by {self.A} and {P}, {o['label'].lower()}."
             note = (f"The {P}s are pooled, so that each A-SD stratum combines the {self.U} of the "
                     f"{k(al + '.build.n_periods_in_analysis', 'n')} {P}s. -- = the {A} reported no figures for the {P} "
-                    f"({k(al + '.build.area_periods_nonreported', 'n')} {A}-{P}s")
+                    f"({k(al + '.build.area_periods_nonreported', 'n')} {A}-{P}"
+                    f"{'' if self.R.S[al + '.build.area_periods_nonreported']['value'] == 1 else 's'}")
             if self.R.S[al + ".build.area_periods_nonreported"]["value"]:
                 note += f": {k(al + '.build.nonreported_list', 'aplist')}"
             note += (f"). n (k) = k of the {nsd} sociodemographic cells of the {A}-{P} were masked by the publisher and are not "

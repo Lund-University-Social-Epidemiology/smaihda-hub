@@ -116,11 +116,12 @@ def inspect(data, profile_name, limit=30):
 
 # ---- run ------------------------------------------------------------------------------------------------------------------
 def redistributable(licence):
-    """A data file is copied into the package only under CC0 or CC BY without NC, ND or SA; any other file is
+    """A data file is copied into the package only under CC0, MIT or CC BY without NC, ND or SA; any other file is
     referenced by its source (project instructions: a licence that allows analysis does not always allow
     redistribution)."""
     s = str(licence).upper().replace("-", " ")
-    return s.startswith("CC0") or (s.startswith("CC BY") and not any(x in s.split() for x in ("NC", "ND", "SA")))
+    return (s.startswith("CC0") or s.startswith("MIT")
+            or (s.startswith("CC BY") and not any(x in s.split() for x in ("NC", "ND", "SA"))))
 
 
 def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False):

@@ -1,0 +1,61 @@
+# Second structure, microdata: respondent records of 6 areas by sex and age group, a binary outcome with missing
+# values and a survey weight (data/synthetic/second_microdata.csv, made by tests/synthetic/make_synthetic.py).
+id: SYN-20261121-second-micro
+purpose: Test of the hub on open survey microdata with a survey weight.
+level: standard
+report_language: en
+source:
+  profile: microdata_csv
+  dataset: Synthetic survey microdata of the hub tests
+  url: https://github.com/Lund-University-Social-Epidemiology/smaihda-hub
+  extract_date: 2026-11-21
+  legal_status: Synthetic data made by the code of the repository
+  licence: MIT
+  files:
+    - path: ../../data/synthetic/second_microdata.csv
+      sha256: 6847c65d5e5f13f40fde74298f5d8718083f5f3ce9365de01f9dd6591fdbaa53
+units: {singular: respondent, plural: respondents}
+outcomes:
+  - alias: ph
+    label: Poor health
+    case: cases
+    denominator: n
+    microdata: {variable: poorhealth, case_values: ["1"], valid_values: ["0", "1"]}
+    direction: A case is a respondent who rates his or her health as poor. A higher share is worse.
+    case_words: {singular: respondent in poor health, plural: respondents in poor health}
+area:
+  variable: region
+  label: region
+  plural: regions
+  margin: All regions
+  categories:
+    - {label: North, code: 1, short: "NO"}
+    - {label: South, code: 2, short: "SO"}
+    - {label: East, code: 3, short: "EA"}
+    - {label: West, code: 4, short: "WE"}
+    - {label: Centre, code: 5, short: "CE"}
+    - {label: Coast, code: 6, short: "CO"}
+sociodemographic:
+  - {variable: sex, name: sex, label: sex, margin: All, categories: [{label: Men, text: men, code: 1}, {label: Women, text: women, code: 2}]}
+  - variable: agegroup
+    name: age4
+    label: age group
+    margin: All
+    categories:
+      - {label: "18-34", display: "18–34", text: "aged 18–34", code: 1}
+      - {label: "35-49", display: "35–49", text: "aged 35–49", code: 2}
+      - {label: "50-64", display: "50–64", text: "aged 50–64", code: 3}
+      - {label: "65+", display: "65+", text: "aged 65 and over", code: 4}
+period:
+  variable: year
+  label: year
+  periods: ["2026"]
+  pooled: true
+settings: {B: 200}
+masking: {primary: complete_case, sensitivity: []}
+sensitivity_extra: []
+weights: [{prefix: w, label: survey weight, column: weight}]
+design_constants: []
+figures: {examples: ["NO", "EA", "WE"]}
+report: {title: Poor health by region, sex and age (synthetic)}
+toolkit: {}

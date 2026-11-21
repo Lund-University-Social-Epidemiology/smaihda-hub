@@ -157,7 +157,8 @@ class Report:
             if self.has(b + "checksum_pass"):
                 t += ("The checksums of the specification hold. " if self.v(b + "checksum_pass") else
                       "The checksums of the specification do not hold. ")
-            t += f"Of the {k(b + 'area_periods', 'n')} {A}-{P}s, {k(b + 'area_periods_nonreported', 'n')} were not reported by the {A}"
+            t += (f"Of the {k(b + 'area_periods', 'n')} {A}-{P}s, {k(b + 'area_periods_nonreported', 'n')} "
+                  f"{self.pl(b + 'area_periods_nonreported', 'was', 'were')} not reported by the {A}")
             t += f" ({k(b + 'nonreported_list', 'aplist')}). " if self.v(b + "area_periods_nonreported") else ". "
             if self.v(b + "masked_n") > 0:
                 t += (f"The publisher masked {k(b + 'stratum_periods_masked', 'n')} stratum-{P}s in {k(b + 'area_periods_masking', 'n')} "
