@@ -228,6 +228,9 @@ class Report:
                       f"drawn in Figure 3a or in the strip plots of the report sheet, and {self.pl(d + 'n_small', 'it is', 'they are')} left out of "
                       f"the range of stratum shares of Question 1 and of the most evident modification components of "
                       f"Question 2. ")
+            if self.has(b + "smallest_area"):
+                t += (f"The smallest stratum, {k(b + 'smallest_sd', 'stratum')} in {k(b + 'smallest_area', 't')}, held "
+                      f"{k(b + 'smallest_n', 'n')} {U}. ")
             bm = o.get("benchmark")
             if bm:                                                                                      # F8
                 t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it, "
@@ -235,9 +238,6 @@ class Report:
                 if bm.get("published") is not None:
                     t += (f"It was stated for the published direction as {k(al + '.bm.published', '1%')} and is converted to "
                           f"the analysed case as 100% minus that value. ")
-            if self.has(b + "smallest_area"):
-                t += (f"The smallest stratum, {k(b + 'smallest_sd', 'stratum')} in {k(b + 'smallest_area', 't')}, held "
-                      f"{k(b + 'smallest_n', 'n')} {U}.")
             self.add("p", sec, t.strip())
             flags = self.R.A.get("flags", {}).get(al) or []
             ft = (f"The anomaly rule of the data report compares the share of each {A}-{P} in the national total of the {P} "

@@ -286,8 +286,8 @@ class Sheet:
         if p + ".bm.value" not in self.S:
             return ""
         met = self.v(p + ".bm.met")
-        return (f" The benchmark, at most {self.pct(p + '.bm.value')}, was {'met' if met else 'not met'} overall and in "
-                f"{self.cnt(p + '.bm.areas_crude_met')} of {self.cnt(p + '.d.n_areas')} {self.Ap}.")
+        return (f" The benchmark, at most {self.pct(p + '.bm.value')}, was {'met overall and' if met else 'not met overall, and was met'} "
+                f"in {self.cnt(p + '.bm.areas_crude_met')} of {self.cnt(p + '.d.n_areas')} {self.Ap}.")
 
     def q2(self, p):
         return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.d.K_std')} strata the {self.dimc} difference in the "
