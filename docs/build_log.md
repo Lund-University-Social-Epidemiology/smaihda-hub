@@ -456,3 +456,22 @@ Decisions (USER, Johan, 2026-11-21):
 `test_results`). The rule of decision a, checked by hand on planted values: the runner's `tau2` and `icc_latent` pass
 (largest relative difference 1.6e-7); a relative difference of 1e-4 fails rule (2); 12.344999 against 12.345001 printed
 with 2 decimals fails rule (1); a re.* key in neither pattern fails.
+
+**The tests on `99c090a`.** Here, with the ESS table: 14 of 14 passed (`TEST_REPORT.md`, clean tree). GitHub Actions,
+golden run 44910618353 (workflow_dispatch, decision d) on `99c090a`: fast job passed (the pinned requirements install
+on the runner); golden job passed, 11 passed, 0 failed, 3 skipped (golden ESS: the table was not supplied, with the
+reason). `golden_vt/test_results` on the runner: of the 637 scalars of the VT file compared, 537 identical with ==
+(the 44 simple-means re.* keys included) and 100 glmer values; with the 544 values of `p_re` in the arrays, 644 glmer
+values compared, 36 of them printed in the reports, 598 differ from VT (54 scalars and 544 array values), largest
+relative difference 3.2e-6 (`tr.re.area.absdiff_max`), 0 beyond 1e-5, 0 changed at the printed precision. The 54
+differing scalars are the number of run 44905918253, and on the runner every scalar outside the glmer pattern is
+identical, so the differences of that run were glmer values. `readme_run/test_readme` passed 5 of 5 on the runner,
+including the check of the printed precision. The condition of the step 3 approval is met.
+
+## Next step (written in build chat 5 after golden run 44910618353, 2026-11-21)
+
+**Step 4 STOP**: Johan reviews the rendered golden VT full report (Markdown and Word) and report sheet of `99c090a`,
+sent in the chat and not committed, with the changes listed under "Step 4, prepared". After his approval, and any
+change it brings: all tests again with the ESS table on the final commit, `TEST_REPORT.md` and the test lines of the
+release notes regenerated, the fast and golden jobs passed on that commit, then the release (step 5) from
+`docs/design/release_checklist.md`.
