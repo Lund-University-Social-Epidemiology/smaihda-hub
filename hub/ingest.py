@@ -20,7 +20,26 @@ Adaptations (each change from the VT program):
       value}}, in place of the VT dictionary with fixed keys.
 Unchanged: the carry-forward of the merged year and month cells, the footer check, the use of year
 and month together as the key (Juli occurs in two years), and the rejection of any other value.
+
+New readers (not in VT; build prompt, source profiles):
+  read_long_csv        a long aggregated table: one row per area, sociodemographic stratum or margin, and period,
+                       one column per measure (profile long_table). Values are counts or the codes of the profile.
+                       With layout.period_column none, the table is one period, the single period of the spec; with
+                       margins.generate, the margins of each area and of the nation are built as exact sums (a
+                       stratum table in the ESS schema, profile stratum_table); a category matches the spec by its
+                       label or its code; weight sums named in the spec (<prefix>_sum ...) are carried.
+  read_microdata_csv   open anonymised survey microdata, one row per respondent (profile microdata_csv). The
+                       records are aggregated into the same cells: every area by stratum by period of the spec,
+                       with zero where no respondent falls, and the margins of the area and of the nation as exact
+                       sums, so that the build checks run as for published tables. A record whose area or
+                       category is not in the spec, or whose outcome is missing or not valid, is left out and
+                       counted. Survey weights (spec weights with a column) give the engine's weight sums per cell
+                       (<prefix>_sum, _cases, _noncases, _sq_cases, _sq_noncases, as SI-7 of the ESS S1 File
+                       computes them), kept beside the counts. Microdata that are personal data are never read:
+                       the data gate of the project instructions comes first.
 """
+import csv
+import os
 import collections
 import warnings
 
@@ -112,7 +131,222 @@ def read_wide_xlsx(path, profile, spec):
                 periods=periods, cells=cells, n_data_rows=last - lay["first_data_row"], n_cols=ncol)
 
 
-READERS = {"wide_xlsx": read_wide_xlsx}
+def _count(v, codes):
+    """A value of a CSV: a count as int, a code of the profile as it stands; anything else stops."""
+    v = v.strip() if isinstance(v, str) else v
+    if isinstance(v, str) and v in codes:
+        return v
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        raise IngestError(f"unexpected cell value {v!r}")
+    if not x.is_integer():
+        raise IngestError(f"a count that is not whole: {v!r}")
+    return int(x)
+
+
+def _label_map(spec):
+    """For each index column, the value of the file to the label of the spec (by label or by code)."""
+    def m(cats):
+        out = {}
+        for c in cats:
+            out[str(c["label"])] = c["label"]
+            if c.get("code") is not None:
+                out[str(c["code"])] = c["label"]
+        return out
+    out = {spec["area"]["variable"]: m(spec["area"]["categories"])}
+    out[spec["area"]["variable"]][str(spec["area"].get("margin"))] = spec["area"].get("margin")
+    for d in spec["sociodemographic"]:
+        out[d["variable"]] = m(d["categories"])
+        out[d["variable"]][str(d.get("margin"))] = d.get("margin")
+    return out
+
+
+def read_long_csv(path, profile, spec):
+    lay = profile["layout"]
+    rules = profile.get("label_normalisation", {})
+    codes = profile.get("codes", {})
+    area_var = spec["area"]["variable"]
+    per_var = None if lay.get("period_column") == "none" else spec["period"]["variable"]
+    periods_spec = [str(p) for p in spec["period"]["periods"]]
+    if per_var is None and len(periods_spec) != 1:
+        raise IngestError("a table without a period column is one period: the spec must name a single period")
+    dims = spec["sociodemographic"]
+    dim_vars = [d["variable"] for d in dims]
+    filt_vars = sorted({k for o in spec["outcomes"] for k in (o.get("filter") or {})})
+    index_names = [area_var] + dim_vars + filt_vars
+    measures = list(spec["source"]["measures"])
+    wcols = [f"{w['prefix']}{x}" for w in spec.get("weights") or [] for x in WEIGHT_SUMS]
+    lmap = _label_map(spec)
+    with open(path, newline="", encoding=lay.get("encoding", "utf-8-sig")) as f:
+        rd = csv.DictReader(f, delimiter=lay.get("delimiter", ","))
+        header = rd.fieldnames or []
+        missing = [c for c in index_names + ([per_var] if per_var else []) + measures + wcols if c not in header]
+        if missing:
+            raise IngestError(f"columns {missing} of the spec are not in the file {os.path.basename(path)}")
+        rows = list(rd)
+    cells, periods = [], []
+    for r in rows:
+        per = str(r[per_var]).strip() if per_var else periods_spec[0]
+        if per not in periods:
+            periods.append(per)
+        idx = {}
+        for c in index_names:
+            v = normalise_label(r[c], rules)
+            idx[c] = lmap.get(c, {}).get(v, v)
+        cell = dict(index=idx, period=per, values={m: _count(r[m], codes) for m in measures})
+        if wcols:
+            ws = {x: float(r[x]) for x in wcols}
+            cell["weights"] = {o["alias"]: ws for o in spec["outcomes"]
+                               if all(idx.get(k) == v for k, v in (o.get("filter") or {}).items())}
+        cells.append(cell)
+    if profile.get("margins", {}).get("generate"):
+        cells += _margins(spec, cells, filt_vars, measures, wcols)
+    return dict(title=os.path.basename(path), footer="", index_names=index_names, measures=measures, periods=periods,
+                cells=cells, n_data_rows=len(rows), n_cols=len(header))
+
+
+def _margins(spec, cells, filt_vars, measures, wcols):
+    """The margins of each area and of the nation as exact sums of the stratum cells (profile margins.generate)."""
+    area_var, am = spec["area"]["variable"], spec["area"]["margin"]
+    dmarg = {d["variable"]: d["margin"] for d in spec["sociodemographic"]}
+    acc = collections.OrderedDict()
+    for c in cells:
+        if any(not isinstance(v, int) for v in c["values"].values()):
+            raise IngestError("margins are built only from tables of counts")
+        f = tuple(c["index"][k] for k in filt_vars)
+        for a in (c["index"][area_var], am):
+            key = (a, c["period"], f)
+            t = acc.setdefault(key, dict(values={m: 0 for m in measures}, w={x: 0.0 for x in wcols}, outs=c.get("weights", {})))
+            for m in measures:
+                t["values"][m] += c["values"][m]
+            for al, ws in (c.get("weights") or {}).items():
+                for x in wcols:
+                    t["w"][x] += ws[x]
+    out = []
+    for (a, per, f), t in acc.items():
+        idx = {area_var: a, **dmarg, **dict(zip(filt_vars, f))}
+        cell = dict(index=idx, period=per, values=t["values"])
+        if wcols:
+            cell["weights"] = {al: dict(t["w"]) for al in t["outs"]}
+        out.append(cell)
+    return out
+
+
+WEIGHT_SUMS = ["_sum", "_cases", "_noncases", "_sq_cases", "_sq_noncases"]
+
+
+def read_microdata_csv(path, profile, spec):
+    lay = profile["layout"]
+    rules = profile.get("label_normalisation", {})
+    miss = set(lay.get("missing", ["", "NA"]))
+    area_var = spec["area"]["variable"]
+    dims = spec["sociodemographic"]
+    per_var = spec["period"].get("variable")
+    periods_spec = [str(p) for p in spec["period"]["periods"]]
+    outs = spec["outcomes"]
+    for o in outs:
+        if not o.get("microdata", {}).get("variable"):
+            raise IngestError(f"outcome {o['alias']}: microdata.variable missing (the column of the outcome)")
+    weights = spec.get("weights") or []
+    for w in weights:
+        if not w.get("column"):
+            raise IngestError(f"weights {w['prefix']}: column missing (the column of the weight in the microdata)")
+
+    def matcher(cats):
+        m = {}
+        for c in cats:
+            m[str(c["label"])] = c["label"]
+            if c.get("code") is not None:
+                m[str(c["code"])] = c["label"]
+        return m
+    area_m = matcher(spec["area"]["categories"])
+    dim_m = [matcher(d["categories"]) for d in dims]
+    with open(path, newline="", encoding=lay.get("encoding", "utf-8")) as f:
+        rd = csv.DictReader(f, delimiter=lay.get("delimiter", ","))
+        header = rd.fieldnames or []
+        need = [area_var] + [d["variable"] for d in dims] + [o["microdata"]["variable"] for o in outs] + [w["column"] for w in weights]
+        if per_var and per_var in header:
+            need.append(per_var)
+        missing = [c for c in need if c not in header]
+        if missing:
+            raise IngestError(f"columns {missing} are not in the file {os.path.basename(path)}")
+        rows = list(rd)
+    if not (per_var and per_var in header) and len(periods_spec) != 1:
+        raise IngestError("the file has no period column, so the spec must name a single period")
+    excluded = collections.Counter()
+    acc = collections.defaultdict(lambda: collections.defaultdict(float))
+    for r in rows:
+        a = area_m.get(normalise_label(r[area_var], rules))
+        cats = tuple(m.get(normalise_label(r[d["variable"]], rules)) for d, m in zip(dims, dim_m))
+        per = str(r[per_var]).strip() if (per_var and per_var in header) else periods_spec[0]
+        if a is None:
+            excluded["area not in the spec"] += 1
+            continue
+        if None in cats:
+            excluded["category not in the spec"] += 1
+            continue
+        if per not in periods_spec:
+            excluded["period not in the spec"] += 1
+            continue
+        for o in outs:
+            md = o["microdata"]
+            v = str(r[md["variable"]]).strip()
+            valid = v not in miss and (not md.get("valid_values") or v in [str(x) for x in md["valid_values"]])
+            if not valid:
+                excluded[f"{o['alias']}: outcome missing or not valid"] += 1
+                continue
+            y = 1 if v in [str(x) for x in md["case_values"]] else 0
+            for key in [(a, cats, per)]:
+                c = acc[key]
+                c[o["denominator"]] += 1
+                c[o["case"]] += y
+                for w in weights:
+                    wt = float(r[w["column"]])
+                    if not wt > 0:
+                        raise IngestError(f"weight {w['column']}: a value that is not positive ({r[w['column']]!r})")
+                    p = f"{o['alias']}.{w['prefix']}"
+                    c[p + "_sum"] += wt
+                    c[p + "_cases"] += wt * y
+                    c[p + "_noncases"] += wt * (1 - y)
+                    c[p + "_sq_cases"] += wt * wt * y
+                    c[p + "_sq_noncases"] += wt * wt * (1 - y)
+    measures = []
+    for o in outs:
+        measures += [m for m in (o["case"], o["denominator"]) if m not in measures]
+    am, dmarg = spec["area"]["margin"], [d["margin"] for d in dims]
+    import itertools
+    grid = list(itertools.product(*[[c["label"] for c in d["categories"]] for d in dims]))
+    cells = []
+
+    def emit(alab, cats, per, c):
+        idx = {area_var: alab, **{d["variable"]: x for d, x in zip(dims, cats)}}
+        vals = {m: int(round(c.get(m, 0))) for m in measures}
+        wts = {o["alias"]: {f"{w['prefix']}{s}": c.get(f"{o['alias']}.{w['prefix']}{s}", 0.0) for w in weights
+                            for s in WEIGHT_SUMS} for o in outs} if weights else None
+        cell = dict(index=idx, period=per, values=vals)
+        if wts:
+            cell["weights"] = wts
+        cells.append(cell)
+    for per in periods_spec:
+        nat = collections.defaultdict(float)
+        for a in spec["area"]["categories"]:
+            tot = collections.defaultdict(float)
+            for cats in grid:
+                c = acc.get((a["label"], cats, per), {})
+                emit(a["label"], cats, per, c)
+                for k, v in c.items():
+                    tot[k] += v
+            emit(a["label"], tuple(dmarg), per, tot)
+            for k, v in tot.items():
+                nat[k] += v
+        emit(am, tuple(dmarg), per, nat)
+    return dict(title=os.path.basename(path), footer="", index_names=[area_var] + [d["variable"] for d in dims],
+                measures=measures, periods=periods_spec, cells=cells, n_data_rows=len(rows), n_cols=len(header),
+                records_excluded=dict(excluded))
+
+
+READERS = {"wide_xlsx": read_wide_xlsx, "long_csv": read_long_csv, "microdata_csv": read_microdata_csv}
 
 
 def read_source(path, profile, spec):

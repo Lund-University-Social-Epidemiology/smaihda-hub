@@ -1,0 +1,41 @@
+# Source profile: generic long aggregated table (CSV)
+# One row per area, sociodemographic stratum or published margin, and period; one column per measure. The columns
+# of the area, of each sociodemographic dimension, of the period and of the outcome filters are those the spec
+# names (area.variable, sociodemographic[].variable, period.variable, outcomes[].filter); the measures are
+# source.measures of the spec. What one dataset holds is stated in the spec, not here.
+#
+# For a new source, copy this profile under a new name, set its codes and their meaning with their source (the
+# publisher's documentation or an answer from the publisher), and have it approved at the STOP of stage 1.
+profile: long_table
+profile_version: 1
+description: Long aggregated table (CSV), one row per area, stratum or margin and period, one column per measure
+publisher: to be stated in a copy for each source
+licence: to be stated in the spec (source.licence) for each dataset
+
+reader: long_csv
+layout:
+  delimiter: ","
+  encoding: utf-8
+
+codes:                          # non-numeric cell values and their meaning (a copy for a source states its own)
+  "X":
+    status: masked
+    meaning: Value masked for confidentiality by the publisher
+    source: to be confirmed with the publisher for each source
+  "..":
+    status: unreported
+    meaning: Area-period not reported
+    source: to be confirmed with the publisher for each source
+same_code_in_a_row_period: true # all measures of a row and period carry the same code (checked)
+
+label_normalisation:            # applied to the index columns before any comparison
+  dash_to_hyphen: true
+  strip: true
+
+margins:
+  # Rows whose label in an index column is the margin label of that column (spec: area.margin,
+  # sociodemographic[].margin) are published aggregates, kept apart from the stratum rows and used for the
+  # checks, the data report and the masking handlings. The table must hold the margin of each area and the
+  # national margin for every period.
+  area_total_row: "all sociodemographic columns at their margin label"
+  national_total_row: "every index column at its margin label, except the outcome filter column"

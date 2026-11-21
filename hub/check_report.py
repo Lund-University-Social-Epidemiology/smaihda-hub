@@ -51,6 +51,8 @@ Adaptations (each change from the VT program):
   C11. AUC only as coAUC, coAUC* or coAUC*EAR, and "contextual AUC" refused, in every text as on the report sheet
       (Johan, 2026-11-21, decision c; VT: AUC only after "contextual"). The full term "contextual area under the ROC
       curve" passes.
+  C13. A text written through a key that is itself a number (an area code such as 18) counts as a number of the
+      keys file, not as text set aside: set aside, it would cut the same digits out of every number of the text.
   C12. check_figures() checks the strata below settings.small_stratum: each recorded stratum is below it and is
       treated as the rule of hub/figures/common.py states, every such stratum of the outcome is recorded in each
       figure that draws the outcome, and, given the text of the full report, the text holds the sentence written
@@ -196,6 +198,8 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
         if written != r["written"]:
             p(f"   KEY {r['key']}|{r['spec']}: the keys file has {r['written']!r}, the locked file gives {written!r}")
             k_fail += 1
+        if not nums and TOKEN.fullmatch(written.replace("−", "-")):                    # C13
+            nums = [written]
         if nums:
             key_numbers.update(x.replace("−", "-") for x in nums if x.replace("−", "-").lstrip("+") not in ALLOW)
         else:

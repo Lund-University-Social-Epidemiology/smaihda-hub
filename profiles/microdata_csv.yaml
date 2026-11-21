@@ -1,0 +1,34 @@
+# Source profile: open anonymised survey microdata (CSV), one row per respondent
+# Only openly available anonymised survey microdata used under their licence (for example the European Social
+# Survey) pass the data gate of the project instructions. Microdata that are personal data are never read:
+# aggregating them into strata would itself be processing of personal data.
+#
+# The columns are those the spec names: area.variable, sociodemographic[].variable, period.variable (optional: a
+# file without it is one period, the single period of the spec), outcomes[].microdata.variable and, for survey
+# weights, weights[].column. A value matches a category of the spec by its label or its code. Each outcome states
+# microdata.case_values (the values that make a case) and optionally microdata.valid_values (the values counted in
+# the denominator; otherwise every value that is not missing). The reader aggregates the records into every area
+# by stratum by period of the spec, with zero where no respondent falls, and writes the margins of each area and
+# of the nation as exact sums; with weights, the engine's weight sums per stratum (ESS S1 File, SI-7). Weights are
+# read as given: a normalised weight (as w_post of the ESS application) is computed before the file is read.
+profile: microdata_csv
+profile_version: 1
+description: Open anonymised survey microdata (CSV), one row per respondent, aggregated into strata by the reader
+publisher: to be stated in the spec for each dataset
+licence: to be stated in the spec (source.licence); a licence such as CC BY-NC-SA 4.0 also binds the stratum tables
+
+reader: microdata_csv
+layout:
+  delimiter: ","
+  encoding: utf-8
+  missing: ["", "NA", "."]      # values read as missing in any column
+
+codes: {}                       # the cells built from microdata hold counts only
+
+label_normalisation:
+  dash_to_hyphen: true
+  strip: true
+
+margins:
+  area_total_row: "built by the reader: all sociodemographic columns at their margin label"
+  national_total_row: "built by the reader: every index column at its margin label"

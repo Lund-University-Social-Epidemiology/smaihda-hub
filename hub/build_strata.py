@@ -32,6 +32,10 @@ Adaptations (each change from the VT program):
       Flags are reported, never acted on.
   B8. Outputs are written to an output folder with the analysis ID as prefix, and the data report is
       written as JSON and Markdown. The VT program wrote into its own folder and printed a summary.
+  B9. New (build prompt, profiles long_table and microdata_csv): the survey-weight sums of the microdata reader
+      (<prefix>_sum, _cases, _noncases, _sq_cases, _sq_noncases per stratum, for each weight of the spec) are summed
+      over the periods into the stratum table, for the weighted versions of hub/sensitivity.py; the records that
+      the microdata reader left out are counted in the data report.
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -136,6 +140,8 @@ def build(spec, profile, src):
                        symbol=c["values"][den_m] if status != "reported" else "")
             for d, lab in zip(dims, labels):
                 row[d["name"]] = lab
+            if status == "reported" and c.get("weights"):                                       # B9
+                row.update(c["weights"][al])
             if status == "reported":
                 for parts, total in identities:
                     if sum(int(c["values"][p]) for p in parts) != int(c["values"][total]):
@@ -187,6 +193,8 @@ def build(spec, profile, src):
                     row[d["name"]] = int(cat.get("code", j + 1))
                 row.update(outcome=al, n=0, cases=0, area_label=a["label"],
                            periods_reported=0, periods_masked=0, periods_unreported=0)
+                for col in weight_columns(spec):                                                  # B9
+                    row[col] = 0.0
                 agg[(a["code"], sd)] = row
         used = set()
         for r in sp:
@@ -194,6 +202,8 @@ def build(spec, profile, src):
             if r["status"] == "reported":
                 t["n"] += r["n"]
                 t["cases"] += r["cases"]
+                for col in weight_columns(spec):                                                  # B9
+                    t[col] += r.get(col, 0.0)
                 t["periods_reported"] += 1
                 used.add(r["period"])
             elif r["status"] == "masked":
@@ -289,6 +299,8 @@ def build(spec, profile, src):
     checks["period_count_test"] = dict(source=len(src["periods"]), spec=len(periods_spec),
                                        passed=not any("periods" in s for s in stop))
     checks["workbook"] = dict(title=src["title"], footer=src["footer"], data_rows=src["n_data_rows"], columns=src["n_cols"])
+    if "records_excluded" in src:                                                                 # B9
+        checks["records_excluded"] = src["records_excluded"]
 
     # ---- published margins (all aggregate rows), for checks and the masking handlings
     for c in cells:
@@ -342,13 +354,18 @@ def write_csv(path, rows, cols=None):
         w.writerows(rows)
 
 
+def weight_columns(spec):
+    """The weight sums of the stratum table, for each weight of the spec (B9)."""
+    return [f"{w['prefix']}{s}" for w in spec.get("weights") or [] for s in ingest.WEIGHT_SUMS]
+
+
 def table_columns(spec):
     cols = ["area", "cntry", "strata_sociodem_id", "strata_global_id"]
     if spec["area"].get("group"):
         cols.append(spec["area"]["group"]["name"])
     cols += [d["name"] for d in spec["sociodemographic"]]
     cols += ["outcome", "n", "cases", "area_label", "periods_reported", "periods_masked", "periods_unreported"]
-    return cols
+    return cols + weight_columns(spec)
 
 
 def write_outputs(spec, res, outdir):
@@ -403,6 +420,8 @@ def data_report_md(spec, rep):
           f"Title: {ch['workbook']['title']}. Footer: {ch['workbook']['footer']}. "
           f"{ch['workbook']['data_rows']} data rows, {ch['workbook']['columns']} columns.", "",
           "Cells by status over the whole file: " + ", ".join(f"{k}: {v}" for k, v in ch["symbols_all_cells"].items()) + ".", "",
+          ("Records left out by the microdata reader: " + (", ".join(f"{k}: {v}" for k, v in ch["records_excluded"].items()) or "none")
+           + ".\n\n" if "records_excluded" in ch else "") +
           f"Periods in the source: {len(ch['periods_in_source'])} ({ch['periods_in_source'][0]} to {ch['periods_in_source'][-1]}). "
           f"Period count test: {'passed' if ch['period_count_test']['passed'] else 'FAILED'}.", ""]
     for o in spec["outcomes"]:

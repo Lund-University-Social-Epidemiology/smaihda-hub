@@ -1,0 +1,28 @@
+# Source profile: a stratum table in the ESS column schema (CSV)
+# One row per area, sociodemographic stratum and outcome, with the number of individuals (n) and of cases (cases),
+# and no period: the stratum table of S5 File of the S-MAIHDA preprint (Malmö) and the table that SI-7 of the ESS
+# S1 File builds. The columns are those the spec names: area.variable (the area code), sociodemographic[].variable
+# (the category codes), the outcome filter column (outcome) and the measures (source.measures: n, cases); a value
+# matches a category of the spec by its label or its code. The margins of each area and of the nation are built
+# as exact sums. Weight sums named in the spec (weights[].prefix: <prefix>_sum, _cases, _noncases, _sq_cases,
+# _sq_noncases) are carried into the stratum table of the hub.
+profile: stratum_table
+profile_version: 1
+description: Stratum table in the ESS column schema (CSV), one row per area, stratum and outcome, one period
+publisher: to be stated in the spec for each table
+licence: to be stated in the spec (source.licence); the licence of the data it was built from binds it
+
+reader: long_csv
+layout:
+  delimiter: ","
+  encoding: utf-8-sig
+  period_column: none           # one period, the single period of the spec
+
+codes: {}                       # counts only
+
+label_normalisation:
+  dash_to_hyphen: true
+  strip: true
+
+margins:
+  generate: true                # the margins of each area and of the nation, as exact sums of the strata

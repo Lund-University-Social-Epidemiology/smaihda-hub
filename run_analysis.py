@@ -1,0 +1,325 @@
+"""
+run_analysis.py: the command line of the SMAIHDA hub. It needs no Claude.
+
+  python run_analysis.py inspect --data <file> --profile <name>
+      lists the columns of a long table or of microdata with their values, to draft a specification.
+  python run_analysis.py stage1 --spec <spec.yaml> --out <folder>
+      reads the data with the source profile named in the spec, builds the stratum tables, writes the data report
+      and a draft of the specification with the published totals as checksums (<ID>_spec_draft.yaml), for
+      approval. No measure is estimated.
+  python run_analysis.py run --spec <spec.yaml> --out <folder> [--notes <notes.md>] [--no-pdf] [--no-package]
+      checks the toolkit (the engine commit against the pinned commit, every file against MANIFEST.sha256), locks
+      the spec in the output folder or checks its lock there, runs the pipeline (stratum tables, Python engine,
+      R engine and the comparison to 8 decimals, derived quantities, sensitivity analyses, at level publication the
+      bootstrap and random-effects comparisons and the Stata kit, locked results, figures, full report, report
+      sheet), runs the three checks of hub/check_report.py (full report, report sheet, figures), writes the
+      analysis log and HANDOFF.md, and builds <ID>_package.zip with its MANIFEST.sha256. A failed check stops the
+      run with exit status 1; nothing is corrected.
+
+To reproduce a published study: clone the toolkit release that the study repository pins, with its submodule, run
+bash setup.sh, and run the spec of the study repository against its data:
+  python run_analysis.py run --spec <study>/<ID>_spec.yaml --out <folder>
+The locked results must equal those of the study repository (they carry the SHA-256 of the data and the spec).
+"""
+import argparse
+import csv
+import datetime
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ROOT)
+
+from hub import manifest, spec as specmod  # noqa: E402
+
+
+class RunError(Exception):
+    pass
+
+
+# ---- the toolkit ------------------------------------------------------------------------------------------------------
+def git(*args, cwd=ROOT):
+    r = subprocess.run(["git", "-C", cwd] + list(args), capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def check_toolkit(skip_manifest=False):
+    """The engine commit must equal the commit the repository pins, and every file must match MANIFEST.sha256.
+    Returns lines for the analysis log; raises RunError on a mismatch."""
+    lines = []
+    head = git("rev-parse", "HEAD")
+    pinned = None
+    t = git("ls-tree", "HEAD", "engine")
+    if t:
+        pinned = t.split()[2]
+    actual = git("rev-parse", "HEAD", cwd=os.path.join(ROOT, "engine"))
+    if pinned is None or actual is None:
+        lines.append("Engine commit: not a git checkout, checked through MANIFEST.sha256 only")
+    elif pinned != actual:
+        raise RunError(f"the engine is at commit {actual}, the toolkit pins {pinned}")
+    else:
+        lines.append(f"Engine commit {actual} equals the pinned commit")
+    lines.append(f"Toolkit commit {head}")
+    if skip_manifest:
+        lines.append("MANIFEST.sha256: not checked (--no-manifest, development only)")
+    else:
+        n, probs = manifest.check()
+        if probs:
+            raise RunError(f"{len(probs)} files differ from MANIFEST.sha256: " + "; ".join(probs[:5]))
+        lines.append(f"MANIFEST.sha256: {n} of {n} files match")
+    return lines
+
+
+# ---- stage 1 ------------------------------------------------------------------------------------------------------------
+def stage1(spec_path, out):
+    from hub import build_strata
+    import yaml
+    os.makedirs(out, exist_ok=True)
+    spec, res, files = build_strata.run(spec_path, out)
+    with open(spec_path, encoding="utf-8") as f:
+        draft = yaml.safe_load(f)
+    for o in draft["outcomes"]:
+        c = res["checks"][o["alias"]]
+        o["checksums"] = dict(K=c["K_n_gt_0"], N=c["N"], cases=c["cases"], share_pct=c["share_pct"])
+    p = os.path.join(out, f"{spec['id']}_spec_draft.yaml")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write("# Draft specification written by run_analysis.py stage1: the checksums are the totals of this build.\n"
+                "# Check every field against the data report, then approve and lock.\n")
+        yaml.safe_dump(draft, f, sort_keys=False, allow_unicode=True)
+    files["spec_draft"] = p
+    return spec, res, files
+
+
+def inspect(data, profile_name, limit=30):
+    from hub import build_strata
+    prof = build_strata.load_profile(profile_name)
+    lay = prof.get("layout", {})
+    with open(data, newline="", encoding=lay.get("encoding", "utf-8")) as f:
+        rd = csv.DictReader(f, delimiter=lay.get("delimiter", ","))
+        vals = {c: {} for c in rd.fieldnames}
+        n = 0
+        for r in rd:
+            n += 1
+            for c, v in r.items():
+                d = vals[c]
+                if len(d) <= limit:
+                    d[v] = d.get(v, 0) + 1
+    print(f"{os.path.basename(data)}: {n} rows, {len(vals)} columns (profile {profile_name})")
+    for c, d in vals.items():
+        more = " ..." if len(d) > limit else ""
+        print(f"  {c}: " + ", ".join(f"{k!r} ({v})" for k, v in list(d.items())[:limit]) + more)
+
+
+# ---- run ------------------------------------------------------------------------------------------------------------------
+def redistributable(licence):
+    """A data file is copied into the package only under CC0 or CC BY without NC, ND or SA; any other file is
+    referenced by its source (project instructions: a licence that allows analysis does not always allow
+    redistribution)."""
+    s = str(licence).upper().replace("-", " ")
+    return s.startswith("CC0") or (s.startswith("CC BY") and not any(x in s.split() for x in ("NC", "ND", "SA")))
+
+
+def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False):
+    from hub import (bootstrap_compare, build_results, build_strata, check_report as C, derived, figures, keys as K,
+                     re_compare, report_full, report_sheet, run_engine, sensitivity, stata_kit)
+    from hub.r_twin import compare as rcompare, run as rrun
+    os.makedirs(out, exist_ok=True)
+    log = []                                       # (stage, step, decision with source, check and result)
+    L = lambda st, step, dec, chk: log.append((st, step, dec, chk))
+    for x in check_toolkit(skip_manifest):
+        L("Toolkit", "Clone", "", x)
+    spec = specmod.load(spec_path)
+    pid = spec["id"]
+    lp = specmod.lock_path(spec_path, out)
+    if os.path.exists(lp):
+        rec = specmod.check_lock(spec_path, out)
+        L("Stage 1", "Lock", "The specification was locked before (USER)", f"SHA-256 {rec['spec_sha256']} unchanged since {rec['locked_at']}")
+    else:
+        rec = specmod.lock(spec_path, out)
+        L("Stage 1", "Lock", "The approved specification is locked before any measure is estimated (USER)",
+          f"SHA-256 {rec['spec_sha256']}, {rec['locked_at']}")
+    _, res, _ = build_strata.run(spec_path, out)
+    if res["stop"]:
+        raise RunError("build: " + "; ".join(res["stop"]))
+    for o in spec["outcomes"]:
+        c = res["checks"][o["alias"]]
+        L("Stage 1", f"Stratum table {o['alias']}", "",
+          f"K {c['K_n_gt_0']} of {c['K_grid']}, N {c['N']}, cases {c['cases']}; checksums "
+          f"{('passed' if c.get('checksum_pass') else 'FAILED') if 'checksum_pass' in c else 'none given'}; "
+          f"anomaly flags {c['anomaly_flags']} (reported, not acted on)")
+    dim, src = specmod.twin_dimension(spec)
+    L("Stage 1", "Twin dimension (rule D5)", f"{dim or 'none, no pair is formed'} ({src})", "")
+    run_engine.run(spec_path, out)
+    L("Stage 2", "Engine", "", "Python estimates written")
+    rrun.run(spec_path, out)
+    rcompare.run(spec_path, out)
+    derived.run(spec_path, out)
+    sensitivity.run(spec_path, out)
+    L("Stage 2", "Derived quantities and sensitivity analyses",
+      f"Versions: {', '.join((spec['masking'].get('sensitivity') or []) + [x['tag'] for x in spec.get('sensitivity_extra') or []] + [w['prefix'] for w in spec.get('weights') or []]) or 'none'} (USER, DEFAULT)", "")
+    if spec["level"] == "publication":
+        bootstrap_compare.run(spec_path, out)
+        re_compare.run(spec_path, out)
+        L("Stage 2", "Level publication", "", "Bootstrap and random-effects comparisons")
+    build_results.run(spec_path, out)
+    with open(os.path.join(out, f"{pid}_results_locked.json"), encoding="utf-8") as f:
+        R = K.Results(json.load(f), spec)
+    agree = R.S.get("R.all_agree_8dp", {}).get("value")
+    if not agree:
+        raise RunError("Python and R do not agree to 8 decimals on every point estimate")
+    L("Stage 2", "R twin", "", f"Every point estimate agrees to 8 decimals ({R.S['R.n_compared']['value'] if 'R.n_compared' in R.S else 'all'} compared)")
+    if spec["level"] == "publication":
+        stata_kit.run(spec_path, out)
+        L("Stage 2", "Stata kit", "", "Generated, not run here")
+    _, figs, fig_keys = figures.run(spec_path, out)
+    report_full.run(spec_path, out, notes, figures=figs)
+    sheet_files = report_sheet.run(spec_path, out, pdf=pdf)
+    with open(os.path.join(out, f"{pid}_full_report.md"), encoding="utf-8") as f:
+        text = f.read()
+    with open(os.path.join(out, f"{pid}_keys.csv"), encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    fails_t, lines_t = C.check(R, spec, text, rows, formulas=report_full.formula_strings(R, spec))
+    fails_f, lines_f = C.check_figures(R, fig_keys, spec, text)
+    htmls = sorted(os.path.join(out, x) for x in os.listdir(out) if x.startswith(f"{pid}_report_sheet") and x.endswith(".html"))
+    fails_s, lines_s = C.check_sheet(R, spec, htmls, os.path.join(out, f"{pid}_report_sheet_keys.csv"))
+    for name, fl, ln, key in (("Full report", fails_t, lines_t, "2. numbers"), ("Figures", fails_f, lines_f, "figures:"),
+                              ("Report sheet", fails_s, lines_s, "2. plotted marks")):
+        summ = "; ".join(x.strip() for x in ln if x.strip().startswith(key))
+        L("Stage 3", name, "", f"hub/check_report.py: {fl} failures. {summ}")
+    with open(os.path.join(out, f"{pid}_checks.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(["# Full report", *lines_t, "", "# Figures", *lines_f, "", "# Report sheet", *lines_s]) + "\n")
+    if fails_t or fails_f or fails_s:
+        write_log(spec, out, log)
+        raise RunError(f"checks failed: full report {fails_t}, figures {fails_f}, report sheet {fails_s} "
+                       f"(see {pid}_checks.txt)")
+    handoff(spec, out)
+    pkg = None
+    if package:
+        pkg = build_package(spec, spec_path, out, log)
+    write_log(spec, out, log)
+    return dict(spec=spec, package=pkg, log=log)
+
+
+def write_log(spec, out, log):
+    pid = spec["id"]
+    L = [f"# Analysis log: {pid}", "",
+         "Every step, decision and check of the run, written by run_analysis.py. Sources of decisions: USER, ESS, METHOD, "
+         "PROFILE, DEFAULT. Decisions taken in the chat are added below the table.", "",
+         "| Stage | Step | Decision (source) | Check and result |", "|---|---|---|---|"]
+    L += [f"| {a} | {b} | {c} | {d} |" for a, b, c, d in log]
+    L += ["", "## Decisions taken in the chat", "", "(added by the analysis chat)", ""]
+    p = os.path.join(out, f"{pid}_analysis_log.md")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write("\n".join(L))
+    return p
+
+
+def handoff(spec, out):
+    src = os.path.join(ROOT, "templates", "HANDOFF.md")
+    with open(src, encoding="utf-8") as f:
+        t = f.read().replace("<ID>", spec["id"]).replace("<area>", spec["area"]["label"])
+    p = os.path.join(out, "HANDOFF.md")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(t)
+    return p
+
+
+def build_package(spec, spec_path, out, log):
+    pid = spec["id"]
+    pk = os.path.join(out, f"{pid}_package")
+    if os.path.exists(pk):
+        shutil.rmtree(pk)
+    os.makedirs(pk)
+    names = [f"{pid}_results_locked.json", f"{pid}_results_long.csv", f"{pid}_results_overview.xlsx",
+             f"{pid}_full_report.md", f"{pid}_full_report.docx", f"{pid}_keys.csv", f"{pid}_figures_keys.csv",
+             f"{pid}_report_sheet_keys.csv", f"{pid}_data_report.md", f"{pid}_data_report.json", f"{pid}_checks.txt",
+             "HANDOFF.md", os.path.basename(specmod.lock_path(spec_path, out))]
+    names += sorted(x for x in os.listdir(out) if x.startswith(f"{pid}_report_sheet") and x.endswith((".pdf", ".html")))
+    names += sorted(x for x in os.listdir(out) if x.startswith(f"{pid}_fig") and x.endswith(".png"))
+    if spec["level"] == "publication":
+        names += sorted(x for x in os.listdir(out) if x.startswith(f"{pid}_bootstrap_comparison") or x.startswith(f"{pid}_RE_"))
+    files = []
+    for n in names:
+        s = os.path.join(out, n)
+        if os.path.exists(s):
+            shutil.copy2(s, os.path.join(pk, n))
+            files.append(n)
+    shutil.copy2(spec_path, os.path.join(pk, os.path.basename(spec_path)))
+    files.append(os.path.basename(spec_path))
+    if spec["level"] == "publication":
+        kit = next((x for x in os.listdir(out) if x.startswith(pid) and x.endswith("_stata_kit") and os.path.isdir(os.path.join(out, x))), None)
+        if kit:
+            shutil.copytree(os.path.join(out, kit), os.path.join(pk, kit))
+            files += [os.path.relpath(os.path.join(dp, f), pk) for dp, _, fs in os.walk(os.path.join(pk, kit)) for f in fs]
+    lic = spec["source"]["licence"]
+    base = os.path.dirname(os.path.abspath(spec_path))
+    if redistributable(lic):
+        os.makedirs(os.path.join(pk, "data"), exist_ok=True)
+        for fd in spec["source"]["files"]:
+            p = fd["path"] if os.path.isabs(fd["path"]) else os.path.join(base, fd["path"])
+            shutil.copy2(p, os.path.join(pk, "data", os.path.basename(p)))
+            files.append(os.path.join("data", os.path.basename(p)))
+        for o in spec["outcomes"]:
+            n = f"{pid}_stratum_table_{o['alias']}.csv"
+            shutil.copy2(os.path.join(out, n), os.path.join(pk, "data", n))
+            files.append(os.path.join("data", n))
+        log.append(("Stage 3", "Package", f"Data files and stratum tables copied: licence {lic} allows redistribution (DEFAULT)", ""))
+    else:
+        log.append(("Stage 3", "Package", f"Data files and stratum tables referenced, not copied: licence {lic} (DEFAULT)",
+                    f"Source: {spec['source']['dataset']}, {spec['source'].get('url', '')}"))
+    write_log(spec, pk, log + [("Stage 3", "Package", "", f"{len(files) + 2} files with MANIFEST.sha256 and the log")])
+    files.append(f"{pid}_analysis_log.md")
+    manifest.write_package(pk, files)
+    z = os.path.join(out, f"{pid}_package.zip")
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in files + [manifest.NAME]:
+            zf.write(os.path.join(pk, f), os.path.join(f"{pid}_package", f))
+    log.append(("Stage 3", "Package", "", f"{os.path.basename(z)}: {len(files)} files and MANIFEST.sha256"))
+    return z
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="SMAIHDA hub, the command line (no Claude needed)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    a1 = sub.add_parser("inspect", help="list the columns and values of a long table or microdata file")
+    a1.add_argument("--data", required=True)
+    a1.add_argument("--profile", required=True)
+    a2 = sub.add_parser("stage1", help="stratum tables, data report and a draft specification")
+    a2.add_argument("--spec", required=True)
+    a2.add_argument("--out", required=True)
+    a3 = sub.add_parser("run", help="the analysis from an approved specification")
+    a3.add_argument("--spec", required=True)
+    a3.add_argument("--out", required=True)
+    a3.add_argument("--notes", default=None, help="the analyst notes, a passage written with keys")
+    a3.add_argument("--no-pdf", action="store_true", help="the report sheet as HTML only (no Chromium)")
+    a3.add_argument("--no-package", action="store_true")
+    a3.add_argument("--no-manifest", action="store_true", help="development only: skip MANIFEST.sha256")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "inspect":
+            inspect(a.data, a.profile)
+        elif a.cmd == "stage1":
+            spec, res, files = stage1(a.spec, a.out)
+            for k_, v in files.items():
+                print(f"{k_}: {v}")
+            if res["stop"]:
+                print("STOP: " + "; ".join(res["stop"]), file=sys.stderr)
+                return 1
+        else:
+            r = run(a.spec, a.out, a.notes, pdf=not a.no_pdf, package=not a.no_package, skip_manifest=a.no_manifest)
+            for st, step, dec, chk in r["log"]:
+                print(f"{st} | {step} | {dec} | {chk}")
+            if r["package"]:
+                print(f"package: {r['package']}")
+    except (RunError, specmod.SpecError) as e:
+        print(f"STOP: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -97,6 +97,8 @@ class Builder:
         return out
 
     def period_text(self):
+        if len(self.spec["period"]["periods"]) == 1:                 # a single period is named once
+            return k("periods.first", "period")
         return f"{k('periods.first', 'period')} to {k('periods.last', 'period')}"
 
     def source_sentence(self):
@@ -128,7 +130,7 @@ class Builder:
                     name = f"All {self.Ap}"
                 else:
                     name = k(sel + ".area_name", "t")
-                    if r["cntry"] and r["cntry"] != r["area_name"]:
+                    if r["cntry"] and str(r["cntry"]) not in str(r["area_name"]):        # Area 18 (18) is not repeated
                         name += f" ({k(sel + '.cntry', 't')})"
                     if g and r.get("group") == 1:
                         name += "<sup>a</sup>"

@@ -45,7 +45,8 @@ def draw(R, spec, outdir, log):
     X, W, XR, WR = 34, 54, 81, 34
     dims = " x ".join(d["label"] for d in spec["sociodemographic"])
     src = [L("spec.source.dataset", "t"), f"extracted {L('build.extract_date', 'date')}",
-           f"{L('periods.first', 'period')} to {L('periods.last', 'period')} ({L('periods.n', 'n')} {P}s)",
+           (f"{L('periods.first', 'period')} to {L('periods.last', 'period')} ({L('periods.n', 'n')} {P}s)"
+            if len(spec["period"]["periods"]) > 1 else f"{P} {L('periods.first', 'period')}"),
            f"{L(al0 + '.d.n_areas', 'n')} {F.Ap} x {dims}"]
     for o in outs:
         al = o["alias"]
