@@ -39,7 +39,8 @@ TESTS = [
     ("golden_malmo/test_malmo", "fast", ["tests/golden_malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
      "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "
-     "quantities, and the hub runs end to end with every check passed."),
+     "quantities, and the hub runs end to end with every check passed, the report sheet rendered as PDF with every label "
+     "inside its column and the page."),
     ("synthetic/test_synthetic", "fast", ["tests/synthetic/test_synthetic.py", "--out", "{out}"],
      "Known structure, with tolerances set before the run: equal shares give coAUC* and coAUC within 1.5 points of "
      "50 and a corrected VPC* within 0.1 points of 0; additive shares give a CMI of at most 1.0%; modification placed "

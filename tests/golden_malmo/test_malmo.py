@@ -13,6 +13,9 @@ Golden Malmö test: the stratum table of S5 File of the S-MAIHDA preprint (data/
      composition gap of the areas, the strata with a negative expected share and their share of the variance of
      the modification components, and the observed shares of low-income men aged 35 to 44 in areas 18, 24 and 21
      (private GP choice).
+  4. The report sheet is rendered as PDF, and every label of it lies inside its column and the page
+     (hub/check_report.check_sheet_layout(), P2: build chat 5 found the stratum labels of three dimensions and the
+     outcome label "Psychotropic medication" clipped at the left).
 This test runs in GitHub Actions. Run: python tests/golden_malmo/test_malmo.py [--out <folder>]
 """
 import argparse
@@ -73,7 +76,7 @@ def main(argv=None):
     hub_out = os.path.join(out, "hub")
     shutil.rmtree(hub_out, ignore_errors=True)
     try:
-        r = run_analysis.run(SPEC, hub_out, pdf=False, skip_manifest=True)
+        r = run_analysis.run(SPEC, hub_out, pdf=True, skip_manifest=True)
         chk("hub run: every check passes and the package is built", r["package"] is not None, os.path.basename(r["package"]))
     except Exception as e:                                                  # noqa: BLE001
         chk("hub run: every check passes and the package is built", False, str(e)[:300])
@@ -82,6 +85,10 @@ def main(argv=None):
         L = json.load(f)
     S, A = L["scalars"], L["arrays"]
     chk("hub: Python and R agree to 8 decimals", S["R.all_agree_8dp"]["value"] == 1)
+    with open(os.path.join(hub_out, "S5-20260817-malmo_checks.txt"), encoding="utf-8") as f:
+        lay = [x.strip() for x in f if x.startswith("7. layout")]
+    chk("hub: every label of the report sheet lies inside its column and the page (P2)",
+        len(lay) == 1 and lay[0].endswith(" 0 outside"), "; ".join(lay))
     r1 = lambda x: round(float(x), 1)
     for al, gap_mean in (("ps", 0.6), ("pr", 1.2)):
         gaps = [abs(x["gap"]) * 100 for x in A["areas"][al]]
