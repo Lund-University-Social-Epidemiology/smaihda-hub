@@ -32,7 +32,7 @@ Cite the hub through `CITATION.cff`. Cite the engine with the S-MAIHDA preprint 
 The hub is built and run with Claude (Anthropic). The design, the decisions and every step of the build, with its checks, are recorded in `docs/build_log.md`. Claude orchestrates and reports. All computation is done by the code in this repository and the pinned engine, and is tested against independent references.
 
 ## Licences
-- Code: MIT, see `LICENSE`.
+- Code: MIT, see `LICENSE`. The templates under `templates/` are under the same MIT licence, with the code.
 - Documentation (this README and `docs/`): CC BY 4.0, see `LICENSE-docs`.
 - Data under `data/`: each file carries its own licence, listed in `data/LICENSES.md`.
 - Material under `third_party/`: published by others and used unchanged, each file under its own licence (CC BY 4.0 with attribution), listed in `third_party/LICENSES.md`.

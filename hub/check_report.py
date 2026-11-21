@@ -15,7 +15,7 @@ Hard checks
    text without a key row fails (typed by hand or copied). A key row whose number is no longer in the text fails.
 3. Number words: one to ninety-nine, half, quarter, twice, fold (and -fold), also inside hyphenated words.
 4. Style and terms: no semicolon outside citations, no em dash, no en dash except between digits, no exclamation mark.
-   AUC only as coAUC, coAUC* or coAUC*EAR, or in "contextual AUC". The superseded terms fail: "<area> ARD" without the
+   AUC only as coAUC, coAUC* or coAUC*EAR, never "contextual AUC". The superseded terms fail: "<area> ARD" without the
    asterisk, "common ARD", and "modification" other than in "modification component", "effect modification" or
    "contextual modification of inequalities" (CMI).
 5. Citations, where a RIS file is given: every temporary citation {Author, Year} must match a record of it.
@@ -48,6 +48,13 @@ Adaptations (each change from the VT program):
       one-letter area code does not cut a word or a reference such as SI-5.
   C10. The context warning cleans the recorded context and the written text as it cleans the text (bold marks, tags,
       links), so that a row written after a bold label or a link is not reported as moved.
+  C11. AUC only as coAUC, coAUC* or coAUC*EAR, and "contextual AUC" refused, in every text as on the report sheet
+      (Johan, 2026-11-21, decision c; VT: AUC only after "contextual"). The full term "contextual area under the ROC
+      curve" passes.
+  C12. check_figures() checks the strata below settings.small_stratum: each recorded stratum is below it and is
+      treated as the rule of hub/figures/common.py states, every such stratum of the outcome is recorded in each
+      figure that draws the outcome, and, given the text of the full report, the text holds the sentence written
+      from the rule for the figures produced (Johan's review of part 7c, item 1).
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -237,9 +244,9 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
     st += [("exclamation mark", m.start()) for m in re.finditer("!", nocite)]
     st += [("en dash not in a range", m.start()) for m in re.finditer("–", nocite)
            if not (nocite[m.start() - 1:m.start()].isdigit() and nocite[m.start() + 1:m.start() + 2].isdigit())]
-    st += [("AUC other than coAUC or 'contextual AUC'", m.start()) for m in re.finditer(r"AUC", nocite)
-           if not (nocite[max(0, m.start() - 2):m.start()] == "co" or
-                   re.search(r"contextual\s+$", nocite[max(0, m.start() - 12):m.start()], re.I))]
+    st += [("AUC other than coAUC, coAUC* or coAUC*EAR", m.start()) for m in re.finditer(r"AUC", nocite)
+           if nocite[max(0, m.start() - 2):m.start()] != "co"]                                        # C11
+    st += [("'contextual AUC' (write coAUC or coAUC*)", m.start()) for m in re.finditer(r"contextual\s+AUC", nocite, re.I)]
     ok_spans = [m.span() for pt in SUPERSEDED_OK for m in re.finditer(pt, nocite, re.I)]
     for pat, what in superseded(spec):
         for m in re.finditer(pat, nocite, re.I):
@@ -459,16 +466,46 @@ def check_sheet(R, spec, html_paths, keys_path):
 
 
 # ---- the figures --------------------------------------------------------------------------------------------------------
-def check_figures(R, keys_path):
+def small_expected(R, spec, fig):
+    """The keys (ending in .n) of the strata below settings.small_stratum that figure fig must record (C12)."""
+    small = spec["settings"]["small_stratum"]
+    base, _, al = fig.partition("_")
+    A = R.A
+    if base in ("fig3a", "fig3b", "fig3c", "figS1", "figS2"):
+        return {f"arrays.cells.{al}[cntry={c['cntry']};sd={c['sd']}].n" for c in A["cells"][al] if c["n"] < small}
+    if base == "fig2":
+        return {f"arrays.examples.{al}.fig2.cells[cntry={c['cntry']}].n" for c in A["examples"][al]["fig2"]["cells"] if c["n"] < small}
+    if base == "figS9":
+        return {f"arrays.re.{o['alias']}.strata[lab={r['lab']}].n" for o in spec["outcomes"]
+                for r in (A.get("re") or {}).get(f"{o['alias']}.strata", []) if r["n"] < small}
+    return set()
+
+
+def check_figures(R, keys_path, spec=None, text=None):
     """The record of the figures (<ID>_figures_keys.csv, hub/figures): every value drawn must equal the stored value
-    (repr), and every number printed must equal the key rendered by its spec. Returns (failures, lines)."""
+    (repr), and every number printed must equal the key rendered by its spec. With the spec, the strata below
+    settings.small_stratum (C12), and with the text of the full report, its sentence on them. Returns (failures,
+    lines)."""
+    from hub.figures.common import SMALL_RULE, small_sentence
     out = []
     p = out.append
-    fails, n_val, n_lab, figs = 0, 0, 0, set()
+    fails, n_val, n_lab, n_small, figs = 0, 0, 0, 0, set()
     with open(keys_path, encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
+    small_seen = {}
     for r in rows:
         figs.add(r["figure"])
+        if r["spec"] == "small":
+            n_small += 1
+            small_seen.setdefault(r["figure"], set()).add(r["key"])
+            rule = SMALL_RULE.get(r["figure"].split("_")[0])
+            ok = r["written"] == rule
+            if spec is not None:
+                ok = ok and R.lookup(r["key"])[0] < spec["settings"]["small_stratum"]
+            if not ok:
+                fails += 1
+                p(f"   SMALL STRATUM {r['figure']} {r['key']}: {r['written']!r}, the rule says {rule!r}")
+            continue
         try:
             if r["spec"] == "value":
                 n_val += 1
@@ -483,7 +520,21 @@ def check_figures(R, keys_path):
         if not ok:
             fails += 1
             p(f"   FIGURE {r['figure']} {r['key']}|{r['spec']}: drawn {r['written']!r}, the locked file gives {got!r}")
-    p(f"figures: {len(figs)} figures, {n_val} values drawn and {n_lab} labels printed checked, {fails} failures")
+    if spec is not None:
+        for fig in sorted(figs):
+            want, got = small_expected(R, spec, fig), small_seen.get(fig, set())
+            if fig.split("_")[0] in SMALL_RULE and want != got:
+                fails += 1
+                p(f"   SMALL STRATA {fig}: {len(want - got)} not recorded, {len(got - want)} recorded that the locked file "
+                  f"does not give")
+    if text is not None and spec is not None:
+        sent = small_sentence(spec, [f.split("_")[0] for f in figs])
+        if sent and sent not in text:
+            fails += 1
+            p(f"   SMALL STRATA: the full report does not hold the sentence written from the rule: {sent!r}")
+        p(f"   the sentence on the small strata: {'found' if sent in text else 'NOT found'}")
+    p(f"figures: {len(figs)} figures, {n_val} values drawn, {n_lab} labels printed and {n_small} small strata checked, "
+      f"{fails} failures")
     p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
     return fails, out
 
@@ -495,7 +546,8 @@ def main(argv=None):
     ap.add_argument("--text", help="a Markdown text with its --keys file")
     ap.add_argument("--keys", help="the keys file of the text or of the sheet")
     ap.add_argument("--sheet", nargs="+", help="the HTML of a report sheet, checked with --keys (its keys file)")
-    ap.add_argument("--figures", help="the record of the figures, <ID>_figures_keys.csv")
+    ap.add_argument("--figures", help="the record of the figures, <ID>_figures_keys.csv (with --text, the sentence on the "
+                                      "small strata is checked too)")
     ap.add_argument("--ris", default=None)
     ap.add_argument("--write-context", default=None)
     a = ap.parse_args(argv)
@@ -503,7 +555,11 @@ def main(argv=None):
     with open(a.results, encoding="utf-8") as f:
         R = K.Results(json.load(f), spec)
     if a.figures:
-        fails, lines = check_figures(R, a.figures)
+        text = None
+        if a.text:
+            with open(a.text, encoding="utf-8") as f:
+                text = f.read()
+        fails, lines = check_figures(R, a.figures, spec, text)
         print("\n".join(lines))
         return 1 if fails else 0
     if a.sheet:

@@ -18,6 +18,11 @@ of the ESS package (third_party/ess_si/SI-6_Figures). Adaptations (each change f
   G3. The colour group of the spec (area.group) in place of Norra sjukvårdsregionen; the strata below
       settings.small_stratum have the dotted outline (VT: fewer than 30 contacts).
   G4. Every value drawn and every number printed passes through Fig.val() or Fig.lab() (see above).
+  G5. The strata below settings.small_stratum are treated in each figure as SMALL_RULE states (VT and ESS: left out
+      of Figure 3a, outlined in Figures 3b, 3c and S1, hollow in Figure S9, drawn as the others in Figures 2 and S2),
+      each recorded with Fig.mark_small(), and the sentence of the full report is written from the same rule
+      (small_sentence()), so that hub/check_report.check_figures() can compare the sentence, the rule and the
+      figures (Johan's review of part 7c, item 1).
 Unchanged: the grid of dibujar() (colour map RdBu_r centred on zero, values in the cells, bold for the flagged cells,
 the dotted outline, the extra row of Figure 3b, the line between the groups of columns, the colour bar, the legend),
 the colours of Figure 3a (blue for the group, orange for the other areas) and the formats of the cell labels.
@@ -34,6 +39,36 @@ from matplotlib.patches import Rectangle                          # noqa: E402
 from hub import spec as specmod                                   # noqa: E402
 
 C_GROUP, C_OTHER = "#1f77b4", "#ff7f0e"                           # the colours of Figure 3a (VT, ESS)
+
+# G5: how each figure treats the strata below settings.small_stratum (VT figure programs: fig3a leaves them out,
+# fig3b, fig3c and figS1 outline them, fig4_shrinkage draws them hollow, figS2_radar and fig2 draw every stratum
+# with individuals as the others).
+SMALL_RULE = {"fig2": "drawn", "fig3a": "left out", "fig3b": "outlined", "fig3c": "outlined", "figS1": "outlined",
+              "figS2": "drawn", "figS9": "hollow"}
+SMALL_WORDS = [("left out", "left out of"), ("outlined", "outlined with a dotted line in"), ("hollow", "drawn hollow in"),
+               ("drawn", "drawn as the other strata in")]
+FIG_ORDER = ["fig1", "fig2", "fig3a", "fig3b", "fig3c", "figS1", "figS2", "figS9"]
+
+
+def fig_label(fids):
+    """'Figure 3a' or 'Figures 3b, 3c and S1' for figure ids."""
+    n = [f[3:] for f in sorted(fids, key=FIG_ORDER.index)]
+    return ("Figure " if len(n) == 1 else "Figures ") + (n[0] if len(n) == 1 else ", ".join(n[:-1]) + " and " + n[-1])
+
+
+def small_sentence(spec, fids):
+    """The sentence of the full report on the small strata, for the figures produced (fids: figure ids), written from
+    SMALL_RULE (G5). Empty when no figure of the rule is produced."""
+    have = [f for f in set(fids) if f in SMALL_RULE]
+    if not have:
+        return ""
+    parts = []
+    for how, words in SMALL_WORDS:
+        fs = [f for f in have if SMALL_RULE[f] == how]
+        if fs:
+            parts.append(f"{words} {fig_label(fs)}")
+    body = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return f"Strata with fewer than {spec['settings']['small_stratum']} {spec['units']['plural']} are {body}."
 plt.rcParams["font.family"] = "DejaVu Sans"
 
 
@@ -61,6 +96,12 @@ class Fig:
         s = self.R.render(key, spec)[0]
         self.log.append((self.name, key, spec, s))
         return s
+
+    def mark_small(self, key, how):
+        """Records a stratum below settings.small_stratum and how the figure treats it (G5); key ends in .n."""
+        if how != SMALL_RULE[self.name.split("_")[0]]:
+            raise ValueError(f"{self.name}: a small stratum {how}, the rule says {SMALL_RULE[self.name.split('_')[0]]}")
+        self.log.append((self.name, key, "small", how))
 
     def outcome(self, al):
         return next(o for o in self.spec["outcomes"] if o["alias"] == al)
@@ -135,6 +176,7 @@ def heatmap(F, M, keys, bold, n, row_labels, row_group, ticks, groups, lim, bar_
                     fontweight="bold" if bold[i, j] else "normal", color="white" if abs(v) > 0.55 * lim else "0.1")
             if n[i, j] < F.small:
                 ax.add_patch(Rectangle((j - 0.43, i - 0.40), 0.86, 0.80, fill=False, ls=(0, (1, 1)), ec="0.1", lw=0.8))
+                F.mark_small(keys[i][j].rsplit(".", 1)[0] + ".n", "outlined")
     if extra is not None:
         for j in range(C_):
             v = Mv[R_ + 1, j]

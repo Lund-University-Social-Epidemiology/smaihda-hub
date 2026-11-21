@@ -28,6 +28,9 @@ def draw(R, spec, al, outdir, log):
     cn = sorted(areas, key=lambda r: r["p"])
     ids, cats = sd_order(spec, [s["sd"] for s in A["sd"][al]])
     big = [c for c in A["cells"][al] if c["n"] >= F.small]
+    for c in A["cells"][al]:
+        if c["n"] < F.small:
+            F.mark_small(akey(f"cells.{al}", {"cntry": c["cntry"], "sd": c["sd"]}) + ".n", "left out")
     ck = lambda c, f: F.val(akey(f"cells.{al}", {"cntry": c["cntry"], "sd": c["sd"]}) + "." + f)
     xmax = float(np.ceil(max([c["p_hi"] for c in big] + [r["p_hi"] for r in areas]) * 10) / 10)
     S = xmax / 0.5

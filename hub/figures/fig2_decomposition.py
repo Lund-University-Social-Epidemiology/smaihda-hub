@@ -28,6 +28,9 @@ def draw(R, spec, al, outdir, log):
     cells = R.A["examples"][al]["fig2"]["cells"]
     base = [akey(f"examples.{al}.fig2.cells", {"cntry": c["cntry"]}) for c in cells]
     v = lambda b, f: 100 * F.val(b + "." + f)
+    for b, c in zip(base, cells):
+        if c["n"] < F.small:
+            F.mark_small(b + ".n", "drawn")
     top = max(max(v(b, "pstar"), v(b, "EAR"), v(b, "expected"), v(b, "p")) for b in base)
     ymax = float(np.ceil((top + 5) / 5) * 5)
     fig, axes = plt.subplots(1, len(base), figsize=(4.6 * len(base), 5.2), sharey=True)

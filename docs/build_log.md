@@ -235,6 +235,46 @@ For Johan at the step 4 STOP (layout and wording rules):
 - `templates/` falls under the MIT licence of the code, as the README states it. Or under CC BY 4.0 with `docs/`?
 - For information, from part 4 (unchanged): the withdrawn patient-chosen version of VT has a negative denominator in one treatment stratum-month (Kronoberg, women 0-17, September 2025: 15 patient-chosen of 10 contacts), which VT summed without a check (`tr.build.pc_N` includes -5). Relevant to the pending rerun in the waiting-time study, not to the hub.
 
+## 2026-11-21. Review of part 7c by Johan, decisions a to e
+
+Johan reviewed head `83e3b29` from `a921031`, rebuilt the golden VT case and ran the three checks with the counts of
+build chat 5 (USER, 2026-11-21). To fix in part 8, before step 3 (USER):
+
+| Item | What | Status |
+|---|---|---|
+| 1 | Small strata: the Methods sentence said that strata below `settings.small_stratum` are left out of the figures, which only Figure 3a does. Follow `figS2_radar_VT.py` for Figure S2, make the sentence true for each figure produced at the level of the spec by a rule in code, and test a disagreement between the sentence and the figures | Part 8, below |
+| 2 | The Tjur reading of Question 3 gave a second number (`d.tjur_std_diff`, the VPC* before the correction for binomial noise) beside the VPC*. Say what the number is, or read the corrected VPC* as the ESS preprint does | Part 8, below |
+| 3 | "prevalence" in the note under Table 5 becomes "share" (decision a) | Part 8, below |
+| 4 | Precision of the claims of `TEST_REPORT.md` and the release notes: the planted-error suite holds 23 checks, 17 planted errors that must fail, the swapped numbers that must give the CONTEXT warning, and 5 clean controls that must pass; the comparisons with the VT tables and figure are one-off comparisons of build chat 5 that the repository cannot repeat | Part 8, below |
+
+The one-off comparisons of build chat 5, made in the build work area with the VT package v1.9.1 (not repeatable from the
+repository, no fixture added): hub Table 1 against `tables/Table1.md`, 396 values of 44 rows, exact equality (the VT
+column of patient-chosen waiting left out); hub Table 3b (treatment) against `tables/Table3_tr.md`, exact equality of
+every value; hub Tables A1 and A2 against `tables/TableA_fv.md` and `tables/TableA_tr.md`, 308 cells each, exact
+equality with the masked counts; hub Table 6 against `tables/Table6.md`, every value of VT present, the hub adds K to
+the row of Question 2; hub Figure 3b of treatment against `SI-6_Figures/fig3b_deviations_heatmap_treatment.png`,
+visual comparison (values, bold cells, dotted outlines, empty cells). The report of build chat 5 wrote "Table 3" for
+Table 3b.
+
+Decisions on the questions for the step 4 STOP (USER, Johan, 2026-11-21), closed:
+
+| | Decision |
+|---|---|
+| a | Share. Both reports keep "share". Prevalence is the proportion of persons with a condition, and the units of the hub are often not persons (VT: care contacts). A word of the spec for this term can come after the release |
+| b | The stricter check is accepted as written: "modification" only as "modification component", "First example" and "Second example", Table 5 titled without "AUC", the abbreviations under Table 6 as sentences |
+| c | "contextual AUC" is refused in every text. The VT manuscript also writes coAUC* and coAUC (VT roadmap R1, revised 2026-11-20), so the exception no longer has a use. The full term at its definition ("contextual area under the ROC curve") still passes. A planted error: "contextual AUC*" in a text of a writing project fails |
+| d | Figure S2. When rule D5 forms a pair, the two categories of the twin dimension stand side by side, as in VT: the first category in columns 1 and 2, the second in columns 3 and 4, a row per pair of the other strata in the order of the figures, with a half row at the end when their count is odd. When no pair is formed, the figure order stays, four per row. The figure is read for Question 2, where the pair is compared |
+| e | `templates/` is under MIT with the code. The section on licences in the README says so explicitly |
+
+Added to the list for the step 4 STOP (wording, no change now) (USER):
+- "rule D5" appears in the text of Question 2. A reader of the report does not know the rule.
+- The note under Table 3a writes "This happens in 0 of the 252 strata, which carry 0.0% ...". A rule for the case of zero is needed.
+- Checks: "by at most 0.00 points" (`re.cls_diff_max`, written with spec 2, stored value 0.0043).
+- Sensitivity analyses: the changes are written with spec 2 (16.10, 3.90, 7.90, 1.30, 3.60). The stored values are differences of values rounded to one decimal, and the text elsewhere uses one decimal.
+- The caption of Figure 2 writes "First example, First visit.": the outcome label keeps its capital after a comma.
+
+The `.gitignore` patterns for `third_party/ess_si/` stay as planned for part 8 (USER).
+
 ## Next step (written in build chat 5, 2026-11-20)
 
 State: steps 0, 1 and 2a done; step 2b parts 1 to 7c done and pushed (last commit of build chat 5: part 7c, tables, figures,

@@ -41,6 +41,7 @@ import re
 import sys
 
 from hub import keys as K, spec as specmod, tables as T, write_with_keys as W
+from hub.figures.common import small_sentence
 
 SENS_NAMES = {"prevalence": "the overall share", "VPC_ASD_crude": "the crude VPC of the A-SD strata",
               "CCI_crude": "the crude CCI", "VPC_ASD_std_uncorr": "the uncorrected VPC* of the A-SD strata",
@@ -234,8 +235,10 @@ class Report:
                  f"sample of exchangeable contexts. The 95% confidence intervals come from the within-context bootstrap: the "
                  f"{Ap} and the strata are held fixed and the {U} are resampled within each cell, B = {k('meta.settings.B', 'n')} "
                  f"replicates with seed {k('meta.settings.seed', 't')}, and the percentile intervals are recentred on the "
-                 f"estimate and truncated. The minimum stratum size of the engine is minn = {k('meta.settings.minn', 'n')}. Strata "
-                 f"with fewer than {small} {U} are left out of the figures and of the ranges of the text.")
+                 f"estimate and truncated. The minimum stratum size of the engine is minn = {k('meta.settings.minn', 'n')}. "
+                 + (small_sentence(self.spec, [f[0] for f in self.figures]) + " " if self.figures else "")
+                 + f"{'They' if self.figures else f'Strata with fewer than {small} {U}'} are also left out of the selection "
+                   f"of the most evident modification components of Question 2.")
         m = self.spec.get("masking") or {}
         sens = list(m.get("sensitivity") or []) + [x["tag"] for x in self.spec.get("sensitivity_extra") or []]
         t = (f"Masked cells. The main analysis is complete case: the masked stratum-{P}s are left out. ")
@@ -346,7 +349,8 @@ class Report:
         A, Ap, U = self.A, self.Ap, self.U
         t = (f"The VPC* was {k(p + '.VPC_ASD_c', '1%')} for the A-SD strata and {k(p + '.VPC_A_c', '1%')} for the {A} alone "
              f"(Table 6). Read as proposed by Tjur, the {U} with {self.cw(p)} lived in strata whose share was on average "
-             f"{k(p + '.d.tjur_std_diff', '1')} points higher than that of the strata of the {U} without. By the categorisation of "
+             f"{k(p + '.VPC_ASD_c', '1')} points higher than that of the strata of the {U} without, the reading of the "
+             f"corrected VPC* where all strata have the same size and there is no binomial noise. By the categorisation of "
              f"Table 5, the coAUC* rated the general contextual effect as {k(p + '.band.AUC_s', 't')} for the A-SD strata, "
              f"with a coAUC* of {k(p + '.AUC_s', 'CI1%')}. For the {A}, the coAUC* was {k(p + '.AUC_area_s', '1%')} ({k(p + '.band.AUC_area_s', 't')}) "
              f"and the coAUC*EAR {k(p + '.coAUC_EAR', '1%')} ({k(p + '.band.coAUC_EAR', 't')}). ")

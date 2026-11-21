@@ -273,7 +273,7 @@ class Builder:
         note = ("The bands are an approximate guide, not thresholds. They were proposed for the VPC on the latent scale of a "
                 "multilevel logistic model and for the equivalent area under the ROC curve. Here they rate the general contextual effect through the "
                 "coAUC* and the discriminatory accuracy through the coAUC. The VPC* on the probability scale depends on the "
-                "prevalence and is not rated.")
+                "share of the outcome and is not rated.")
         self.table("Table5", title, head, body, note)
 
     # ---- Table 6 -------------------------------------------------------------------------------------------------

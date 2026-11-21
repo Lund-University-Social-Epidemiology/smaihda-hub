@@ -8,7 +8,9 @@ a function (hub/check_report.check()), with the formulas of the toolkit, in plac
 that receive the planted errors are those of the full report; the unknown citation is checked against a RIS file
 written by the test; P4. new tests for the hub: a formula span that the toolkit does not generate, a typed number in a
 table cell, the references not checked, a typed number and "contextual AUC" on the report sheet, a value of a figure
-that differs from the locked file, and a key outside the catalogue.
+that differs from the locked file, and a key outside the catalogue; P5. after Johan's review of part 7c: "contextual
+AUC*" in a text (decision c), and the small strata (item 1): a figure that treats a small stratum against the rule, a
+small stratum drawn without its record, and a sentence of the full report that the rule does not give.
 Unchanged: the 13 tests of VT, each with the exit status and the message that must appear.
 
 Run: python tests/planted_errors/test_planted_errors.py [--out <folder with the golden VT run>]
@@ -112,7 +114,9 @@ def main(argv=None):
               ("typed_number_in_table", once(base, "| Stockholm (AB) | 903,613 | 60.5 |", "| Stockholm (AB) | 903,613 | 61.5 |"),
                None, 1, "NUMBER WITHOUT KEY '61.5'"),
               ("references_ignored", base.replace("## References", "## References\n\n- Smith J. A typed 12.3; three AUC. 2020.", 1),
-               None, 0, "RESULT: PASS")]
+               None, 0, "RESULT: PASS"),
+              ("contextual_AUC_in_text", planted("**First visit.** The analytical sample holds the contextual AUC* and 2,665,119 "
+                                                 "contacts"), None, 1, "'contextual AUC'")]
     results = []
     for name, text, rows, code, must in tests:
         rc, outp = text_check(text, rows)
@@ -139,22 +143,36 @@ def main(argv=None):
     # the figures: a value drawn that differs from the locked file
     with open(fig_keys, encoding="utf-8") as f:
         frows = list(csv.DictReader(f))
+    small_sent = "Strata with fewer than 30 contacts are left out of Figure 3a,"
     for name, change, must in (("figures_clean", None, "RESULT: PASS"),
                                ("figure_value_changed", "value", "FIGURE fig3a_fv"),
-                               ("figure_label_changed", "label", "FIGURE fig2_fv")):
+                               ("figure_label_changed", "label", "FIGURE fig2_fv"),
+                               ("small_stratum_against_rule", "small_rule", "SMALL STRATUM fig3b_tr"),
+                               ("small_stratum_unrecorded", "small_drop", "SMALL STRATA figS2_tr: 1 not recorded"),
+                               ("small_sentence_untrue", "sentence", "does not hold the sentence written from the rule")):
         rows = [dict(r) for r in frows]
+        text = base
         if change == "value":
             j = next(j for j, r in enumerate(rows) if r["figure"] == "fig3a_fv" and r["spec"] == "value" and r["key"].endswith(".p"))
             rows[j]["written"] = repr(float(rows[j]["written"]) + 0.001)
         elif change == "label":
             j = next(j for j, r in enumerate(rows) if r["figure"] == "fig2_fv" and r["spec"] == "+1")
             rows[j]["written"] = "+9.9"
+        elif change == "small_rule":
+            j = next(j for j, r in enumerate(rows) if r["figure"] == "fig3b_tr" and r["spec"] == "small")
+            rows[j]["written"] = "drawn"
+        elif change == "small_drop":
+            j = next(j for j, r in enumerate(rows) if r["figure"] == "figS2_tr" and r["spec"] == "small")
+            del rows[j]
+        elif change == "sentence":
+            assert small_sent in text
+            text = text.replace(small_sent, "Strata with fewer than 30 contacts are left out of the figures,", 1)
         kp = os.path.join(out, f"planted_{name}.csv")
         with open(kp, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=["figure", "key", "spec", "written"])
             w.writeheader()
             w.writerows(rows)
-        fails, lines = C.check_figures(R, kp)
+        fails, lines = C.check_figures(R, kp, spec, text)
         outp = "\n".join(lines)
         want = 0 if change is None else 1
         results.append((name, (1 if fails else 0) == want and must in outp, f"failures {fails}, '{must}' "
@@ -164,13 +182,22 @@ def main(argv=None):
     results.append(("key_outside_catalogue", catalogue.check(["fv.N", "fv.typo_key"]) == ["fv.typo_key"],
                     "catalogue.check() returns the unknown key", ""))
 
+    # the kind of each check (Johan's review of part 7c, item 4): a planted error that must fail, the swapped numbers
+    # that must give the CONTEXT warning, or a clean control that must pass
+    CONTROLS = {"clean", "working_appendix_ignored", "references_ignored", "sheet_clean", "figures_clean"}
+    WARNINGS = {"swapped_numbers"}
+    kind = lambda n: "control" if n in CONTROLS else "warning" if n in WARNINGS else "error"
     nfail = 0
     for name, ok, detail, outp in results:
-        print(f"{'PASS' if ok else 'FAIL'} {name}: {detail}")
+        print(f"{'PASS' if ok else 'FAIL'} [{kind(name)}] {name}: {detail}")
         if not ok:
             print(outp)
         nfail += not ok
-    print(f"planted_errors: {len(results) - nfail} of {len(results)} checks passed (output in {out})")
+    cnt = {x: sum(kind(n) == x for n, *_ in results) for x in ("error", "warning", "control")}
+    ok_k = {x: sum(kind(n) == x and ok for n, ok, *_ in results) for x in cnt}
+    print(f"planted_errors: {len(results)} checks: {ok_k['error']} of {cnt['error']} planted errors caught, "
+          f"{ok_k['warning']} of {cnt['warning']} swapped numbers warned (CONTEXT), {ok_k['control']} of {cnt['control']} "
+          f"clean controls passed; {len(results) - nfail} of {len(results)} checks passed (output in {out})")
     return 1 if nfail else 0
 
 

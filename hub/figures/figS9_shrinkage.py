@@ -30,6 +30,9 @@ def draw(R, spec, outdir, log):
         sm = np.array([100 * F.val(b + ".p_sm") for b in base])
         re_ = np.array([100 * F.val(b + ".p_re") for b in base])
         n = np.array([F.val(b + ".n") for b in base])
+        for b, nn in zip(base, n):
+            if nn < F.small:
+                F.mark_small(b + ".n", "hollow")
         order = np.lexsort((sm, re_))
         sm, re_, n = sm[order], re_[order], n[order]
         x = np.arange(1, len(sm) + 1)
