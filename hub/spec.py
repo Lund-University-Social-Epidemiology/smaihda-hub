@@ -286,7 +286,8 @@ def global_multiplier(spec):
 # ---------------------------------------------------------------- locking
 def git_commit(path):
     try:
-        return subprocess.check_output(["git", "-C", path, "rev-parse", "HEAD"], text=True).strip()
+        return subprocess.check_output(["git", "-C", path, "rev-parse", "HEAD"], text=True,
+                                       stderr=subprocess.DEVNULL).strip()
     except Exception:
         return None
 

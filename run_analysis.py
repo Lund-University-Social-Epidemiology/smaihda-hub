@@ -47,16 +47,18 @@ def git(*args, cwd=ROOT):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def check_toolkit(skip_manifest=False):
+def check_toolkit(skip_manifest=False, engine_dir=None, manifest_root=None, manifest_path=None):
     """The engine commit must equal the commit the repository pins, and every file must match MANIFEST.sha256.
-    Returns lines for the analysis log; raises RunError on a mismatch."""
+    Returns lines for the analysis log; raises RunError on a mismatch. engine_dir, manifest_root and manifest_path
+    point the check at another engine checkout or manifest; the planted errors of the tests use them, and an analysis
+    leaves them unset."""
     lines = []
     head = git("rev-parse", "HEAD")
     pinned = None
     t = git("ls-tree", "HEAD", "engine")
     if t:
         pinned = t.split()[2]
-    actual = git("rev-parse", "HEAD", cwd=os.path.join(ROOT, "engine"))
+    actual = git("rev-parse", "HEAD", cwd=engine_dir or os.path.join(ROOT, "engine"))
     if pinned is None or actual is None:
         lines.append("Engine commit: not a git checkout, checked through MANIFEST.sha256 only")
     elif pinned != actual:
@@ -67,7 +69,7 @@ def check_toolkit(skip_manifest=False):
     if skip_manifest:
         lines.append("MANIFEST.sha256: not checked (--no-manifest, development only)")
     else:
-        n, probs = manifest.check()
+        n, probs = manifest.check(manifest_root or ROOT, manifest_path)
         if probs:
             raise RunError(f"{len(probs)} files differ from MANIFEST.sha256: " + "; ".join(probs[:5]))
         lines.append(f"MANIFEST.sha256: {n} of {n} files match")

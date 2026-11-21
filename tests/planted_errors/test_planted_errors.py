@@ -10,7 +10,10 @@ written by the test; P4. new tests for the hub: a formula span that the toolkit 
 table cell, the references not checked, a typed number and "contextual AUC" on the report sheet, a value of a figure
 that differs from the locked file, and a key outside the catalogue; P5. after Johan's review of part 7c: "contextual
 AUC*" in a text (decision c), and the small strata (item 1): a figure that treats a small stratum against the rule, a
-small stratum drawn without its record, and a sentence of the full report that the rule does not give.
+small stratum drawn without its record, and a sentence of the full report that the rule does not give; P6. the
+planted errors of the toolkit (build prompt, step 3, test 8): a spec changed after locking (run_analysis.run stops), a
+file that differs from MANIFEST.sha256, and an engine commit that differs from the pinned one
+(run_analysis.check_toolkit stops), each with a clean control.
 Unchanged: the 13 tests of VT, each with the exit status and the message that must appear.
 
 Run: python tests/planted_errors/test_planted_errors.py [--out <folder with the golden VT run>]
@@ -21,8 +24,12 @@ import csv
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
+
+import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -30,6 +37,7 @@ sys.path.insert(0, ROOT)
 from hub import (bootstrap_compare, build_results, build_strata, catalogue, check_report as C, derived, figures,  # noqa: E402
                  keys as K, re_compare, report_full, report_sheet, run_engine, sensitivity, spec as specmod)
 from hub.r_twin import compare as rcompare, run as rrun  # noqa: E402
+import run_analysis  # noqa: E402
 
 SPEC = os.path.join(ROOT, "tests", "golden_vt", "spec.yaml")
 
@@ -46,6 +54,70 @@ def chain(out):
     bootstrap_compare.run(SPEC, out)
     re_compare.run(SPEC, out)
     build_results.run(SPEC, out)
+
+
+def toolkit_errors(out):
+    """P6. The three planted errors of the toolkit, each with its clean control: (name, ok, detail, output)."""
+    res = []
+    tmp = tempfile.mkdtemp(prefix="planted_toolkit_", dir=out)
+
+    def stops(fn, must):
+        try:
+            fn()
+        except Exception as e:                                       # noqa: BLE001
+            return must in str(e), f"stopped: {str(e)[:160]}"
+        return False, "did not stop"
+
+    def passes(fn):
+        try:
+            fn()
+            return True, "passed"
+        except Exception as e:                                       # noqa: BLE001
+            return False, f"stopped: {str(e)[:160]}"
+
+    # a spec changed after locking: the Malmö spec, copied with absolute data paths, locked, then changed
+    m = os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")
+    with open(m, encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    for fl in sp["source"]["files"]:
+        fl["path"] = os.path.normpath(os.path.join(os.path.dirname(m), fl["path"]))
+    sp_path, run_out = os.path.join(tmp, "spec.yaml"), os.path.join(tmp, "run")
+    with open(sp_path, "w", encoding="utf-8") as f:
+        yaml.safe_dump(sp, f, sort_keys=False, allow_unicode=True)
+    os.makedirs(run_out)
+    specmod.lock(sp_path, run_out)
+    ok, d = passes(lambda: specmod.check_lock(sp_path, run_out))
+    res.append(("spec_unchanged_after_lock", ok, d, ""))
+    sp["purpose"] = sp.get("purpose", "") + " Changed after locking."
+    with open(sp_path, "w", encoding="utf-8") as f:
+        yaml.safe_dump(sp, f, sort_keys=False, allow_unicode=True)
+    ok, d = stops(lambda: run_analysis.run(sp_path, run_out, pdf=False, package=False, skip_manifest=True), "SHA-256")
+    res.append(("spec_changed_after_lock", ok, d, ""))
+
+    # a file that differs from MANIFEST.sha256: two toolkit files copied with their manifest, then one changed
+    root = os.path.join(tmp, "toolkit")
+    rels = ["run_analysis.py", os.path.join("hub", "keys.py")]
+    for r in rels:
+        os.makedirs(os.path.dirname(os.path.join(root, r)), exist_ok=True)
+        shutil.copy(os.path.join(ROOT, r), os.path.join(root, r))
+    man = run_analysis.manifest.write_package(root, rels)
+    ok, d = passes(lambda: run_analysis.check_toolkit(manifest_root=root, manifest_path=man))
+    res.append(("manifest_matches", ok, d, ""))
+    with open(os.path.join(root, "hub", "keys.py"), "a", encoding="utf-8") as f:
+        f.write("\n# planted change\n")
+    ok, d = stops(lambda: run_analysis.check_toolkit(manifest_root=root, manifest_path=man), "differs: hub/keys.py")
+    res.append(("manifest_file_differs", ok, d, ""))
+
+    # an engine commit that differs from the pinned one: a clone of the engine at v1.9.0
+    ok, d = passes(lambda: run_analysis.check_toolkit(skip_manifest=True))
+    res.append(("engine_commit_pinned", ok, d, ""))
+    e19 = os.path.join(tmp, "engine_v1.9.0")
+    subprocess.run(["git", "clone", "-q", "--no-checkout", os.path.join(ROOT, "engine"), e19], check=True, capture_output=True)
+    subprocess.run(["git", "-C", e19, "checkout", "-q", "6daa022"], check=True, capture_output=True)
+    ok, d = stops(lambda: run_analysis.check_toolkit(skip_manifest=True, engine_dir=e19), "the engine is at commit 6daa022")
+    res.append(("engine_commit_differs", ok, d, ""))
+    shutil.rmtree(tmp, ignore_errors=True)
+    return res
 
 
 def main(argv=None):
@@ -182,9 +254,12 @@ def main(argv=None):
     results.append(("key_outside_catalogue", catalogue.check(["fv.N", "fv.typo_key"]) == ["fv.typo_key"],
                     "catalogue.check() returns the unknown key", ""))
 
+    results += toolkit_errors(out)
+
     # the kind of each check (Johan's review of part 7c, item 4): a planted error that must fail, the swapped numbers
     # that must give the CONTEXT warning, or a clean control that must pass
-    CONTROLS = {"clean", "working_appendix_ignored", "references_ignored", "sheet_clean", "figures_clean"}
+    CONTROLS = {"clean", "working_appendix_ignored", "references_ignored", "sheet_clean", "figures_clean",
+                "spec_unchanged_after_lock", "manifest_matches", "engine_commit_pinned"}
     WARNINGS = {"swapped_numbers"}
     kind = lambda n: "control" if n in CONTROLS else "warning" if n in WARNINGS else "error"
     nfail = 0
