@@ -303,3 +303,81 @@ LibreOffice to look at the Word file, were present in build chat 5) and resumes 
    patterns of `.gitignore` (`*_sensitivity.csv`, `*_bootstrap_comparison.*`, `*_RE_output.txt`); they stay tracked, but
    the patterns should name only the outputs of the hub (`<ID>_...`) before `MANIFEST.sha256` is written. Then step 3
    (STOP).
+
+## 2026-11-21. Build chat 5, part 8: the review of part 7c closed, the remaining tests, the files of the release
+
+Commits on `build/v1.0.0`: `3e1e129` (readers, profiles, `run_analysis.py`, manifest, golden Malmö), `6eb0985` (synthetic
+tests), `de3008e` (golden ESS, engine version, planted toolkit errors), `88c59b5` (S8 toy test, test runner, workflow,
+documentation, `MANIFEST.sha256`). `TEST_REPORT.md` was produced from `88c59b5` with a clean working tree.
+
+### Items 1 to 4 of Johan's review of part 7c
+
+| Item | Done |
+|---|---|
+| 1 | Small strata (commit `478b284`): each figure module states how it treats a stratum below `settings.small_stratum` (`hub/figures/common.SMALL_RULE`: Figure 2 drawn, Figure 3a left out, Figures 3b, 3c and S1 outlined, Figure S2 drawn, Figure S9 hollow), records each small stratum in the figures keys file with spec `small`, and the Methods sentence is written from these rules for the figures produced at the level of the spec (`small_sentence()`). `check_figures()` (C12) compares the treatment recorded with the rule and the sentence of the full report with the one the rules give. Three planted errors fail: `small_stratum_against_rule` (a figure that treats a small stratum against its rule), `small_stratum_unrecorded` (a small stratum drawn without its record) and `small_sentence_untrue` (a sentence that the rules do not give) |
+| 2 | Tjur reading of Question 3: the full report reads the corrected VPC\* as the ESS preprint does, and gives no second number: "Read as proposed by Tjur, the {U} with {cases} lived in strata whose share was on average {VPC_ASD_c\|1} points higher than that of the strata of the {U} without, the reading of the corrected VPC\* where all strata have the same size and there is no binomial noise." The ESS preprint (Section 3, Question 3) reads 10.4 points, the corrected VPC\* of the C-SD strata, in the same way (golden ESS, test b). The sentence passes the check of the full report in every test case |
+| 3 | The note under Table 5 says "share of the outcome" (commit `478b284`) |
+| 4 | `TEST_REPORT.md` is written by `tests/run_tests.py` from the run itself: one row per test with what it checks and its summary line, and the planted errors by kind, with their names. The suite now holds 33 checks: 24 planted errors that must fail, the swapped numbers that must give the CONTEXT warning, and 8 clean controls that must pass (part 7c: 27 checks, 21, 1 and 5; the review counted 23, 17, 1 and 5 before the planted errors of items 1 and c were added). The comparisons with the VT tables and Figure 3b are listed in the report under "One-off comparisons of build chat 5 (not repeated by these tests)", each with what was compared. The release notes take their test lines from the report |
+
+Decisions a to e of the review are in force as recorded above: a, "share" in both reports; b, the stricter check as
+written; c, "contextual AUC" refused in every text, "contextual area under the ROC curve" accepted, with the planted
+errors `contextual_AUC_in_text` ("contextual AUC\*" in the full report) and `sheet_contextual_AUC`; d, the pair layout of Figure S2 (`hub/figures/figS2_radar.layout()`);
+e, `templates/` under MIT, stated in the README. One interpretation of d for the step 4 STOP: the first category of
+the twin dimension is the first category of that dimension in the spec (VT: men in columns 1 and 2, as `figS2_radar_VT.py`).
+
+### New tests and their counts
+
+| Test | Checks | Result at `88c59b5` |
+|---|---|---|
+| `tests/synthetic/test_synthetic.py` | 21: known structure (a) to (c) with the tolerances of the build prompt, set before the run; second structure, long table (level publication: masked cells, an area-quarter not reported, H2 to H6, bootstrap and random-effects comparisons, Stata kit) and microdata (stratum table equal to the table the records were drawn to, records left out counted, weighted version); both pass every check of the full report and the sheet | 21 of 21 |
+| `tests/golden_ess/test_programs.py` | The ESS programs SI-2, SI-4, SI-4b and SI-5 with the pinned engine against the published outputs, line by line (5 outputs, 408 lines) | 5 of 5 reproduced; SI-4b differs only in the line naming R and lme4 (R 4.3.3, lme4 1.1.35.1 here; R 4.6.1, lme4 2.0.6 in the preprint) |
+| `tests/golden_ess/test_derived.py` | 115 numbers of the ESS preprint text (main text, Tables 3 and 6, Figures 2 and 3a, S2 Text) against `hub/derived.py`, starting from the 78 of `SI-2c_ESS_validation.txt` | 115 of 115 |
+| `tests/engine_version/diff_results.py` | Golden VT and Malmö under v1.9.0 and v1.10.0, Python and R: 226 estimates and 87 printed lines (Python), 228 point estimates and 83 printed lines (R), per case | No value or line changed; the pin of v1.10.0 stands (decision 6) |
+| `tests/planted_errors/test_planted_errors.py` | P6, the planted errors of the toolkit with a control each: a spec changed after locking (`run_analysis.run` stops), a file that differs from `MANIFEST.sha256` and an engine commit that differs from the pinned one (`check_toolkit` stops) | 33 of 33 |
+| `tests/s8_toy/test_toy.py` | 47: the toy example of S8 File, run end to end, against every measure, variance and cell value of the spreadsheet and its check cells | 47 of 47 |
+| `tests/readme_run/test_readme.py` | 4: the README command on the golden VT spec passes every check, the package holds the full report, the sheet, the keys, the log and the manifest, and the locked results equal those of `golden_vt/test_results` | 4 of 4 |
+| `tests/golden_malmo/test_malmo.py` (part 8, `3e1e129`) | 15 | 15 of 15 |
+
+Numbers that differ between ESS v1.23 and the preprint (`test_derived.py` prints them): no derived number changed its
+value. The floor share is "about 6%" and "6%" where v1.23 had "at most 6"; 40.9% is the observed prevalence of Croatia
+in Figure 2, no longer the largest C-SD prevalence; +7.3 and -3.4 points are the composition gaps of Denmark and
+Bulgaria in S2 Text, no longer the largest rise and fall; the uncorrected VPC\* (11.1%) and crude VPC (9.8%) of the
+C-SD strata moved from the note of Table 4 to S2 Text B.3; the two country VPC values of that note (1.0% and 1.0%) left
+the text. The places in v1.23 are those of the labels of SI-2c, since the text of v1.23 is not among the build inputs.
+Engine numbers changed with the correction of engine v1.8.1: the upper limit of the VPC\* of the C-SD strata for poor
+health (11.19 to 11.20), the CCI for poor health (8.97, 7.75 to 10.45, to 8.99, 7.77 to 10.47; Table 6 9.0, 7.8 to
+10.5), and the lower limit of the VPC\* for fair or worse health (21.89 to 21.90).
+
+### Step 3: the run of all tests
+
+`bash tests/run_tests.sh all` with the ESS stratum table supplied, on `88c59b5`, clean tree: 14 of 14 tests passed, none skipped (13 minutes; `TEST_REPORT.md`). GitHub Actions on `88c59b5`: the fast job passed on the push (run 44885470659) and on pull request #1 (run 44885471498), 5 of 5 tests, with R 4.3.3 and lme4 1.1.35.1 installed by `setup.sh` and the engine submodule fetched without a credential. The golden job runs on tags and by hand (workflow_dispatch); it has not run yet, so the standing proof of test 9 in Actions is still to come. In Actions the three golden ESS tests are skipped and the report says why. The release notes take their test lines from `TEST_REPORT.md`.
+
+### Changes to the toolkit in part 8 (adaptations)
+
+| Module | Change |
+|---|---|
+| `hub/check_report.py` C14 | The words of the spec for the period, the unit and the area are not number words (a period called "quarter"); on the report sheet the key spans are removed before the patterns of the questions and tables |
+| `hub/check_numbers.py` N5 | Numbers inside the texts of the spec written through text keys (dataset, licence, title, data note, case definition) are allowed ("CC BY 4.0") |
+| `hub/build_results.py` R13 | A derived quantity that does not exist for the data (the largest rise by standardisation where no area is raised, as with equal cell sizes) is stored as null |
+| `hub/report_sheet.py` S8 | With one period the subtitle names it once and the data line leaves out the number of periods pooled (the Malmö sheet wrote "cross-section to cross-section" and "1 tables pooled") |
+| `hub/report_full.py`, `hub/tables.py` | "was" and the singular "area-period" when one area-period is not reported |
+| `hub/manifest.py` | The records of the build and the tests (`TEST_REPORT.md`, `docs/build_log.md`, the release notes and checklist) are not listed, so that the target commit of the release differs from the tested commit only in them, as the release checklist requires |
+| `run_analysis.py` | `check_toolkit()` takes another engine checkout or manifest (for the planted errors); MIT data count as redistributable |
+| `hub/spec.git_commit()` | git's message on a folder without git is not printed |
+| `setup.sh`, `requirements.txt` | Playwright with Chromium and the Carlito font, for the report sheet PDF |
+
+Also written: `tests/run_tests.sh` and `tests/run_tests.py`, `.github/workflows/tests.yml` (fast tests on every push;
+all tests on tags and by hand; the engine submodule fetched with plain git over HTTPS after a checkout that keeps no
+credential), `MANIFEST.sha256` (140 files), `CHANGELOG.md`, `.zenodo.json`, `docs/how_the_hub_works.md`, and the
+README sections on running an analysis, the specification, reproducing a published study and the tests. The
+`.gitignore` keeps the files of `third_party/ess_si/` (`!third_party/ess_si/SI-*/*`) before the rules on the ESS stratum
+table, which stays ignored everywhere, `third_party/` included.
+
+## Next step (written in build chat 5 after part 8, 2026-11-21)
+
+State: steps 0, 1, 2a and 2b done and pushed; step 3 run. **Step 3 STOP**: Johan reads `TEST_REPORT.md` and the GitHub
+Actions run of the fast tests on `build/v1.0.0` (the golden job runs on tags or by hand with "Run workflow"). After his
+approval, step 4 (STOP): the points listed above for the step 4 STOP, then the release (step 5) from
+`docs/design/release_checklist.md`. A new build chat reads this log, sets up the environment as described under
+"Next step (written in build chat 5, 2026-11-20)" and runs `bash setup.sh` and `bash tests/run_tests.sh` with
+`SMAIHDA_ESS_TABLE` pointing to the ESS stratum table of the project files.

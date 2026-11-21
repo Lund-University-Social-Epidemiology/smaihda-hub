@@ -2,9 +2,18 @@ First release of smaihda-hub, the pipeline that runs Simple-Means MAIHDA with sm
 
 Engine: smaihda v1.10.0, commit 1ec2dc474f74bae9e6f8060f2b075ee85328a6a8, doi:10.5281/zenodo.24404839, pinned as the submodule engine/. The engine repository is public, so the submodule is fetched without a credential.
 
-Tests (TEST_REPORT.md): TO FILL, one line per test.
+Tests (TEST_REPORT.md, produced from commit 88c59b5 with a clean working tree; 14 of 14 passed):
+- Golden VT, from the raw extract of 17 September 2026: the build (47 checks), the engine, the R twin and the derived quantities, exact, with Python and R agreeing to 8 decimals (25), the masking handlings H2 to H6 (21), and the locked results against VT_results_locked.json v1.9.1 (31).
+- Golden ESS, with the ESS stratum table supplied: the programs SI-2, SI-4, SI-4b and SI-5 of the ESS supplement reproduce the 5 published outputs line by line with the pinned engine; the derived measures reproduce 115 of 115 numbers of the ESS preprint text; the weighted versions reproduce the published SI-3 output (9 checks).
+- Golden Malmö: the R output of S6 Text and the numbers of the text of the S-MAIHDA preprint (15 checks).
+- S8 toy spreadsheet: every measure, variance and cell value computed by formula, within 1e-9 (47 checks).
+- Engine version: the golden VT and Malmö cases give the same estimates and printed lines under smaihda v1.9.0 and v1.10.0, in Python and R.
+- Known and second structure, synthetic data with tolerances set before the run (21 checks).
+- Planted errors: 33 checks, 24 planted errors caught, the swapped numbers warned, 8 clean controls passed.
+- Without Claude: the README command on the golden VT spec passes every check and gives the locked results of the golden test (4 checks).
+The comparisons of hub Tables 1, 3b, A1, A2 and 6 and Figure 3b with the VT tables and figure were one-off comparisons during the build and are not repeated by the tests.
 
-Untested or left out: the weighting path is tested only where the ESS stratum table is supplied, not in GitHub Actions; SI-3b (bootstrap of individual records) is not part of v1.0.0. The Stata validation kit (hub/stata_kit.py) was generated and its expected values checked against the VT do-file, but it was not run in Stata; the VT results it would check are identical to those validated in Stata on 2026-10-20. TO FILL: further items from TEST_REPORT.md.
+Untested or left out: the weighting path is tested only where the ESS stratum table is supplied, not in GitHub Actions; SI-3b (bootstrap of individual records) is not part of v1.0.0. The Stata validation kit (hub/stata_kit.py) was generated and its expected values checked against the VT do-file, but it was not run in Stata; the VT results it would check are identical to those validated in Stata on 2026-10-20. The patient-chosen sensitivity analysis of the waiting-time study is out of scope.
 
 How to cite: smaihda-hub through CITATION.cff. The engine with Merlo J, Bashir NZ, Rodriguez-Lopez M, Khalaf K, Öberg J, Perez-Vicente R. Describing health inequalities without distortion: Simple-Means MAIHDA vs Random-Effects MAIHDA. Version 2. medRxiv. 2026. doi:10.64898/2026.08.17.26360592, and the DOI of the version used, doi:10.5281/zenodo.24404839.
 
