@@ -37,6 +37,8 @@ Adaptations (each change from the VT program):
       own; the row for all areas takes the national series by period of the locked file (VT: summed in the
       table program).
   T7. Table SI-5 and Table S1 only at level publication.
+  T8. The note of the example table (Table 3a) when no expected share is negative states that, in place of "This
+      happens in 0 of the ... strata, which carry 0.0% ..." (Johan, 2026-11-21, step 4 STOP).
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -219,9 +221,12 @@ class Builder:
             note = (f"{cap(self.Ap)} ordered as in the spec. Each observed share is the exact sum of its terms, before rounding. "
                     f"A share cannot fall below zero, so the stratum ARD cannot be lower than minus the EAR of its {A}. When the "
                     f"expected share is negative, the modification component is partly the floor of the scale rather than an "
-                    f"effect of the {A}. This happens in {k(al + '.d.floor_cells', 'n')} of the {k(al + '.K_all', 'n')} "
-                    f"strata, which carry {k(al + '.d.floor_share_Vcmi', '1')}% of the variance of the modification components "
-                    f"(S2 Text, B.3).")
+                    f"effect of the {A}. " + (
+                        f"This happens in {k(al + '.d.floor_cells', 'n')} of the {k(al + '.K_all', 'n')} strata, which carry "
+                        f"{k(al + '.d.floor_share_Vcmi', '1')}% of the variance of the modification components (S2 Text, B.3)."
+                        if self.R.S[al + '.d.floor_cells']['value'] else
+                        f"No expected share is negative in the {k(al + '.K_all', 'n')} strata, so the floor of the scale "
+                        f"does not enter the modification components (S2 Text, B.3)."))                         # T8
             if not any(c["expected"] < 0 for c in ex):
                 note += (f" No expected share of this stratum is negative in the {self.Ap} of the example, so the table shows "
                          f"the decomposition without the floor.")

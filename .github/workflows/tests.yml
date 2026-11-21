@@ -6,6 +6,7 @@
 # actions/checkout does not keep its credentials (persist-credentials: false), and the submodule is initialised
 # afterwards with plain git over HTTPS. The golden ESS tests need the ESS stratum table, which is never committed;
 # here they are skipped and TEST_REPORT.md says why.
+# The actions run on Node 24 (checkout v7.0.1, setup-python v7.1.0, upload-artifact v7.0.2; GitHub deprecated Node 20).
 name: tests
 
 on:
@@ -24,13 +25,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: false
           persist-credentials: false
       - name: Engine submodule (public, no credential)
         run: git -c credential.helper= submodule update --init engine
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Setup (README)
@@ -39,7 +40,7 @@ jobs:
         run: bash tests/run_tests.sh fast
       - name: Test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: TEST_REPORT-fast
           path: TEST_REPORT.md
@@ -49,7 +50,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: false
           persist-credentials: false
@@ -57,7 +58,7 @@ jobs:
         run: |
           git -c credential.helper= submodule update --init engine
           git -C engine fetch --tags origin
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Setup (README)
@@ -66,7 +67,7 @@ jobs:
         run: bash tests/run_tests.sh all
       - name: Test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: TEST_REPORT-golden
           path: TEST_REPORT.md

@@ -6,10 +6,10 @@ in the manner of diff_versions_VT.py of the VT package v1.9.1.
 The two engine trees are taken from the submodule's history with git archive (nothing in engine/ changes). For each
 case the stratum tables are built and the spec locked once, then copied to one folder per version, where
 hub/run_engine.py and hub/r_twin/run.py run with that version's engine (engine_dir). Compared between the versions:
-  - the Python estimates (<ID>_engine_estimates.json), leaf by leaf, point estimates and interval limits, at full
-    precision (a change is a difference above 1e-9, as in diff_versions_VT.py), apart from the description of the
+  - the Python estimates (<ID>_engine_estimates.json), leaf by leaf, point estimates and interval limits, with a
+    tolerance of 1e-9 (a change is a difference above 1e-9, as in diff_versions_VT.py), apart from the description of the
     engine (version, file, SHA-256, commit);
-  - the R point estimates (<ID>_R_point_estimates.csv), value by value, at full precision;
+  - the R point estimates (<ID>_R_point_estimates.csv), value by value, with the same tolerance of 1e-9;
   - the printed output of each engine, line by line, with the version that a line names set aside.
 A changed value is listed with whether it shows at one and at two decimals. A change at the printed precision (a
 printed line that differs) stops the release for Johan to decide (exit status 1). The weighting path of v1.10.0 is not

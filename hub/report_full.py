@@ -26,6 +26,12 @@ Adaptations (each change from the VT program):
       hub/figures (VT: the PNG files of SI-6_Figures).
   F4. Output Markdown and Word (python-docx) in place of HTML and PDF; the open items in square brackets, the
       crosswalk with the ESS article v1.23, the version comparison and the SI-8 additions of VT are removed.
+  F5. Wording of the step 4 STOP (Johan, 2026-11-21): Question 2 names the stratum that differs from the top stratum
+      only in the twin dimension, not "rule D5"; the changes of the sensitivity analyses with one decimal, the
+      precision of the values whose differences they are; a largest difference of the checks with the fewest decimals,
+      from 2 to 4, that show a digit other than zero (dmax(); "by at most 0.00 points" before); the caption of Figure 2
+      starts "Figure 2, <outcome>." as those of Figures 3a to S2, so that the outcome label keeps its capital after
+      the figure number and not after a comma inside a sentence.
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -112,6 +118,12 @@ class Report:
 
     def lab(self, al):
         return k(f"spec.outcomes.{self.oi(al)}.label", "t")
+
+    def dmax(self, key):
+        """A largest difference written with the fewest decimals, from 2 to 4, that show a digit other than zero (F5:
+        "by at most 0.00 points" said nothing); 4 decimals when the difference is below 0.00005."""
+        v = abs(self.v(key))
+        return k(key, next((str(d) for d in (2, 3, 4) if round(v, d) != 0), "4"))
 
     def pl(self, key, singular, plural):
         """The word that follows a stored count: singular for 1, plural otherwise (a rule on the stored value)."""
@@ -335,11 +347,12 @@ class Report:
         top = f"{k(d + 'gamma_msq_top_sd', 'stratum')}"
         if self.has(d + "gamma_msq_twin_sd"):
             dl = next(x["label"] for x in self.spec["sociodemographic"] if x["name"] == dim)
-            t += (f"The mean squared modification component was largest in {top}, and the stratum of the same position with "
-                  f"the other {dl} is {k(d + 'gamma_msq_twin_sd', 'stratum')} (rule D5). ")
+            t += (f"The mean squared modification component was largest in {top}, and the stratum that differs from it only "
+                  f"in {dl} is {k(d + 'gamma_msq_twin_sd', 'stratum')}. ")                                  # F5
         else:
-            t += (f"The mean squared modification component was largest in {top}. No second stratum is paired with it, since no "
-                  f"dimension with two categories is named for the pair (rule D5). ")
+            t += (f"The mean squared modification component was largest in {top}. No second stratum is paired with it, since "
+                  f"the first sociodemographic dimension has more than two categories and the spec names no other "
+                  f"dimension for the pair. ")                                                              # F5
         parts = self.most_evident(p)
         if parts:
             t += ("The most evident modification components, large and precisely estimated, were " +
@@ -410,13 +423,13 @@ class Report:
                 continue
             meas = SENS_NAMES.get(self.v(f"{al}.sens.max_change_measure"), "a measure").replace("{A}", self.A)
             t = (f"**{self.lab(al)}.** Over the versions of Table SI-3, the largest change of a measure of Table 6 from the main "
-                 f"analysis was {k(al + '.sens.max_change', '2')} points, in {meas} under {k(al + '.sens.max_change_version', 't')}.")
+                 f"analysis was {k(al + '.sens.max_change', '1')} points, in {meas} under {k(al + '.sens.max_change_version', 't')}.")
             tags = [r["tag"] for r in rows if r["outcome"] == al and r["tag"] != "H1"]
             per = []
             for tg in tags:
                 if self.has(f"{al}.sens.{tg}.max_change"):
                     mm = SENS_NAMES.get(self.v(f"{al}.sens.{tg}.max_change_measure"), "a measure").replace("{A}", self.A)
-                    per.append(f"{tg} {k(f'{al}.sens.{tg}.max_change', '2')} points ({mm})")
+                    per.append(f"{tg} {k(f'{al}.sens.{tg}.max_change', '1')} points ({mm})")              # F5
             if per:
                 t += " By version, the largest change was " + (", ".join(per[:-1]) + " and " + per[-1] if len(per) > 1 else per[0]) + "."
             self.add("p", sec, t)
@@ -440,12 +453,12 @@ class Report:
                          f"{k(al + '.coAUC_EAR_SI2b', '4')}).")
         if self.has("R.all_agree_8dp"):
             items.append("Python and R: every point estimate agrees to 8 decimals" + ("." if self.v("R.all_agree_8dp") else ": no, the run stops.")
-                         + f" Interval limits differ by at most {k('R.max_interval_limit_diff', '2')} points, since the engines "
+                         + f" Interval limits differ by at most {self.dmax('R.max_interval_limit_diff')} points, since the engines "
                            f"draw different random streams.")
         if self.has("re.auc_diff_max"):
             items.append(f"Random-effects MAIHDA (S4 Text, Table S1, Figure S9): the coAUC of the strata differs from the simple "
-                         f"means by at most {k('re.auc_diff_max', '4')} points, and the sensitivity, specificity and positive "
-                         f"predictive value by at most {k('re.cls_diff_max', '2')} points.")
+                         f"means by at most {self.dmax('re.auc_diff_max')} points, and the sensitivity, specificity and positive "
+                         f"predictive value by at most {self.dmax('re.cls_diff_max')} points.")
         if self.R.A.get("bootstrap"):
             items.append(f"Intervals (Table SI-5): the within-context intervals against the raw percentile intervals and the "
                          f"cluster bootstrap by {self.A}.")
@@ -464,7 +477,7 @@ class Report:
         cap = {}
         cap["fig1"] = lambda al: f"Figure 1. Flow into the analytical sample. The counts are those of the locked file.{src}"
         cap["fig2"] = lambda al: (
-            f"Figure 2. First example, {self.lab(al)}. How an observed share splits into absolute risk "
+            f"Figure 2, {self.lab(al)}. First example. How an observed share splits into absolute risk "
             f"differences. The same sociodemographic position, {k(al + '.d.delta_max_sd', 'stratum')}, the stratum with the "
             f"largest shared stratum ARD component, in the example {Ap}. Each observed share (white bar) is the exact sum of the "
             f"terms to its left: the reference, p*, the {A} ARD*, the shared stratum ARD component and the stratum ARD "

@@ -11,8 +11,10 @@ Starts from SI-6_Figures/figS2_radar_modification_VT.py (VT package v1.9.1). Ada
 and observed shares and the standard error from the cells array of the locked file through Fig.val() (VT: from the
 stratum table); the comparison of the observed with the expected share drawn (floored at zero) is the rule of the
 ESS and VT figure, applied to the stored values; S2. the panels (Johan, 2026-11-21, decision d): when rule D5 forms
-a pair for the outcome, the two categories of the twin dimension stand side by side, as in VT (men in columns 1 and
-2, women in 3 and 4), the first category of the spec in columns 1 and 2 and the second in columns 3 and 4, a row per
+a pair for the outcome, the two categories of the twin dimension stand side by side, the first category in columns
+1 and 2 and the second in columns 3 and 4 (S2b, Johan, 2026-11-21, at the step 3 STOP: in the order of
+figures.category_order where the spec gives one, else in the order of the spec, so that a report keeps one order in
+all its figures; VT: women in columns 1 and 2, as in Figures 3b and 3c, where figS2_radar_VT.py put men first), a row per
 pair of the other strata in the order of the figures, with a half row at the end when their count is odd; when no
 pair is formed, the order of the figures, four per row; each panel titled with the stratum label and its shared
 component; S3. the output <ID>_figS2_<o>.png and .pdf; S4. every stratum with individuals is drawn, as in VT, and
@@ -38,7 +40,8 @@ def layout(R, spec, al, ids):
         return {s: divmod(i, 4) for i, s in enumerate(ids)}
     dims = spec["sociodemographic"]
     pos = [d["name"] for d in dims].index(dim)
-    first, second = [c["label"] for c in dims[pos]["categories"]]
+    first, second = ((spec["figures"].get("category_order") or {}).get(dim)                     # S2b
+                     or [c["label"] for c in dims[pos]["categories"]])
     _, cats = sd_order(spec, ids)
     others = []
     for s in ids:

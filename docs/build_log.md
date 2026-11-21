@@ -381,3 +381,47 @@ approval, step 4 (STOP): the points listed above for the step 4 STOP, then the r
 `docs/design/release_checklist.md`. A new build chat reads this log, sets up the environment as described under
 "Next step (written in build chat 5, 2026-11-20)" and runs `bash setup.sh` and `bash tests/run_tests.sh` with
 `SMAIHDA_ESS_TABLE` pointing to the ESS stratum table of the project files.
+
+## 2026-11-21. Johan's review of part 8 and step 3; the golden run; step 4 prepared
+
+Johan reviewed head `5686e84` from `83e3b29` and reran the tests on `5686e84` (11 passed, 0 failed, 3 skipped without
+the ESS table; manifest 140 files, 0 problems) (USER, 2026-11-21). Step 3 is approved on one condition: the golden job
+passes in GitHub Actions on `build/v1.0.0`. The exclusion of the build and test records from `MANIFEST.sha256` is
+accepted. Decision d is revised: the categories of the twin dimension follow `figures.category_order` where the spec
+gives one, otherwise the order of the spec (VT: women in columns 1 and 2, as in Figures 3b and 3c). Added to the step 4
+list: state the tolerance of the engine version test (1e-9, not "full precision"); move the actions to versions that
+run on Node 24, provided no test changes. After step 4: all tests again with the ESS table on the final commit,
+`TEST_REPORT.md` and the test lines of the release notes regenerated, the fast and golden jobs passed on that commit.
+
+**The golden run.** Dispatched through the API with Johan's permission (`gh workflow run tests.yml --ref
+build/v1.0.0`): run 44905918253, event workflow_dispatch, on `5686e84`. The fast job passed. The golden job failed:
+9 passed, 2 failed, 3 skipped (golden ESS, no table, with the reason). Failed: `golden_vt/test_results` (26 of 31
+checks) and `readme_run/test_readme` (0 of 2: the README command did not end with every check passed). Both pass
+here and on Johan's machine. The failing lines are in the artifact TEST_REPORT-golden, whose download host this session
+cannot reach; the job log holds only the summary lines. Ruled out here, by rerunning `test_results` on `5686e84` with
+the versions the golden job installed: numpy 2.5.5, pandas 3.1.1 and PyYAML 6.0.4 (31 of 31). The R stack of the
+runner equals the one here (R 4.3.3, lme4 1.1.35.1, Matrix 1.6.5, the same reference BLAS 3.12.0). Not reproduced
+here: Playwright 1.65.2 with its Chromium (download host blocked); it cannot explain `test_results`, which renders no
+report sheet. The step 3 condition is not met. `tests/run_tests.py` now prints the failing lines of a failed test
+into the log as well.
+
+**Step 4, prepared (not yet at the STOP):**
+
+| Module | Change |
+|---|---|
+| `hub/figures/figS2_radar.py` S2b | The twin categories in the order of `figures.category_order`, else of the spec (decision d revised) |
+| `hub/report_full.py` F5 | Question 2 names the stratum that differs from the top stratum only in the twin dimension, not "rule D5"; the changes of the sensitivity analyses with one decimal; the largest differences of the checks with the fewest decimals, 2 to 4, that show a digit other than zero (`dmax()`: "0.004" for `re.cls_diff_max`); the caption "Figure 2, <outcome>. First example." as those of Figures 3a to S2 |
+| `hub/tables.py` T8 | The note of Table 3a when no expected share is negative: "No expected share is negative in the 252 strata, so the floor of the scale does not enter the modification components" |
+| `.github/workflows/tests.yml` | `actions/checkout@v7`, `actions/setup-python@v7`, `actions/upload-artifact@v7` (Node 24); the inputs used are unchanged in v7 |
+| `tests/engine_version/diff_results.py`, `tests/run_tests.py`, release notes | The tolerance of 1e-9 stated |
+
+Golden VT rendered with these changes: full report 2,220 key rows, 1,854 numbers in the text, all from keys, 52 formula
+spans, 0 failures; figures 14, 9,803 values drawn, 1,970 labels, 18 small strata, 0 failures; report sheet 121 keys,
+1,783 marks, 0 failures. Fast tests on the changes: 5 of 5.
+
+## Next step (written in build chat 5 after the golden run, 2026-11-21)
+
+Find why `golden_vt/test_results` and `readme_run/test_readme` fail in the golden job: from the "Failing lines" of the
+artifact TEST_REPORT-golden of run 44905918253, or from a new golden run (Johan's permission), whose log now carries
+the failing lines. Fix, then the golden job must pass (step 3 condition), then the step 4 STOP with the rendered golden
+VT files, then all tests on the final commit as listed above.

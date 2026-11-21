@@ -66,7 +66,8 @@ TESTS = [
      "golden_vt/test_results."),
     ("engine_version/diff_results", "golden", ["tests/engine_version/diff_results.py", "--out", "{out}"],
      "The golden VT and Malmö cases under smaihda v1.9.0 (6daa022) and v1.10.0 (1ec2dc4), in Python and R: every "
-     "estimate at full precision and every printed line compared; a change at the printed precision would stop the "
+     "estimate compared with a tolerance of 1e-9 (a larger difference counts as a change) and every printed line word "
+     "by word; a change at the printed precision would stop the "
      "release."),
     ("golden_ess/test_programs", "golden", ["tests/golden_ess/test_programs.py"],
      "The programs of the ESS supplement (SI-2, SI-4, SI-4b, SI-5), run with the pinned engine on the ESS stratum "
@@ -140,6 +141,9 @@ def main(argv=None):
         rows.append((tid, group, what, status, summary.strip(), time.time() - t))
         details[tid] = txt
         print(f"{status} {tid} ({time.time() - t:.0f} s): {summary.strip()[:200]}", flush=True)
+        if status == "FAIL":                       # the failing lines in the log too, not only in the report artifact
+            bad = [l for l in txt.splitlines() if l.startswith("FAIL") or "Error" in l][:40] or txt.splitlines()[-25:]
+            print("\n".join("    " + l[:400] for l in bad), flush=True)
     n = {s: sum(r[3] == s for r in rows) for s in ("PASS", "FAIL", "SKIP")}
     L = ["# TEST_REPORT", "",
          f"Produced by `tests/run_tests.sh {a.group}` on {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC "

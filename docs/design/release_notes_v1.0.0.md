@@ -7,7 +7,7 @@ Tests (TEST_REPORT.md, produced from commit 88c59b5 with a clean working tree; 1
 - Golden ESS, with the ESS stratum table supplied: the programs SI-2, SI-4, SI-4b and SI-5 of the ESS supplement reproduce the 5 published outputs line by line with the pinned engine; the derived measures reproduce 115 of 115 numbers of the ESS preprint text; the weighted versions reproduce the published SI-3 output (9 checks).
 - Golden Malmö: the R output of S6 Text and the numbers of the text of the S-MAIHDA preprint (15 checks).
 - S8 toy spreadsheet: every measure, variance and cell value computed by formula, within 1e-9 (47 checks).
-- Engine version: the golden VT and Malmö cases give the same estimates and printed lines under smaihda v1.9.0 and v1.10.0, in Python and R.
+- Engine version: the golden VT and Malmö cases give the same estimates and printed lines under smaihda v1.9.0 and v1.10.0, in Python and R (estimates compared with a tolerance of 1e-9, printed lines word by word).
 - Known and second structure, synthetic data with tolerances set before the run (21 checks).
 - Planted errors: 33 checks, 24 planted errors caught, the swapped numbers warned, 8 clean controls passed.
 - Without Claude: the README command on the golden VT spec passes every check and gives the locked results of the golden test (4 checks).
