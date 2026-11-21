@@ -22,6 +22,7 @@ outcomes:
     case: cases
     denominator: total
     direction: A case is a person with the event. A higher share is worse.
+    higher_is_worse: true
     case_words: {singular: event, plural: events}
 area:
   variable: area

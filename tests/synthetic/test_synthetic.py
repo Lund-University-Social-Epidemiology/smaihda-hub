@@ -15,6 +15,9 @@ Second structure:
                       reported, level publication: the run passes every check, the build finds the masked cells and
                       the area-quarter, the national total reconciles, and H2 to H6, the bootstrap and random-effects
                       comparisons and the Stata kit are made
+  second_long without its margins  the same table with every published margin removed (strata only, cells still
+                      masked): the build stops with a message that names the question of the margins (B10), before
+                      the masking handlings
   second_microdata    respondent records with missing outcomes, a record outside the spec and a survey weight: the
                       stratum table of the hub equals the table the records were drawn to, the records left out are
                       counted, and the weighted version is made
@@ -49,7 +52,7 @@ KNOWN = {"area": {"variable": "area", "label": "area", "plural": "areas", "margi
          "settings": {"B": 200}, "masking": {"primary": "complete_case", "sensitivity": []}, "sensitivity_extra": [],
          "design_constants": [], "figures": {"examples": ["A1", "A4", "A8"]}, "units": {"singular": "person", "plural": "persons"},
          "outcomes": [{"alias": "kn", "label": "Known", "case": "cases", "denominator": "total",
-                       "direction": "A case is a person with the outcome. A higher share is worse.",
+                       "direction": "A case is a person with the outcome. A higher share is worse.", "higher_is_worse": True,
                        "case_words": {"singular": "case", "plural": "cases"}}],
          "report": {"title": "Known structure (synthetic)"}, "level": "standard", "report_language": "en", "toolkit": {}}
 
@@ -128,6 +131,28 @@ def main(argv=None):
         chk("second_long: the bootstrap comparison (level publication)", bool(L["arrays"].get("bootstrap")))
         chk("second_long: the random-effects comparison (level publication)", "ev.re.strata.tau2" in L["scalars"])
         chk("second_long: the Stata kit", os.path.isdir(os.path.join(o, f"{pid}_stata_kit")))
+    # second structure, long table without its published margins (B10)
+    rows = list(csv.DictReader(open(os.path.join(DATA, "second_long.csv"), encoding="utf-8")))
+    keep = [r for r in rows if "All" not in (r["sex"], r["age"], r["education"]) and r["area"] != "All areas"]
+    nm = os.path.join(out, "second_long_nomargins.csv")
+    with open(nm, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(keep)
+    with open(os.path.join(HERE, "second_long.yaml"), encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    sp["source"]["files"] = [dict(path=nm, sha256=specmod.sha256_file(nm))]
+    sp["level"] = "standard"
+    nm_spec = os.path.join(out, "second_long_nomargins.yaml")
+    with open(nm_spec, "w", encoding="utf-8") as f:
+        yaml.safe_dump(sp, f, sort_keys=False, allow_unicode=True)
+    try:
+        run_analysis.run(nm_spec, os.path.join(out, "second_long_nomargins"), pdf=False, package=False, skip_manifest=True)
+        chk("second_long without its margins: the build stops with the question of the margins", False, "it ran")
+    except Exception as e:                                       # noqa: BLE001
+        chk("second_long without its margins: the build stops with the question of the margins",
+            "publishes no area total" in str(e) and "Question for the user: does the source publish these margins" in str(e),
+            str(e)[:200])
     # second structure, microdata
     o = run(os.path.join(HERE, "second_microdata.yaml"), "second_microdata")
     if o:

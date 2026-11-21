@@ -32,6 +32,8 @@ Adaptations (each change from the VT program):
       Flags are reported, never acted on.
   B8. Outputs are written to an output folder with the analysis ID as prefix, and the data report is
       written as JSON and Markdown. The VT program wrote into its own folder and printed a summary.
+  B10. A source that publishes no area total or no national total for a period of the spec stops with a message
+       that names the question for the user (scope E, 2026-11-21), in place of a KeyError.
   B9. New (build prompt, profiles long_table and microdata_csv): the survey-weight sums of the microdata reader
       (<prefix>_sum, _cases, _noncases, _sq_cases, _sq_noncases per stratum, for each weight of the spec) are summed
       over the periods into the stratum table, for the weighted versions of hub/sensitivity.py; the records that
@@ -122,6 +124,18 @@ def build(spec, profile, src):
                     if c["index"][area_var] != area_margin and all(c["index"][v] == dim_margin[v] for v in dim_vars)}
         nat_tot = {c["period"]: c for c in oc
                    if c["index"][area_var] == area_margin and all(c["index"][v] == dim_margin[v] for v in dim_vars)}
+        no_area = [f"{a['label']} {per}" for a in areas for per in periods_spec if (a["label"], per) not in area_tot]
+        no_nat = [per for per in periods_spec if per not in nat_tot]
+        if no_area or no_nat:                                                                   # B10
+            A = spec["area"]["label"]
+            raise BuildError(
+                f"{al}: the source publishes no {A} total for {len(no_area)} {A}-periods ({', '.join(no_area[:3])}"
+                f"{', ...' if len(no_area) > 3 else ''}) and no national total for {len(no_nat)} periods. v1.0.0 needs the "
+                f"published margins (the {A} totals, the national totals and the one-way margins) to check the stratum "
+                f"table against the published totals and, where cells are masked, to classify them and to run the "
+                f"masking handlings H2 to H6. Question for the user: does the source publish these margins, for example "
+                f"in a separate table? A table of strata only, with no masked cell, can be read with the profile "
+                f"stratum_table, which builds the margins from the strata.")
         # ---- stratum-period long rows
         sp = []
         for c in strat:

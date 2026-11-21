@@ -94,7 +94,7 @@ def write_inputs(wb, out):
                     files=[dict(path=table, sha256=specmod.sha256_file(table))], measures=["n", "cases"]),
         units=dict(singular="individual", plural="individuals"),
         outcomes=[dict(alias="ty", label="Toy outcome", filter=dict(outcome="toy"), case="cases", denominator="n",
-                       direction="A case is an individual with the outcome. A higher share is worse.",
+                       direction="A case is an individual with the outcome. A higher share is worse.", higher_is_worse=True,
                        case_words=dict(singular="case", plural="cases"))],
         area=dict(variable="area", label="area", plural="areas", margin="All areas",
                   categories=[dict(label=f"Area {x}", code=CODES[x], short=x) for x in "ABC"]),

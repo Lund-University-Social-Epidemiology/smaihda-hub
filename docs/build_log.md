@@ -475,3 +475,150 @@ sent in the chat and not committed, with the changes listed under "Step 4, prepa
 change it brings: all tests again with the ESS table on the final commit, `TEST_REPORT.md` and the test lines of the
 release notes regenerated, the fast and golden jobs passed on that commit, then the release (step 5) from
 `docs/design/release_checklist.md`.
+
+## 2026-11-21. Step 4 STOP: Johan's review and decisions; the scope of v1.0.0
+
+Johan reviewed head `ee3f128` (USER): it differs from `99c090a` only in the records; golden run 44910618353 as
+reported; his rerun on `ee3f128` gave 11 passed and 3 skipped, and 0 of the 644 glmer values differed from VT on his
+machine; the rendered golden VT full report and sheet carry the five wording points and decision d.
+
+Decisions at the step 4 STOP (USER, Johan, 2026-11-21):
+
+| | Decision | Done |
+|---|---|---|
+| 1 | The layout and the wording rules of the full report and the report sheet are approved; the 95% intervals of the stratum shares on page 1 of the sheet stay | |
+| 2 | The heading of Question 2 takes its words from the spec: "Do the <areas> only shift the share of <plural case words>, or do they also change the sociodemographic differences?" when every outcome has the same plural case words, else "the level of the outcome"; never the outcome label, never "the level of <case words>" | `hub/report_full.py` F6, `q2_level()`; the heading of each test spec below |
+| 3 | The README says what a rerun reproduces | README, before "Tests" |
+| 4 | On the runner, the largest relative difference of a glmer value was 3.2e-6, for `tr.re.area.absdiff_max`, a difference of two close values, about a third of the tolerance. If a later run on another machine exceeds 1e-5 for such a key while nothing changes at the printed precision, the rule stops the run and Johan decides then. The tolerance is not changed now | Recorded here |
+| 5 | The next step of the build log lets a new build chat take over step 5 after Johan's merge and release | "Next step" below |
+
+### The scope of v1.0.0 (Johan, 2026-11-21)
+
+Principle (USER): the hub serves any binary outcome of any indicator; where an analysis departs from what v1.0.0 is
+built and tested for, the analysis chat asks the user before the spec is locked, and the toolkit refuses or warns with
+a message that names the question; nothing is done silently; gaps found in the first real analyses (first the ST
+project on waiting times in primary care) are fixed by a build chat in later versions.
+
+| Item | Change | Test |
+|---|---|---|
+| A. Report language | `hub/spec.py` V1: `report_language` other than `en` refused with the question; template and request say English only | `tests/unit/test_scope.py` |
+| B. Direction | V2: `outcomes[].higher_is_worse` required and must be true, else refused with the question (which unfavourable case is analysed instead); every test spec and the template carry it | `test_scope.py` (false, missing) |
+| C. Area level | V3: fewer than two areas refused with the question of the area level | `test_scope.py` |
+| D. Many areas or strata | V5: `spec.scope_warnings()` (tested ranges 3 to 25 areas, 2 to 12 strata, 1 to 2 outcomes) writes a warning with its question into the analysis log of `run` and the draft spec of `stage1`; not a stop. The stress case below | `test_scope.py` (26 areas, 24 strata, 3 outcomes; VT and Malmö none), `tests/stress/test_stress.py` |
+| V4 | The existing refusals of `period.pooled: false` and of a primary handling other than complete case now name their questions | `test_scope.py` |
+| E. Scope table | README "Scope of version 1.0.0": what v1.0.0 does, the tested ranges, what it refuses and warns, what is untested, and what happens to H2 to H6 without masked cells (not run, `golden_vt/test_sensitivity.py`) or without published margins (the build stops, B10, `synthetic/test_synthetic.py`; a handling without its one-way margin stops, M6) | |
+| B10 (found for E) | A long table with masked cells and no published margins crashed with a `KeyError` in `hub/build_strata.py`; it now stops at once with a message that names the question of the margins | `test_synthetic.py`: the long table without its margins (22 checks) |
+| D9 (found by D) | See the stress case | `test_stress.py` |
+| G. Questions | Nine questions of the scope in `templates/request_template.md` ("Questions of the scope of v1.0.0"), each with what v1.0.0 can do, and a paragraph in `docs/design/project_instructions.md` (changed; Johan pastes it into the hub project) | |
+| H. Gaps after the release | README "After the release: a gap found in an analysis"; the lock records `toolkit_version` (VERSION) beside the commits | |
+
+**B: the sentences and terms of the reports that depend on the direction.** Question 6, heading (full report and
+sheet): "a strategy directed at the high-risk strata"; its text in the full report: strata "classified as high risk",
+"classified as low risk", "false negatives", "false positives"; the sheet's answer to Q6: "High-risk strata, at or above
+the overall share", cases that "arose in strata below the overall share"; the note of Table 6: "High-risk strata are
+those at or above the overall share"; the note of Table SI-5: "H3 and H4 = extreme allocations, low-risk or high-risk
+strata first"; Table S1: "Strata classified as high risk"; the engine's sensitivity, specificity and positive
+predictive value of that classification; the colour map of Figures 3b and 3c (RdBu_r: red for a share above the
+expected, read as worse). Neutral and unchanged: the floor reading ("the share cannot fall further"), "raised" and
+"lowered" by standardisation, "Where are cases common?".
+
+**F: further assumptions from VT or ESS, and how v1.0.0 treats each.**
+
+| Assumption | Where | Treatment |
+|---|---|---|
+| No stratum below `settings.minn` (ESS smallest 13, VT and Malmö none below 10) | `hub/derived.py`, from SI-2c of ESS | Refused with a question (D9); the fix is proposed below |
+| Published area totals, national totals and one-way margins whenever cells are masked (Socialstyrelsen) | `hub/build_strata.py`, `hub/sensitivity.py` | Refused with a question (B10, M6); asked |
+| The floor of the scale is treated (expected share below 0%), not a ceiling (above 100%): low-prevalence outcomes | `hub/derived.py` reading | Documented (README "Untested"); asked (shares near 100%) |
+| The pair of the most evident modifications over the first dimension with two categories (ESS: sex) | `hub/derived.py` D5 | General, with `twin_dimension` and the statement that no pair is formed; asked in the request |
+| The editorial rule of the most evident modifications: four in the top stratum and two in its twin, beyond 1.96 SE, n of 30 or more | `hub/derived.py` | General rule, documented in the code and the full report |
+| Small stratum at n below 30 in the figures and ranges (ESS) | `settings.small_stratum` | Default, asked in the request (settings) |
+| Classification threshold at the crude overall share (ESS Q6) | engine, `hub/spec.py` defaults | Default, documented, asked in the request (settings) |
+| The bands of coAUC* and coAUC on the sheet (ESS) | `hub/report_sheet.py` | General (method) |
+| The anomaly rule for record-system changes (VT: share of the national total against the area's median) | `settings.anomaly` | General with thresholds; asked (known breaks in reporting) |
+| The masking handlings H2 to H6 designed for Socialstyrelsen's masking | `hub/sensitivity.py` | Documented (README); not run without masked cells |
+| Three example areas for Figure 2 and Table 3 | `figures.examples` | Asked in the request |
+| Survey weights only from records or stratum tables with weight sums (ESS SI-3) | `hub/ingest.py`, `hub/sensitivity.py` | Documented (README) |
+| The layout of the sheet and the figures for up to 25 areas, 12 strata, 2 outcomes | reports | Warned (V5); asked |
+| glmer converges (nAGQ 7) for the random-effects comparison | `hub/re_compare.R` (ESS SI-4b) | Documented as untested on sparse designs |
+| The Socialstyrelsen export layout | `profiles/socialstyrelsen_sdb.yaml` | Profile-specific; a new source gets a new profile in stage 1 (project instructions) |
+| English reports; a higher share worse; at least two areas; pooled periods; complete case | `hub/spec.py` | Refused with questions (V1 to V4) |
+
+**D: the stress case** (`tests/stress/test_stress.py`; data generated by the script with seed 2026, not committed):
+60 areas, sex 2 by age group 4 by education 3 (24 strata), three outcomes, level publication, B 200.
+
+1. As first generated (individuals per stratum from 8), the run crashed with an `AssertionError` in `hub/derived.py`:
+   the identity between the standardised Tjur reading and the engine's uncorrected VPC\* failed. Cause: the engine
+   leaves strata with n below `settings.minn` (10) out of every measure that counts strata ("one rule, no exceptions",
+   engine v1.6.2), while `hub/derived.py`, taken from SI-2c of ESS, uses every stratum; ESS, VT and Malmö have no
+   stratum below 10, so the difference never showed. This is a disagreement between an ESS program and the engine,
+   so, under the rules of the build prompt and Johan's instruction for D, the build stops before the final run and
+   reports it. Done now: the run stops before the derived quantities with a message that names the question (D9),
+   tested by the stress case. Not done: applying the rule of the engine in `hub/derived.py` (proposal P7).
+2. With individuals from 10 (strata below 30 but none below 10), the run passes the three checks: full report 3,820
+   key rows, 3,068 numbers in the text, all from keys; figures 20, 82,398 values drawn, 14,607 labels printed, 1,266
+   small strata checked, 0 failures; report sheet 282 keys, 13,494 marks, 34 axis labels and band limits, 0 failures.
+   The analysis log holds the three scope warnings. Run time 3 min 46 s here (the glmer fits of level publication).
+3. Layout (not changed, as instructed): the report sheet runs to 5 pages in place of 2 (the area panel of 60 areas
+   and the 24 stratum panels of "Where are cases common?" flow onto pages 2 to 5, and the stratum labels of three
+   dimensions are clipped at the left); Figure 3b (60 rows by 24 columns) is legible but small; Figure S2 (24 panels
+   of 60 spokes) is crowded and its area labels overlap.
+
+Proposals for many areas and strata (none built):
+
+| | Option | Work |
+|---|---|---|
+| P1 | Sheet: the areas as an unlabelled distribution with the highest and lowest k named, and the stratum panels limited to the highest and lowest k strata; the keys and mark checks follow | About 1 build day |
+| P2 | Sheet: wrap or abbreviate long stratum labels (the clipping appears with three dimensions, possibly below 12 strata) | Half a day |
+| P3 | One sheet per group of areas (`area.group`) within one analysis, each with its keys and checks | 1.5 to 2 days |
+| P4 | An option "full report only": the package without the sheet, its checks skipped and the log saying so | Half a day |
+| P5 | Figure S2 beyond about 25 areas: a dot plot per stratum with the areas sorted by EAR, or S2 only for the strata of Question 2 | About 1 day, with the figure checks |
+| P6 | Heatmaps 3b and 3c beyond about 40 areas: split over panels, or the areas ordered by EAR | Half a day to 1 day |
+| P7 | Not layout: the minn rule of the engine in `hub/derived.py` (a quantity that counts strata uses n of minn or more, one that counts individuals uses all), with a hand-computed test with small strata; no golden value changes | About 1 build day |
+
+**Decision 2: the heading of Question 2 as rendered** (every full report of the test suite; each passed the check of
+the full report): golden VT "Do the regions only shift the share of long waits, or do they also change the
+sociodemographic differences?"; golden Malmö "... only shift the level of the outcome ..." (its outcomes have different
+case words, users and private choices); S8 toy, the three known-structure cases and the stress case "... the share of
+cases ..."; synthetic long table "... the share of events ..."; synthetic microdata "Do the regions only shift the share
+of respondents in poor health, ...".
+
+**Scope B, golden Malmö:** its second outcome (a private general practitioner chosen) is "not a judgement" of
+direction in the preprint; the spec now carries `higher_is_worse: true` with a comment, since v1.0.0 requires it and
+the golden test reproduces the preprint, which classifies its strata as for the first outcome. For Johan to confirm.
+
+**All tests here on the changes** (ESS table supplied, scratch report): 16 of 16 passed, among them `unit/test_scope`
+(11), `synthetic/test_synthetic` (22) and `stress/test_stress` (3).
+
+## Next step (written in build chat 5 after the scope work, 2026-11-21)
+
+**Stopped before the final run**, as Johan instructed for D: the stress case crashed on strata below `settings.minn`
+(D9 and P7 above). Johan decides: (a) v1.0.0 keeps the refusal with its question (D9) and P7 follows in a later
+version, or (b) P7 is built before the final run. The layout findings of the stress case are reported and not
+changed. After his decision: all tests with the ESS table on the final commit, `TEST_REPORT.md` and the test lines of
+the release notes regenerated, the fast and golden jobs passed on that commit (golden dispatch, decision d), the
+release checklist filled in with the target commit, and the report to Johan.
+
+### Taking over step 5 after Johan's merge and release (decision 5)
+
+Done by then: steps 0 to 4 of the build prompt; `smaihda` v1.9.0 (`6daa022`) and v1.10.0 (`1ec2dc4`) released by Johan
+on 2026-11-20 and public; `smaihda-hub` tested and its release prepared in `docs/design/release_checklist.md` (tag
+`v1.0.0`, target commit, title, notes, attachments). Johan performs, in the GitHub web interface: the merge of pull
+request #1 (`build/v1.0.0` into `main`) with a merge commit, and the release `v1.0.0` on the target commit. A new build
+chat then:
+
+1. **Checks** and records in this log: the tag `v1.0.0` points to the target commit of the checklist; `main` contains
+   the target commit and every tagged commit of both repositories (`git merge-base --is-ancestor`); the submodule
+   `engine/` on `main` pins `1ec2dc4`; the notes of the release equal `docs/design/release_notes_v1.0.0.md` at the
+   target commit and hold no "TO FILL"; the attachments `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` equal those
+   files at the target commit; the golden job of GitHub Actions ran on the tag and passed; `smaihda-hub` is private
+   (no Zenodo archive until it is public).
+2. **Writes the project documents of step 5.2** in the hub project: `claude/00_START_HERE.md`, `claude/HUB_rules.md`,
+   `claude/HUB_changelog.md` (hub tag and commit, engine tag and commit, default settings, the test results one line
+   each, the untested paths), `claude/HUB_registry.md` (header row only) and `claude/HUB_request_template.md` (the
+   request template of the release, with its questions of the scope). Johan pastes `docs/design/project_instructions.md`
+   of the release into the project instructions.
+3. **Commits the step 5 record of this log** on a new branch from `main` (the tag stays on the release commit), through
+   a pull request that Johan merges.
+4. **Reminds Johan** to remove the build inputs from the project files of the hub project, the VT package in
+   particular, since it holds the locked results of an unpublished study. The ESS stratum table stays (the golden ESS
+   tests need it, and it is never committed).

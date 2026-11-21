@@ -41,6 +41,9 @@ Adaptations (each change from the VT program):
       ESS preprint instead of ESS v1.23.
   D7. Output: <ID>_derived.json (keyed by outcome alias in place of phase, with each cell's reading)
       and <ID>_derived_output.txt (the printed lines), in the output folder.
+  D9. A stratum table with strata of 1 to minn - 1 individuals stops with a message that names the question
+      (scope D, 2026-11-21): the engine leaves such strata out of the measures that count strata, and the derived
+      quantities of v1.0.0 do not yet (found by the stress case; the identity of the Tjur reading failed).
   D8. The run stops if the spec is not locked or was changed after locking (hub/spec.check_lock).
 Unchanged: derive() and reading(), apart from the three lines of D5 (the second stratum, the skip when it
 is not defined, and gamma_msq_twin_sd), and the printed lines.
@@ -64,10 +67,23 @@ SMALL = None        # D4: settings.small_stratum, set by run()
 TWIN = None         # D5: set by run()
 
 
+class DerivedError(Exception):
+    """A stop with a message that names the question for the user (D9)."""
+
+
 def derive(rows, outcome, region_name, sd_label):
     """All derived quantities of one table and outcome. rows: the stratum table;
     region_name: cntry -> printed name; sd_label: sd -> label."""
     area, sd, n, ev, p = sm.per_cell(rows, outcome)
+    below = int(((n > 0) & (n < sm.MINN)).sum())
+    if below:                                                                                    # D9
+        raise DerivedError(
+            f"{outcome}: {below} strata have between 1 and {sm.MINN - 1} individuals (settings.minn {sm.MINN}). The engine "
+            f"leaves them out of every measure that counts strata (the size-standardised partition, coAUC*, the CCI, G "
+            f"and CMI shares); hub/derived.py in v1.0.0 uses every stratum, as SI-2c of ESS did (ESS, VT and Malmö have "
+            f"no stratum below 10), so its standardised derived quantities would not match the engine. Question for the "
+            f"user: can categories be merged so that every stratum has at least {sm.MINN} individuals? Otherwise the "
+            f"analysis waits for a version of the hub whose derived quantities apply the minn rule of the engine.")
     sd = sd.astype(int)
     code = {}
     for r in rows:

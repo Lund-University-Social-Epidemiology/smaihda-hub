@@ -6,7 +6,7 @@ id: SOURCE-YYYYMMDD-short-name          # <SOURCE>-<YYYYMMDD>-<short name>, assi
 purpose: >-
   One or two sentences: what the analysis is for.
 level: standard                        # standard | publication (publication adds SI-5, SI-4b, the full ESS figure set, the Stata kit)
-report_language: en                    # en | sv
+report_language: en                    # en; v1.0.0 writes English only (sv is refused: a request for a later version)
 
 source:
   profile: socialstyrelsen_sdb         # a file of profiles/ (how the source is read)
@@ -33,7 +33,11 @@ outcomes:                              # analysed apart, never pooled
     case: Measure of the numerator
     denominator: Measure of the denominator
     direction: >-
-      A case is ... A higher share is worse (or better).
+      A case is ... A higher share is worse.
+    higher_is_worse: true              # required, and must be true: v1.0.0 classifies high-risk strata and words its
+                                       # reports for a share where a higher share is worse. If a higher published share
+                                       # is better, analyse the unfavourable case instead (VT: waits over 90 days
+                                       # instead of the share within 90 days); anything else is refused
     checksums: {K: 0, N: 0, cases: 0, share_pct: 0.0}    # (optional) published totals that the build must reproduce
     case_words: {singular: case, plural: cases}         # (optional) the case in running text
 

@@ -113,6 +113,9 @@ def stage1(spec_path, out):
     with open(p, "w", encoding="utf-8") as f:
         f.write("# Draft specification written by run_analysis.py stage1: the checksums are the totals of this build.\n"
                 "# Check every field against the data report, then approve and lock.\n")
+        for w in specmod.scope_warnings(spec):     # V5: the question is asked before the spec is locked
+            print(f"WARNING {w}", file=sys.stderr)
+            f.write(f"# WARNING {w}\n")
         yaml.safe_dump(draft, f, sort_keys=False, allow_unicode=True)
     files["spec_draft"] = p
     return spec, res, files
@@ -161,6 +164,10 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
         L("Toolkit", "Clone", "", x)
     spec = specmod.load(spec_path)
     pid = spec["id"]
+    for w in specmod.scope_warnings(spec):         # V5: a warning in the analysis log, not a stop (scope D)
+        print(f"WARNING {w}", file=sys.stderr)
+        L("Stage 1", "Scope warning", "Outside the tested ranges of v1.0.0; the question is asked before the spec is "
+          "locked, and the user's choice is recorded in this log (USER)", f"WARNING {w}")
     lp = specmod.lock_path(spec_path, out)
     if os.path.exists(lp):
         rec = specmod.check_lock(spec_path, out)

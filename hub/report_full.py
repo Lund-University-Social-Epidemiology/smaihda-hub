@@ -32,6 +32,8 @@ Adaptations (each change from the VT program):
       from 2 to 4, that show a digit other than zero (dmax(); "by at most 0.00 points" before); the caption of Figure 2
       starts "Figure 2, <outcome>." as those of Figures 3a to S2, so that the outcome label keeps its capital after
       the figure number and not after a comma inside a sentence.
+  F6. The heading of Question 2 takes its words from the spec: "Do the <areas> only shift the share of <plural case
+      words>, ..." when the outcomes share their case words, else "the level of the outcome" (q2_level()).
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -118,6 +120,13 @@ class Report:
 
     def lab(self, al):
         return k(f"spec.outcomes.{self.oi(al)}.label", "t")
+
+    def q2_level(self):
+        """The heading of Question 2 (F6, Johan, 2026-11-21, step 4 STOP): "the share of <plural case words>" when every
+        outcome of the spec has the same plural case words, else "the level of the outcome". Never the outcome label,
+        and never "the level of <case words>", since the case words name a case, not the phenomenon."""
+        cw = {o["case_words"]["plural"] for o in self.outs}
+        return f"the share of {cw.pop()}" if len(cw) == 1 else "the level of the outcome"
 
     def dmax(self, key):
         """A largest difference written with the fewest decimals, from 2 to 4, that show a digit other than zero (F5:
@@ -294,7 +303,7 @@ class Report:
         self.add("p", sec0, f"The answers follow Section 3 of the ESS preprint, for each outcome. Table 6 gives every measure with its "
                             f"95% confidence interval.")
         Q = [("Question 1", f"How much do the averages differ between {Ap} and between strata?", self.q1),
-             ("Question 2", f"Do the {Ap} only shift the level of the outcome, or do they also change the sociodemographic differences?", self.q2),
+             ("Question 2", f"Do the {Ap} only shift {self.q2_level()}, or do they also change the sociodemographic differences?", self.q2),
              ("Question 3", f"How much of the individual heterogeneity is structured by the {A} and the A-SD strata?", self.q3),
              ("Question 4", "Where does the inequality between the strata lie?", self.q4),
              ("Question 5", f"How well are {U} classified by the {A} and the A-SD strata?", self.q5),

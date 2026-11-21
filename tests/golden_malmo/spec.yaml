@@ -29,6 +29,7 @@ outcomes:
     case: cases
     denominator: n
     direction: A case is an individual who uses psychotropic medication. A higher share is worse.
+    higher_is_worse: true
     case_words: {singular: user, plural: users}
   - alias: pr
     label: Private GP choice
@@ -36,6 +37,8 @@ outcomes:
     case: cases
     denominator: n
     direction: A case is an individual who chose a private general practitioner. The direction is not a judgement.
+    higher_is_worse: true   # required by v1.0.0 (V2); the preprint classifies the strata of this outcome as for the first
+                            # without judging its direction, and the golden test reproduces the preprint (build log, scope B)
     case_words: {singular: private choice, plural: private choices}
 
 area:

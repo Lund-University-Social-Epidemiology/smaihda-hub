@@ -22,6 +22,7 @@ outcomes:
     denominator: n
     microdata: {variable: poorhealth, case_values: ["1"], valid_values: ["0", "1"]}
     direction: A case is a respondent who rates his or her health as poor. A higher share is worse.
+    higher_is_worse: true
     case_words: {singular: respondent in poor health, plural: respondents in poor health}
 area:
   variable: region

@@ -39,6 +39,25 @@ python run_analysis.py run --spec tests/golden_vt/spec.yaml --out <folder>
 ## The specification
 One YAML file per analysis, `<ID>_spec.yaml`, validated and locked by `hub/spec.py`. `templates/spec_template.yaml` explains every field; the specs of `tests/` are complete examples. In short: `id`, `purpose`, `level` (`standard` or `publication`); `source` (the profile of `profiles/` that reads the data, the dataset, URL, extract date, legal status, licence, and each file with its SHA-256); `outcomes` (alias, label, the measures of the numerator and denominator, the direction, optional published totals as checksums); `area` and `sociodemographic` (the dimensions and their categories, in the order that numbers the strata); `period` (the periods and whether they are pooled); `masking` (the primary handling of masked cells and the sensitivity handlings); `settings` (the engine settings and the size below which a stratum counts as small; defaults apply when omitted); `figures` and `report` (examples and texts). The source profiles are `socialstyrelsen_sdb` (wide Excel exports of Socialstyrelsen's statistical database), `long_table` (a long CSV, one row per area, period, category and measure), `stratum_table` (a stratum table in the ESS column schema) and `microdata_csv` (open respondent records, with optional survey weights).
 
+## Scope of version 1.0.0
+The hub serves any binary outcome of an indicator published as counts by area and sociodemographic stratum, or of open survey records. Where an analysis departs from what v1.0.0 is built and tested for, the hub refuses or warns with a message that names the question for the user; nothing is done silently. The analysis chats ask these questions before a specification is locked (`templates/request_template.md`).
+
+| | |
+|---|---|
+| **Does** | Reads four kinds of source (profiles): Excel exports of Socialstyrelsen's statistical database (`socialstyrelsen_sdb`), long CSV tables (`long_table`), stratum tables in the ESS column schema (`stratum_table`, which builds the margins from the strata) and open respondent records (`microdata_csv`). Survey weights, as sensitivity versions beside the unweighted main analysis. One or more periods pooled into one analysis, or a single cross-section. Masked cells: complete case as the primary handling, H2 to H6 as sensitivity analyses. One or more outcomes, one column each on the report sheet. Levels standard and publication. Reports in English. |
+| **Tested ranges** | The layout of the reports is checked in the tests for 3 to 25 areas, 2 to 12 sociodemographic strata and 1 to 2 outcomes (the waiting-time study, the Malmö table, the S8 toy example, the synthetic cases). The stress case (`tests/stress/test_stress.py`: 60 areas, 24 strata, 3 outcomes, level publication) runs with every check passed, but its report sheet runs to more than two pages and Figure S2 is crowded. |
+| **Refuses, with the question** | `period.pooled: false`; a primary masking handling other than complete case; `report_language` other than `en` (Swedish is a request for a later version); an outcome without `higher_is_worse: true` (analyse the unfavourable case instead); fewer than two areas; a source that publishes no area or national totals (`hub/build_strata.py`, B10); strata with 1 to `settings.minn` - 1 individuals (`hub/derived.py`, D9). |
+| **Warns, with the question** | More areas, strata or outcomes than the tested ranges: a warning in the analysis log and in the draft specification of stage 1, asking how the report sheet and the figures should present them. |
+| **Untested** | The Stata validation kit is generated but not run in Stata before the release. The weighting path is tested against a published reference only with the ESS stratum table, which the repository does not hold. The random-effects comparison (level publication) has not been tried on sparse designs where glmer may not converge. Expected shares above 100% (a ceiling of the scale) are not treated as the floor is. |
+
+The masking handlings H2 to H6 run by default. For an outcome without masked cells they are not run, and the analysis log and the results say so (`tests/golden_vt/test_sensitivity.py`: first visit has no masked cells). A source with masked cells must publish its margins: without area and national totals the build stops with its question (`tests/synthetic/test_synthetic.py`, the long table without its margins), and without a published one-way margin that a handling needs, the handling stops and names the area-period (`hub/sensitivity.py`, M6).
+
+## After the release: a gap found in an analysis
+1. The gap is recorded in the analysis log of the analysis that found it and in `docs/build_log.md`.
+2. A build chat fixes it on a new branch, never in an analysis.
+3. It is released as a patch (v1.0.x) when no golden value changes, or as a minor version (v1.x.0) when it adds an option or a question, with every test and the golden job of GitHub Actions passing.
+4. Each analysis records the hub version in its lock file; a rerun with a newer version is recorded in the analysis log.
+
 ## Reproducing a published study
 Each published study has its own repository, which holds the specification, the data whose licence allows redistribution (the others are referenced by source and DOI or URL), the locked results and the reports, and which names the toolkit release that produced them. Clone that release of smaihda-hub with its submodule, run `bash setup.sh`, place the data at the paths of the specification (the SHA-256 of each file is checked), and run:
 ```
@@ -46,6 +65,8 @@ git clone --recurse-submodules --branch <release tag> https://github.com/Lund-Un
 python run_analysis.py run --spec <study repository>/<ID>_spec.yaml --out <folder>
 ```
 The scalars and arrays of the new `<ID>_results_locked.json` must equal those of the study repository; its `meta` block differs only in the time of creation and the paths.
+
+What a rerun reproduces: on the machines tested (the build and review sessions and the GitHub runner), every simple-means value, interval limit and array of the locked results repeats exactly with the same inputs and the pinned versions. The values of the glmer fits of the random-effects comparison (level publication) repeat at the printed precision but can differ in about the seventh significant digit between processors, since the optimiser stops at a convergence tolerance; the golden test therefore compares them under the rule stated in `tests/golden_vt/re_tolerance.py`. Within one run, Python and R must agree to 8 decimals on every simple-means point estimate.
 
 ## Tests
 ```

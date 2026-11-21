@@ -39,6 +39,7 @@ outcomes:
     direction: >-
       A contact is a case when the first visit was completed after more than 90 days. A higher share
       is worse. The published indicator reports the share within 90 days, the complement.
+    higher_is_worse: true
     checksums: {K: 252, N: 2665119, cases: 439191, share_pct: 16.48}   # decision note of the VT study, section 1
     case_words: {singular: long wait, plural: long waits}
   - alias: tr
@@ -49,6 +50,7 @@ outcomes:
     direction: >-
       A contact is a case when the treatment was completed after more than 90 days. A higher share
       is worse. The published indicator reports the share within 90 days, the complement.
+    higher_is_worse: true
     checksums: {K: 250, N: 924126, cases: 127091, share_pct: 13.75}
     case_words: {singular: long wait, plural: long waits}
 
