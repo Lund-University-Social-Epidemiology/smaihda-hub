@@ -1,0 +1,45 @@
+﻿SI-5. Engine v1.10.0 | B = 2000 | seed = 2026 | 384 C-SD strata
+
+===== salud_mala =====  N = 171193
+measure                                          est     within, recentred   shift         within, raw    cluster (declined)
+VPC C-SD strata, crude                          9.84       (9.47 to 10.21)    0.23     (9.70 to 10.44)       (8.16 to 11.32)
+VPC C-SD strata, standardised, corrected       10.40       (9.68 to 11.20)    0.72    (10.40 to 11.92)       (9.20 to 11.48)
+VPC country, crude                              1.03        (0.94 to 1.12)    0.01      (0.95 to 1.13)        (0.64 to 1.36)
+VPC country, standardised, corrected            0.93        (0.78 to 1.14)    0.04      (0.82 to 1.18)        (0.44 to 1.44)
+CCI, crude                                     10.42       (9.64 to 11.22)   -0.10     (9.54 to 11.12)       (6.41 to 13.85)
+CCI, standardised, corrected                    8.99       (7.77 to 10.47)   -0.21     (7.56 to 10.26)       (4.42 to 13.65)
+coAUC, C-SD strata                             79.13      (78.78 to 79.49)    0.31    (79.09 to 79.80)      (77.29 to 80.68)
+coAUC, country level                           60.70      (60.26 to 61.14)    0.06    (60.33 to 61.21)      (57.78 to 62.27)
+CCI (decomposition)                             8.99       (7.77 to 10.47)   -0.21     (7.56 to 10.26)       (4.42 to 13.65)
+G (decomposition)                              79.89      (75.75 to 83.43)   -4.94    (70.81 to 78.49)      (72.96 to 88.31)
+CMI (decomposition)                            11.12       (7.87 to 14.84)    5.15    (13.01 to 19.99)       (6.03 to 15.38)
+
+===== salud_regular_mala =====  N = 171193
+measure                                          est     within, recentred   shift         within, raw    cluster (declined)
+VPC C-SD strata, crude                         21.88      (21.53 to 22.23)    0.17    (21.70 to 22.40)      (17.72 to 26.13)
+VPC C-SD strata, standardised, corrected       22.50      (21.90 to 23.10)    0.55    (22.45 to 23.65)      (19.61 to 25.46)
+VPC country, crude                              3.71        (3.56 to 3.87)    0.01      (3.57 to 3.88)        (2.02 to 5.47)
+VPC country, standardised, corrected            3.18        (2.95 to 3.41)    0.04      (2.99 to 3.44)        (1.47 to 5.06)
+CCI, crude                                     16.96      (16.32 to 17.61)   -0.08    (16.24 to 17.53)       (9.76 to 23.49)
+CCI, standardised, corrected                   14.12      (13.20 to 15.14)   -0.18    (13.02 to 14.95)       (6.96 to 20.83)
+coAUC, C-SD strata                             77.68      (77.46 to 77.89)    0.11    (77.57 to 78.00)      (75.02 to 80.06)
+coAUC, country level                           61.30      (61.06 to 61.55)    0.02    (61.08 to 61.57)      (57.88 to 63.74)
+CCI (decomposition)                            14.12      (13.20 to 15.14)   -0.18    (13.02 to 14.95)       (6.96 to 20.83)
+G (decomposition)                              78.70      (77.10 to 80.24)   -1.83    (75.27 to 78.41)      (71.75 to 86.88)
+CMI (decomposition)                             7.18        (5.95 to 8.59)    2.01     (7.96 to 10.61)        (4.72 to 8.80)
+
+===== limitacion =====  N = 170823
+measure                                          est     within, recentred   shift         within, raw    cluster (declined)
+VPC C-SD strata, crude                         14.83      (14.49 to 15.14)    0.19    (14.69 to 15.34)      (11.88 to 18.06)
+VPC C-SD strata, standardised, corrected       16.96      (16.27 to 17.66)    0.61    (16.88 to 18.28)      (14.78 to 18.95)
+VPC country, crude                              2.61        (2.48 to 2.75)    0.01      (2.50 to 2.76)        (1.32 to 3.95)
+VPC country, standardised, corrected            3.90        (3.61 to 4.20)    0.04      (3.65 to 4.24)        (2.11 to 5.47)
+CCI, crude                                     17.62      (16.80 to 18.49)   -0.13    (16.67 to 18.36)       (9.69 to 24.34)
+CCI, standardised, corrected                   22.99      (21.62 to 24.33)   -0.58    (21.04 to 23.75)      (13.30 to 30.97)
+coAUC, C-SD strata                             74.44      (74.20 to 74.68)    0.15    (74.34 to 74.83)      (71.89 to 76.77)
+coAUC, country level                           60.28      (60.01 to 60.56)    0.03    (60.04 to 60.59)      (56.85 to 62.77)
+CCI (decomposition)                            22.99      (21.62 to 24.33)   -0.58    (21.04 to 23.75)      (13.30 to 30.97)
+G (decomposition)                              69.34      (67.00 to 71.62)   -2.26    (64.74 to 69.35)      (60.97 to 80.21)
+CMI (decomposition)                             7.67        (5.99 to 9.67)    2.84     (8.83 to 12.51)        (5.20 to 9.37)
+
+Table written to SI-5_bootstrap_comparison.csv

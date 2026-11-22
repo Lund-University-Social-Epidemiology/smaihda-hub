@@ -1,0 +1,141 @@
+# Specification of the golden VT case: the waiting-time study, analysis package v1.9.1.
+# The hub run from this spec must reproduce data/golden_vt/VT_results_locked_v1.9.1.json
+# (main analysis and masking handlings H2 to H6; the patient-chosen sensitivity analysis is out of scope).
+id: SDB-20260917-vt-specialised
+purpose: >-
+  Golden test of the hub. Waiting times to completed first visits and treatments in Swedish specialised
+  care, by region and by sex and age group, July 2025 to July 2026, as published by Socialstyrelsen.
+level: publication
+report_language: en
+
+source:
+  profile: socialstyrelsen_sdb
+  dataset: "Väntetider till specialiserad vård, Status: Genomförd"
+  title_startswith: "Väntetider till specialiserad vård, Status: Genomförd"
+  url: https://sdb.socialstyrelsen.se
+  extract_date: 2026-09-17
+  legal_status: Official statistics published in aggregated form by Socialstyrelsen
+  licence: CC0 1.0
+  files:
+    - path: ../../data/socialstyrelsen/Statistikdatabasen_2026-09-17 14_01_28.xlsx
+      sha256: bb8f7dcaa3b170de02f52c9f767b7fe1e8c491536de7aea513f17f6a41695eac
+  measures:                     # the measures of every period block, in order
+    - Antal med väntetid inom 90 dagar
+    - Antal med väntetid över 90 dagar
+    - Antal med väntetid inom 180 dagar
+    - Totalt antal
+    - Antal där patienten valt att vänta längre
+  identities:                   # hold in every reported stratum-period (stops if not)
+    - "Antal med väntetid inom 90 dagar + Antal med väntetid över 90 dagar = Totalt antal"
+
+units: {singular: contact, plural: contacts}   # the unit of the published counts
+
+outcomes:
+  - alias: fv
+    label: First visit
+    filter: {Fas: Första besök}
+    case: Antal med väntetid över 90 dagar
+    denominator: Totalt antal
+    direction: >-
+      A contact is a case when the first visit was completed after more than 90 days. A higher share
+      is worse. The published indicator reports the share within 90 days, the complement.
+    higher_is_worse: true
+    checksums: {K: 252, N: 2665119, cases: 439191, share_pct: 16.48}   # decision note of the VT study, section 1
+    case_words: {singular: long wait, plural: long waits}
+  - alias: tr
+    label: Treatment
+    filter: {Fas: Behandling}
+    case: Antal med väntetid över 90 dagar
+    denominator: Totalt antal
+    direction: >-
+      A contact is a case when the treatment was completed after more than 90 days. A higher share
+      is worse. The published indicator reports the share within 90 days, the complement.
+    higher_is_worse: true
+    checksums: {K: 250, N: 924126, cases: 127091, share_pct: 13.75}
+    case_words: {singular: long wait, plural: long waits}
+
+area:
+  variable: Region
+  label: region
+  plural: regions
+  margin: Alla regioner
+  categories:                   # county code (länskod) and letter
+    - {label: Stockholm, code: 1, short: AB}
+    - {label: Uppsala, code: 3, short: C}
+    - {label: Södermanland, code: 4, short: D}
+    - {label: Östergötland, code: 5, short: E}
+    - {label: Jönköping, code: 6, short: F}
+    - {label: Kronoberg, code: 7, short: G}
+    - {label: Kalmar, code: 8, short: H}
+    - {label: Gotland, code: 9, short: I}
+    - {label: Blekinge, code: 10, short: K}
+    - {label: Skåne, code: 12, short: M}
+    - {label: Halland, code: 13, short: N}
+    - {label: Västra Götaland, code: 14, short: O}
+    - {label: Värmland, code: 17, short: S}
+    - {label: Örebro, code: 18, short: T}
+    - {label: Västmanland, code: 19, short: U}
+    - {label: Dalarna, code: 20, short: W}
+    - {label: Gävleborg, code: 21, short: X}
+    - {label: Västernorrland, code: 22, short: Y}
+    - {label: Jämtland Härjedalen, code: 23, short: Z}
+    - {label: Västerbotten, code: 24, short: AC}
+    - {label: Norrbotten, code: 25, short: BD}
+  group:                        # group flag, in the place of eu15 of the ESS table
+    name: norra
+    label: Northern healthcare region
+    members: [Norrbotten, Västerbotten, Västernorrland, Jämtland Härjedalen]
+
+sociodemographic:               # order of dimensions and categories defines strata_sociodem_id (men 1-6, women 7-12)
+                                # display: label in tables; text: words in running text (spec 'stratum' of hub/keys.py)
+  - variable: Kön
+    name: sex
+    label: sex
+    margin: Alla kön
+    categories:
+      - {label: Män, display: Men, text: men, code: 1}
+      - {label: Kvinnor, display: Women, text: women, code: 2}
+  - variable: Ålder
+    name: age6
+    label: age
+    margin: Alla åldrar
+    categories:
+      - {label: "0-17", display: "0–17", text: "aged 0–17"}
+      - {label: "18-34", display: "18–34", text: "aged 18–34"}
+      - {label: "35-49", display: "35–49", text: "aged 35–49"}
+      - {label: "50-64", display: "50–64", text: "aged 50–64"}
+      - {label: "65-79", display: "65–79", text: "aged 65–79"}
+      - {label: "80+", display: "80+", text: "aged 80 and over"}
+
+period:
+  variable: year_month
+  label: month                  # the word for a period in labels and text (default: period)
+  periods: [2025-07, 2025-08, 2025-09, 2025-10, 2025-11, 2025-12, 2026-01, 2026-02, 2026-03, 2026-04, 2026-05, 2026-06, 2026-07]
+  pooled: true
+
+settings: {}                    # the defaults of the hub (spec.DEFAULT_SETTINGS)
+
+masking:
+  primary: complete_case
+  sensitivity: [H2, H3, H4, H5, H6]
+
+sensitivity_extra: []           # the patient-chosen analysis of VT was withdrawn and is out of scope
+
+design_constants:
+  - value: 90
+    meaning: Statutory limit of the Swedish care guarantee for specialised care, in days
+
+figures:
+  colour_group: norra
+  examples: [AB, M, AC]
+  category_order: {sex: [Kvinnor, Män]}       # women first in the figures, as in the VT report sheet
+
+report:
+  title: Long waits in Swedish specialised care by region, sex and age
+  case_definition: >-
+    A long wait is a contact completed after more than 90 days, the limit of the care guarantee.
+  data_note: >-
+    The unit is the completed care contact, so a person with several contacts counts once per contact. Long wait is
+    the inverse of the published indicator, which reports the share completed within 90 days.
+
+toolkit: {}                     # filled at locking

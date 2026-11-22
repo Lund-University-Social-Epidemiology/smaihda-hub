@@ -1,0 +1,113 @@
+smaihda R v1.10.0 | minn = 10 | B = 2000 | seed = 2026
+STEP 1  Data verification: N=171193  areas=24  strata=384
+
+===== salud_mala  (prevalence 7.7%) =====
+  cell-size diagnostic: 384 occupied of 384 area x stratum cells (0 empty); median n = 335, min n = 13
+    n < 5   : 0 cells (0.0%), 0 individuals (0.0%)
+    n < 10  : 0 cells (0.0%), 0 individuals (0.0%)
+    n < 30  : 13 cells (3.4%), 262 individuals (0.2%)
+    no events (p = 0)  : 18 cells (4.7%), 2120 individuals (1.2%)
+    all events (p = 1) : 0 cells (0.0%), 0 individuals (0.0%)
+  identity weighted : 0.07143719 vs 0.07143719
+  identity standard.: 0.08223563 vs 0.08223563
+  STEP 4 deviations (Wilson shift): 278 of 384 significant; range -0.137 to 0.298
+  VPC_A, crude                 1.03%  (0.94 to 1.11)
+  VPC_SD, crude                8.82%  (8.48 to 9.17)
+  VPC/ICC_A+SD, crude          9.84%  (9.48 to 10.21)
+  CCI, crude                  10.42%  (9.60 to 11.21)
+  VPC_A std, uncorrected       0.98%  (0.83 to 1.16)
+  VPC_A std, corrected         0.93%  (0.78 to 1.12)
+  VPC_SD std, uncorrected     10.13%  (9.47 to 10.86)
+  VPC_SD std, corrected        9.47%  (8.81 to 10.18)
+  VPC/ICC_A+SD std, uncorr    11.11%  (10.38 to 11.93)
+  VPC/ICC_A+SD std, corrected  10.40%  (9.68 to 11.22)
+  CCI, std, uncorrected        8.80%  (7.68 to 10.12)
+  CCI, std, corrected          8.99%  (7.80 to 10.40)
+  coAUC (A-SD strata)         79.13%  (78.77 to 79.50)
+  coAUC (area level)          60.70%  (60.26 to 61.16)
+  coAUC* (A-SD strata)        80.12%  (79.58 to 80.66)
+  coAUC* (area, size)         61.15%  (60.61 to 61.69)
+  coAUC*EAR (area)            59.72%  (58.96 to 60.52)
+  threshold (pop. prevalence) = 7.74%
+  strata flagged high-risk    = 154
+  sensitivity / specificity   = 75.0% / 69.2%
+  positive predictive value   = 17.0%
+  TP / FP / FN / TN (indiv.)  = 9938 / 48668 / 3318 / 109269
+  contextual decomposition (standardised; CMI noise-corrected):
+    CCI  clustering    =   9.0%  (7.8 to 10.4)
+    G    additive      =  79.9%  (76.0 to 83.3)
+    CMI  modification  =  11.1%  (8.1 to 14.7)
+
+===== salud_regular_mala  (prevalence 34.6%) =====
+  cell-size diagnostic: 384 occupied of 384 area x stratum cells (0 empty); median n = 335, min n = 13
+    n < 5   : 0 cells (0.0%), 0 individuals (0.0%)
+    n < 10  : 0 cells (0.0%), 0 individuals (0.0%)
+    n < 30  : 13 cells (3.4%), 262 individuals (0.2%)
+    no events (p = 0)  : 0 cells (0.0%), 0 individuals (0.0%)
+    all events (p = 1) : 0 cells (0.0%), 0 individuals (0.0%)
+  identity weighted : 0.22629160 vs 0.22629160
+  identity standard.: 0.22786239 vs 0.22786239
+  STEP 4 deviations (Wilson shift): 323 of 384 significant; range -0.445 to 0.492
+  VPC_A, crude                 3.71%  (3.55 to 3.87)
+  VPC_SD, crude               18.17%  (17.85 to 18.50)
+  VPC/ICC_A+SD, crude         21.88%  (21.52 to 22.24)
+  CCI, crude                  16.96%  (16.29 to 17.64)
+  VPC_A std, uncorrected       3.21%  (2.98 to 3.45)
+  VPC_A std, corrected         3.18%  (2.94 to 3.41)
+  VPC_SD std, uncorrected     19.84%  (19.23 to 20.44)
+  VPC_SD std, corrected       19.32%  (18.70 to 19.94)
+  VPC/ICC_A+SD std, uncorr    23.04%  (22.41 to 23.65)
+  VPC/ICC_A+SD std, corrected  22.50%  (21.85 to 23.12)
+  CCI, std, uncorrected       13.93%  (12.96 to 14.93)
+  CCI, std, corrected         14.12%  (13.13 to 15.16)
+  coAUC (A-SD strata)         77.68%  (77.46 to 77.90)
+  coAUC (area level)          61.30%  (61.04 to 61.55)
+  coAUC* (A-SD strata)        78.44%  (78.06 to 78.79)
+  coAUC* (area, size)         62.33%  (62.04 to 62.62)
+  coAUC*EAR (area)            60.47%  (60.07 to 60.87)
+  threshold (pop. prevalence) = 34.60%
+  strata flagged high-risk    = 169
+  sensitivity / specificity   = 70.7% / 70.7%
+  positive predictive value   = 56.1%
+  TP / FP / FN / TN (indiv.)  = 41905 / 32805 / 17332 / 79151
+  contextual decomposition (standardised; CMI noise-corrected):
+    CCI  clustering    =  14.1%  (13.1 to 15.2)
+    G    additive      =  78.7%  (77.1 to 80.2)
+    CMI  modification  =   7.2%  (6.0 to 8.6)
+
+===== limitacion  (prevalence 26.6%) =====
+  cell-size diagnostic: 384 occupied of 384 area x stratum cells (0 empty); median n = 334, min n = 13
+    n < 5   : 0 cells (0.0%), 0 individuals (0.0%)
+    n < 10  : 0 cells (0.0%), 0 individuals (0.0%)
+    n < 30  : 13 cells (3.4%), 262 individuals (0.2%)
+    no events (p = 0)  : 0 cells (0.0%), 0 individuals (0.0%)
+    all events (p = 1) : 0 cells (0.0%), 0 individuals (0.0%)
+  identity weighted : 0.19534555 vs 0.19534555
+  identity standard.: 0.20112381 vs 0.20112381
+  STEP 4 deviations (Wilson shift): 309 of 384 significant; range -0.342 to 0.425
+  VPC_A, crude                 2.61%  (2.48 to 2.74)
+  VPC_SD, crude               12.21%  (11.91 to 12.51)
+  VPC/ICC_A+SD, crude         14.83%  (14.50 to 15.12)
+  CCI, crude                  17.62%  (16.79 to 18.46)
+  VPC_A std, uncorrected       3.93%  (3.65 to 4.23)
+  VPC_A std, corrected         3.90%  (3.62 to 4.19)
+  VPC_SD std, uncorrected     13.62%  (13.08 to 14.17)
+  VPC_SD std, corrected       13.06%  (12.51 to 13.63)
+  VPC/ICC_A+SD std, uncorr    17.55%  (16.91 to 18.25)
+  VPC/ICC_A+SD std, corrected  16.96%  (16.30 to 17.66)
+  CCI, std, uncorrected       22.41%  (21.09 to 23.67)
+  CCI, std, corrected         22.99%  (21.63 to 24.27)
+  coAUC (A-SD strata)         74.44%  (74.20 to 74.68)
+  coAUC (area level)          60.28%  (60.01 to 60.55)
+  coAUC* (A-SD strata)        76.33%  (75.91 to 76.74)
+  coAUC* (area, size)         60.65%  (60.33 to 60.97)
+  coAUC*EAR (area)            62.62%  (62.14 to 63.09)
+  threshold (pop. prevalence) = 26.62%
+  strata flagged high-risk    = 172
+  sensitivity / specificity   = 71.8% / 64.2%
+  positive predictive value   = 42.1%
+  TP / FP / FN / TN (indiv.)  = 32667 / 44883 / 12809 / 80464
+  contextual decomposition (standardised; CMI noise-corrected):
+    CCI  clustering    =  23.0%  (21.6 to 24.3)
+    G    additive      =  69.3%  (67.0 to 71.5)
+    CMI  modification  =   7.7%  (6.0 to 9.7)

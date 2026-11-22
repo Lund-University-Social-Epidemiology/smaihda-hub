@@ -1,0 +1,251 @@
+"""
+Runs the tests of smaihda-hub and writes TEST_REPORT.md (build prompt, step 3). Called by tests/run_tests.sh.
+
+Groups: fast (on every push in GitHub Actions) and golden (on every tag); "all" runs both. Each test is a program of
+tests/ run as a subprocess; exit status 0 is a pass, 77 a skip with its reason, anything else a failure. The report
+names the commit it was produced from and whether the working tree was clean, the environment, one row per test with
+what it checks and its summary line, every failing line, the planted errors by kind, the skipped tests with their
+reasons, and what is not tested. It states no result of an analysis: the golden tests compare the hub with reference
+files and report counts and agreement.
+
+Run: python tests/run_tests.py [fast|golden|all] [--out <work folder>] [--report <path>]
+     The golden ESS tests read the ESS stratum table from SMAIHDA_ESS_TABLE; without it they are skipped.
+"""
+import argparse
+import datetime
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+PY = sys.executable
+
+# id, group, program and arguments ({out} = the test's own work folder, {ref} = the folder of golden_vt/test_results),
+# what it checks
+TESTS = [
+    ("unit/test_keys", "fast", ["tests/unit/test_keys.py"],
+     "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file (38 checks)."),
+    ("unit/test_scope", "fast", ["tests/unit/test_scope.py"],
+     "The scope of v1.0.0: a spec in another report language than English, with an outcome where a higher share is not "
+     "worse, with fewer than two areas, with unpooled periods or another primary masking handling is refused with a "
+     "message that names the question for the user; areas, strata or outcomes beyond the tested ranges give a warning "
+     "with its question; a benchmark is validated at locking (a valid one loads, with and without its statement for the "
+     "published direction; a value outside 0 to 100, a missing source, an unknown field, an incomplete statement and a "
+     "value not converted from the published direction are refused) (19 checks)."),
+    ("golden_malmo/test_malmo", "fast", ["tests/golden_malmo/test_malmo.py"],
+     "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
+     "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "
+     "quantities, and the hub runs end to end with every check passed, the report sheet rendered as PDF with every label "
+     "inside its column and the page."),
+    ("synthetic/test_synthetic", "fast", ["tests/synthetic/test_synthetic.py", "--out", "{out}"],
+     "Known structure, with tolerances set before the run: equal shares give coAUC* and coAUC within 1.5 points of "
+     "50 and a corrected VPC* within 0.1 points of 0; additive shares give a CMI of at most 1.0%; modification placed "
+     "in two named strata gives them the largest |modification component|, with their signs. Second structure: a long "
+     "table with 7 areas, 3 dimensions, 4 quarters, masked cells and an area-quarter not reported (level publication), "
+     "and respondent records with a survey weight that aggregate to a known stratum table; both run end to end with "
+     "every check of the full report and the report sheet passed. The long table without its published margins stops "
+     "with the question of the margins (hub/build_strata.py B10). Benchmark: the long table carries one stated for the "
+     "analysed case, the microdata one stated for the published direction and converted; the locked keys equal the spec "
+     "and the comparisons recomputed from the arrays, the full report, the report sheet (one line, the legend, Question 1) "
+     "and the analysis log state it, and the labels of both report sheets, rendered as PDF, lie inside their column and "
+     "the page."),
+    ("minn/test_minn", "fast", ["tests/minn/test_minn.py", "--out", "{out}"],
+     "Strata below settings.minn, hand-computed with exact fractions (3 areas by 3 strata, one stratum of 5 individuals "
+     "below minn = 10, one of 10 below small_stratum = 15, level publication): every scalar and array value of the "
+     "locked results equals the hand computation within 1e-9 (the strata of n >= minn in p*, the EARs, the decomposition, "
+     "the uncorrected partition, the standardised Tjur reading, coAUC*, coAUC*EAR; every stratum in the crude shares, the "
+     "crude partition and Tjur reading, the coAUC and the classification; a null decomposition and its own share and "
+     "Wilson interval for the stratum below minn); the identities of the derived quantities with the engine; the figures "
+     "and the full report by the rule; minn = 1 puts every stratum in every measure; example areas below minn stop the "
+     "run (R14); a stratum that reaches minn in no area stops the build (B11)."),
+    ("s8_toy/test_toy", "fast", ["tests/s8_toy/test_toy.py", "--out", "{out}"],
+     "The toy example of S8 File (3 areas by 2 strata): the hub, run end to end, gives every measure, variance and "
+     "cell value that the spreadsheet computes by formula, within 1e-9, and the check cells of the spreadsheet are 0."),
+    ("wording/test_wording", "fast", ["tests/wording/test_wording.py", "--out", "{out}"],
+     "No article, verb or construction of the generated texts depends on what a word of the spec names: four runs that "
+     "reach every branch of the wording (second structure long table and microdata, golden Malmö, the hand-computed "
+     "case of minn) render the full report, the report sheet and the data report with the words of every spec of the "
+     "tests and of two more sets (case and dimension words beginning with a vowel, case words naming a person, "
+     "irregular plurals, a label with a capital), and hub/check_report.check_wording() finds no article before a word "
+     "of the spec, none of the four patterns of the review (the risk of a, in a <dimension> pattern, without a, arose), "
+     "no preposition or verb before the words of a stratum, no plural formed with an s, no lower-cased label and no "
+     "hyphen that joins a word of more than one word (with a planted error and a clean control); every rendered report "
+     "sheet passes the check of the layout, every label and every word of its text inside its column and the page."),
+    ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
+     "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
+     "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "
+     "the review of the wording planted in the golden VT reports, and a stratum that cannot wrap, longer than its "
+     "column, planted in the golden VT sheet, must be caught; the counts by kind are given below."),
+    ("golden_vt/test_build", "golden", ["tests/golden_vt/test_build.py", "--out", "{out}"],
+     "From the raw extract of 17 September 2026: the stratum tables, margins, masking and data report of the VT "
+     "package v1.9.1, with the confirmed record-system changes flagged (Södermanland September 2025 in both phases, "
+     "Blekinge treatment February and March 2026)."),
+    ("golden_vt/test_engine", "golden", ["tests/golden_vt/test_engine.py", "--out", "{out}"],
+     "The pinned engine, the R twin and the derived quantities reproduce the VT package v1.9.1 exactly (point "
+     "estimates and interval limits as floating-point numbers, printed lines); Python and R agree to 8 decimals on "
+     "every point estimate."),
+    ("golden_vt/test_sensitivity", "golden", ["tests/golden_vt/test_sensitivity.py", "--out", "{out}"],
+     "The masking handlings H2 to H6 reproduce those of the VT package v1.9.1."),
+    ("golden_vt/test_results", "golden", ["tests/golden_vt/test_results.py", "--out", "{ref}"],
+     "The locked results reproduce every kept scalar of VT_results_locked.json (v1.9.1), value and interval limits, "
+     "and its arrays, with ==; the values of the glmer fits of the random-effects comparison, fixed by pattern, pass "
+     "when they are identical at the precision at which the reports print them and within a relative difference of "
+     "1e-5 (floor 1e-12), since the optimiser stops at a convergence tolerance; every key is in the catalogue; KEYS.md is generated from the code; the Stata kit's expected "
+     "values equal those of the VT do-file (the kit is not run in Stata)."),
+    ("readme_run/test_readme", "golden", ["tests/readme_run/test_readme.py", "--reference", "{ref}", "--out", "{out}"],
+     "Without Claude: the command of the README on the golden VT spec ends with every check passed, its package holds "
+     "the full report, the report sheet, the keys, the log and the manifest, its locked results equal those of "
+     "golden_vt/test_results with ==, and the precision at which its reports print the glmer values is the one that "
+     "golden_vt/test_results applies."),
+    ("stress/test_stress", "golden", ["tests/stress/test_stress.py", "--out", "{out}"],
+     "Stress case beyond the tested ranges (60 areas, 24 strata, 3 outcomes, level publication, generated by the test): "
+     "the run passes the three checks of the reports, the layout of the report sheet included (every label and every "
+     "word of its text inside its column and the page), and writes "
+     "the three scope warnings with their questions into the analysis log; the same table with strata from 8 individuals "
+     "(below settings.minn) runs to the end with every check passed, its derived quantities apply the minn rule of the "
+     "engine, its figures record each stratum below minn by the rule and its full report states them. The layout of "
+     "the figures at this size beyond their labels is judged by eye, not by the test."),
+    ("engine_version/diff_results", "golden", ["tests/engine_version/diff_results.py", "--out", "{out}"],
+     "The golden VT and Malmö cases under smaihda v1.9.0 (6daa022) and v1.10.0 (1ec2dc4), in Python and R: every "
+     "estimate compared with a tolerance of 1e-9 (a larger difference counts as a change) and every printed line word "
+     "by word; a change at the printed precision would stop the "
+     "release."),
+    ("golden_ess/test_programs", "golden", ["tests/golden_ess/test_programs.py"],
+     "The programs of the ESS supplement (SI-2, SI-4, SI-4b, SI-5), run with the pinned engine on the ESS stratum "
+     "table, reproduce the published outputs line by line (the line naming the R and lme4 versions of SI-4b aside)."),
+    ("golden_ess/test_derived", "golden", ["tests/golden_ess/test_derived.py"],
+     "hub/derived.py reproduces the numbers of the text of the ESS preprint (version 2), starting from the 78 of "
+     "SI-2c's validation against v1.23; the numbers that differ between v1.23 and the preprint are listed with "
+     "their reasons."),
+    ("golden_ess/test_weighted", "golden", ["tests/golden_ess/test_weighted.py"],
+     "The weighting path of v1.10.0: the hub's weighted versions reproduce the published ESS SI-3 output (three "
+     "outcomes, unweighted and two weights, point estimates and interval limits)."),
+]
+ONE_OFF = [
+    "hub Table 1 against `tables/Table1.md` of the VT package v1.9.1: 396 values of 44 rows, exact equality (the VT "
+    "column of patient-chosen waiting left out)",
+    "hub Table 3b (treatment) against `tables/Table3_tr.md`: exact equality of every value",
+    "hub Tables A1 and A2 against `tables/TableA_fv.md` and `tables/TableA_tr.md`: 308 cells each, exact equality "
+    "with the masked counts",
+    "hub Table 6 against `tables/Table6.md`: every value of VT present; the hub adds K to the row of Question 2",
+    "hub Figure 3b of treatment against `SI-6_Figures/fig3b_deviations_heatmap_treatment.png`: visual comparison "
+    "(values, bold cells, dotted outlines, empty cells)",
+]
+UNTESTED = [
+    "The Stata validation kit (hub/stata_kit.py) is generated and its expected values are checked against the VT "
+    "do-file, but it is not run in Stata before the release (Johan, 2026-11-20). The VT results it would check are "
+    "identical to those validated in Stata on 2026-10-20.",
+    "The weighting path of engine v1.10.0 is tested only where the ESS stratum table is supplied "
+    "(golden_ess/test_weighted), never in GitHub Actions; the synthetic microdata test runs a weighted version end to "
+    "end without a published reference.",
+    "SI-3b of the ESS supplement (bootstrap of the individual records) needs the ESS records and is not part of v1.0.0.",
+    "The patient-chosen sensitivity analysis of VT is out of scope (withdrawn in VT, rerun pending).",
+    "The wording test (wording/test_wording) checks the text of the full report, the report sheet and the data report "
+    "with the words of every spec of the tests; the words inside the figure images (axis labels, legends, the boxes of "
+    "Figure 1) are not read by a test, nor is their fit in the boxes of Figure 1 where an area or period label has more "
+    "than one word (\"combinations of European country and census reported\"; no spec of the tests has one), and the "
+    "words of a stratum are those of the spec's category texts, whose default, where a category has no text, is its "
+    "label in lower case.",
+]
+
+
+def git(*a):
+    try:
+        return subprocess.check_output(["git", "-C", ROOT, *a], text=True, stderr=subprocess.DEVNULL).strip()
+    except Exception:                                                # noqa: BLE001
+        return ""
+
+
+def environment():
+    p = os.path.join(ROOT, "environment_versions.txt")
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            return [l.strip() for l in f if l.strip() and not l.startswith("date:")]
+    return [f"python: {sys.version.split()[0]}"]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("group", nargs="?", default="all", choices=["fast", "golden", "all"])
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--report", default=os.path.join(ROOT, "TEST_REPORT.md"))
+    a = ap.parse_args(argv)
+    work = a.out or tempfile.mkdtemp(prefix="smaihda_tests_")
+    ref = os.path.join(work, "golden_vt_results")
+    commit, dirty = git("rev-parse", "HEAD"), git("status", "--porcelain", "--untracked-files=no")
+    rows, details, t0 = [], {}, time.time()
+    for tid, group, prog, what in TESTS:
+        if a.group != "all" and group != a.group:
+            continue
+        out = os.path.join(work, tid.replace("/", "_"))
+        cmd = [PY] + [x.replace("{out}", out).replace("{ref}", ref) for x in prog]
+        t = time.time()
+        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        txt = (p.stdout + "\n" + p.stderr).strip()
+        lines = [l for l in p.stdout.splitlines() if l.strip()]
+        summary = lines[-1] if lines else (p.stderr.strip().splitlines() or ["no output"])[-1]
+        status = "PASS" if p.returncode == 0 else "SKIP" if p.returncode == 77 else "FAIL"
+        rows.append((tid, group, what, status, summary.strip(), time.time() - t))
+        details[tid] = txt
+        notes = [l[5:].strip() for l in p.stdout.splitlines() if l.startswith("NOTE ")]
+        rows[-1] = rows[-1] + (notes,)
+        print(f"{status} {tid} ({time.time() - t:.0f} s): {summary.strip()[:300]}", flush=True)
+        for nl in notes:
+            print(f"    NOTE {nl[:600]}", flush=True)
+        if status == "FAIL":                       # the failing lines in the log too, not only in the report artifact
+            bad = [l for l in txt.splitlines() if l.startswith("FAIL") or "Error" in l][:40] or txt.splitlines()[-25:]
+            print("\n".join("    " + l[:400] for l in bad), flush=True)
+    n = {s: sum(r[3] == s for r in rows) for s in ("PASS", "FAIL", "SKIP")}
+    L = ["# TEST_REPORT", "",
+         f"Produced by `tests/run_tests.sh {a.group}` on {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC "
+         f"from commit `{commit or 'unknown'}` of smaihda-hub"
+         + (", working tree clean." if not dirty else ", with uncommitted changes to tracked files:"), ""]
+    if dirty:
+        L += ["```", dirty, "```", ""]
+    engine = subprocess.run(["git", "-C", os.path.join(ROOT, "engine"), "rev-parse", "HEAD"], capture_output=True,
+                            text=True).stdout.strip()
+    L += [f"Engine: the submodule `engine/` at `{engine}`.", "",
+          "Environment: " + "; ".join(environment()) + ".", "",
+          f"Result: {n['PASS']} passed, {n['FAIL']} failed, {n['SKIP']} skipped, of {len(rows)} tests "
+          f"({(time.time() - t0) / 60:.0f} minutes).", "",
+          "| Test | Group | What it checks | Status | Summary line |", "|---|---|---|---|---|"]
+    for tid, group, what, status, summary, _, _ in rows:
+        L.append(f"| `{tid}` | {group} | {what} | {status} | {summary.replace('|', '/')} |")
+    if any(r[6] for r in rows):
+        L += ["", "## Notes of the tests", ""] + [f"- `{r[0]}`: {nl}" for r in rows for nl in r[6]]
+    if "planted_errors/test_planted_errors" in details:
+        kinds = {"error": [], "warning": [], "control": []}
+        for m in re.finditer(r"^(PASS|FAIL) \[(error|warning|control)\] (\w+)", details["planted_errors/test_planted_errors"], re.M):
+            kinds[m.group(2)].append(f"`{m.group(3)}`" + ("" if m.group(1) == "PASS" else " (FAILED)"))
+        L += ["", "## Planted errors", "",
+              f"The suite holds {sum(map(len, kinds.values()))} checks: {len(kinds['error'])} planted errors that must "
+              f"fail, {len(kinds['warning'])} pair of swapped numbers that must give the CONTEXT warning, and "
+              f"{len(kinds['control'])} clean controls that must pass.", "",
+              "- Planted errors: " + ", ".join(kinds["error"]) + ".",
+              "- Warning: " + ", ".join(kinds["warning"]) + ".",
+              "- Clean controls: " + ", ".join(kinds["control"]) + "."]
+    failing = [r for r in rows if r[3] == "FAIL"]
+    if failing:
+        L += ["", "## Failing lines", ""]
+        for tid, *_ in failing:
+            bad = [l for l in details[tid].splitlines() if l.startswith("FAIL") or "Error" in l][:30]
+            L += [f"`{tid}`:", "```", *(bad or details[tid].splitlines()[-15:]), "```", ""]
+    skipped = [r for r in rows if r[3] == "SKIP"]
+    if skipped:
+        L += ["", "## Skipped", ""] + [f"- `{r[0]}`: {r[4]}" for r in skipped]
+    L += ["", "## One-off comparisons of build chat 5 (not repeated by these tests)", "",
+          "Made in the build work area with the VT package v1.9.1, which the repository does not hold; no fixture was "
+          "added, so they cannot be repeated from the repository:", ""] + [f"- {x}" for x in ONE_OFF]
+    L += ["", "## Not tested", ""] + [f"- {x}" for x in UNTESTED]
+    with open(a.report, "w", encoding="utf-8") as f:
+        f.write("\n".join(L) + "\n")
+    print(f"run_tests: {n['PASS']} passed, {n['FAIL']} failed, {n['SKIP']} skipped; report {a.report}")
+    return 1 if n["FAIL"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

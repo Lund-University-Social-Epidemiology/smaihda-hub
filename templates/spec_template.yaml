@@ -1,0 +1,116 @@
+# <ID>_spec.yaml: the specification of one analysis (hub/spec.py validates it and locks it with its SHA-256).
+# Copy, fill in and remove what does not apply. Fields marked (optional) have defaults; the defaults are those of
+# claude/HUB_changelog.md. The golden VT spec (tests/golden_vt/spec.yaml) is a complete example.
+
+id: SOURCE-YYYYMMDD-short-name          # <SOURCE>-<YYYYMMDD>-<short name>, assigned at intake
+purpose: >-
+  One or two sentences: what the analysis is for.
+level: standard                        # standard | publication (publication adds SI-5, SI-4b, the full ESS figure set, the Stata kit)
+report_language: en                    # en; v1.0.0 writes English only (sv is refused: a request for a later version)
+
+source:
+  profile: socialstyrelsen_sdb         # a file of profiles/ (how the source is read)
+  dataset: "Name of the dataset as the publisher gives it"
+  title_startswith: "Title row of the export"      # (optional) checked against the file
+  url: https://...
+  extract_date: YYYY-MM-DD
+  legal_status: Official statistics published in aggregated form by ...
+  licence: CC0 1.0                     # the licence of the data file; it decides whether the file may be redistributed
+  files:
+    - path: relative/or/absolute/path/to/export.xlsx
+      sha256: <SHA-256 of the file>
+  measures:                            # the measures of every period block, in order (wide exports)
+    - Measure 1
+    - Measure 2
+  identities: []                       # (optional) identities between measures that hold in every reported cell
+
+units: {singular: individual, plural: individuals}       # (optional) the unit of the published counts
+
+outcomes:                              # analysed apart, never pooled
+  - alias: ab                          # 2 to 3 lower-case letters, the prefix of its keys; sd and re are reserved
+    label: Outcome label
+    filter: {Column: value}            # (optional) the rows of the outcome
+    case: Measure of the numerator
+    denominator: Measure of the denominator
+    direction: >-
+      A case is ... A higher share is worse.
+    higher_is_worse: true              # required, and must be true: v1.0.0 classifies high-risk strata and words its
+                                       # reports for a share where a higher share is worse. If a higher published share
+                                       # is better, analyse the unfavourable case instead (VT: waits over 90 days
+                                       # instead of the share within 90 days); anything else is refused
+    checksums: {K: 0, N: 0, cases: 0, share_pct: 0.0}    # (optional) published totals that the build must reproduce
+    case_words: {singular: case, plural: cases}         # (optional) the case in running text
+    benchmark:                         # (optional) a benchmark (target) share for the analysed case, met at or below it
+      value: 20                        # percent, 0 to 100, for the analysed case (where a higher share is worse)
+      source: Source of the benchmark, in words
+      published:                       # (optional) when the benchmark was stated for the published direction: the
+        value: 80                      # stated share (percent); value above must then be 100 minus it
+        wording: at least 80% completed within 90 days
+
+area:
+  variable: Region                     # the column of the source
+  label: region                        # the area in running text (region, country, municipality)
+  plural: regions
+  margin: All regions                  # the label of the margin row of the source
+  categories:                          # the areas to keep, in the order of the tables
+    - {label: Area name, code: 1, short: AB}
+  group:                               # (optional) the colour group of the figures
+    name: groupflag
+    label: Group label
+    members: [Area name]
+
+sociodemographic:                      # the order of dimensions and categories defines strata_sociodem_id
+  - variable: Sex
+    name: sex
+    label: sex                         # (optional) the dimension in running text
+    margin: All
+    categories:
+      - {label: Men, display: Men, text: men, code: 1}   # display: in tables; text: in running text (optional)
+      - {label: Women, display: Women, text: women, code: 2}
+
+period:
+  variable: year_month
+  label: month                         # (optional) the word for a period
+  plural: months                       # (optional) its plural; default the label with an s
+  periods: [YYYY-MM]
+  pooled: true                         # the only option of v1.0.0
+
+settings: {}                           # (optional) minn, B, seed, small_stratum, anomaly {rule, low, high}
+                                       # minn (10): a measure that gives every stratum the same weight (VPC*, coAUC*,
+                                       #   coAUC*EAR, EAR, the decomposition, CCI, G, CMI) uses the strata with n >= minn,
+                                       #   as in the engine; every other measure uses every stratum. minn: 1 puts every
+                                       #   stratum in every measure, at the cost of binomial noise
+                                       # small_stratum (30): strata below it are not drawn in Figure 3a or the strip
+                                       #   plots of the report sheet, and are left out of the ranges of the text
+
+masking:                               # (optional)
+  primary: complete_case               # the only primary handling of v1.0.0
+  sensitivity: [H2, H3, H4, H5, H6]    # applied to outcomes with masked cells
+
+sensitivity_extra: []                  # (optional) versions stated as a change of numerator and denominator:
+#  - tag: PC
+#    label: Patient-chosen waiting removed
+#    outcomes: [ab]
+#    case: {plus: [Measure], minus: [Measure], floor: 0}
+#    denominator: {plus: [Measure], minus: [Measure]}
+
+weights: []                            # (optional, microdata) [{prefix: w, label: Post-stratification weights}]
+
+twin_dimension:                        # (optional) the dimension of the pair of the most evident modification
+                                       # components (rule D5); default the first dimension when it has two categories
+
+design_constants: []                   # numbers the text may write without a key, with their meaning:
+#  - value: 90
+#    meaning: Statutory limit of the care guarantee, in days
+
+figures:                               # (optional)
+  colour_group: groupflag
+  examples: [AB, CD, EF]               # three areas for Figure 2 and Table 3, low to high
+  category_order: {sex: [Women, Men]}  # the order of the categories in the figures, by label
+
+report:                                # (optional) words of the reports
+  title: Title of the report sheet and the full report
+  case_definition: One sentence that defines a case.
+  data_note: Sentences on the unit and the source.
+
+toolkit: {}                            # filled at locking

@@ -1,0 +1,251 @@
+"""
+Wording of the generated texts (Johan's review of 65c3feb, 2026-11-22): no article, verb or construction depends on
+what a word of the spec names. A case word names an event in some specs (long wait, event, private choice) and a
+person in others (user, respondent in poor health), a word may begin with a vowel (event, income), and the category
+text of a stratum may be a noun (men) or a qualifier (with high income, in group 1). The four sentences of the review
+in the test outputs of d32bac6: "the risk of a event" (legend of the band panel of the report sheet), "in a income
+pattern" (Question 4 of the sheet), "Of the persons without a event" (Question 6 of the full report) and "Of the
+users, ... arose" (Question 6 of the full report).
+
+Bases: four runs that together reach every branch of the wording (run_analysis.run, no PDF): the long table of the
+second structure (level publication, 3 dimensions, 4 periods, masked cells, an area-period not reported, a benchmark),
+the microdata (2 dimensions, one period, a benchmark stated for the published direction), the golden Malmö case (2
+outcomes with different case words, 3 dimensions) and the hand-computed case of minn (1 dimension that is not binary,
+a stratum below minn, level publication).
+
+Word sets: the words of every spec of the tests, read from the specs or from the programs that write them (golden VT,
+golden Malmö, the long table and the microdata of the second structure, the specs of the known structure, the S8 toy,
+the stress case, the hand-computed case of minn), and two more: VOWEL (an inpatient stay as the unit, outpatient
+visits as the cases, islands, hours, income and education) and PERSON (children as the unit, unemployed people as
+the cases, a person each, irregular plurals: European countries, censuses; an outcome label with a capital after its
+first letter, GP visit).
+
+For each base and word set, the spec of the base takes the words of the set: the unit, the case words and the label
+of each outcome (repeated over the outcomes of the base), the area and the period (singular and plural), and the
+labels of the dimensions (mapped onto those of the base in order, repeated where the set has fewer). The texts that
+the user writes in a spec (purpose, direction, title, definition of a case, note on the data) are replaced by neutral
+ones. The full report, the report sheet (HTML) and the data report are rendered from the locked results of the base,
+and hub/check_report.check_wording() must find nothing in any of them (an article before a word of the spec, the
+patterns of the review, a preposition or a verb before the words of a stratum, a plural formed with an s, a label
+lower-cased, a hyphen that joins a word of more than one word). The analysis logs and HANDOFF.md of the bases,
+written with their own words, are checked too.
+
+Johan's review of f447220 (2026-11-22): every rendered report sheet (4 bases x 10 word sets) also passes
+hub/check_report.check_sheet_layout(), every label and every word of its text inside its column and the page; and the
+HYPHEN finding has a planted error with a clean control on the sheet of the long table of the second structure with its
+own words: the clean sentence "Is the pattern of sex, age group and education the same in every area?" passes, and the
+sentence of f447220, "Is the sex-age group-education pattern the same in every area?", is found. The VOWEL set has a
+period of two words (academic year), the PERSON set an area of two words (European country).
+
+The planted errors of the four patterns, with a clean control, are in tests/planted_errors/test_planted_errors.py.
+Run: python tests/wording/test_wording.py [--out <folder>]
+"""
+import argparse
+import copy
+import html
+import importlib.util
+import json
+import os
+import re
+import sys
+import tempfile
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, ROOT)
+import run_analysis  # noqa: E402
+from hub import build_strata, check_report as C, keys as K, report_full, report_sheet, spec as specmod  # noqa: E402
+
+EXTRA = {
+    "VOWEL": dict(units={"singular": "inpatient stay", "plural": "inpatient stays"},
+                  cases=[{"singular": "outpatient visit", "plural": "outpatient visits"}], labels=["Outpatient visit"],
+                  area=("island", "islands"), period=("academic year", "academic years"),
+                  dims=["income", "education", "age group"]),
+    "PERSON": dict(units={"singular": "child", "plural": "children"},
+                   cases=[{"singular": "unemployed person", "plural": "unemployed people"}], labels=["GP visit"],
+                   area=("European country", "European countries"), period=("census", "censuses"),
+                   dims=["occupation", "household type"]),
+}
+
+
+def load_module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def yaml_spec(path):
+    with open(path, encoding="utf-8") as f:
+        return specmod.with_defaults(yaml.safe_load(f))
+
+
+def words_of(sp):
+    """The words of a spec: unit, case words and labels of the outcomes, area, period, dimension labels."""
+    per = sp.get("period") or {}
+    return dict(units=dict(sp["units"]), cases=[dict(o["case_words"]) for o in sp["outcomes"]],
+                labels=[o["label"] for o in sp["outcomes"]], area=(sp["area"]["label"], sp["area"]["plural"]),
+                period=(per.get("label", "period"), per.get("plural", per.get("label", "period") + "s")),
+                dims=[d.get("label", d["name"]) for d in sp["sociodemographic"]])
+
+
+def word_sets(work):
+    """The words of every spec of the tests, and the extra sets."""
+    out = {}
+    out["golden VT"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "golden_vt", "spec.yaml")))
+    out["golden Malmö"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")))
+    out["second_long"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")))
+    out["second_microdata"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")))
+    syn = load_module("test_synthetic", os.path.join(ROOT, "tests", "synthetic", "test_synthetic.py"))
+    out["known structure"] = words_of(specmod.with_defaults(copy.deepcopy(syn.KNOWN)))
+    toy = load_module("test_toy", os.path.join(ROOT, "tests", "s8_toy", "test_toy.py"))
+    d = os.path.join(work, "specs", "s8")
+    os.makedirs(d, exist_ok=True)
+    out["S8 toy"] = words_of(yaml_spec(toy.write_inputs(toy.workbook(), d)))
+    stress = load_module("test_stress", os.path.join(ROOT, "tests", "stress", "test_stress.py"))
+    d = os.path.join(work, "specs", "stress")
+    os.makedirs(d, exist_ok=True)
+    out["stress"] = words_of(yaml_spec(stress.make(d)))
+    minn = load_module("test_minn", os.path.join(ROOT, "tests", "minn", "test_minn.py"))
+    d = os.path.join(work, "specs", "minn")
+    os.makedirs(d, exist_ok=True)
+    out["minn"] = words_of(yaml_spec(minn.write_inputs(d)))
+    out.update(copy.deepcopy(EXTRA))
+    return out, minn
+
+
+def with_words(base, w):
+    """The spec of a base with the words of a set and neutral texts of the user."""
+    s = copy.deepcopy(base)
+    s["units"] = dict(w["units"])
+    for i, o in enumerate(s["outcomes"]):
+        o["case_words"] = dict(w["cases"][i % len(w["cases"])])
+        o["label"] = w["labels"][i % len(w["labels"])] if len(s["outcomes"]) <= len(w["labels"]) else \
+            f"{w['labels'][i % len(w['labels'])]} {i + 1}"
+        o["direction"] = "The direction is stated in the spec."
+    s["area"]["label"], s["area"]["plural"] = w["area"]
+    s["period"]["label"], s["period"]["plural"] = w["period"]
+    for i, d in enumerate(s["sociodemographic"]):
+        d["label"] = w["dims"][i % len(w["dims"])]
+    s["purpose"] = "Test of the wording."
+    s["report"] = {"title": "Test of the wording"}
+    return s
+
+
+def sheet_text(h):
+    t = re.sub(r"<style.*?</style>", " ", h, flags=re.S)
+    t = re.sub(r"<svg.*?</svg>", " ", t, flags=re.S)           # the figures: labels and numbers, no sentences
+    t = re.sub(r"<sup>.*?</sup>", " ", t, flags=re.S)           # the letters of the footnotes
+    t = re.sub(r"</(?:p|td|th|h1|h2|div|span class='qt')>", ". ", t)
+    return html.unescape(re.sub(r"<[^>]+>", "", t))
+
+
+def render(R, spec, out, pid, figures):
+    """The full report (Markdown), the report sheet (HTML text) and the data report of a spec on the results R."""
+    blocks = report_full.Report(R, spec, figures).build()
+    rendered, rows = report_full.render(R, blocks)
+    full = report_full.to_markdown(rendered)
+    outs = spec["outcomes"]
+    sheets = [report_sheet.Sheet(R, spec, outs[i:i + 3]).document() for i in range(0, len(outs), 3)]
+    with open(os.path.join(out, f"{pid}_data_report.json"), encoding="utf-8") as f:
+        rep = json.load(f)
+    data = build_strata.data_report_md(spec, rep)
+    return dict(full=full, sheet=" ".join(sheet_text(h) for h in sheets), data=data), sheets
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    out = a.out or tempfile.mkdtemp(prefix="wording_")
+    os.makedirs(out, exist_ok=True)
+    res = []
+    chk = lambda name, ok, d="": res.append((name, bool(ok), d))
+    sets, minn = word_sets(out)
+    chk(f"word sets: {len(sets)} ({', '.join(sets)})", len(sets) == 10)
+    d = os.path.join(out, "specs", "minn_base")
+    os.makedirs(d, exist_ok=True)
+    bases = [("second_long", os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")),
+             ("second_microdata", os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")),
+             ("golden Malmö", os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")),
+             ("minn", minn.write_inputs(d))]
+    total, texts = 0, 0
+    sheet_files = []
+    for bname, sp_path in bases:
+        bo = os.path.join(out, "base_" + re.sub(r"\W+", "_", bname))
+        try:
+            run_analysis.run(sp_path, bo, pdf=False, package=False, skip_manifest=True)
+        except Exception as e:                                   # noqa: BLE001
+            chk(f"base {bname}: the run passes every check", False, str(e)[:300])
+            continue
+        spec = specmod.load(sp_path)
+        pid = spec["id"]
+        with open(os.path.join(bo, f"{pid}_results_locked.json"), encoding="utf-8") as f:
+            res_json = json.load(f)
+        R0 = K.Results(res_json, spec)
+        strata = list(R0.words.values())
+        figs = []
+        for fn in sorted(os.listdir(bo)):                        # the figures of the run, for the captions
+            m = re.fullmatch(re.escape(pid) + r"_(fig\w+?)(?:_(\w+))?\.png", fn)
+            if m:
+                figs.append((m.group(1), m.group(2) if m.group(2) in {o["alias"] for o in spec["outcomes"]} else None,
+                             os.path.join(bo, fn)))
+        own = []                                                 # the analysis log and HANDOFF.md, with the base's words
+        for fn in (f"{pid}_analysis_log.md", "HANDOFF.md"):
+            with open(os.path.join(bo, fn), encoding="utf-8") as f:
+                own.append(f.read())
+        aside = [o["direction"] for o in spec["outcomes"]] + [spec["purpose"]] + \
+            [o["benchmark"]["source"] for o in spec["outcomes"] if o.get("benchmark")]
+        nf, lines = C.check_wording(spec, "\n".join(own), strata, set_aside=aside)
+        total += nf
+        texts += 2
+        chk(f"base {bname}: the analysis log and HANDOFF.md, words of the base", nf == 0, "; ".join(lines[1:4]))
+        for wname, w in sets.items():
+            sp2 = with_words(spec, w)
+            R = K.Results(res_json, sp2)
+            try:
+                tx, sheets = render(R, sp2, bo, pid, figs)
+            except Exception as e:                               # noqa: BLE001
+                chk(f"base {bname}, words of {wname}: rendered", False, f"{type(e).__name__}: {str(e)[:200]}")
+                continue
+            bad = []
+            for tname, t in tx.items():
+                nf, lines = C.check_wording(sp2, t, strata)
+                total += nf
+                texts += 1
+                if nf:
+                    bad.append(f"{tname}: " + "; ".join(lines[1:4]))
+            chk(f"base {bname}, words of {wname}: full report, report sheet and data report", not bad, " | ".join(bad))
+            for i, h in enumerate(sheets):
+                stem = re.sub(r"\W+", "_", bname) + "__" + re.sub(r"\W+", "_", wname)
+                fn = os.path.join(out, "sheets", f"{stem}_{i + 1}.html")
+                os.makedirs(os.path.dirname(fn), exist_ok=True)
+                with open(fn, "w", encoding="utf-8") as f:
+                    f.write(h)
+                sheet_files.append(fn)
+            if bname == "second_long" and wname == "second_long":            # HYPHEN: planted error, clean control
+                clean = "Is the pattern of sex, age group and education the same in every area?"
+                planted = "Is the sex-age group-education pattern the same in every area?"
+                nf0, l0 = C.check_wording(sp2, tx["sheet"], strata)
+                nf1, l1 = C.check_wording(sp2, tx["sheet"].replace(clean, planted, 1), strata)
+                chk("HYPHEN clean control: the sheet of the long table with its own words holds the clean sentence and "
+                    "passes", clean in tx["sheet"] and nf0 == 0, l0[0])
+                chk("HYPHEN planted error: 'Is the sex-age group-education pattern ...' is found",
+                    nf1 >= 1 and any(x.strip().startswith("HYPHEN (dimension 'age group')") for x in l1), "; ".join(l1[:3]))
+    nfl, lay = C.check_sheet_layout(sheet_files)
+    nlines = sum(int(m.group(1)) for x in lay for m in [re.search(r"labels and (\d+) lines of text", x)] if m)
+    chk(f"layout: {len(sheet_files)} report sheets, every label and every word of the text inside its column and the "
+        f"page ({nlines} lines of text)", nfl == 0 and len(lay) == len(sheet_files),
+        "; ".join(x.strip() for x in lay if not x.endswith(" 0 outside"))[:600])
+    n_ok = sum(ok for _, ok, _ in res)
+    for name, ok, d_ in res:
+        print(f"{'PASS' if ok else 'FAIL'} {name}{': ' + d_ if d_ else ''}")
+    print(f"wording/test_wording: {n_ok} of {len(res)} checks passed ({len(bases)} bases x {len(sets)} word sets, "
+          f"{texts} texts, {total} findings; output in {out})")
+    return 0 if n_ok == len(res) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,73 @@
+# Tests of smaihda-hub (build prompt, step 3).
+# - fast: on every push and pull request (tests/run_tests.sh fast)
+# - golden: on every tag, and by hand (workflow_dispatch); it runs the README commands (bash setup.sh, then
+#   run_analysis.py on the golden VT spec through tests/readme_run/test_readme.py) with no Claude taking part
+# The engine submodule is fetched from the public repository smaihda without a token or repository secret:
+# actions/checkout does not keep its credentials (persist-credentials: false), and the submodule is initialised
+# afterwards with plain git over HTTPS. The golden ESS tests need the ESS stratum table, which is never committed;
+# here they are skipped and TEST_REPORT.md says why.
+# The actions run on Node 24 (checkout v7.0.1, setup-python v7.1.0, upload-artifact v7.0.2; GitHub deprecated Node 20).
+name: tests
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fast:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          persist-credentials: false
+      - name: Engine submodule (public, no credential)
+        run: git -c credential.helper= submodule update --init engine
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Setup (README)
+        run: bash setup.sh
+      - name: Fast tests
+        run: bash tests/run_tests.sh fast
+      - name: Test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TEST_REPORT-fast
+          path: TEST_REPORT.md
+
+  golden:
+    if: ${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          persist-credentials: false
+      - name: Engine submodule (public, no credential; with its tags for the engine version test)
+        run: |
+          git -c credential.helper= submodule update --init engine
+          git -C engine fetch --tags origin
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Setup (README)
+        run: bash setup.sh
+      - name: All tests, the golden ones included
+        run: bash tests/run_tests.sh all
+      - name: Test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TEST_REPORT-golden
+          path: TEST_REPORT.md

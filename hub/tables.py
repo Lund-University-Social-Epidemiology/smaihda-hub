@@ -1,0 +1,594 @@
+"""
+hub/tables.py: the tables of the full report, in the layout of Tables 1 to 6 of the ESS preprint (version 2), and
+the supplementary tables: Table A (individuals by area and period, S1 File SI-A), Table B (the national series by
+period, new, from the data report), Table SI-3 (sensitivity
+analyses) and, at level publication, Table SI-5 (intervals) and Table S1 (comparison with random-effects MAIHDA,
+S4 Text).
+
+Every number of a table is a key {key|spec} of the locked results file. hub/report_full.py renders the keys and
+records them in <ID>_keys.csv, so that hub/check_report.py checks the tables with the rest of the text. The
+formulas of Tables 2 to 4 and the limits of the bands of Table 5 are constants of the method, not results. They are
+written as <span class="formula">...</span>, and hub/check_report.py accepts such a span only if its text is one
+that this module generates for the spec (formula_strings()). Labels that hold digits (an age band) are written
+through spec keys ({spec.<path>|t}). Nothing here computes a result: the module chooses which stored value goes in
+which cell, and orders rows by stored values where the ESS tables do.
+
+Starts from tables/make_tables_VT.py (VT package v1.9.1).
+
+Adaptations (each change from the VT program):
+  T1. The layout of the ESS preprint, version 2, in place of the ESS v1.23 layout that VT followed: Table 2 gives
+      the terms of the specific contextual effects with formula and number of values (VT: the four levels of the
+      analysis), Table 3 is Example 2 (the stratum with the lowest shared component in the example areas), Table
+      4 gives the formulas of the general contextual effect (VT: the components of the variance, whose values
+      are in the text of the full report), and Table 6 orders the rows by question (Q1 to Q6).
+  T2. Every number is a key of the locked file, not a string formatted by lib/vtfmt.py. Formulas and band limits
+      are formula spans (see above).
+  T3. Every word of the VT design comes from the spec: the unit, the area label and plural, the outcomes, the
+      dimensions and their categories, the case words, the colour group, the source and its licence. The ESS terms
+      are used throughout: area ARD*, shared stratum ARD component, stratum ARD modification component, coAUC,
+      coAUC* and coAUC*EAR.
+  T4. Table 1 and Table A have one panel per outcome, Table 6 one column per outcome; Table 3 is given for each
+      outcome. A dimension with two categories shows its second category only (VT: women; ESS: women, income
+      difficulty), a dimension with more shows them all.
+  T5. Removed: the patient-chosen column and its sensitivity version, the league table (SI-8), the notes in square
+      brackets addressed to the VT authors, the Swedish alphabetical order (the areas follow the order of the
+      spec).
+  T6. Table A writes the masked cells of an area-period as "n (k)" in place of "n Xk", so that k is a number of its
+      own; the row for all areas takes the national series by period of the locked file (VT: summed in the
+      table program).
+  T7. Table SI-5 and Table S1 only at level publication.
+  T8. The note of the example table (Table 3a) when no expected share is negative states that, in place of "This
+      happens in 0 of the ... strata, which carry 0.0% ..." (Johan, 2026-11-21, step 4 STOP).
+  T9. Table 6 counts the modification components of Question 2 against K_std, the strata with at least settings.minn
+      individuals, which alone have one (hub/derived.py D10); the note defines K by that rule where an outcome has a
+      stratum below minn, and as the occupied strata otherwise, where the two are equal (P7, Johan, 2026-11-21).
+  T10. With one period (a cross-section), the note of Table A leaves out the sentences on pooling ("The <periods> are
+      pooled, ..." and "The pooled design treats ..."), as the full report does (F10).
+  T11. The label of an outcome is written as the spec gives it, never lower-cased (Johan's review of 65c3feb,
+      2026-11-22: "Private GP choice" became "private gp choice"): it stands in parentheses (Table 1, the note of
+      Table 6), after a colon (the note of Table 2) or as a sentence of its own after the title (Tables 6, A and S1).
+      The plural of the period word is that of the spec (period.plural, V7 of hub/spec.py). The note of Table 1 lists
+      three or more dimensions with commas ("by sex, age group and education", not "by sex and age group and
+      education").
+  T12. The combinations of the area and the period are named by hub/spec.py combination() (V8): "region-months" where
+      the words are single words, "combinations of European country and census" where a word has more than one word,
+      "area-sociodemographic (A-SD) strata" where the area label has more than one word (Johan's review of f447220).
+Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
+differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
+
+Run: python -m hub.tables --spec <spec.yaml> --out <folder>   (writes <ID>_tables.md with the keys unrendered)
+"""
+import argparse
+import os
+import re
+import sys
+
+from hub import keys as K, spec as specmod
+
+FORMULA = re.compile(r'<span class="formula">(.*?)</span>', re.S)
+# The readings of hub/derived.py in the words of the ESS preprint and the term rules of hub/check_report.py (a text
+# chosen by the stored reading; the floor reading is written as stored).
+READING = {"Almost no modification": "Almost no modification component", "Widens the common difference": "Widens the difference",
+           "Narrows the common difference": "Narrows the difference"}
+MINUS = "−"
+
+
+def k(key, spec):
+    return "{" + key + "|" + spec + "}"
+
+
+def cap(s):
+    return s[:1].upper() + s[1:]
+
+
+class Builder:
+    """The tables of one analysis, as templates with keys. R is the locked file (keys.Results with the spec)."""
+
+    def __init__(self, R, spec):
+        self.R, self.spec = R, spec
+        self.formulas = set()
+        self.A, self.Ap = spec["area"]["label"], spec["area"]["plural"]
+        self.U = spec["units"]["plural"]
+        self.outs = spec["outcomes"]
+        self.dims = spec["sociodemographic"]
+        self.level = spec.get("level", "standard")
+        self.tables = []
+
+    # ---- helpers -------------------------------------------------------------------------------------------------
+    def f(self, text):
+        """A formula or a constant of the method (T2)."""
+        self.formulas.add(text)
+        return f'<span class="formula">{text}</span>'
+
+    def cat_key(self, i, j):
+        c = self.dims[i]["categories"][j]
+        return k(f"spec.sociodemographic.{i}.categories.{j}.{'display' if 'display' in c else 'label'}", "t")
+
+    def shown_categories(self):
+        """(dimension index, category index) of the columns of Table 1 (T4)."""
+        out = []
+        for i, d in enumerate(self.dims):
+            js = [1] if len(d["categories"]) == 2 else range(len(d["categories"]))
+            out += [(i, j) for j in js]
+        return out
+
+    @staticmethod
+    def andlist(xs):
+        xs = list(xs)
+        return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+    def period_text(self):
+        if len(self.spec["period"]["periods"]) == 1:                 # a single period is named once
+            return k("periods.first", "period")
+        return f"{k('periods.first', 'period')} to {k('periods.last', 'period')}"
+
+    def source_sentence(self):
+        return (f"Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}, licence "
+                f"{k('spec.source.licence', 't')}.")
+
+    def table(self, tid, title, head, body, note, part="main"):
+        self.tables.append(dict(id=tid, title=title, head=head, body=body, note=note, part=part))
+
+    def group(self):
+        return self.spec["area"].get("group")
+
+    # ---- Table 1 -------------------------------------------------------------------------------------------------
+    def table1(self):
+        cols = self.shown_categories()
+        cw = {o["case_words"]["plural"] for o in self.outs}
+        head = [[(cap(self.A), 1), ("N", 1)] + [(self.cat_key(i, j), 1) for i, j in cols] +
+                [(cap(cw.pop()) if len(cw) == 1 else "Cases", 1)]]
+        body = []
+        g = self.group()
+        for n_, o in enumerate(self.outs):
+            al = o["alias"]
+            if len(self.outs) > 1:
+                body.append({"section": f"{chr(65 + n_)}. {o['label']}"})
+            rows = self.R.A["table1"][al]
+            for r in rows:
+                sel = f"arrays.table1.{al}[area={r['area']}]"
+                if r["area"] == 0:
+                    name = f"All {self.Ap}"
+                else:
+                    name = k(sel + ".area_name", "t")
+                    if r["cntry"] and str(r["cntry"]) not in str(r["area_name"]):        # Area 18 (18) is not repeated
+                        name += f" ({k(sel + '.cntry', 't')})"
+                    if g and r.get("group") == 1:
+                        name += "<sup>a</sup>"
+                cells = [name, k(sel + ".N", "n")]
+                for i, j in cols:
+                    cells.append(k(f"{sel}.pct.{self.dims[i]['name']}.{j + 1}", "1"))
+                cells.append(k(sel + ".pct_cases", "1"))
+                body.append(cells)
+        ns = ", ".join(f"{o['label']} N = {k(o['alias'] + '.N', 'n')}" for o in self.outs)                       # T11
+        title = (f"Table 1. Distribution of the variables used in the {k(self.outs[0]['alias'] + '.d.n_areas', 'n')} {self.Ap}, "
+                 f"{self.period_text()}. Analytical sample ({ns}).")
+        dimtxt = self.andlist(d["label"] for d in self.dims)                                              # T11
+        note = (f"N is the number of {self.U}. The other columns are percentages of the {self.U} of the {self.A}, by {dimtxt}, "
+                f"and the share of cases, the outcome of the panel")
+        cdef = self.spec["report"].get("case_definition")
+        note += (". " + k("spec.report.case_definition", "t")) if cdef else "."
+        if g:
+            note += f" <sup>a</sup> {k('spec.area.group.label', 't')}, the group of {self.Ap} marked in the figures."
+        note += " " + self.source_sentence()
+        self.table("Table1", title, head, body, note)
+
+    # ---- Table 2 -------------------------------------------------------------------------------------------------
+    def table2(self):
+        A, Ac, al = self.A, cap(self.A), self.outs[0]["alias"]
+        n_a, n_sd = k(al + ".d.n_areas", "n"), k(al + ".d.n_sd", "n")
+        kk = " and ".join(k(o["alias"] + ".K_all", "n") for o in self.outs)
+        head = [[("SCE term (ARD, probability scale)", 1), ("Formula", 1), ("N", 1)]]
+        f = self.f
+        body = [
+            ["Overall share", f("p = cases / n"), f("1")],
+            ["Overall standardised share (EAR), the reference", f("p* = (1/K) Σ p<sub>stratum</sub>"), f("1")],
+            [f"{Ac} share", f(f"p<sub>{A}</sub> = cases / n"), n_a],
+            [f"{Ac} standardised share (EAR)", f(f"p*<sub>{A}</sub> = (1/S) Σ<sub>SD</sub> p<sub>stratum</sub>"), n_a],
+            [f"{Ac} standardised ARD", f(f"{A} ARD* = p*<sub>{A}</sub> {MINUS} p*"), n_a],
+            ["Stratum ARD", f(f"Δ<sub>stratum</sub> = p<sub>stratum</sub> {MINUS} p*<sub>{A}</sub>"), kk],
+            ["Shared stratum ARD component", f(f"δ<sub>SD</sub> = mean of Δ<sub>stratum</sub> over the {self.Ap}"), n_sd],
+            ["Stratum ARD modification component", f(f"γ<sub>stratum</sub> = Δ<sub>stratum</sub> {MINUS} δ<sub>SD</sub> = O {MINUS} E"), kk],
+            ["Expected stratum share (E)", f(f"E = p*<sub>{A}</sub> + δ<sub>SD</sub> = p* + {A} ARD* + δ<sub>SD</sub>"), kk],
+            ["Observed stratum share (O)", f(f"p<sub>stratum</sub> = cases / n = p* + {A} ARD* + δ<sub>SD</sub> + γ<sub>stratum</sub>"), kk],
+        ]
+        title = ("Table 2. Specific contextual effects (SCE): crude and standardised shares (p) and absolute risk differences "
+                 "(ARD, here differences of shares), with the formula and the number of values (N) of each term.")
+        note = (f"K is the number of occupied {specmod.asd_words(self.spec)} (A-SD) strata and S the number of sociodemographic (SD) strata "
+                f"of the {A}. An asterisk (*) marks a standardised quantity, computed as if all strata had the same size. For a "
+                f"share this is the equivalent average rate (EAR): applied to the strata of the {A}, it gives the {A} EAR, "
+                f"p*<sub>{A}</sub>, the share standardised for composition. The crude share of the {A} keeps its strata at their "
+                f"observed sizes. p<sub>stratum</sub> is observed and carries no asterisk. Δ<sub>stratum</sub>, δ<sub>SD</sub> and "
+                f"γ<sub>stratum</sub> are measured from references with an asterisk.")
+        if len(self.outs) > 1:
+            note += (" Where a cell of N holds a value for each outcome, the values follow the order of the outcomes: "  # T11
+                     + self.andlist(o["label"] for o in self.outs) + ".")
+        self.table("Table2", title, head, body, note)
+
+    # ---- Table 3 -------------------------------------------------------------------------------------------------
+    def table3(self):
+        if "examples" not in self.R.A or not self.R.A["examples"]:
+            return
+        A, Ac = self.A, cap(self.A)
+        f = self.f
+        for n_, o in enumerate(self.outs):
+            al = o["alias"]
+            ex = self.R.A["examples"][al]["table3"]["cells"]
+            base = f"arrays.examples.{al}.table3.cells"
+            sel = [f"{base}[cntry={c['cntry']}]" for c in ex]
+            names = [k(s + ".area_name", "t") for s in sel]
+            head = [[("Quantity", 1), ("Formula", 1)] + [(nm, 1) for nm in names]]
+            row = lambda lab, form, fld, sp: [lab, form] + [k(f"{s}.{fld}", sp) for s in sel]
+            body = [
+                row("Reference, p* (%)", f("p* = plain average of the K stratum shares"), "pstar", "1"),
+                row(f"{Ac} EAR (%)", f(f"p*<sub>{A}</sub> = plain average of the S stratum shares of the {A}"), "EAR", "1"),
+                row(f"{Ac} ARD* (percentage points)", f(f"p*<sub>{A}</sub> {MINUS} p*"), "ARD", "+1"),
+                row("Shared stratum ARD component (percentage points)",
+                    f(f"δ<sub>SD</sub> = deviation from the {A} EAR, averaged over the {self.Ap}"), "delta", "+1"),
+                row("Expected (E) share (%)", f(f"E = p*<sub>{A}</sub> + δ<sub>SD</sub>"), "expected", "1"),
+                ["Observed (O) share (%)", f("O = p<sub>stratum</sub>, cases/n")] +
+                [f"{k(s + '.p', '1')} ({k(s + '.cases', 'n')}/{k(s + '.n', 'n')})" for s in sel],
+                row("Stratum ARD (percentage points)", f(f"Δ<sub>stratum</sub> = p<sub>stratum</sub> {MINUS} p*<sub>{A}</sub>"), "Delta", "+1"),
+                row("Stratum ARD modification component (percentage points)",
+                    f(f"γ<sub>stratum</sub> = O {MINUS} E = Δ<sub>stratum</sub> {MINUS} δ<sub>SD</sub>"), "gamma", "+1"),
+                ["Reading", ""] + [READING.get(c["reading"], k(s + ".reading", "t")) for c, s in zip(ex, sel)],
+            ]
+            letter = "" if len(self.outs) == 1 else "abcdefghij"[n_]
+            title = (f"Table 3{letter}. Second example. {k(al + '.d.delta_min_sd', 'stratumlab')}, the sociodemographic stratum with the "
+                     f"lowest shared stratum ARD component, in {names[0]}, {names[1]} and {names[2]}: the terms of the "
+                     f"observed share and the floor of the probability scale. {o['label']}. Figure 2 shows another stratum, "
+                     f"{k(al + '.d.delta_max_sd', 'stratum')}.")
+            note = (f"{cap(self.Ap)} ordered as in the spec. Each observed share is the exact sum of its terms, before rounding. "
+                    f"A share cannot fall below zero, so the stratum ARD cannot be lower than minus the EAR of its {A}. When the "
+                    f"expected share is negative, the modification component is partly the floor of the scale rather than an "
+                    f"effect of the {A}. " + (
+                        f"This happens in {k(al + '.d.floor_cells', 'n')} of the {k(al + '.K_all', 'n')} strata, which carry "
+                        f"{k(al + '.d.floor_share_Vcmi', '1')}% of the variance of the modification components (S2 Text, B.3)."
+                        if self.R.S[al + '.d.floor_cells']['value'] else
+                        f"No expected share is negative in the {k(al + '.K_all', 'n')} strata, so the floor of the scale "
+                        f"does not enter the modification components (S2 Text, B.3)."))                         # T8
+            if not any(c["expected"] < 0 for c in ex):
+                note += (f" No expected share of this stratum is negative in the {self.Ap} of the example, so the table shows "
+                         f"the decomposition without the floor.")
+            note += (f" Reading, by the rule of the ESS readings: a negative expected share is the floor, a modification "
+                     f"component within 1.96 standard errors is almost no modification component, and otherwise a component "
+                     f"with the sign of the shared component widens the difference and a component of the opposite sign "
+                     f"narrows it. Shares in %, differences in percentage points.")
+            self.table(f"Table3{letter}", title, head, body, note)
+
+    # ---- Table 4 -------------------------------------------------------------------------------------------------
+    def table4(self):
+        A, Ac = self.A, cap(self.A)
+        f = self.f
+        head = [[("GCE measure", 1), ("Formula", 1)]]
+        body = [{"section": "Probability scale"},
+                [f"VPC* of the {A}, VPC*<sub>{A}</sub>", f(f"VPC*<sub>{A}</sub> = V*<sub>A</sub> / V*")],
+                ["VPC* of the A-SD strata, VPC*<sub>A-SD</sub>", f("VPC*<sub>A-SD</sub> = (V*<sub>A</sub> + V*<sub>SD</sub>) / V*")],
+                ["Contextual clustering of inequalities, CCI", f("CCI = V*<sub>A</sub> / (V*<sub>A</sub> + V*<sub>SD</sub>)")],
+                ["Additive shared gradient, G", f("G = V*<sub>G</sub> / (V*<sub>A</sub> + V*<sub>SD</sub>)")],
+                ["Contextual modification of inequalities, CMI",
+                 f("CMI = V*<sub>CMI</sub> / (V*<sub>A</sub> + V*<sub>SD</sub>), with CCI + G + CMI = 100%")],
+                {"section": "Discrimination scale"},
+                ["coAUC* of the A-SD strata",
+                 f("coAUC* = Σ<sub>k</sub> Σ<sub>l</sub> p<sub>k</sub> (1 − p<sub>l</sub>) h<sub>kl</sub> / "
+                   "[Σ<sub>k</sub> p<sub>k</sub> Σ<sub>l</sub> (1 − p<sub>l</sub>)], with p<sub>k</sub> = p<sub>stratum</sub>, k = 1, …, K")],
+                [f"coAUC* of the {A}", f(f"The same with p<sub>k</sub> = p<sub>{A}</sub>, k = 1, …, number of {self.Ap}")],
+                [f"coAUC*EAR of the {A}", f(f"The same with p<sub>k</sub> = p*<sub>{A}</sub> (EAR), k = 1, …, number of {self.Ap}")]]
+        title = ("Table 4. General contextual effect (GCE): standardised variance partition coefficients (VPC*), shares of the "
+                 "inequality between strata (CCI, G and CMI) and the coAUC*, with the formula of each measure.")
+        note = (f"V*, the total individual variance of the outcome, {f(f'V* = p*(1 {MINUS} p*)')}. It splits into V*<sub>A</sub>, the variance of the "
+                f"{A} ARD* values, between {self.Ap}, V*<sub>SD</sub>, that of the stratum ARDs, Δ<sub>stratum</sub>, between strata "
+                f"within {self.Ap}, and V*<sub>I</sub>, the variance within strata. V*<sub>SD</sub> splits in turn into V*<sub>G</sub>, "
+                f"the variance of the shared stratum ARD components, δ<sub>SD</sub>, and V*<sub>CMI</sub>, that of the stratum ARD "
+                f"modification components, γ<sub>stratum</sub> (Table 2). V*<sub>A</sub> + V*<sub>SD</sub> is the inequality between "
+                f"the strata. Each variance between contexts is corrected for its expected binomial noise, which is added to "
+                f"V*<sub>I</sub> so that the total does not change (S2 Text, B.3). In the coAUC*, every context enters with the same "
+                f"size, a share p<sub>k</sub> of its {self.U} with the outcome and the rest without it, and "
+                f"{f('h<sub>kl</sub> = 1 if p<sub>k</sub> &gt; p<sub>l</sub>, ½ if they are equal, 0 otherwise')}. The asterisk marks a measure computed as if "
+                f"all contexts had the same size, and the subscript EAR that each {A} is represented by its equivalent average rate.")
+        self.table("Table4", title, head, body, note)
+
+    # ---- Table 5 -------------------------------------------------------------------------------------------------
+    def table5(self):
+        f = self.f
+        head = [[("VPC, latent scale (%)", 1), ("coAUC* or coAUC (%)", 1), ("Contextual structuring", 1)]]
+        rows = [("0 to 1", "50 to 55", "Absent"), ("1 to 5", "55 to 61", "Very small"), ("5 to 10", "61 to 66", "Small"),
+                ("10 to 20", "66 to 72", "Moderate"), ("20 to 30", "72 to 77", "Large"), ("30 to 100", "77 to 100", "Very large")]
+        body = [[f(a), f(b), c] for a, b, c in rows]
+        title = ("Table 5. Epidemiological categorisation of the VPC and of the area under the ROC curve, after Merlo, Wagner "
+                 "and Leckie, as Table 1 of the S-MAIHDA preprint gives it.")
+        note = ("The bands are an approximate guide, not thresholds. They were proposed for the VPC on the latent scale of a "
+                "multilevel logistic model and for the equivalent area under the ROC curve. Here they rate the general contextual effect through the "
+                "coAUC* and the discriminatory accuracy through the coAUC. The VPC* on the probability scale depends on the "
+                "share of the outcome and is not rated.")
+        self.table("Table5", title, head, body, note)
+
+    # ---- Table 6 -------------------------------------------------------------------------------------------------
+    def table6(self):
+        A, Ac = self.A, cap(self.A)
+        head = [[("Measure", 1)] + [(o["label"], 1) for o in self.outs]]
+        R6 = lambda name, fn: [name] + [fn(o["alias"]) for o in self.outs]
+        rng = lambda a, b: (lambda p: f"{k(p + '.d.' + a, '+1')} to {k(p + '.d.' + b, '+1')}")
+        al0 = self.outs[0]["alias"]
+        body = [R6("Q1. Overall share (%)", lambda p: k(p + ".prevalence", "1")),
+                {"section": "Specific contextual effects (SCE), Questions 1 and 2"},
+                R6("Q1. Reference, p* (%)", lambda p: k(p + ".pstar", "1")),
+                R6(f"Q1. {Ac} ARD*, range over the {self.Ap} (percentage points)", rng("ard_min", "ard_max")),
+                R6("Q1. Shared stratum ARD components, range over the SD strata (percentage points)", rng("delta_min", "delta_max")),
+                R6("Q2. Stratum ARD modification components more than 1.96 SE from zero (n of K)",
+                   lambda p: f"{k(p + '.d.gamma_sig', 'n')} of {k(p + '.d.K_std', 'n')}"),                     # T9
+                {"section": "General contextual effect (GCE), Questions 3 and 4"},
+                R6("Q3. VPC*, A-SD strata (%)", lambda p: k(p + ".VPC_ASD_c", "ci2")),
+                R6(f"Q3. VPC*, {A} (%)", lambda p: k(p + ".VPC_A_c", "ci2")),
+                R6("Q3. coAUC*, A-SD strata (%)", lambda p: k(p + ".AUC_s", "ci2")),
+                R6(f"Q3. coAUC*, {A}, {self.Ap} as if of the same size (%)", lambda p: k(p + ".AUC_area_s", "ci2")),
+                R6(f"Q3. coAUC*EAR, {A}, {self.Ap} and strata as if of the same size (%)", lambda p: k(p + ".coAUC_EAR", "ci2")),
+                R6("Q4. CCI, contextual clustering of inequalities (%)", lambda p: k(p + ".CCI", "ci1")),
+                R6("Q4. G, additive shared gradient (%)", lambda p: k(p + ".G", "ci1")),
+                R6("Q4. CMI, contextual modification of inequalities (%)", lambda p: k(p + ".CMI", "ci1")),
+                {"section": "Discriminatory accuracy (DA), Questions 5 and 6"},
+                R6("Q5. coAUC, A-SD strata (%)", lambda p: k(p + ".AUC", "ci2")),
+                R6(f"Q5. coAUC, {A} (%)", lambda p: k(p + ".AUC_area", "ci2")),
+                R6("Q6. Sensitivity (%)", lambda p: k(p + ".sens", "1")),
+                R6("Q6. Specificity (%)", lambda p: k(p + ".spec", "1")),
+                R6("Q6. Positive predictive value (%)", lambda p: k(p + ".ppv", "1")),
+                R6("Q6. False negatives (%)", lambda p: k(p + ".d.FN_share", "1")),
+                R6("Q6. False positives (%)", lambda p: k(p + ".d.FP_share", "1"))]
+        title = (f"Table 6. Simple-Means MAIHDA summary measures by question. {self.andlist(o['label'] for o in self.outs)}, "  # T11
+                 f"{k(al0 + '.d.n_areas', 'n')} {self.Ap}, {self.period_text()}.")
+        chance = " and ".join(f"about {k(o['alias'] + '.d.gamma_sig_chance', '0')} of the {k(o['alias'] + '.d.K_std', 'n')} "
+                              f"strata ({o['label']})" for o in self.outs)
+        below = any(self.R.S[o["alias"] + ".d.n_below_minn"]["value"] for o in self.outs)             # T9
+        kdef = (f"K, the number of A-SD strata with at least {self.spec['settings']['minn']} {self.U}, those of the "
+                f"size-standardised decomposition" if below else "K, the number of occupied A-SD strata")
+        note = (f"Q1 to Q6, the question of Section 2.3.2 of the ESS preprint that each row answers. An asterisk marks a measure "
+                f"computed as if all contexts had the same size, that is, all A-SD strata or, for the coAUC* of the {A}, all "
+                f"{self.Ap}. The subscript EAR marks that each {A} is also represented by its equivalent average rate (EAR), the "
+                f"share standardised for composition. SCE, specific contextual effects. GCE, general contextual effect. DA, "
+                f"discriminatory accuracy. p*, the reference, the plain mean of the stratum shares. ARD, absolute risk difference, "
+                f"here a difference of shares. {cap(A)} ARD*, {A} EAR minus p*. Shared stratum ARD component, the mean over the "
+                f"{self.Ap} of the deviation of an SD stratum from the EAR of its {A}. VPC*, standardised variance partition "
+                f"coefficient. coAUC, contextual area under the ROC curve, with the strata at their observed sizes. CCI, "
+                f"contextual clustering of inequalities. G, additive shared gradient. CMI, contextual modification of "
+                f"inequalities. SE, standard error. {kdef}. 95% confidence intervals in "
+                f"parentheses, from the within-context bootstrap ({self.Ap} and strata fixed, {self.U} resampled within each "
+                f"cell, B = {k('meta.settings.B', 'n')}, recentred and truncated percentile intervals, S2 Text, S1 File, SI-5). "
+                f"The SCE rows are point estimates, shown stratum by stratum in Figures 3a to 3c. By chance alone, {chance} "
+                f"would lie more than 1.96 SE from zero. High-risk strata are those at or above the overall share. The "
+                f"classification measures are point estimates of a deterministic rule.")
+        self.table("Table6", title, head, body, note)
+
+    # ---- Table A ---------------------------------------------------------------------------------------------------
+    def tableA(self):
+        A, P = self.A, self.spec["period"].get("label", "period")
+        Pp = self.spec["period"].get("plural", P + "s")                                              # T11
+        AP, APp = specmod.area_period(self.spec)                                                     # T12, V8
+        SPp = specmod.stratum_period(self.spec)[1]
+        periods = [str(p) for p in self.spec["period"]["periods"]]
+        nsd = len(specmod.sociodem_index(self.spec))
+        for n_, o in enumerate(self.outs):
+            al = o["alias"]
+            have = {s["period"] for s in self.R.A["series"][al]}
+            pers = [p for p in periods if p in have]
+            head = [[(cap(self.A), 1)] + [(k(f"arrays.series.{al}[period={p}].period", "period"), 1) for p in pers] + [("Total", 1)]]
+            body = []
+            for r in self.R.A["tableA"][al]:
+                sel = f"arrays.tableA.{al}[area={r['area']}]"
+                cells = [k(sel + ".area_name", "t")]
+                for p in pers:
+                    c = r["periods"][p]
+                    if c["unreported"]:
+                        cells.append("--")
+                    else:
+                        x = k(f"{sel}.periods.{p}.n", "n")
+                        if c["masked"]:
+                            x += f" ({k(f'{sel}.periods.{p}.masked', 'n')})"
+                        cells.append(x)
+                cells.append(k(sel + ".total", "n"))
+                body.append(cells)
+            body.append([f"All {self.Ap}"] + [k(f"arrays.series.{al}[period={p}].n", "n") for p in pers] + [k(al + ".tA.total", "n")])
+            letter = "" if len(self.outs) == 1 else str(n_ + 1)
+            title = f"Table A{letter} (SI-A). {cap(self.U)} in the analytical sample by {self.A} and {P}. {o['label']}."   # T11
+            one = len(self.spec["period"]["periods"]) == 1                                          # T10
+            note = ("" if one else f"The {Pp} are pooled, so that each A-SD stratum combines the {self.U} of the "
+                    f"{k(al + '.build.n_periods_in_analysis', 'n')} {Pp}. ") + (f"-- = the {A} reported no figures for the {P} "
+                    f"({k(al + '.build.area_periods_nonreported', 'n')} "
+                    f"{AP if self.R.S[al + '.build.area_periods_nonreported']['value'] == 1 else APp}")
+            if self.R.S[al + ".build.area_periods_nonreported"]["value"]:
+                note += f": {k(al + '.build.nonreported_list', 'aplist')}"
+            note += (f"). n (k) = k of the {nsd} sociodemographic cells of the {AP} were masked by the publisher and are not "
+                     f"in the analytical sample ({k(al + '.build.stratum_periods_masked', 'n')} {SPp} in "
+                     f"{k(al + '.build.area_periods_masking', 'n')} {APp}, {k(al + '.build.masked_n', 'n')} {self.U} derived "
+                     f"from the published margins of the {A}).")
+            if not one:
+                note += (f" The pooled design treats the {Pp} as repeated observations of the same {self.Ap} and does not "
+                         f"model change over time.")
+            note = note.replace(f"of the {nsd} sociodemographic", "of the sociodemographic")
+            self.table(f"TableA{letter}", title, head, body, note, part="SI-A")
+
+    # ---- Table B: the national series by period (new, from the data report) ---------------------------------------
+    def tableB(self):
+        P = self.spec["period"].get("label", "period")
+        if len(self.spec["period"]["periods"]) < 2:
+            return
+        head = [[(cap(P), 1)] + [(f"{o['label']}, {w}", 1) for o in self.outs for w in
+                                 ("published n", "published share (%)", "analysed n", "analysed share (%)")]]
+        pers = [s_["period"] for s_ in self.R.A["series"][self.outs[0]["alias"]]]
+        body = []
+        for p in pers:
+            row = [k(f"arrays.series.{self.outs[0]['alias']}[period={p}].period", "period")]
+            for o in self.outs:
+                sel = f"arrays.series.{o['alias']}[period={p}]"
+                if any(s_["period"] == p for s_ in self.R.A["series"][o["alias"]]):
+                    row += [k(sel + ".n_published", "n"), k(sel + ".share_published", "1"), k(sel + ".n", "n"), k(sel + ".share", "1")]
+                else:
+                    row += ["--"] * 4
+            body.append(row)
+        title = f"Table B (SI-A). The national series by {P}: published and analysed {self.U} and the share of cases."
+        note = (f"Published = the national margin of the source for the {P}, which includes the masked {self.U}. Analysed = the "
+                f"complete-case strata of the {P}. The anomaly rule of the data report compares the share of each {self.A} in "
+                f"the national total of the {P} with its median share, so that a change common to all {self.Ap} in this series "
+                f"is not flagged. -- = the {P} is not in the analysis.")
+        self.table("TableB", title, head, body, note, part="SI-A")
+
+    # ---- Table SI-3 ------------------------------------------------------------------------------------------------
+    MEAS = [("prevalence", "Share (%)", "2"), ("VPC_ASD_crude", "VPC A-SD, crude", "2"), ("CCI_crude", "CCI, crude", "2"),
+            ("VPC_ASD_std_corr", "VPC* A-SD, corrected", "2"), ("CCI_std_corr", "CCI*, corrected", "2"), ("AUC", "coAUC A-SD", "2"),
+            ("AUC_area", "coAUC {A}", "2"), ("decomp_CCI", "CCI", "1"), ("decomp_G", "G", "1"), ("decomp_CMI", "CMI", "1")]
+
+    def tableSI3(self):
+        rows = self.R.A.get("sensitivity") or []
+        if not any(r["tag"] != "H1" for r in rows):
+            return
+        head = [[("Outcome", 1), ("Version", 1), ("N", 1), ("K", 1)] + [(lab.replace("{A}", self.A), 1) for _, lab, _ in self.MEAS]]
+        lab = {o["alias"]: o["label"] for o in self.outs}
+        body = []
+        for r in rows:
+            sel = f"arrays.sensitivity[outcome={r['outcome']};tag={r['tag']}]"
+            body.append([lab[r["outcome"]], k(sel + ".version", "t"), k(sel + ".N", "n"), k(sel + ".K", "n")] +
+                        [k(f"{sel}.{m}", d) for m, _, d in self.MEAS])
+        tags = {r["tag"] for r in rows}
+        parts = ["Main analysis = complete case (H1), the masked stratum-periods left out."]
+        H = {"H2": f"H2 = the masked {self.U} allocated to the cells of the {specmod.area_period(self.spec, generic=True)[0]} by iterative proportional fitting to the published margins.",
+             "H3": "H3 and H4 = extreme allocations, low-risk or high-risk strata first.",
+             "H5": f"H5 = the {specmod.area_period(self.spec, generic=True)[1]} with masking dropped.",
+             "H6": f"H6 = the {self.Ap} with masking dropped."}
+        parts += [t for h, t in H.items() if h in tags]
+        for x in self.spec.get("sensitivity_extra") or []:
+            parts.append(f"{x['tag']} = {x['label']}.")
+        for w in (self.spec.get("weights") or []):
+            parts.append(f"{w.get('label', w.get('prefix'))}: the weighted version.")
+        title = (f"Table SI-3. Sensitivity analyses: the summary measures under the handlings of the masked cells and the other "
+                 f"versions of the spec.")
+        note = (" ".join(parts) + f" Outcomes without masked cells have no handling. Values as printed by hub/sensitivity.py. "
+                f"The changes from the main analysis and the estimates at full precision are in the locked file "
+                f"(sens.&lt;version&gt;.change and sens.&lt;version&gt;.est of each outcome).")
+        self.table("TableSI3", title, head, body, note, part="SI-3")
+
+    # ---- Table SI-5 (publication) ----------------------------------------------------------------------------------
+    def tableSI5(self):
+        rows = self.R.A.get("bootstrap") or []
+        if self.level != "publication" or not rows:
+            return
+        lab = {o["alias"]: o["label"] for o in self.outs}
+        head = [[("Outcome", 1), ("Measure", 1), ("Estimate", 1), ("Within-context, recentred", 1), ("Shift", 1),
+                 ("Within-context, raw", 1), (f"Cluster bootstrap by {self.A}", 1)]]
+        body = []
+        for r in rows:
+            sel = f"arrays.bootstrap[outcome={r['outcome']};key={r['key']}]"
+            meas = re.sub(r"(?<!co)AUC", "coAUC", r["measure"])         # the engine label in the terms of the report
+            body.append([lab[r["outcome"]], meas if meas != r["measure"] else k(sel + ".measure", "t"), k(sel + ".estimate", "2"),
+                         f"{k(sel + '.within_recentred_lo', '2')} to {k(sel + '.within_recentred_hi', '2')}", k(sel + ".shift", "2"),
+                         f"{k(sel + '.within_raw_lo', '2')} to {k(sel + '.within_raw_hi', '2')}",
+                         f"{k(sel + '.cluster_lo', '2')} to {k(sel + '.cluster_hi', '2')}"])
+        title = ("Table SI-5. The intervals of the summary measures: within-context percentile intervals recentred on the estimate "
+                 "and truncated (used throughout), the raw percentile intervals, and the cluster bootstrap that resamples the "
+                 f"{self.Ap}.")
+        note = (f"B = {k('meta.settings.B', 'n')} replicates, seed {k('meta.settings.seed', 't')}. Shift = mean of the replicates "
+                f"minus the estimate. The cluster bootstrap treats the {self.Ap} as exchangeable draws, the assumption that "
+                f"Simple-Means MAIHDA declines, and is shown for comparison only (S2 Text, B.6). Values in percent, as printed by "
+                f"hub/bootstrap_compare.py.")
+        self.table("TableSI5", title, head, body, note, part="SI-5")
+
+    # ---- Table S1 (publication) ------------------------------------------------------------------------------------
+    def tableS1(self):
+        if self.level != "publication" or not any(k_.endswith(".re.strata.tau2") for k_ in self.R.S):
+            return
+        head = [[("Measure", 1)] + [(f"{o['label']}, {w}", 1) for o in self.outs for w in ("simple means", "random effects")]]
+        q = lambda p: f"{p}.re.strata"
+        both = lambda fn: [x for o in self.outs for x in fn(o["alias"])]
+        body = [[cap(self.U)] + both(lambda p: [k(p + ".N", "n"), ""]),
+                ["Overall share (%)"] + both(lambda p: [k(p + ".prevalence", "1"), ""]),
+                {"section": "Random-effects model, logit scale"},
+                ["Variance between strata"] + both(lambda p: ["", k(q(p) + ".tau2", "3")]),
+                ["Intraclass correlation (%)"] + both(lambda p: ["", k(q(p) + ".icc_latent", "1")]),
+                {"section": "General contextual effect, probability scale (%)"},
+                ["VPC A-SD strata, crude"] + both(lambda p: [k(p + ".VPC_ASD", "2"), ""]),
+                ["VPC* A-SD strata, uncorrected"] + both(lambda p: [k(p + ".VPC_ASD_s", "2"), ""]),
+                ["VPC* A-SD strata, corrected"] + both(lambda p: [k(p + ".VPC_ASD_c", "2"), ""]),
+                ["VPC, random effects (simulation)"] + both(lambda p: ["", k(q(p) + ".VPC_re", "2")]),
+                {"section": "Stratum predictions (A-SD strata)"},
+                ["Lowest predicted share (%)"] + both(lambda p: [k(q(p) + ".sm.min", "2"), k(q(p) + ".re.min", "2")]),
+                ["Highest predicted share (%)"] + both(lambda p: [k(q(p) + ".sm.max", "2"), k(q(p) + ".re.max", "2")]),
+                ["Range of the predictions (percentage points)"] + both(lambda p: [k(q(p) + ".sm.range", "2"), k(q(p) + ".re.range", "2")]),
+                ["Range compression, random effects as % of simple means"] + both(lambda p: ["", k(q(p) + ".compress", "1")]),
+                ["SD of the predictions (percentage points)"] + both(lambda p: [k(q(p) + ".sm.sd", "2"), k(q(p) + ".re.sd", "2")]),
+                ["Mean absolute attenuation (percentage points)"] + both(lambda p: ["", k(q(p) + ".atten_mean", "2")]),
+                ["Largest absolute attenuation (percentage points), size of the stratum"] +
+                both(lambda p: ["", f"{k(q(p) + '.atten_max', '2')} (n = {k(q(p) + '.atten_max_n', 'n')})"]),
+                {"section": "Discrimination and classification"},
+                ["coAUC, A-SD strata (%)"] + both(lambda p: [k(q(p) + ".AUC_sm", "2"), k(q(p) + ".AUC_re", "2")]),
+                ["Strata classified as high risk"] + both(lambda p: [k(q(p) + ".sm.flag", "n"), k(q(p) + ".re.flag", "n")]),
+                ["Sensitivity (%)"] + both(lambda p: [k(q(p) + ".sm.sens", "1"), k(q(p) + ".re.sens", "1")]),
+                ["Specificity (%)"] + both(lambda p: [k(q(p) + ".sm.spec", "1"), k(q(p) + ".re.spec", "1")]),
+                ["Positive predictive value (%)"] + both(lambda p: [k(q(p) + ".sm.ppv", "1"), k(q(p) + ".re.ppv", "1")]),
+                [f"False negatives ({self.U})"] + both(lambda p: [k(q(p) + ".sm.FN", "n"), k(q(p) + ".re.FN", "n")])]
+        title = f"Table S1 (S4 Text). Simple-means against random-effects MAIHDA. {self.andlist(o['label'] for o in self.outs)}."   # T11
+        note = (f"Random-effects model: logistic regression with a random intercept per A-SD stratum, no covariates, adaptive "
+                f"quadrature (R {k('meta.R', 't')}, lme4), fitted to the stratum table in binomial form. VPC = variance partition "
+                f"coefficient on the probability scale. VPC* = standardised VPC. For the random-effects model the VPC is obtained by "
+                f"simulation (Goldstein, Browne and Rasbash, method B). Range compression = range of the shrunken predictions as a "
+                f"share of the range of the observed shares. Absolute attenuation = the absolute difference of the observed and the "
+                f"shrunken share of a stratum. Classification at the overall share. SD = standard deviation.")
+        self.table("TableS1", title, head, body, note, part="S4 Text")
+
+    def build(self):
+        self.table1(); self.table2(); self.table3(); self.table4(); self.table5(); self.table6()
+        self.tableA(); self.tableB(); self.tableSI3(); self.tableSI5(); self.tableS1()
+        return self.tables
+
+
+def tables(R, spec):
+    """The tables of an analysis as templates: a list of dicts id, title, head, body, note, part."""
+    return Builder(R, spec).build()
+
+
+def formula_strings(R, spec):
+    """The texts of every formula span that the tables of this analysis hold (hub/check_report.py)."""
+    b = Builder(R, spec)
+    b.build()
+    return b.formulas
+
+
+def md(t):
+    """A table as Markdown (from make_tables_VT.py): bold title, the head (two rows of head flattened), the body with
+    the section rows in italics, the note."""
+    out = [f"**{t['title']}**", ""]
+    ncol = sum(c[1] for c in t["head"][0])
+    if len(t["head"]) == 1:
+        hdr = []
+        for txt, span in t["head"][0]:
+            hdr += [txt] + [""] * (span - 1)
+    else:
+        top = [x for txt, sp in t["head"][0] for x in [txt] * sp]
+        hdr = [" / ".join(x for x in (a, b) if x) for a, b in zip(top, [c[0] for c in t["head"][1]])]
+    out.append("| " + " | ".join(hdr) + " |")
+    out.append("|" + "---|" * ncol)
+    for r in t["body"]:
+        if isinstance(r, dict):
+            out.append("| *" + r["section"] + "* |" + " |" * (ncol - 1))
+        else:
+            out.append("| " + " | ".join(r) + " |")
+    out += ["", t["note"], ""]
+    return "\n".join(out)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="The tables of the full report, with keys unrendered")
+    ap.add_argument("--spec", required=True)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args(argv)
+    spec = specmod.load(a.spec)
+    with open(os.path.join(a.out, f"{spec['id']}_results_locked.json"), encoding="utf-8") as f:
+        import json
+        R = K.Results(json.load(f), spec)
+    T = tables(R, spec)
+    path = os.path.join(a.out, f"{spec['id']}_tables.md")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(md(t) for t in T))
+    print(f"{len(T)} tables written to {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

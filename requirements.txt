@@ -1,0 +1,10 @@
+# Python packages of smaihda-hub, pinned at the versions of the tested environment (TEST_REPORT.md; Johan,
+# 2026-11-21, decision c). A newer version is tested before a pin changes.
+numpy==2.5.3
+scipy==1.18.1
+pandas==3.0.5
+matplotlib==3.11.2
+openpyxl==3.1.5
+PyYAML==6.0.3
+python-docx==1.2.0
+playwright==1.63.0  # with Chromium (python -m playwright install chromium) for the report sheet PDF

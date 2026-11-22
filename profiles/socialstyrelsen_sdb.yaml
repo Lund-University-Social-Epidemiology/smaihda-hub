@@ -1,0 +1,47 @@
+# Source profile: wide export of Socialstyrelsen's statistical database (Statistikdatabasen)
+# States how such an export is read. What one dataset holds (its title, measures, areas, strata,
+# periods) is stated in the analysis specification (<ID>_spec.yaml), not here.
+profile: socialstyrelsen_sdb
+profile_version: 1
+description: Wide export (xlsx) of a table of Socialstyrelsen's statistical database, one column block per period
+publisher: Socialstyrelsen (National Board of Health and Welfare)
+licence: CC0 1.0
+licence_note: The statistical database is published under CC0 1.0.
+
+reader: wide_xlsx
+layout:
+  sheet: active                 # the only sheet of the export
+  title_row: 1                  # dataset title, checked against source.title_startswith of the spec
+  period_rows:                  # merged over the measure columns of a period; carried forward
+    year: 2
+    month: 3
+  measure_row: 4                # measure names of each period block; the index column names in the same row
+  first_data_row: 5
+  index_columns: 4              # the first four columns name the row (for example Region, Kön, Ålder, Fas)
+  footer:                       # the last row is a source line, every other cell empty
+    startswith: Socialstyrelsens statistikdatabas
+  period_format: year_month     # ISO YYYY-MM from the year row and the Swedish month name
+  month_names: [Januari, Februari, Mars, April, Maj, Juni, Juli, Augusti, September, Oktober, November, December]
+  same_measures_in_every_period: true   # every period block holds the measures of source.measures, in that order
+
+codes:                          # non-numeric cell values and their meaning
+  "X":
+    status: masked
+    meaning: Value masked for confidentiality (small cells and cells from which they could be derived)
+    source: Socialstyrelsen, confirmed 2026-11-06
+  "--":
+    status: unreported
+    meaning: Area-period with missing data
+    source: Socialstyrelsen, confirmed 2026-11-06
+same_code_in_a_row_period: true # all measures of a row and period carry the same code (checked)
+
+label_normalisation:            # applied to the index columns before any comparison
+  dash_to_hyphen: true          # en dash and em dash in labels (age bands) become a hyphen
+  strip: true
+
+margins:
+  # Rows whose label in an index column is the margin label of that column (spec: area.margin,
+  # sociodemographic[].margin) are published aggregates. They are kept apart from the stratum
+  # rows and used for checks, the data report and the masking handlings.
+  area_total_row: "all sociodemographic columns at their margin label"
+  national_total_row: "every index column at its margin label, except the outcome filter column"

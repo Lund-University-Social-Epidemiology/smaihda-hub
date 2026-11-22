@@ -1,0 +1,900 @@
+"""
+hub/check_report.py: the check of a text against the locked results and its keys file. The full report, the analyst
+notes and any text written in a writing project from the package must pass it. Exit code 1 on any failure.
+
+A text is written with every number as {key|spec} and rendered with hub/write_with_keys.py (or by the report
+programs), which records one row per number in the keys file: key, spec, written, section, context.
+
+Starts from check_manuscript_doc_VT.py of the VT tools (carried over through a chat, a source for generalisation).
+
+Hard checks
+1. Keys. Every row of the keys file is rendered again from the locked file and must give the text in "written". A key
+   written from another version of the results, or a key that is not in the locked file, fails.
+2. Numbers, both ways. After removing citations, references to tables, figures and the like, links, DOIs and the
+   allow-list, the number tokens of the text must equal the numbers of the keys file as a multiset. A number in the
+   text without a key row fails (typed by hand or copied). A key row whose number is no longer in the text fails.
+3. Number words: one to ninety-nine, half, quarter, twice, fold (and -fold), also inside hyphenated words.
+4. Style and terms: no semicolon outside citations, no em dash, no en dash except between digits, no exclamation mark.
+   AUC only as coAUC, coAUC* or coAUC*EAR, never "contextual AUC". The superseded terms fail: "<area> ARD" without the
+   asterisk, "common ARD", and "modification" other than in "modification component", "effect modification" or
+   "contextual modification of inequalities" (CMI).
+5. Citations, where a RIS file is given: every temporary citation {Author, Year} must match a record of it.
+The figures (--figures): every value drawn and every number printed, as recorded by hub/figures, must equal the
+locked file (check_figures()). The report sheet (--sheet): check_sheet(), below.
+Not checked: a working appendix or the references, from the heading to the end of the text.
+Formulas: a formula or a constant of the method (the band limits of Table 5) is written <span class="formula">...</span>.
+Its text must be one that the toolkit generates for the spec (hub/tables.py, hub/report_full.py); it is then set aside
+from the number check. Any other formula span fails.
+Warnings (listed, not failures): the value words and signal phrases of the akademisk-ton skill, open flags in square
+brackets, and key rows whose value no longer follows the words recorded in their context.
+
+Adaptations (each change from the VT program):
+  C1. The locked file, the spec and the text are given (--results, --spec, --text), in place of the package root; the
+      check is also a function, check(), which returns the number of failures and the printed lines.
+  C2. The allow-list is that of the build prompt (95, 1.96, 50, 100) plus the design constants of the spec, in place
+      of 90 and the VT phrases; the fixed phrases are "to 8 decimals", "5% of the strata" and "fewer than / at least
+      <small_stratum> individuals" with the setting of the spec.
+  C3. The superseded terms name the area label of the spec ("region ARD" for VT, "country ARD" for ESS).
+  C4. The citation check runs only where a RIS file is given (the reports of the hub cite in plain text); without it
+      the check says so and does not fail.
+  C5. The VT-only warnings ("individual", the unit being the care contact; "size weighted"; "excess") are removed.
+  C6. In the cleaning of the text, bold marks (**) are removed and a single asterisk is kept, since the Markdown of the
+      hub writes coAUC* and ARD* unescaped (VT: every unescaped asterisk removed, from a Claude Docs export).
+  C7. The phrase "fewer than / at least <small_stratum> <unit>" takes the unit of the spec, and "version <n>" of a cited
+      document is set aside.
+  C8. The text after a heading "References" is not checked, as a working appendix.
+  C9. Formula spans (see above), checked against the formulas of the toolkit. Spec keys ({spec.<path>|t}) are rendered
+      from the spec. Text written through keys (names, labels, periods) is set aside as whole words only, so that a
+      one-letter area code does not cut a word or a reference such as SI-5.
+  C10. The context warning cleans the recorded context and the written text as it cleans the text (bold marks, tags,
+      links), so that a row written after a bold label or a link is not reported as moved.
+  C11. AUC only as coAUC, coAUC* or coAUC*EAR, and "contextual AUC" refused, in every text as on the report sheet
+      (Johan, 2026-11-21, decision c; VT: AUC only after "contextual"). The full term "contextual area under the ROC
+      curve" passes.
+  C13. A text written through a key that is itself a number (an area code such as 18) counts as a number of the
+      keys file, not as text set aside: set aside, it would cut the same digits out of every number of the text.
+  C14. The words of the spec for the period, the unit and the area are not number words (a period called "quarter").
+      In the check of the report sheet, the text written through keys is set aside before the patterns, so that a
+      period such as 2026-Q1 is not cut by the pattern of the questions (Q1 to Q6).
+  C12. check_figures() checks the strata below settings.small_stratum: each recorded stratum is below it and is
+      treated as the rule of hub/figures/common.py states, every such stratum of the outcome is recorded in each
+      figure that draws the outcome, and, given the text of the full report, the text holds the sentence written
+      from the rule for the figures produced (Johan's review of part 7c, item 1).
+  C15. check_figures() checks the strata below settings.minn as C12 checks the small strata (P7, Johan, 2026-11-21):
+      each recorded stratum is below minn and treated as MINN_RULE of hub/figures/common.py states (hatched in Figures
+      3b and 3c, left out of Figure S2), every such stratum of the outcome is recorded in each of these figures, a
+      stratum left out of Figure S2 is not expected among its small strata, and, given the text of the full report and
+      a stratum below minn, the text holds the sentence written from the rule.
+  C16. check_sheet() checks the benchmark of the spec (R15): for each outcome with a benchmark, each panel of page 1
+      draws one benchmark line whose key is <o>.bm.value, and the stored value equals the spec; an outcome without a
+      benchmark draws none. With the PDF tools (Playwright), check_sheet_layout() checks that every label of page 1
+      lies inside its column and the page (P2).
+  C17. The phrase "fewer than / at least <minn> <unit>" is set aside as the phrase of small_stratum is (C2, C7), since
+      the sentence of the strata below minn is written from the rule of the figures (C15), as that of the small strata.
+  C18. check_wording() (new; Johan's review of 65c3feb, 2026-11-22): the constructions on the words of the spec, an
+      article before a word of the spec and the patterns of the review, for the generated texts of the tests
+      (tests/wording/test_wording.py, tests/planted_errors). spec_words() takes the plural of the period word from the
+      spec (period.plural, V7 of hub/spec.py). Johan's review of f447220 (2026-11-22): check_wording() also finds a
+      hyphen that joins a word of the spec of more than one word (HYPHEN), and check_sheet_layout() measures every
+      word of the text of the sheet against the content box of its column (P3), with required=False for a run
+      without a PDF, where a missing browser is reported and not failed.
+Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
+context warning with --write-context.
+
+Usage: python -m hub.check_report --results <ID>_results_locked.json --spec <spec.yaml> --text <text.md>
+       --keys <keys.csv> [--ris <references.ris>] [--write-context <new keys file>]
+"""
+import argparse
+import collections
+import csv
+import html
+import json
+import os
+import re
+import sys
+import unicodedata
+
+from hub import keys as K, spec as specmod
+
+UNITS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+TEENS = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+TENS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+WORDS = set(UNITS + TEENS + TENS + [f"{t}-{u}" for t in TENS for u in UNITS] +
+            ["half", "halves", "quarter", "quarters", "twice", "fold", "double", "triple", "dozen"])
+NUMWORD = re.compile(r"(?<![\w])(" + "|".join(sorted(map(re.escape, WORDS), key=len, reverse=True)) +
+                     r")(?![\w])|\b\w+-fold\b", re.I)
+TOKEN = re.compile(r"(?<![\w.])[−+\-]?\d[\d,]*(?:\.\d+)?(?![\w])")
+
+
+def spec_words(spec):
+    """The words of the spec for the period, the unit and the area, singular and plural (C14): a period word such as
+    "quarter" is not a number word."""
+    w = set()
+    per = (spec.get("period") or {}).get("label", "period")
+    w |= {per, per + "s", (spec.get("period") or {}).get("plural", per + "s")}          # C18: the plural of the spec (V7)
+    for d in ((spec.get("units") or {}), ):
+        w |= {str(x) for x in d.values()}
+    w |= {spec["area"]["label"], spec["area"]["plural"]}
+    return {x.lower() for x in w}
+WARN = ["crucial", "critical", "robust", "novel", "powerful", "comprehensive", "groundbreaking", "notably",
+        "importantly", "it should be emphasized", "it is worth noting", "highlights", "underscores", "shed light",
+        "pave the way", "landscape", "delve", "not only", "rather than merely", "key "]
+SUPERSEDED_OK = [r"\beffect modification\b", r"\bcontextual modification of (?:the )?inequalit"]
+
+
+def allow(spec):
+    a = {"95": "confidence level", "1.96": "critical value", "50": "lower end of the coAUC scale",
+         "100": "upper end of the coAUC scale"}
+    for dc in spec.get("design_constants") or []:
+        a[str(dc["value"])] = dc["meaning"]
+    return a
+
+
+def remove_patterns(spec):
+    small = spec["settings"]["small_stratum"]
+    unit = re.escape((spec.get("units") or {}).get("plural", "individuals"))
+    minn = spec["settings"]["minn"]
+    phrases = [r"\bto 8 decimals\b", r"\b5% of the strata\b",
+               rf"\b(?:fewer than|at least) {small} (?:individuals|{unit})\b",
+               rf"\b(?:fewer than|at least) {minn} (?:individuals|{unit})\b", r"\bversion \d+\b"]   # C17
+    return phrases + [
+        r"\{[^{}]*\}",                                                       # temporary citations
+        r"ORCID:?\s*\d{4}-\d{4}-\d{4}-\d{3}[\dX]",
+        r"\b(?:Tables?|Figures?|Additional files?|Sections?|Questions?)\s+\d+[a-z]?(?:\s*(?:,|and|to)\s*\d+[a-z]?)*",
+        r"\bQ[1-6]\b", r"\b[A-Z]{1,3}-\d+[a-z]?\b", r"\bH[1-6]\b", r"\bB\.\d\b",
+        r"\(20\d\d:\d+\)", r"\bv?\d+\.\d+\.\d+\b", r"\b[0-9a-f]{7,40}\b",
+        r"\bChapter \d+\b", r"\bsections? \d+(?:\.\d+)*(?: and \d+(?:\.\d+)*)?\b", r"\bpoints? \d+(?: and \d+)?\b",
+    ]
+
+
+def superseded(spec):
+    A = re.escape(spec["area"]["label"])
+    return [(rf"\b{A} ARD(?!\*)", f"{spec['area']['label']} ARD without the asterisk (use {spec['area']['label']} ARD*)"),
+            (r"\bcommon ARD\b", "common ARD (use shared stratum ARD component)"),
+            (r"\bmodification(?!s? component)", "modification as a term of its own (use stratum ARD modification component)")]
+
+
+def export_text(t):
+    """A Markdown text as plain text, cut before a working appendix."""
+    t = unicodedata.normalize("NFC", t)
+    m = re.search(r"^#{1,6}\s*(?:\*\*)?\s*(?:Working appendix|References)\b", t, re.I | re.M)
+    if m:
+        t = t[:m.start()]
+    t = html.unescape(t)
+    t = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", t)
+    t = re.sub(r"\[image:[^\]]*\]", " ", t)
+    t = re.sub(r"<sup>.*?</sup>", " ", t, flags=re.S)
+    t = re.sub(r"\^[^^\s]{1,12}\^", " ", t)
+    t = re.sub(r"\[([^\]]*)\]\((?:https?://|mailto:)[^)]*\)", r"\1", t)
+    t = re.sub(r"<[^>]+>", " ", t)
+    t = re.sub(r"https?://\S+", " ", t)
+    t = re.sub(r"\b10\.\d{4,9}/\S+", " ", t)
+    t = re.sub(r"(?<!\\)\*\*", "", t)                                 # bold marks; a single * stays (coAUC*, ARD*)
+    t = re.sub(r"\\([\\`*_{}\[\]()#+\-.!|>~])", r"\1", t)
+    t = re.sub(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$", " ", t, flags=re.M)
+    t = re.sub(r"(?m)^#{1,6}\s*", "", t)
+    return t
+
+
+def ris_records(path):
+    recs, au, py, ti = set(), None, None, None
+    for line in open(path, encoding="utf-8"):
+        tag, _, val = line.partition("  - ")
+        if tag in ("AU", "A1") and au is None:
+            au = val.strip().split(",")[0]
+        elif tag in ("PY", "Y1"):
+            py = val.strip()[:4]
+        elif tag == "TI":
+            ti = val.strip()
+        elif tag.startswith("ER"):
+            recs.add((au if au else (ti or "").split(" (")[0], py))
+            au = py = ti = None
+    norm = lambda s: unicodedata.normalize("NFC", s).lower()
+    return {(norm(a or ""), y) for a, y in recs}, norm
+
+
+def ctx(s, i, j=None, before=50, after=25):
+    j = i if j is None else j
+    return s[max(0, i - before):j + after].replace("\n", " ")
+
+
+FORMULA = re.compile(r'<span class="formula">(.*?)</span>', re.S)
+
+
+def whole(sp):
+    return re.compile(r"(?<![\w])" + re.escape(sp) + r"(?![\w])")
+
+
+def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
+    """R: keys.Results of the locked file (with the spec); rows: the keys file; formulas: the formula texts that the
+    toolkit generates for the spec (None: every formula span fails). Returns (failures, lines)."""
+    out = []
+    p = out.append
+    fails = 0
+    ALLOW = allow(spec)
+    known = formulas or set()
+    bad_f = [m.group(1) for m in FORMULA.finditer(text_raw) if m.group(1) not in known]
+    for x in bad_f:
+        p(f"   FORMULA not generated by the toolkit: {x[:80]!r}")
+    n_f = len(FORMULA.findall(text_raw))
+    text_raw = FORMULA.sub(" ", text_raw)
+    text = export_text(text_raw)
+    nocite = re.sub(r"\{[^{}]*\}", " ", text)
+
+    # 1. keys
+    key_numbers, spans, k_fail = collections.Counter(), set(), 0
+    for r in rows:
+        try:
+            written, nums = R.render(r["key"], r["spec"])
+        except (KeyError, ValueError) as e:
+            p(f"   KEY {r['key']}|{r['spec']}: {e}")
+            k_fail += 1
+            continue
+        if written != r["written"]:
+            p(f"   KEY {r['key']}|{r['spec']}: the keys file has {r['written']!r}, the locked file gives {written!r}")
+            k_fail += 1
+        if not nums and TOKEN.fullmatch(written.replace("−", "-")):                    # C13
+            nums = [written]
+        if nums:
+            key_numbers.update(x.replace("−", "-") for x in nums if x.replace("−", "-").lstrip("+") not in ALLOW)
+        else:
+            spans.add(written)
+    fails += k_fail
+    p(f"1. keys: {len(rows)} rows, {k_fail} failures")
+    fails += len(bad_f)
+    p(f"   formulas: {n_f} formula spans, {len(bad_f)} not generated by the toolkit")
+
+    # 2. numbers, both ways
+    probe = text
+    for sp in sorted(spans, key=len, reverse=True):
+        probe = whole(sp).sub(" ", probe)
+    for pat in remove_patterns(spec):
+        probe = re.sub(pat, " ", probe)
+    doc_numbers, where = collections.Counter(), collections.defaultdict(list)
+    for m in TOKEN.finditer(probe):
+        t = m.group(0).replace("−", "-").rstrip(",")
+        if t in ALLOW or t.lstrip("+") in ALLOW:
+            continue
+        doc_numbers[t] += 1
+        where[t].append(ctx(probe, m.start(), m.end()))
+    extra = doc_numbers - key_numbers
+    missing = key_numbers - doc_numbers
+    for t, c in sorted(extra.items()):
+        p(f"   NUMBER WITHOUT KEY {t!r} ({c} of {doc_numbers[t]} in the text): ... {where[t][-1]}")
+    for t, c in sorted(missing.items()):
+        rr = [r for r in rows if t in r["written"].replace("−", "-")]
+        hint = f" (key {rr[0]['key']}|{rr[0]['spec']}, {rr[0]['section']}: ...{rr[0]['context'][-40:]})" if rr else ""
+        p(f"   KEY NUMBER NOT IN THE TEXT {t!r} ({c} of {key_numbers[t]}){hint}")
+    fails += sum(extra.values()) + sum(missing.values())
+    p(f"2. numbers: {sum(doc_numbers.values())} in the text, {sum(key_numbers.values())} from keys, "
+      f"{sum(extra.values())} without a key, {sum(missing.values())} keyed but not in the text")
+
+    # 3. number words
+    sw = spec_words(spec)
+    nw = [(m.group(0), ctx(nocite, m.start(), m.end(), 40, 20)) for m in NUMWORD.finditer(nocite) if m.group(0).lower() not in sw]
+    for w, cx in nw:
+        p(f"   NUMBER WORD {w!r} ... {cx}")
+    fails += len(nw)
+    p(f"3. number words: {len(nw)}")
+
+    # 4. style and terms
+    st = []
+    st += [("semicolon", m.start()) for m in re.finditer(";", nocite)]
+    st += [("em dash", m.start()) for m in re.finditer("—", nocite)]
+    st += [("exclamation mark", m.start()) for m in re.finditer("!", nocite)]
+    st += [("en dash not in a range", m.start()) for m in re.finditer("–", nocite)
+           if not (nocite[m.start() - 1:m.start()].isdigit() and nocite[m.start() + 1:m.start() + 2].isdigit())]
+    st += [("AUC other than coAUC, coAUC* or coAUC*EAR", m.start()) for m in re.finditer(r"AUC", nocite)
+           if nocite[max(0, m.start() - 2):m.start()] != "co"]                                        # C11
+    st += [("'contextual AUC' (write coAUC or coAUC*)", m.start()) for m in re.finditer(r"contextual\s+AUC", nocite, re.I)]
+    ok_spans = [m.span() for pt in SUPERSEDED_OK for m in re.finditer(pt, nocite, re.I)]
+    for pat, what in superseded(spec):
+        for m in re.finditer(pat, nocite, re.I):
+            if not any(a <= m.start() < b for a, b in ok_spans):
+                st.append((f"superseded term: {what}", m.start()))
+    for what, i in st:
+        p(f"   STYLE {what}: ...{ctx(nocite, i, None, 50, 30)}")
+    fails += len(st)
+    by = collections.Counter(w.split(":")[0] if w.startswith("superseded") else w for w, _ in st)
+    p(f"4. style and terms: {len(st)}" + (f" ({', '.join(f'{k} {v}' for k, v in by.items())})" if st else ""))
+
+    # 5. citations (C4)
+    cites = [c for c in re.findall(r"\{([^{}]*)\}", text) if "|" not in c]
+    if ris and os.path.exists(ris):
+        recs, norm = ris_records(ris)
+        miss = set()
+        for c in cites:
+            for one in c.split(";"):
+                m = re.match(r"\s*([^,]+),\s*(\d{4}|submitted|in press)", one)
+                if m and (norm(m.group(1).strip()), m.group(2)) not in recs:
+                    miss.add(one.strip())
+        for x in sorted(miss):
+            p(f"   CITATION not in the RIS file: {{{x}}}")
+        fails += len(miss)
+        p(f"5. citations: {len(cites)} citations, {len(miss)} without a record")
+    else:
+        p(f"5. citations: no RIS file given, {len(cites)} temporary citations not checked")
+
+    # warnings
+    low = nocite.lower()
+    warns = [(w, low.find(w)) for w in WARN if w in low]
+    for w, i in warns:
+        p(f"   WARN {w.strip()!r}: ...{ctx(nocite, i, None, 40, 40)}")
+    flags = re.findall(r"\[[A-Z][A-Z0-9 ,:.'/()-]{3,}\]", text)
+    flat = lambda s: re.sub(r"\s+", " ", s.replace("|", " ")).strip()
+    ftext, moved = flat(text), []
+    for r in rows:
+        w, c = flat(export_text(r["written"])), flat(export_text(r["context"]))[-20:]     # cleaned as the text is
+        if not c or not w:
+            continue
+        hits = [m.start() for m in re.finditer(re.escape(w), ftext)]
+        if not any(flat(ftext[max(0, h - 40):h]).endswith(c) for h in hits):
+            moved.append(r)
+    for r in moved:
+        p(f"   CONTEXT {r['key']}|{r['spec']} {r['written']!r} no longer after '...{flat(r['context'])[-30:]}' ({r['section']})")
+    p(f"   context: {len(moved)} of {len(rows)} key rows no longer after their recorded words")
+    if write_context:
+        ids, kept = {id(r) for r in moved}, []
+        for r in rows:
+            if id(r) not in ids:
+                continue
+            w = flat(r["written"])
+            hits = [m.start() for m in re.finditer(re.escape(w), ftext)]
+            if len(hits) == 1:
+                r["context"] = ftext[max(0, hits[0] - 60):hits[0]].strip()
+            else:
+                kept.append(r)
+        with open(write_context, "w", encoding="utf-8", newline="") as f:
+            wr = csv.DictWriter(f, fieldnames=["key", "spec", "written", "section", "context"])
+            wr.writeheader()
+            wr.writerows(rows)
+        for r in kept:
+            p(f"   CONTEXT KEPT {r['key']}|{r['spec']} {r['written']!r}: the value occurs more than once, edit by hand")
+    p(f"   warnings: {len(warns)} words, {len(flags)} open flags" + (f": {', '.join(sorted(set(flags)))}" if flags else ""))
+    p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
+    return fails, out
+
+
+# ---- the report sheet ----------------------------------------------------------------------------------------------------
+# From manuscript/report_sheet/check_report_sheet.py (VT package v1.9.1). Adaptations: P1. the locked file, the spec, the
+# sheet and its keys file are given; P2. the allow-list of the strict check is that of the build prompt plus the design
+# constants and small_stratum of the spec (VT: 90, 1.96, 50, 100, 95, 30); P3. text taken from the spec is recorded as
+# spec.<path> and must equal the spec; stratum words (sd.words) must be words of the locked file; P4. the package number
+# check is hub/check_numbers.py; P5. style check 6 accepts AUC only as coAUC, coAUC* or coAUC*EAR and refuses "contextual
+# AUC" (VT: AUC only after "contextual"), since the sheet writes the terms of the full report (Johan, 2026-11-20).
+# Unchanged: the checks 1 to 6 and their other rules.
+ATTR = re.compile(r'([\w-]+)="([^"]*)"')
+TABLE5_LIMITS = {50, 55, 61, 66, 72, 77, 100}
+
+
+def _forms(x):
+    out = {str(x)}
+    try:
+        f = float(x)
+        for d in range(4):
+            out.add(K.num(f, d))
+        out.add(K.n0(f))
+    except (TypeError, ValueError):
+        pass
+    return out
+
+
+def check_sheet(R, spec, html_paths, keys_path):
+    """Checks 1 to 6 of the report sheet. Returns (failures, lines)."""
+    from hub import check_numbers
+    out = []
+    p = out.append
+    fails = 0
+    ALLOW = allow(spec)
+    ALLOW[str(spec["settings"]["small_stratum"])] = "smallest stratum shown in the figure (rule of the ESS figure)"
+
+    def stored(key):
+        if key.startswith("spec."):
+            v = spec
+            for part in key[5:].split("."):
+                v = v[int(part)] if isinstance(v, list) else v[part]
+            return v
+        return R.lookup(key)[0]
+    NUMERIC = re.compile(r"[−\-]?[\d,]+(\.\d+)?")
+    digits = lambda x: re.findall(r"\d+", str(x))
+    with open(keys_path, encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    recorded, spans = set(), set()
+    for r in rows:
+        key, val = r["key"], stored(r["key"])
+        for w in r["written_as"].split(" | "):
+            if NUMERIC.fullmatch(w):
+                ok = w in _forms(val)
+                recorded.add(w.replace("−", "-"))
+            elif key == "sd.labels":
+                ok = w in R.labels.values(); spans.add(w)
+            elif key == "sd.words":
+                ok = w in R.words.values(); spans.add(w)
+            elif key.startswith("spec."):
+                ok = w == str(val); spans.add(w)
+            else:
+                ok = w == str(val) or set(digits(w)) <= set(digits(val)); spans.add(w)
+            if not ok:
+                p(f"KEY MISMATCH {key}: wrote {w!r}, stored {val!r}")
+                fails += 1
+    p(f"1. keys: {len(rows)} keys, {sum(len(r['written_as'].split(' | ')) for r in rows)} strings, {fails} mismatches")
+
+    def check_svgs(h):
+        bad, n_marks, n_lab = 0, 0, 0
+        for m in re.finditer(r"<svg\b([^>]*)>(.*?)</svg>", h, flags=re.S):
+            a = dict(ATTR.findall(m.group(1)))
+            if "data-d0" not in a:
+                continue
+            d0, d1, r0, r1 = (float(a[k]) for k in ("data-d0", "data-d1", "data-r0", "data-r1"))
+            sc = lambda x: r0 + (x - d0) / (d1 - d0) * (r1 - r0)
+            kind = "gauge" if 'class="gauge"' in m.group(1) else "fig"
+            for el in re.finditer(r"<(circle|line)\b([^>]*)/>", m.group(2)):
+                e = dict(ATTR.findall(el.group(2)))
+                unit = float(e.get("data-u", "1"))
+                pairs = []
+                if "data-k" in e:
+                    pos = e["cx"] if el.group(1) == "circle" else e["x1"]
+                    if el.group(1) == "line" and e["x1"] != e["x2"]:
+                        p(f"   MARK not vertical {e['data-k']}"); bad += 1
+                    pairs.append((e["data-k"], e["data-v"], pos))
+                if "data-k1" in e:
+                    pairs += [(e["data-k1"], e["data-v1"], e["x1"]), (e["data-k2"], e["data-v2"], e["x2"])]
+                for k, vtxt, pos in pairs:
+                    n_marks += 1
+                    val = stored(html.unescape(k))
+                    if repr(val) != vtxt:
+                        p(f"   MARK VALUE {k}: carries {vtxt}, stored {val!r}"); bad += 1
+                    elif abs(sc(float(val) / unit) - float(pos)) > 0.002:
+                        p(f"   MARK POSITION {k}: at {pos}, scale gives {sc(float(val) / unit):.3f}"); bad += 1
+            for t in re.finditer(r'<text class="(tick|blim)" x="([\d.]+)"[^>]*>([^<]*)</text>', m.group(2)):
+                n_lab += 1
+                cls, x, lab = t.group(1), float(t.group(2)), t.group(3)
+                val = int(lab)
+                if cls == "tick":
+                    ok = kind == "fig" and val % 10 == 0 and d0 <= val / 100 <= d1 + 1e-9 and abs(sc(val / 100) - x) < 0.002
+                else:
+                    ok = kind == "gauge" and val in TABLE5_LIMITS and abs(sc(val) - x) < 0.002
+                if not ok:
+                    p(f"   LABEL {cls} {lab!r} at {x} not valid"); bad += 1
+        h = re.sub(r'<text class="(tick|blim)"[^>]*>[^<]*</text>', " ", h)
+        return h, bad, n_marks, n_lab
+
+    def check_benchmark(h):
+        """C16: one benchmark line per panel of an outcome with a benchmark, whose stored value is that of the spec; none
+        for an outcome without one."""
+        bad, n = 0, 0
+        for m in re.finditer(r'<svg\b([^>]*data-panel="([a-z]{2,3})"[^>]*)>(.*?)</svg>', h, flags=re.S):
+            al = m.group(2)
+            o = next((x for x in spec["outcomes"] if x["alias"] == al), None)
+            lines = re.findall(r'data-k="' + re.escape(al) + r'\.bm\.value"', m.group(3))
+            if o is None:
+                continue
+            if o.get("benchmark"):
+                n += 1
+                if len(lines) != 1:
+                    p(f"   BENCHMARK {al}: {len(lines)} benchmark lines in the panel, 1 expected"); bad += 1
+                key = f"{al}.bm.value"
+                if key not in R.S or abs(R.S[key]["value"] - float(o["benchmark"]["value"])) > 1e-12:
+                    p(f"   BENCHMARK {al}: the locked value {R.S.get(key, {}).get('value')!r} differs from the spec "
+                      f"{o['benchmark']['value']!r}"); bad += 1
+            elif lines:
+                p(f"   BENCHMARK {al}: a benchmark line in the panel of an outcome without a benchmark"); bad += 1
+        return bad, n
+
+    ok_all, allow_all = check_numbers.acceptable(R.res, spec), check_numbers.allow_list(spec)
+    for path in html_paths:
+        name = os.path.basename(path)
+        with open(path, encoding="utf-8") as f:
+            h = f.read()
+        bbad, nb = check_benchmark(h)
+        h, bad, n_marks, n_lab = check_svgs(h)
+        bad += bbad
+        fails += bad
+        p(f"2. plotted marks, {name}: {n_marks} values checked, {n_lab} axis labels and band limits checked, {nb} benchmark "
+          f"lines checked against the spec, {bad} failures")
+        h = re.sub(r"<style>.*?</style>", " ", h, flags=re.S)
+        h = re.sub(r"<title>.*?</title>", " ", h, flags=re.S)
+        t = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", h)))
+        probe = t
+        for sp in sorted(spans, key=len, reverse=True):                                  # C14: the spans first
+            probe = whole(sp).sub(" ", probe)
+        probe = re.sub(r"\bQ[1-6]\b|\bTable \d+\b", " ", probe)
+        badn = []
+        for m in TOKEN.finditer(probe):
+            tok = m.group(0).replace("−", "-").rstrip(",")
+            if tok in recorded or tok.lstrip("+") in recorded or tok in ALLOW:
+                continue
+            badn.append((tok, probe[max(0, m.start() - 40):m.end() + 15]))
+        for tok, cx in badn:
+            p(f"   NUMBER {tok!r} ... {cx}")
+        fails += len(badn)
+        p(f"3. strict number check, {name}: {len(TOKEN.findall(probe))} tokens, {len(badn)} unmatched")
+        fails += check_numbers.check_text(t, ok_all, allow_all, f"4. number check (hub/check_numbers.py), {name}", p)
+        nw = [(m.group(0), t[max(0, m.start() - 30):m.end() + 20]) for m in NUMWORD.finditer(t)
+              if m.group(0).lower() not in spec_words(spec)]
+        for w, cx in nw:
+            p(f"   NUMBER WORD {w!r} ... {cx}")
+        fails += len(nw)
+        p(f"5. number words, {name}: {len(nw)}")
+        st = []
+        st += [("semicolon", m.start()) for m in re.finditer(";", t)]
+        st += [("em dash", m.start()) for m in re.finditer("—", t)]
+        st += [("en dash not in a range", m.start()) for m in re.finditer("–", t)
+               if not (m.start() > 0 and t[m.start() - 1].isdigit() and t[m.start() + 1:m.start() + 2].isdigit())]
+        st += [("AUC other than coAUC, coAUC* or coAUC*EAR", m.start()) for m in re.finditer(r"AUC", t)
+               if t[max(0, m.start() - 2):m.start()] != "co"]
+        st += [("'contextual AUC' (write coAUC or coAUC*)", m.start()) for m in re.finditer(r"contextual\s+AUC", t, re.I)]
+        for what, i in st:
+            p(f"   STYLE {what}: ...{t[max(0, i - 40):i + 20]}")
+        fails += len(st)
+        p(f"6. style, {name}: {len(st)}")
+    p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
+    return fails, out
+
+
+LAYOUT_JS = """() => {
+  const out = [];
+  const tol = 0.75;                                   // px, about 0.2 mm
+  document.querySelectorAll('.page').forEach((pg, pi) => {
+    const P = pg.getBoundingClientRect();
+    pg.querySelectorAll('svg').forEach(svg => {
+      const r = svg.getBoundingClientRect();
+      const col = svg.getAttribute('data-panel') || svg.getAttribute('class') || 'svg';
+      svg.querySelectorAll('text').forEach(t => {
+        const b = t.getBoundingClientRect();
+        if (b.width === 0 && b.height === 0) return;
+        const inCol = b.left >= r.left - tol && b.right <= r.right + tol && b.top >= r.top - tol && b.bottom <= r.bottom + tol;
+        const inPage = b.left >= P.left - tol && b.right <= P.right + tol;
+        out.push({page: pi + 1, col: col, text: t.textContent, ok: inCol && inPage,
+                  over: [r.left - b.left, b.right - r.right, r.top - b.top, b.bottom - r.bottom].map(x => Math.round(x * 10) / 10)});
+      });
+    });
+    pg.querySelectorAll('.ph-t, .ph-k, .li, h1, h2, .cap, .note, .sub').forEach(e => {
+      const b = e.getBoundingClientRect();
+      out.push({page: pi + 1, col: e.className || e.tagName, text: e.textContent.slice(0, 60),
+                ok: b.left >= P.left - tol && b.right <= P.right + tol && e.scrollWidth <= e.clientWidth + 1, over: []});
+    });
+    // P3: every word of the text outside the figures (headings, the question table, the notes, the footer) inside the
+    // content box of its column (a cell of a table, else the nearest block) and inside the page
+    const colOf = el => {
+      for (let e = el; e && e !== pg; e = e.parentElement) {
+        const d = getComputedStyle(e).display;
+        if (e.tagName === 'TD' || e.tagName === 'TH' || ['block', 'list-item', 'table-cell', 'flex', 'grid'].includes(d)) return e;
+      }
+      return pg;
+    };
+    const tw = document.createTreeWalker(pg, NodeFilter.SHOW_TEXT,
+      {acceptNode: n => (n.parentElement && n.parentElement.closest('svg, style, title')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
+    const cols = new Map();
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const col = colOf(n.parentElement);
+      if (!cols.has(col)) {
+        const cs = getComputedStyle(col), cr = col.getBoundingClientRect();
+        cols.set(col, {i: cols.size, lines: new Set(), L: cr.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth),
+                       R: cr.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth),
+                       name: (col.tagName + (col.className ? '.' + col.className : '')).toLowerCase()});
+      }
+      const c = cols.get(col);
+      const re = /\\S+/g;
+      let m;
+      while ((m = re.exec(n.data))) {
+        const rg = document.createRange();
+        rg.setStart(n, m.index);
+        rg.setEnd(n, m.index + m[0].length);
+        for (const b of rg.getClientRects()) {
+          if (b.width === 0) continue;
+          c.lines.add(Math.round(b.top));
+          const ok = b.left >= c.L - tol && b.right <= c.R + tol && b.left >= P.left - tol && b.right <= P.right + tol;
+          if (!ok) out.push({page: pi + 1, col: c.name, text: m[0], ok: false, line: true,
+                             over: [c.L - b.left, b.right - c.R].map(x => Math.round(x * 10) / 10)});
+        }
+      }
+    }
+    let nl = 0;
+    cols.forEach(c => { nl += c.lines.size; });
+    out.push({page: pi + 1, col: 'text', text: '', ok: true, lines: nl});
+  });
+  return out;
+}"""
+
+
+def check_sheet_layout(html_paths, required=True):
+    """P2: every label of the report sheet lies inside its column (the SVG of its panel or of the band scale) and inside
+    the page; P3 (Johan's review of f447220, 2026-11-22): every word of the text outside the figures (headings, the
+    question table, the notes and the footer) lies inside the content box of its column (a cell of a table, else the
+    nearest block, without its padding) and inside the page. Measured in Chromium (Playwright) on the HTML that is
+    printed, A4 width. Returns (failures, lines). Without Playwright or its browser: with required=False (a run without
+    a PDF), (0, a line saying the check was not run); with required=True, the error."""
+    out = []
+    p = out.append
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        if required:
+            raise
+        return 0, ["7. layout: not checked (Playwright is not installed)"]
+    fails = 0
+    with sync_playwright() as pw:
+        try:
+            b = pw.chromium.launch()
+        except Exception as e:                                       # noqa: BLE001
+            if required:
+                raise
+            return 0, [f"7. layout: not checked (no browser: {str(e).splitlines()[0][:80]})"]
+        pg = b.new_page()
+        pg.emulate_media(media="print")
+        for path in html_paths:
+            pg.goto("file://" + os.path.abspath(path))
+            rows = pg.evaluate(LAYOUT_JS)
+            labels = [r for r in rows if not r.get("line") and "lines" not in r]
+            nlines = sum(r["lines"] for r in rows if "lines" in r)
+            bad = [r for r in rows if not r["ok"]]
+            for r in bad[:20]:
+                if r.get("line"):
+                    p(f"   TEXT OUTSIDE page {r['page']} {r['col']}: {r['text'][:50]!r} by {r['over']} px (left, right)")
+                else:
+                    p(f"   LABEL OUTSIDE page {r['page']} {r['col']}: {r['text'][:50]!r} by {r['over']} px (left, right, top, bottom)")
+            fails += len(bad)
+            p(f"7. layout, {os.path.basename(path)}: {len(labels)} labels and {nlines} lines of text inside their column "
+              f"and the page, {len(bad)} outside")
+        b.close()
+    return fails, out
+
+
+WORDING_VERBS = re.compile(r"\b(?:arose|arise|arises|arisen|occurred|lived|happened)\b", re.I)
+
+
+def wording_words(spec):
+    """C18: the words of the spec that the generators build sentences on, as (word, what it is): the unit, the case
+    words of every outcome, the area, the period (singular and plural), each sociodemographic dimension and their
+    compound (sex-age)."""
+    out = []
+    u = spec.get("units") or {}
+    out += [(u.get("singular"), "unit"), (u.get("plural"), "unit")]
+    for o in spec.get("outcomes") or []:
+        cw = o.get("case_words") or {}
+        out += [(cw.get("singular"), "case word"), (cw.get("plural"), "case word")]
+    out += [(spec["area"]["label"], "area"), (spec["area"]["plural"], "area")]
+    per = spec.get("period") or {}
+    out += [(per.get("label", "period"), "period"), (per.get("plural", per.get("label", "period") + "s"), "period")]
+    dl = [d.get("label", d.get("name")) for d in spec.get("sociodemographic") or []]
+    out += [(x, "dimension") for x in dl] + [("-".join(dl), "dimension")]
+    seen, res = set(), []
+    for w, what in out:
+        if w and w.lower() not in seen:
+            seen.add(w.lower())
+            res.append((w, what))
+    return res
+
+
+def check_wording(spec, text, strata=(), set_aside=()):
+    """C18 (Johan's review of 65c3feb, 2026-11-22): no generated sentence depends on what a word of the spec names. A
+    case or unit word names an event in some specs (long wait, event, contact) and a person in others (user,
+    individual); a word may begin with a vowel; a category text may be a noun (men) or a qualifier (with high income,
+    in group 1). Fails on
+      ARTICLE      "a" or "an" directly before a word of the spec ("the risk of a event", "a income pattern");
+      PATTERN      the patterns of the review: "the risk of a", "in a <dimensions> pattern", "<units> without" (with
+                   "without a <case word>" under ARTICLE) and the verbs that presuppose an event or a person (arose,
+                   occurred, lived, happened); and "<units> with <case words>", "<units> were <case words>";
+      STRATUM      a preposition or a verb directly before the words of a stratum (strata: the words of every
+                   stratum, R.words), which stand in parentheses or after a comma ("largest for in group 1");
+      PLURAL       a plural formed from a word of the spec by adding an s where the spec gives another plural
+                   ("censuss"), and "every <plural>";
+      LABEL        an outcome label lower-cased where it holds a capital after its first letter ("private gp choice");
+      HYPHEN       a hyphen that joins a word of the spec of more than one word to another word ("sex-age group-income",
+                   "European country-census"; Johan's review of f447220, 2026-11-22).
+    Run by tests/wording/test_wording.py on the full report, the report sheet and the data report rendered with the
+    words of every test spec, and by tests/planted_errors on planted errors and a clean control. It is not run on an
+    analysis: a word of a spec may coincide with a fixed word of the text (a unit called "share"), which the rules
+    above cannot tell apart. set_aside: texts that the user wrote in the spec and the generators copy (a definition,
+    a title), removed before the rules apply. Returns (failures, lines)."""
+    found = []
+    flat = re.sub(r"\s+", " ", text)
+    for x in sorted({re.sub(r"\s+", " ", str(y)).strip() for y in set_aside if str(y).strip()}, key=len, reverse=True):
+        flat = flat.replace(x, " | ")
+    words = wording_words(spec)
+
+    def hit(kind, m, what=""):
+        a, b = max(0, m.start() - 40), min(len(flat), m.end() + 40)
+        found.append(f"{kind}{(' (' + what + ')') if what else ''}: ...{flat[a:b]}...")
+    for w, what in sorted(words, key=lambda x: -len(x[0])):
+        for m in re.finditer(r"\b(?:a|an)\s+" + re.escape(w) + r"\b", flat, re.I):
+            hit("ARTICLE", m, f"{what} '{w}'")
+    for m in re.finditer(r"\brisk of an?\b", flat, re.I):
+        hit("PATTERN", m, "the risk of a")
+    dl = [d.get("label", d.get("name")) for d in spec.get("sociodemographic") or []]
+    for dimw in {"-".join(dl), *dl}:
+        for m in re.finditer(r"\bin (?:an? )?" + re.escape(dimw) + r" patterns?\b", flat, re.I):
+            hit("PATTERN", m, "in a <dimension> pattern")
+    for m in WORDING_VERBS.finditer(flat):
+        hit("PATTERN", m, "a verb that presupposes an event or a person")
+    units = [w for w, what in words if what == "unit"]
+    cases = [w for w, what in words if what == "case word"]
+    for u in units:
+        for m in re.finditer(r"\b" + re.escape(u) + r"\s+without\b", flat, re.I):
+            hit("PATTERN", m, "<units> without")
+        for c in cases:
+            for m in re.finditer(r"\b" + re.escape(u) + r"\s+with\s+(?:an?\s+|the\s+)?" + re.escape(c) + r"\b", flat, re.I):
+                hit("PATTERN", m, "<units> with <case words>")
+            for m in re.finditer(r"\b" + re.escape(u) + r"\s+(?:were|was|are|is)\s+(?:an?\s+)?" + re.escape(c) + r"\b", flat, re.I):
+                hit("PATTERN", m, "<units> were <case words>")
+    for s in sorted({str(x) for x in strata}, key=len, reverse=True):
+        for m in re.finditer(r"\b(?:in|among|for|is|was|were|of|by|to|from|at|with)\s+" + re.escape(s) + r"(?![\w–-])", flat):
+            hit("STRATUM", m, f"'{s}'")
+    pairs = [((spec.get("units") or {}).get("singular"), (spec.get("units") or {}).get("plural")),
+             (spec["area"]["label"], spec["area"]["plural"]),
+             ((spec.get("period") or {}).get("label", "period"),
+              (spec.get("period") or {}).get("plural", (spec.get("period") or {}).get("label", "period") + "s"))]
+    pairs += [((o.get("case_words") or {}).get("singular"), (o.get("case_words") or {}).get("plural"))
+              for o in spec.get("outcomes") or []]
+    for sg, pl in pairs:
+        if not sg or not pl:
+            continue
+        if pl != sg + "s":
+            for m in re.finditer(r"\b" + re.escape(sg + "s") + r"\b", flat):
+                hit("PLURAL", m, f"'{sg}s' for '{pl}'")
+        if sg != pl:
+            for m in re.finditer(r"\bevery\s+" + re.escape(pl) + r"\b", flat):
+                hit("PLURAL", m, f"every '{pl}'")
+    for o in spec.get("outcomes") or []:
+        lab = o.get("label") or ""
+        if lab[1:] != lab[1:].lower():
+            for m in re.finditer(re.escape(lab.lower()), flat):
+                hit("LABEL", m, f"'{lab}' lower-cased")
+    for w, what in words:
+        if " " in w.strip() and "-" not in w:
+            for m in re.finditer(r"(?:\w-" + re.escape(w) + r"\b|\b" + re.escape(w) + r"-\w)", flat, re.I):
+                hit("HYPHEN", m, f"{what} '{w}'")
+    lines = [f"wording: {len(found)} findings ({len(words)} words of the spec, {len(set(strata))} strata)"]
+    lines += ["  " + x for x in found[:40]]
+    return len(found), lines
+
+
+# ---- the figures --------------------------------------------------------------------------------------------------------
+def small_expected(R, spec, fig):
+    """The keys (ending in .n) of the strata below settings.small_stratum that figure fig must record (C12)."""
+    small = spec["settings"]["small_stratum"]
+    base, _, al = fig.partition("_")
+    A = R.A
+    if base == "figS2":                                                    # C15: a stratum left out by the minn rule
+        return {f"arrays.cells.{al}[cntry={c['cntry']};sd={c['sd']}].n" for c in A["cells"][al]
+                if c["n"] < small and not c.get("below_minn")}
+    if base in ("fig3a", "fig3b", "fig3c", "figS1"):
+        return {f"arrays.cells.{al}[cntry={c['cntry']};sd={c['sd']}].n" for c in A["cells"][al] if c["n"] < small}
+    if base == "fig2":
+        return {f"arrays.examples.{al}.fig2.cells[cntry={c['cntry']}].n" for c in A["examples"][al]["fig2"]["cells"] if c["n"] < small}
+    if base == "figS9":
+        return {f"arrays.re.{o['alias']}.strata[lab={r['lab']}].n" for o in spec["outcomes"]
+                for r in (A.get("re") or {}).get(f"{o['alias']}.strata", []) if r["n"] < small}
+    return set()
+
+
+def minn_expected(R, spec, fig):
+    """The keys (ending in .n) of the strata below settings.minn that figure fig must record (C15)."""
+    from hub.figures.common import MINN_RULE
+    base, _, al = fig.partition("_")
+    if base not in MINN_RULE:
+        return set()
+    return {f"arrays.cells.{al}[cntry={c['cntry']};sd={c['sd']}].n" for c in R.A["cells"][al] if c.get("below_minn")}
+
+
+def check_figures(R, keys_path, spec=None, text=None):
+    """The record of the figures (<ID>_figures_keys.csv, hub/figures): every value drawn must equal the stored value
+    (repr), and every number printed must equal the key rendered by its spec. With the spec, the strata below
+    settings.small_stratum (C12), and with the text of the full report, its sentence on them. Returns (failures,
+    lines)."""
+    from hub.figures.common import MINN_RULE, SMALL_RULE, minn_sentence, small_sentence
+    out = []
+    p = out.append
+    fails, n_val, n_lab, n_small, n_minn, figs = 0, 0, 0, 0, 0, set()
+    with open(keys_path, encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    small_seen, minn_seen = {}, {}
+    for r in rows:
+        figs.add(r["figure"])
+        if r["spec"] == "minn":                                                              # C15
+            n_minn += 1
+            minn_seen.setdefault(r["figure"], set()).add(r["key"])
+            rule = MINN_RULE.get(r["figure"].split("_")[0])
+            ok = r["written"] == rule
+            if spec is not None:
+                ok = ok and R.lookup(r["key"])[0] < spec["settings"]["minn"]
+            if not ok:
+                fails += 1
+                p(f"   STRATUM BELOW MINN {r['figure']} {r['key']}: {r['written']!r}, the rule says {rule!r}")
+            continue
+        if r["spec"] == "small":
+            n_small += 1
+            small_seen.setdefault(r["figure"], set()).add(r["key"])
+            rule = SMALL_RULE.get(r["figure"].split("_")[0])
+            ok = r["written"] == rule
+            if spec is not None:
+                ok = ok and R.lookup(r["key"])[0] < spec["settings"]["small_stratum"]
+            if not ok:
+                fails += 1
+                p(f"   SMALL STRATUM {r['figure']} {r['key']}: {r['written']!r}, the rule says {rule!r}")
+            continue
+        try:
+            if r["spec"] == "value":
+                n_val += 1
+                ok = repr(R.lookup(r["key"])[0]) == r["written"]
+                got = repr(R.lookup(r["key"])[0])
+            else:
+                n_lab += 1
+                got = R.render(r["key"], r["spec"])[0]
+                ok = got == r["written"]
+        except (KeyError, ValueError) as e:
+            ok, got = False, str(e)
+        if not ok:
+            fails += 1
+            p(f"   FIGURE {r['figure']} {r['key']}|{r['spec']}: drawn {r['written']!r}, the locked file gives {got!r}")
+    if spec is not None:
+        for fig in sorted(figs):
+            want, got = small_expected(R, spec, fig), small_seen.get(fig, set())
+            if fig.split("_")[0] in SMALL_RULE and want != got:
+                fails += 1
+                p(f"   SMALL STRATA {fig}: {len(want - got)} not recorded, {len(got - want)} recorded that the locked file "
+                  f"does not give")
+        for fig in sorted(figs):
+            want, got = minn_expected(R, spec, fig), minn_seen.get(fig, set())
+            if fig.split("_")[0] in MINN_RULE and want != got:
+                fails += 1
+                p(f"   STRATA BELOW MINN {fig}: {len(want - got)} not recorded, {len(got - want)} recorded that the locked "
+                  f"file does not give")
+    if text is not None and spec is not None:
+        sent = small_sentence(spec, [f.split("_")[0] for f in figs])
+        if sent and sent not in text:
+            fails += 1
+            p(f"   SMALL STRATA: the full report does not hold the sentence written from the rule: {sent!r}")
+        p(f"   the sentence on the small strata: {'found' if sent in text else 'NOT found'}")
+        if any(c.get("below_minn") for cs in R.A["cells"].values() for c in cs):                 # C15
+            sent = minn_sentence(spec, [f.split("_")[0] for f in figs])
+            if sent and sent not in text:
+                fails += 1
+                p(f"   STRATA BELOW MINN: the full report does not hold the sentence written from the rule: {sent!r}")
+            p(f"   the sentence on the strata below minn: {'found' if sent in text else 'NOT found'}")
+    p(f"figures: {len(figs)} figures, {n_val} values drawn, {n_lab} labels printed, {n_small} small strata and {n_minn} "
+      f"strata below minn checked, {fails} failures")
+    p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
+    return fails, out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Check of a text against the locked results and its keys file")
+    ap.add_argument("--results", required=True)
+    ap.add_argument("--spec", required=True)
+    ap.add_argument("--text", help="a Markdown text with its --keys file")
+    ap.add_argument("--keys", help="the keys file of the text or of the sheet")
+    ap.add_argument("--sheet", nargs="+", help="the HTML of a report sheet, checked with --keys (its keys file)")
+    ap.add_argument("--figures", help="the record of the figures, <ID>_figures_keys.csv (with --text, the sentence on the "
+                                      "small strata is checked too)")
+    ap.add_argument("--ris", default=None)
+    ap.add_argument("--write-context", default=None)
+    a = ap.parse_args(argv)
+    spec = specmod.load(a.spec)
+    with open(a.results, encoding="utf-8") as f:
+        R = K.Results(json.load(f), spec)
+    if a.figures:
+        text = None
+        if a.text:
+            with open(a.text, encoding="utf-8") as f:
+                text = f.read()
+        fails, lines = check_figures(R, a.figures, spec, text)
+        print("\n".join(lines))
+        return 1 if fails else 0
+    if a.sheet:
+        fails, lines = check_sheet(R, spec, a.sheet, a.keys)
+        print("\n".join(lines))
+        return 1 if fails else 0
+    with open(a.text, encoding="utf-8") as f:
+        text = f.read()
+    with open(a.keys, encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    from hub import report_full
+    fails, lines = check(R, spec, text, rows, a.ris, a.write_context, formulas=report_full.formula_strings(R, spec))
+    print("\n".join(lines))
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

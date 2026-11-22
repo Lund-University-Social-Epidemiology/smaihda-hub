@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+message: "If you use smaihda-hub, please cite it as below, and cite the smaihda engine through its own CITATION.cff."
+title: "smaihda-hub: an analysis hub for Simple-Means MAIHDA"
+type: software
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/Lund-University-Social-Epidemiology/smaihda-hub"
+abstract: >-
+  smaihda-hub runs Simple-Means MAIHDA with the smaihda engine on published
+  aggregated statistics and open survey microdata, and delivers a locked
+  results file, a full analysis report and a two-page report sheet in which
+  every number is written from the locked results file through a key.
+keywords:
+  - MAIHDA
+  - simple means
+  - health inequalities
+  - reproducible analysis
+authors:
+  - family-names: Öberg
+    given-names: Johan
+    orcid: "https://orcid.org/0000-0002-0701-5155"
+    affiliation: "Unit for Social Epidemiology, Faculty of Medicine, Lund University"
+references:
+  - type: software
+    title: "smaihda: Simple-Means MAIHDA for binary outcomes in Stata, Python and R"
+    version: 1.10.0
+    doi: 10.5281/zenodo.24404839
+    repository-code: "https://github.com/Lund-University-Social-Epidemiology/smaihda"
+    authors:
+      - family-names: Merlo
+        given-names: Juan
+      - family-names: Bashir
+        given-names: Nasir Z
+      - family-names: Rodriguez-Lopez
+        given-names: Merida
+      - family-names: Khalaf
+        given-names: Kani
+      - family-names: Öberg
+        given-names: Johan
+      - family-names: Perez-Vicente
+        given-names: Raquel

@@ -1,0 +1,69 @@
+# Second structure, long table: 7 areas, 3 dimensions (sex x age x education = 12 strata), 4 quarters, masked cells
+# and an area-quarter not reported (data/synthetic/second_long.csv, made by tests/synthetic/make_synthetic.py).
+id: SYN-20261121-second-long
+purpose: Test of the hub on a long table with another number of areas, a third dimension, masking and a period not reported.
+level: publication
+report_language: en
+source:
+  profile: long_table
+  dataset: Synthetic long table of the hub tests
+  url: https://github.com/Lund-University-Social-Epidemiology/smaihda-hub
+  extract_date: 2026-11-21
+  legal_status: Synthetic data made by the code of the repository
+  licence: MIT
+  files:
+    - path: ../../data/synthetic/second_long.csv
+      sha256: 1b39052764d4ec181115ee60eb7334bcf8cdb224aa407697d90e13756a511749
+  measures: [cases, total]
+units: {singular: person, plural: persons}
+outcomes:
+  - alias: ev
+    label: Event
+    case: cases
+    denominator: total
+    direction: A case is a person with the event. A higher share is worse.
+    higher_is_worse: true
+    case_words: {singular: event, plural: events}
+    benchmark:                       # a benchmark stated for the analysed case (V6), invented for the test
+      value: 20
+      source: an invented target of the hub tests, not a real target
+area:
+  variable: area
+  label: area
+  plural: areas
+  margin: All areas
+  categories:
+    - {label: Area B, code: 1, short: B}
+    - {label: Area C, code: 2, short: C}
+    - {label: Area D, code: 3, short: D}
+    - {label: Area E, code: 4, short: E}
+    - {label: Area F, code: 5, short: F}
+    - {label: Area G, code: 6, short: G}
+    - {label: Area H, code: 7, short: H}
+sociodemographic:
+  - {variable: sex, name: sex, label: sex, margin: All, categories: [{label: Men, text: men}, {label: Women, text: women}]}
+  - variable: age
+    name: age
+    label: age group
+    margin: All
+    categories:
+      - {label: "0-29", display: "0–29", text: "aged 0–29"}
+      - {label: "30-59", display: "30–59", text: "aged 30–59"}
+      - {label: "60+", display: "60+", text: "aged 60 and over"}
+  - variable: education
+    name: edu
+    label: education
+    margin: All
+    categories: [{label: Basic, text: with basic education}, {label: Higher, text: with higher education}]
+period:
+  variable: quarter
+  label: quarter
+  periods: [2026-Q1, 2026-Q2, 2026-Q3, 2026-Q4]
+  pooled: true
+settings: {B: 200}
+masking: {primary: complete_case, sensitivity: [H2, H3, H4, H5, H6]}
+sensitivity_extra: []
+design_constants: []
+figures: {examples: [C, F, G]}
+report: {title: Events by area, sex, age and education (synthetic)}
+toolkit: {}

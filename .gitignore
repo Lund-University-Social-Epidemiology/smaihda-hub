@@ -1,0 +1,63 @@
+# Analysis outputs and uploads never enter the repository
+analyses/
+uploads/
+out/
+output/
+results_out/
+*_package.zip
+*_results_locked.json
+*_results_long.csv
+*_results_overview.xlsx
+!data/golden_vt/*_results_locked*.json
+*_keys.csv
+*_full_report.*
+*_report_sheet.*
+*_report_sheet*
+*_data_report.*
+TEST_REPORT_local.md
+*_stratum_table_*.csv
+*_engine_estimates.json
+*_engine_output.txt
+*_R_output.txt
+*_R_point_estimates.csv
+*_R_compare.*
+*_derived.json
+*_derived_output.txt
+*_sensitivity.json
+*_sensitivity.csv
+*_sensitivity_output.txt
+*_sens_table_*.csv
+*_bootstrap_comparison.*
+*_RE_output.txt
+*_RE_summary.csv
+*_RE_strata.csv
+*_RE_info.json
+*_stata_kit/
+*_tables.md
+*_fig[0-9S]*.png
+*_fig[0-9S]*.pdf
+*_figures_keys.csv
+planted_*.html
+planted_*.csv
+planted_references.ris
+*.lock.json
+
+# The published files of third_party/ (the ESS supplement, S6 and S8 of the S-MAIHDA preprint) are not analysis
+# outputs, although some share their names with the patterns above
+!third_party/ess_si/SI-*/*
+
+# The ESS stratum table (CC BY-NC-SA 4.0) is never committed, in any form
+ESS_tabla_estratos*
+*ess_stratum_table*
+*ESS_stratum_table*
+
+# Python, R, editors
+__pycache__/
+*.pyc
+.Rhistory
+.RData
+.ipynb_checkpoints/
+.DS_Store
+
+# Written by setup.sh
+environment_versions.txt
