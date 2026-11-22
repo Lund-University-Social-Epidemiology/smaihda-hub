@@ -74,6 +74,9 @@ Adaptations (each change from the VT program):
   F12. The combinations of the area and the period, and of a stratum and the period, are named by hub/spec.py
       combination() (V8): "region-months" and "stratum-months" where the words are single words, "combinations of
       European country and census" where a word has more than one word (Johan's review of f447220, 2026-11-22).
+      Found with it: a count of one takes the singular in "raised the level of 1 area" (Question 1, known-equal
+      synthetic spec; was "1 areas") and in the checks, "The table of the analysis is that of the specification (1
+      table)" (was "The tables ... (1 tables)").
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -393,7 +396,8 @@ class Report:
         d = p + ".d."
         t = (f"The crude share of {self.cw(p)} was {k(p + '.prevalence', '1%')} and ranged from {k(d + 'crude_min', '1%')} in "
              f"{k(d + 'crude_min_area', 't')} to {k(d + 'crude_max', '1%')} in {k(d + 'crude_max_area', 't')} (Table 1, Figure 3a, "
-             f"top band). Standardisation for composition raised the level of {k(d + 'n_raised', 'n')} {Ap} and lowered that of "
+             f"top band). Standardisation for composition raised the level of {k(d + 'n_raised', 'n')} "
+             f"{self.pl(d + 'n_raised', A, Ap)} and lowered that of "
              f"{k(d + 'n_lowered', 'n')}. The {A} EAR ranged from {k(d + 'ear_min', '1%')} in {k(d + 'ear_min_area', 't')} to "
              f"{k(d + 'ear_max', '1%')} in {k(d + 'ear_max_area', 't')}. Pooled across {Ap}, the sociodemographic strata ranged "
              f"from {k(d + 'sd_pooled_min', '1%')} ({k(d + 'sd_pooled_min_sd', 'stratum')}) to {k(d + 'sd_pooled_max', '1%')} "
@@ -540,8 +544,12 @@ class Report:
         self.add("h2", sec, sec)
         items = []
         if self.has("build.period_count_test_pass"):
-            items.append(f"The {self.Pp} of the analysis are those of the specification ({k('periods.n', 'n')} {self.Pp}): "
-                         + ("passed." if self.v("build.period_count_test_pass") else "failed."))
+            if self.v("periods.n") == 1:                                       # F12: a count of one takes the singular
+                items.append(f"The {self.P} of the analysis is that of the specification ({k('periods.n', 'n')} {self.P}): "
+                             + ("passed." if self.v("build.period_count_test_pass") else "failed."))
+            else:
+                items.append(f"The {self.Pp} of the analysis are those of the specification ({k('periods.n', 'n')} "
+                             f"{self.Pp}): " + ("passed." if self.v("build.period_count_test_pass") else "failed."))
         for o in self.outs:
             al = o["alias"]
             if self.has(f"{al}.build.checksum_pass"):

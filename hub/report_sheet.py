@@ -69,6 +69,9 @@ Adaptations (each change from the VT program):
       answers "the difference by <dimensions> in the <area> departed from the shared difference", Questions 3 and 5
       name "the strata of <dimensions>", and the caption of page 1 "each stratum of <dimensions>", the form of
       Question 4. The area-periods are named by hub/spec.py combination() (V8).
+  S14. A count of one takes the singular on the sheet, as in the full report: "1 area-quarter was not reported" (was
+      "1 area-quarters were not reported", page 2 of the long table of the second structure), "1 individual (0.01%)
+      was masked", "has 1 stratum without reported individuals".
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -260,7 +263,7 @@ class Sheet:
             else "the level of the outcome"
         self.P = spec["period"].get("label", "period")
         self.Pp = spec["period"].get("plural", self.P + "s")                  # S12, V7
-        self.APp = specmod.area_period(spec)[1]                               # S13, V8
+        self.AP, self.APp = specmod.area_period(spec)                         # S13, V8
 
     # ---- key access: every number on the sheet passes through one of these (unchanged) ------------------------------------
     def _log(self, key, s):
@@ -275,6 +278,10 @@ class Sheet:
 
     def cnt(self, key):
         return self._log(key, K.n0(self.v(key)))
+
+    def pl(self, key, sg, pl):
+        """S14: the singular after a count of one, else the plural."""
+        return sg if self.v(key) == 1 else pl
 
     def dec(self, key, d=1):
         return self._log(key, K.num(self.v(key), d))
@@ -562,7 +569,8 @@ class Sheet:
         if int(self.v(p + ".build.empty_strata")) == 0:
             return ""
         P = self.P
-        return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(p + '.build.empty_strata')} strata without "
+        return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(p + '.build.empty_strata')} "
+                                       f"{self.pl(p + '.build.empty_strata', 'stratum', 'strata')} without "
                                        f"reported {self.U['plural']}, since their cells were masked or zero in every {P}. "
                                        f"They are left out.")
 
@@ -610,9 +618,12 @@ class Sheet:
         parts = []
         for oc in self.outcomes:
             p, lab = oc["alias"], oc["label"]
-            m = (f"{self.cnt(p + '.build.masked_n')} {self.U['plural']} ({self.pct(p + '.build.masked_share', 2)}) were masked"
+            m = (f"{self.cnt(p + '.build.masked_n')} {self.pl(p + '.build.masked_n', self.U['singular'], self.U['plural'])} "
+                 f"({self.pct(p + '.build.masked_share', 2)}) {self.pl(p + '.build.masked_n', 'was', 'were')} masked"
                  if self.v(p + ".build.masked_n") > 0 else "no cells were masked")
-            parts.append(f"{lab}: {m} and {self.cnt(p + '.build.area_periods_nonreported')} {self.APp} were not reported.")
+            k_ = p + ".build.area_periods_nonreported"
+            parts.append(f"{lab}: {m} and {self.cnt(k_)} {self.pl(k_, self.AP, self.APp)} "
+                         f"{self.pl(k_, 'was', 'were')} not reported.")
         return (f"Cells masked for small numbers and {self.APp} not reported are left out (complete case). " + " ".join(parts))
 
     def page2(self):
