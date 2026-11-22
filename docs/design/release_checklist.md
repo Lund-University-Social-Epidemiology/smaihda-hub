@@ -2,7 +2,7 @@
 
 Prepared by Claude, performed by Johan in the GitHub web interface (build prompt 2.3, step 5). Claude fills in the `smaihda-hub` part when the tests of step 3 pass and Johan has approved step 4. After the releases Claude checks each tag and its notes and records the result in `docs/build_log.md`.
 
-Status: steps 1 and 2 done on 2026-11-20 (Johan); steps 3 and 4 prepared on 2026-11-22 (below). The `smaihda` releases are archived on Zenodo, and `smaihda` is public. Checked by Claude, see `docs/build_log.md`.
+Status: steps 1 and 2 done on 2026-11-20 (Johan); steps 3 and 4 prepared on 2026-11-22 (below), again in build chat 7 after Johan's review of `65c3feb` (target `a2dee0f` in place of `d32bac6`). The `smaihda` releases are archived on Zenodo, and `smaihda` is public. Checked by Claude, see `docs/build_log.md`.
 
 ## Order
 
@@ -85,26 +85,26 @@ Licence: CC BY 4.0, with attribution to the authors and the two preprints.
 
 ## `smaihda-hub` v1.0.0
 
-Filled in by Claude on 2026-11-22 (build chat 6), after the final run of all tests and the GitHub Actions runs below.
+Filled in by Claude on 2026-11-22 (build chat 7), after the final run of all tests and the GitHub Actions runs below. It replaces the target `d32bac6` of build chat 6, which Johan did not release (review of `65c3feb`: the wording of the generated sentences).
 
 | Field | Value |
 |---|---|
 | Tag | `v1.0.0` |
-| Target commit | `d32bac653132028a1acde4a0c415a64409ba72c2` ("Build chat 6: TEST_REPORT.md from cbbe6e3 (17 of 17 passed), release notes, build log"). It differs from `cbbe6e3d6b3ba9da9f65f1177c57c03ad3ad2339`, the commit that `TEST_REPORT.md` was produced from, only in `TEST_REPORT.md`, `docs/design/release_notes_v1.0.0.md` and `docs/build_log.md` (checked with `git diff --name-only`). It is not the head of `build/v1.0.0`: the head adds this checklist and the build log, which name the target and cannot be in it |
+| Target commit | `a2dee0f0d6889485ead28d5e9df6c6f720739d11` ("Build chat 7: TEST_REPORT.md from 14b6505 (18 of 18 passed), release notes, build log"). It differs from `14b6505ee6e547f684857a6182e7f206f36a3b6d`, the commit that `TEST_REPORT.md` was produced from, only in `TEST_REPORT.md`, `docs/design/release_notes_v1.0.0.md` and `docs/build_log.md` (checked with `git diff --name-only`). It is not the head of `build/v1.0.0`: the head adds this checklist and the build log, which name the target and cannot be in it |
 | Title | `smaihda-hub v1.0.0` |
 | Set as latest | Yes |
 | Pre-release | No |
 | Attachments | `MANIFEST.sha256`, `KEYS.md`, `TEST_REPORT.md` of the target commit (SHA-256 below) |
 | Notes | The whole content of `docs/design/release_notes_v1.0.0.md` at the target commit, and nothing else. It holds no "TO FILL" (checked) |
-| Tests | 17 of 17 passed from `cbbe6e3` (`TEST_REPORT.md`); GitHub Actions on the target commit: see `docs/build_log.md`, section "Build chat 6: the final run" |
+| Tests | 18 of 18 passed from `14b6505` (`TEST_REPORT.md`); GitHub Actions on the target commit: see `docs/build_log.md`, section "Build chat 7", "The final run" |
 
 SHA-256 of the attachments and the notes at the target commit:
 
 ```
-3637a988b704f2bf44fc004b5eef39a3ead70d01949627bf2ca72a0c52b6f164  MANIFEST.sha256
+28ea65ef6f1e564a4c21c55766519e55df5174d01c99ff427a76531abaf978e9  MANIFEST.sha256
 16d580f3cd7ccf1adb66228f01b52f9c89c4e758a9b79eeb3cdc6696a7b6bff9  KEYS.md
-fdffab41df8f09b2d6ca4e7a15e857c90d46b2fd06f177ceeed6950bdd26c001  TEST_REPORT.md
-f0a7c39ba5c641248afeadf2dfbe20c8861528e3796c6eb1fb088d1b458d853f  docs/design/release_notes_v1.0.0.md
+3aefb3d1e1806e4375e3a714f5fba14fa5ea53eaef1f3d5e304cb09545005aec  TEST_REPORT.md
+58223c8c33f3cded3de22c271329ac33acd8663cff562b23e5002ad6c44e4fa4  docs/design/release_notes_v1.0.0.md
 ```
 
 ### Step by step for Johan
@@ -114,22 +114,22 @@ f0a7c39ba5c641248afeadf2dfbe20c8861528e3796c6eb1fb088d1b458d853f  docs/design/re
 2. **Merge.** Click the arrow beside the green merge button and choose **Create a merge commit**, then **Merge pull
    request** and **Confirm merge**. Do not choose squash or rebase. Do not delete the branch `build/v1.0.0`.
 3. **The three attachments.** Use the files Claude sent in the chat, or download each from the target commit: open
-   https://github.com/Lund-University-Social-Epidemiology/smaihda-hub/tree/d32bac653132028a1acde4a0c415a64409ba72c2,
+   https://github.com/Lund-University-Social-Epidemiology/smaihda-hub/tree/a2dee0f0d6889485ead28d5e9df6c6f720739d11,
    click the file (`MANIFEST.sha256`, `KEYS.md`, `TEST_REPORT.md`) and then the download button ("Download raw file") at
    the top right of the file.
 4. **New release.** Open https://github.com/Lund-University-Social-Epidemiology/smaihda-hub/releases/new.
    - **Choose a tag**: type `v1.0.0` and click **Create new tag: v1.0.0 on publish**.
-   - **Target**: open the menu, choose the tab **Recent commits**, and pick the commit whose SHA begins `d32bac6`
-     (message "Build chat 6: TEST_REPORT.md from cbbe6e3 ..."). Not the branch `build/v1.0.0` and not `main`: both
+   - **Target**: open the menu, choose the tab **Recent commits**, and pick the commit whose SHA begins `a2dee0f`
+     (message "Build chat 7: TEST_REPORT.md from 14b6505 ..."). Not the branch `build/v1.0.0` and not `main`: both
      point to later commits.
    - **Release title**: `smaihda-hub v1.0.0`.
    - **Notes**: open
-     https://github.com/Lund-University-Social-Epidemiology/smaihda-hub/blob/d32bac653132028a1acde4a0c415a64409ba72c2/docs/design/release_notes_v1.0.0.md,
+     https://github.com/Lund-University-Social-Epidemiology/smaihda-hub/blob/a2dee0f0d6889485ead28d5e9df6c6f720739d11/docs/design/release_notes_v1.0.0.md,
      click **Copy raw file** (the copy icon at the top right of the file) and paste into the description field. Nothing
      else goes into the field; never this checklist.
    - **Attach binaries**: drag the three files of step 3 into the field below the description.
    - Leave **Set as a pre-release** unticked and **Set as the latest release** ticked.
-   - Before **Publish release**: check that the target shows `d32bac6` and the full SHA above.
+   - Before **Publish release**: check that the target shows `a2dee0f` and the full SHA above.
 5. **Tell Claude** in a new build chat that the merge and the release are done. It checks the tag, `main`, the
    submodule, the notes and the attachments against this checklist, and that the golden job ran on the tag and passed
    (the tag starts it), and records the result in `docs/build_log.md` ("Next step").
