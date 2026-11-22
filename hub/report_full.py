@@ -71,6 +71,9 @@ Adaptations (each change from the VT program):
       the singular of the spec, not the plural without its last s. The plural of the period word is that of the spec
       (period.plural, V7 of hub/spec.py). The area and the dimensions are listed with "and" before the last ("the
       combinations of area and group" with one dimension, where "area, group" before).
+  F12. The combinations of the area and the period, and of a stratum and the period, are named by hub/spec.py
+      combination() (V8): "region-months" and "stratum-months" where the words are single words, "combinations of
+      European country and census" where a word has more than one word (Johan's review of f447220, 2026-11-22).
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -132,6 +135,8 @@ class Report:
         self.P = spec["period"].get("label", "period")
         self.Pp = spec["period"].get("plural", self.P + "s")                  # F11: the plural of the spec (V7)
         self.Usg = spec["units"]["singular"]
+        self.AP, self.APp = specmod.area_period(spec)                         # F12: region-month(s), V8
+        self.SP, self.SPp = specmod.stratum_period(spec)                      # stratum-month(s)
         self.outs = spec["outcomes"]
         dl = [d["label"] for d in spec["sociodemographic"]]
         self.dimp = " and ".join(dl) if len(dl) <= 2 else ", ".join(dl[:-1]) + " and " + dl[-1]
@@ -217,20 +222,20 @@ class Report:
                 t += ("The checksums of the specification hold. " if self.v(b + "checksum_pass") else
                       "The checksums of the specification do not hold. ")
             if self.v(b + "area_periods_nonreported"):
-                t += (f"Of the {k(b + 'area_periods', 'n')} {A}-{Pp}, {k(b + 'area_periods_nonreported', 'n')} "
+                t += (f"Of the {k(b + 'area_periods', 'n')} {self.APp}, {k(b + 'area_periods_nonreported', 'n')} "
                       f"{self.pl(b + 'area_periods_nonreported', 'was', 'were')} not reported by the {A} "
                       f"({k(b + 'nonreported_list', 'aplist')}). ")
             else:                                                                                       # F10
-                t += f"All {k(b + 'area_periods', 'n')} {A}-{Pp} were reported. "
+                t += f"All {k(b + 'area_periods', 'n')} {self.APp} were reported. "
             if self.v(b + "masked_n") > 0:
-                t += (f"The publisher masked {k(b + 'stratum_periods_masked', 'n')} stratum-{Pp} in {k(b + 'area_periods_masking', 'n')} "
-                      f"{A}-{Pp}, {k(b + 'masked_n', 'n')} {U} ({k(b + 'masked_share', '2%')} of the published total of "
+                t += (f"The publisher masked {k(b + 'stratum_periods_masked', 'n')} {self.SPp} in {k(b + 'area_periods_masking', 'n')} "
+                      f"{self.APp}, {k(b + 'masked_n', 'n')} {U} ({k(b + 'masked_share', '2%')} of the published total of "
                       f"{k(b + 'published_national_total', 'n')}), derived from the published margins of the {A}. They are left "
                       f"out of the main analysis (complete case) and allocated or dropped in the sensitivity analyses. ")
             else:
                 t += "No cell was masked. "
             t += (f"The strata added up to the published margin in {k(b + 'additivity_pass', 'n')} of the "          # F11
-                  f"{k(b + 'additivity_checked', 'n')} {A}-{Pp} where every cell was visible. ")
+                  f"{k(b + 'additivity_checked', 'n')} {self.APp} where every cell was visible. ")
             if self.v(b + "empty_strata"):
                 t += (f"{k(b + 'empty_strata', 'n')} {self.pl(b + 'empty_strata', 'stratum holds', 'strata hold')} no {U} once the "
                       f"masked cells are left out. ")
@@ -267,8 +272,9 @@ class Report:
                           f"the analysed case as 100% minus that value. ")
             self.add("p", sec, t.strip())
             flags = self.R.A.get("flags", {}).get(al) or []
-            ft = (f"The anomaly rule of the data report compares the share of each {A}-{P} in the national total of the {P} "
-                  f"with the median share of the {A}. It flags {k(b + 'anomaly_flags', 'n')} {A}-{self.pl(b + 'anomaly_flags', P, Pp)}")
+            ft = (f"The anomaly rule of the data report compares the share of each {self.AP} in the national total of the "
+                  f"{P} with the median share of the {A}. It flags {k(b + 'anomaly_flags', 'n')} "
+                  f"{self.pl(b + 'anomaly_flags', self.AP, self.APp)}")
             if flags:
                 parts = []
                 for f_ in flags:
@@ -290,7 +296,7 @@ class Report:
                  f"The analysis applies Simple-Means MAIHDA (S-MAIHDA) as the S-MAIHDA preprint defines it, version 2, and reads "
                  f"the measures by the questions of the ESS preprint, version 2, Sections 2.3.1 and 2.3.2, with their formulas "
                  f"in S2 Text of the ESS preprint (SI-B). The {A} is the context, and the strata are the combinations of "
-                 f"{self.adim}, kept intact. Every measure is computed from the observed shares of the {A}-sociodemographic "
+                 f"{self.adim}, kept intact. Every measure is computed from the observed shares of the {specmod.asd_words(self.spec)} "
                  f"(A-SD) strata, and no model is fitted for the main results. The engine is smaihda {k('meta.engine.version', 't')} "
                  f"in Python. Its R version recomputes every point estimate as an independent check.")
         self.add("p", sec,
@@ -331,7 +337,7 @@ class Report:
                     if self.figures and any(self.v(o["alias"] + ".d.n_below_minn") for o in self.outs) else ""))
         m = self.spec.get("masking") or {}
         sens = list(m.get("sensitivity") or []) + [x["tag"] for x in self.spec.get("sensitivity_extra") or []]
-        t = (f"Masked cells. The main analysis is complete case: the masked stratum-{Pp} are left out. ")
+        t = (f"Masked cells. The main analysis is complete case: the masked {self.SPp} are left out. ")
         if sens:
             t += f"The sensitivity analyses ({', '.join(sens)}) are described with Table SI-3."
         self.add("p", sec, t.strip())

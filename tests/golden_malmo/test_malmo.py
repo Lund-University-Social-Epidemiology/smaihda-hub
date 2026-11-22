@@ -87,7 +87,7 @@ def main(argv=None):
     chk("hub: Python and R agree to 8 decimals", S["R.all_agree_8dp"]["value"] == 1)
     with open(os.path.join(hub_out, "S5-20260817-malmo_checks.txt"), encoding="utf-8") as f:
         lay = [x.strip() for x in f if x.startswith("7. layout")]
-    chk("hub: every label of the report sheet lies inside its column and the page (P2)",
+    chk("hub: every label and every word of the text of the report sheet lie inside their column and the page (P2, P3)",
         len(lay) == 1 and lay[0].endswith(" 0 outside"), "; ".join(lay))
     r1 = lambda x: round(float(x), 1)
     for al, gap_mean in (("ps", 0.6), ("pr", 1.2)):

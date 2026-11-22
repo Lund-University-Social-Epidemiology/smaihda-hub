@@ -127,7 +127,8 @@ def benchmark_checks(chk, o, pid, spec_path, sub):
         ok, row[0][:200] if row else "no row")
     with open(os.path.join(o, f"{pid}_checks.txt"), encoding="utf-8") as f:
         lay = [l.strip() for l in f if l.startswith("7. layout")]
-    chk(f"{sub}: the labels of the report sheet lie inside their column and the page", lay and all(l.endswith(" 0 outside") for l in lay),
+    chk(f"{sub}: every label and every word of the text of the report sheet lie inside their column and the page",
+        lay and all(l.endswith(" 0 outside") for l in lay),
         "; ".join(lay))
 
 

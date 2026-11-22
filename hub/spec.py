@@ -49,6 +49,13 @@ refuses it with a message that names the question for the user, and run_analysis
   V7. period.plural (optional; Johan's review of 65c3feb, 2026-11-22): the plural of the period word, as units and the
       area have theirs, so that no sentence forms it by adding an s to the label ("census", "censuses"). The default is
       the label with an s, which every spec of the tests uses, so that no earlier output changes.
+  V8. combination() (Johan's review of f447220, 2026-11-22): the words for a combination of two words of the spec, the
+      hyphenated compound where both are single words ("region-month", "region-months", "stratum-months"), and
+      "combination of <first> and <second>" where either has more than one word ("combinations of European country and
+      census"), since a hyphen that joins a word of more than one word reads as joining its last word only ("European
+      country-census"). asd_words(): "region-sociodemographic (A-SD)" where the area is a single word, else the generic
+      term of the ESS preprint, "area-sociodemographic". Every spec of the tests has single words, so that no earlier
+      output changes.
 """
 import copy
 import datetime
@@ -305,6 +312,38 @@ def validate(spec, base_dir="."):
 
 
 # ---------------------------------------------------------------- the pair of the most evident modifications
+def combination(first, second, second_plural=None):
+    """V8: (singular, plural) of a combination of two words of the spec: ("region-month", "region-months") where both
+    are single words, else ("combination of European country and census", "combinations of European country and
+    census")."""
+    if " " in first.strip() or " " in second.strip():
+        return f"combination of {first} and {second}", f"combinations of {first} and {second}"
+    return f"{first}-{second}", f"{first}-{second_plural or second + 's'}"
+
+
+def area_period(spec, generic=False):
+    """V8: (singular, plural) of the combination of the area and the period of the spec; generic=True uses the word
+    "period" for the period (the data report)."""
+    per = spec.get("period") or {}
+    P = "period" if generic else per.get("label", "period")
+    Pp = "periods" if generic else per.get("plural", P + "s")
+    return combination(spec["area"]["label"], P, Pp)
+
+
+def stratum_period(spec):
+    """V8: (singular, plural) of the combination of a stratum and the period of the spec ("stratum-month")."""
+    per = spec.get("period") or {}
+    P = per.get("label", "period")
+    return combination("stratum", P, per.get("plural", P + "s"))
+
+
+def asd_words(spec):
+    """V8: the adjective of the A-SD strata, "region-sociodemographic", or "area-sociodemographic" (the term of the ESS
+    preprint) where the area label has more than one word."""
+    A = spec["area"]["label"]
+    return "area-sociodemographic" if " " in A.strip() else f"{A}-sociodemographic"
+
+
 def twin_dimension(spec):
     """The sociodemographic dimension over which the pair of the most evident modifications is formed (ESS
     Section 3, rule D5 of hub/derived.py; Johan, 2026-11-20): the dimension named in twin_dimension (source USER),

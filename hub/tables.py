@@ -50,6 +50,9 @@ Adaptations (each change from the VT program):
       The plural of the period word is that of the spec (period.plural, V7 of hub/spec.py). The note of Table 1 lists
       three or more dimensions with commas ("by sex, age group and education", not "by sex and age group and
       education").
+  T12. The combinations of the area and the period are named by hub/spec.py combination() (V8): "region-months" where
+      the words are single words, "combinations of European country and census" where a word has more than one word,
+      "area-sociodemographic (A-SD) strata" where the area label has more than one word (Johan's review of f447220).
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -191,7 +194,7 @@ class Builder:
         ]
         title = ("Table 2. Specific contextual effects (SCE): crude and standardised shares (p) and absolute risk differences "
                  "(ARD, here differences of shares), with the formula and the number of values (N) of each term.")
-        note = (f"K is the number of occupied {A}-sociodemographic (A-SD) strata and S the number of sociodemographic (SD) strata "
+        note = (f"K is the number of occupied {specmod.asd_words(self.spec)} (A-SD) strata and S the number of sociodemographic (SD) strata "
                 f"of the {A}. An asterisk (*) marks a standardised quantity, computed as if all strata had the same size. For a "
                 f"share this is the equivalent average rate (EAR): applied to the strata of the {A}, it gives the {A} EAR, "
                 f"p*<sub>{A}</sub>, the share standardised for composition. The crude share of the {A} keeps its strata at their "
@@ -359,6 +362,8 @@ class Builder:
     def tableA(self):
         A, P = self.A, self.spec["period"].get("label", "period")
         Pp = self.spec["period"].get("plural", P + "s")                                              # T11
+        AP, APp = specmod.area_period(self.spec)                                                     # T12, V8
+        SPp = specmod.stratum_period(self.spec)[1]
         periods = [str(p) for p in self.spec["period"]["periods"]]
         nsd = len(specmod.sociodem_index(self.spec))
         for n_, o in enumerate(self.outs):
@@ -387,13 +392,13 @@ class Builder:
             one = len(self.spec["period"]["periods"]) == 1                                          # T10
             note = ("" if one else f"The {Pp} are pooled, so that each A-SD stratum combines the {self.U} of the "
                     f"{k(al + '.build.n_periods_in_analysis', 'n')} {Pp}. ") + (f"-- = the {A} reported no figures for the {P} "
-                    f"({k(al + '.build.area_periods_nonreported', 'n')} {A}-"
-                    f"{P if self.R.S[al + '.build.area_periods_nonreported']['value'] == 1 else Pp}")
+                    f"({k(al + '.build.area_periods_nonreported', 'n')} "
+                    f"{AP if self.R.S[al + '.build.area_periods_nonreported']['value'] == 1 else APp}")
             if self.R.S[al + ".build.area_periods_nonreported"]["value"]:
                 note += f": {k(al + '.build.nonreported_list', 'aplist')}"
-            note += (f"). n (k) = k of the {nsd} sociodemographic cells of the {A}-{P} were masked by the publisher and are not "
-                     f"in the analytical sample ({k(al + '.build.stratum_periods_masked', 'n')} stratum-{Pp} in "
-                     f"{k(al + '.build.area_periods_masking', 'n')} {A}-{Pp}, {k(al + '.build.masked_n', 'n')} {self.U} derived "
+            note += (f"). n (k) = k of the {nsd} sociodemographic cells of the {AP} were masked by the publisher and are not "
+                     f"in the analytical sample ({k(al + '.build.stratum_periods_masked', 'n')} {SPp} in "
+                     f"{k(al + '.build.area_periods_masking', 'n')} {APp}, {k(al + '.build.masked_n', 'n')} {self.U} derived "
                      f"from the published margins of the {A}).")
             if not one:
                 note += (f" The pooled design treats the {Pp} as repeated observations of the same {self.Ap} and does not "
@@ -444,9 +449,9 @@ class Builder:
                         [k(f"{sel}.{m}", d) for m, _, d in self.MEAS])
         tags = {r["tag"] for r in rows}
         parts = ["Main analysis = complete case (H1), the masked stratum-periods left out."]
-        H = {"H2": f"H2 = the masked {self.U} allocated to the cells of the {self.A}-period by iterative proportional fitting to the published margins.",
+        H = {"H2": f"H2 = the masked {self.U} allocated to the cells of the {specmod.area_period(self.spec, generic=True)[0]} by iterative proportional fitting to the published margins.",
              "H3": "H3 and H4 = extreme allocations, low-risk or high-risk strata first.",
-             "H5": f"H5 = the {self.A}-periods with masking dropped.",
+             "H5": f"H5 = the {specmod.area_period(self.spec, generic=True)[1]} with masking dropped.",
              "H6": f"H6 = the {self.Ap} with masking dropped."}
         parts += [t for h, t in H.items() if h in tags]
         for x in self.spec.get("sensitivity_extra") or []:

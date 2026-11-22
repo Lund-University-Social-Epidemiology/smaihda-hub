@@ -20,7 +20,11 @@ with a clean control; P8. the constructions on the words of the spec (hub/check_
 of 65c3feb, 2026-11-22): the four sentences of the review planted in the full report and the report sheet of the golden
 VT case ("the risk of a long wait", "in a sex-age pattern common to all regions", "Of the contacts without a long
 wait", "arose in strata"), each found, with the clean full report and the clean report sheet as controls. The planted
-typed number of the report sheet follows the new wording of Question 1 ("The overall share of long waits was").
+typed number of the report sheet follows the new wording of Question 1 ("The overall share of long waits was"); P9. the
+layout of the text of the report sheet (hub/check_report.check_sheet_layout(), P3; Johan's review of f447220): a stratum
+that cannot wrap, longer than its column, planted in Question 1 of the golden VT sheet, found, with the clean sheet as
+control. The planted error of a hyphen that joins a word of more than one word (HYPHEN) is in
+tests/wording/test_wording.py, on a sheet whose dimensions include "age group".
 Unchanged: the 13 tests of VT, each with the exit status and the message that must appear.
 
 Run: python tests/planted_errors/test_planted_errors.py [--out <folder with the golden VT run>]
@@ -330,6 +334,21 @@ def main(argv=None):
         results.append((name, (1 if fails else 0) == want and must in outp, f"failures {fails}, '{must}' "
                         f"{'found' if must in outp else 'NOT found'}", outp))
 
+    # P9: the layout of the text of the sheet (Johan's review of f447220): a stratum that cannot wrap, longer than its
+    # column, in Question 1 of the first outcome; the clean sheet is the control
+    long_ = ("<span style='white-space:nowrap'>(women aged 60 and over with basic education, planted without a "
+             "break)</span> <span class='st'>")
+    for name, old, new, must in (("sheet_layout_clean", None, None, " 0 outside"),
+                                 ("sheet_text_outside_column", "<span class='st'>", long_, "TEXT OUTSIDE page 2 td")):
+        hp = os.path.join(out, f"planted_{name}.html")
+        with open(hp, "w", encoding="utf-8") as f:
+            f.write(h if old is None else h.replace(old, new, 1))
+        fails, lines = C.check_sheet_layout([hp])
+        outp = "\n".join(lines)
+        want = 0 if old is None else 1
+        results.append((name, (1 if fails else 0) == want and must in outp, f"failures {fails}, '{must}' "
+                        f"{'found' if must in outp else 'NOT found'}", outp))
+
     # the figures: a value drawn that differs from the locked file
     with open(fig_keys, encoding="utf-8") as f:
         frows = list(csv.DictReader(f))
@@ -380,7 +399,7 @@ def main(argv=None):
     # that must give the CONTEXT warning, or a clean control that must pass
     CONTROLS = {"clean", "working_appendix_ignored", "references_ignored", "sheet_clean", "figures_clean",
                 "spec_unchanged_after_lock", "manifest_matches", "engine_commit_pinned", "benchmark_text_clean",
-                "benchmark_sheet_clean", "wording_clean_report", "wording_clean_sheet"}
+                "benchmark_sheet_clean", "wording_clean_report", "wording_clean_sheet", "sheet_layout_clean"}
     WARNINGS = {"swapped_numbers"}
     kind = lambda n: "control" if n in CONTROLS else "warning" if n in WARNINGS else "error"
     nfail = 0

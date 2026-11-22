@@ -21,7 +21,7 @@ pinned as the submodule `engine/`.
 - An optional benchmark (target) per outcome, validated at locking, compared in the full report with the overall share,
   the areas and the strata, and drawn on the report sheet.
 - The key system (`{key|spec}`), the key catalogue (`KEYS.md`), and three checks of every report against the locked
-  results: the full report, the report sheet (with the layout of its labels) and the figures.
+  results: the full report, the report sheet (with the layout of its labels and of every line of its text) and the figures.
 - Tests: golden cases (the waiting-time study, the ESS application, the Malmö table, the S8 toy spreadsheet), the
   engine version test (v1.9.0 against v1.10.0), synthetic data of known and of a second structure, a hand-computed case
   with strata below minn, a stress case beyond the tested ranges, the wording of the generated texts with the words of

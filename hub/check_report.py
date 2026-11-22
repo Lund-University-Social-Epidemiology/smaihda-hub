@@ -74,7 +74,10 @@ Adaptations (each change from the VT program):
   C18. check_wording() (new; Johan's review of 65c3feb, 2026-11-22): the constructions on the words of the spec, an
       article before a word of the spec and the patterns of the review, for the generated texts of the tests
       (tests/wording/test_wording.py, tests/planted_errors). spec_words() takes the plural of the period word from the
-      spec (period.plural, V7 of hub/spec.py).
+      spec (period.plural, V7 of hub/spec.py). Johan's review of f447220 (2026-11-22): check_wording() also finds a
+      hyphen that joins a word of the spec of more than one word (HYPHEN), and check_sheet_layout() measures every
+      word of the text of the sheet against the content box of its column (P3), with required=False for a run
+      without a PDF, where a missing browser is reported and not failed.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -551,39 +554,93 @@ LAYOUT_JS = """() => {
       out.push({page: pi + 1, col: e.className || e.tagName, text: e.textContent.slice(0, 60),
                 ok: b.left >= P.left - tol && b.right <= P.right + tol && e.scrollWidth <= e.clientWidth + 1, over: []});
     });
+    // P3: every word of the text outside the figures (headings, the question table, the notes, the footer) inside the
+    // content box of its column (a cell of a table, else the nearest block) and inside the page
+    const colOf = el => {
+      for (let e = el; e && e !== pg; e = e.parentElement) {
+        const d = getComputedStyle(e).display;
+        if (e.tagName === 'TD' || e.tagName === 'TH' || ['block', 'list-item', 'table-cell', 'flex', 'grid'].includes(d)) return e;
+      }
+      return pg;
+    };
+    const tw = document.createTreeWalker(pg, NodeFilter.SHOW_TEXT,
+      {acceptNode: n => (n.parentElement && n.parentElement.closest('svg, style, title')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
+    const cols = new Map();
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const col = colOf(n.parentElement);
+      if (!cols.has(col)) {
+        const cs = getComputedStyle(col), cr = col.getBoundingClientRect();
+        cols.set(col, {i: cols.size, lines: new Set(), L: cr.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth),
+                       R: cr.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth),
+                       name: (col.tagName + (col.className ? '.' + col.className : '')).toLowerCase()});
+      }
+      const c = cols.get(col);
+      const re = /\\S+/g;
+      let m;
+      while ((m = re.exec(n.data))) {
+        const rg = document.createRange();
+        rg.setStart(n, m.index);
+        rg.setEnd(n, m.index + m[0].length);
+        for (const b of rg.getClientRects()) {
+          if (b.width === 0) continue;
+          c.lines.add(Math.round(b.top));
+          const ok = b.left >= c.L - tol && b.right <= c.R + tol && b.left >= P.left - tol && b.right <= P.right + tol;
+          if (!ok) out.push({page: pi + 1, col: c.name, text: m[0], ok: false, line: true,
+                             over: [c.L - b.left, b.right - c.R].map(x => Math.round(x * 10) / 10)});
+        }
+      }
+    }
+    let nl = 0;
+    cols.forEach(c => { nl += c.lines.size; });
+    out.push({page: pi + 1, col: 'text', text: '', ok: true, lines: nl});
   });
   return out;
 }"""
 
 
-def check_sheet_layout(html_paths):
+def check_sheet_layout(html_paths, required=True):
     """P2: every label of the report sheet lies inside its column (the SVG of its panel or of the band scale) and inside
-    the page, measured in Chromium (Playwright) on the HTML that is printed. Returns (failures, lines); without
-    Playwright, (0, a line saying the check was not run)."""
+    the page; P3 (Johan's review of f447220, 2026-11-22): every word of the text outside the figures (headings, the
+    question table, the notes and the footer) lies inside the content box of its column (a cell of a table, else the
+    nearest block, without its padding) and inside the page. Measured in Chromium (Playwright) on the HTML that is
+    printed, A4 width. Returns (failures, lines). Without Playwright or its browser: with required=False (a run without
+    a PDF), (0, a line saying the check was not run); with required=True, the error."""
     out = []
     p = out.append
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
+        if required:
+            raise
         return 0, ["7. layout: not checked (Playwright is not installed)"]
     fails = 0
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        try:
+            b = pw.chromium.launch()
+        except Exception as e:                                       # noqa: BLE001
+            if required:
+                raise
+            return 0, [f"7. layout: not checked (no browser: {str(e).splitlines()[0][:80]})"]
         pg = b.new_page()
         pg.emulate_media(media="print")
         for path in html_paths:
             pg.goto("file://" + os.path.abspath(path))
             rows = pg.evaluate(LAYOUT_JS)
+            labels = [r for r in rows if not r.get("line") and "lines" not in r]
+            nlines = sum(r["lines"] for r in rows if "lines" in r)
             bad = [r for r in rows if not r["ok"]]
             for r in bad[:20]:
-                p(f"   LABEL OUTSIDE page {r['page']} {r['col']}: {r['text'][:50]!r} by {r['over']} px (left, right, top, bottom)")
+                if r.get("line"):
+                    p(f"   TEXT OUTSIDE page {r['page']} {r['col']}: {r['text'][:50]!r} by {r['over']} px (left, right)")
+                else:
+                    p(f"   LABEL OUTSIDE page {r['page']} {r['col']}: {r['text'][:50]!r} by {r['over']} px (left, right, top, bottom)")
             fails += len(bad)
-            p(f"7. layout, {os.path.basename(path)}: {len(rows)} labels inside their column and the page, {len(bad)} outside")
+            p(f"7. layout, {os.path.basename(path)}: {len(labels)} labels and {nlines} lines of text inside their column "
+              f"and the page, {len(bad)} outside")
         b.close()
     return fails, out
 
 
-# ---- the figures --------------------------------------------------------------------------------------------------------
 WORDING_VERBS = re.compile(r"\b(?:arose|arise|arises|arisen|occurred|lived|happened)\b", re.I)
 
 
@@ -623,7 +680,9 @@ def check_wording(spec, text, strata=(), set_aside=()):
                    stratum, R.words), which stand in parentheses or after a comma ("largest for in group 1");
       PLURAL       a plural formed from a word of the spec by adding an s where the spec gives another plural
                    ("censuss"), and "every <plural>";
-      LABEL        an outcome label lower-cased where it holds a capital after its first letter ("private gp choice").
+      LABEL        an outcome label lower-cased where it holds a capital after its first letter ("private gp choice");
+      HYPHEN       a hyphen that joins a word of the spec of more than one word to another word ("sex-age group-income",
+                   "European country-census"; Johan's review of f447220, 2026-11-22).
     Run by tests/wording/test_wording.py on the full report, the report sheet and the data report rendered with the
     words of every test spec, and by tests/planted_errors on planted errors and a clean control. It is not run on an
     analysis: a word of a spec may coincide with a fixed word of the text (a unit called "share"), which the rules
@@ -682,11 +741,16 @@ def check_wording(spec, text, strata=(), set_aside=()):
         if lab[1:] != lab[1:].lower():
             for m in re.finditer(re.escape(lab.lower()), flat):
                 hit("LABEL", m, f"'{lab}' lower-cased")
+    for w, what in words:
+        if " " in w.strip() and "-" not in w:
+            for m in re.finditer(r"(?:\w-" + re.escape(w) + r"\b|\b" + re.escape(w) + r"-\w)", flat, re.I):
+                hit("HYPHEN", m, f"{what} '{w}'")
     lines = [f"wording: {len(found)} findings ({len(words)} words of the spec, {len(set(strata))} strata)"]
     lines += ["  " + x for x in found[:40]]
     return len(found), lines
 
 
+# ---- the figures --------------------------------------------------------------------------------------------------------
 def small_expected(R, spec, fig):
     """The keys (ending in .n) of the strata below settings.small_stratum that figure fig must record (C12)."""
     small = spec["settings"]["small_stratum"]

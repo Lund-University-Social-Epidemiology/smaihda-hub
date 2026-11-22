@@ -10,11 +10,13 @@ strata gives their number per outcome (VT: named Gävleborg 0-17 and counted its
 the patient-chosen sensitivity analysis is replaced by one that names the sensitivity analyses of the spec, where
 there are any; L5. the output <ID>_fig1_flow.png and .pdf; L6. the outcome labels as the spec gives them, never
 lower-cased ("private gp choice" before), and the plural of the period word from the spec (period.plural, V7 of
-hub/spec.py; Johan's review of 65c3feb, 2026-11-22). Unchanged: the layout, the boxes and the arrows.
+hub/spec.py; Johan's review of 65c3feb, 2026-11-22), and the area-periods and stratum-periods named by hub/spec.py
+combination() (V8; review of f447220). Unchanged: the layout, the boxes and the arrows.
 """
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
+from hub import spec as specmod
 from hub.figures.common import Fig, outfile, save
 
 FS = 7.8
@@ -25,6 +27,7 @@ def draw(R, spec, outdir, log):
     outs = spec["outcomes"]
     P = spec["period"].get("label", "period")
     Pp = spec["period"].get("plural", P + "s")                                     # L6
+    APp, SPp = specmod.area_period(spec)[1], specmod.stratum_period(spec)[1]       # L6, V8
     al0 = outs[0]["alias"]
     L = F.lab
     fig = plt.figure(figsize=(7.6, 8.4))
@@ -54,18 +57,18 @@ def draw(R, spec, outdir, log):
     for o in outs:
         al = o["alias"]
         src.append(f"{o['label']}: {L(al + '.build.area_periods_reported', 'n')} of {L(al + '.build.area_periods', 'n')} "
-                   f"{F.A}-{Pp} reported")
+                   f"{APp} reported")
     box(X, 89, W, 3.0 + 2.05 * len(src), src, fs=7.4, bold=(0,))
     arrow(X, 89 - (3.0 + 2.05 * len(src)) / 2, X, 76.5)
     tot = ["Published national totals"] + [f"{o['label']} N = {L(o['alias'] + '.build.published_national_total', 'n')}" for o in outs]
     box(X, 72.5, W, 2.6 + 2.05 * len(tot), tot, bold=(0,))
     arrow(X, 72.5 - (2.6 + 2.05 * len(tot)) / 2, X, 57.5)
     arrow(X, 63, XR - WR / 2, 63)
-    exc = ["Excluded: masked stratum-" + Pp]
+    exc = ["Excluded: masked " + SPp]
     for o in outs:
         al = o["alias"]
         if R.S[al + ".build.masked_n"]["value"] > 0:
-            exc.append(f"{o['label']}: {L(al + '.build.stratum_periods_masked', 'n')} stratum-{Pp},")
+            exc.append(f"{o['label']}: {L(al + '.build.stratum_periods_masked', 'n')} {SPp},")
             exc.append(f"{L(al + '.build.masked_n', 'n')} {F.U} ({L(al + '.build.masked_share', '2%')})")
         else:
             exc.append(f"{o['label']}: none")

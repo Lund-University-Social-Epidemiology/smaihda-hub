@@ -27,7 +27,15 @@ the user writes in a spec (purpose, direction, title, definition of a case, note
 ones. The full report, the report sheet (HTML) and the data report are rendered from the locked results of the base,
 and hub/check_report.check_wording() must find nothing in any of them (an article before a word of the spec, the
 patterns of the review, a preposition or a verb before the words of a stratum, a plural formed with an s, a label
-lower-cased). The analysis logs and HANDOFF.md of the bases, written with their own words, are checked too.
+lower-cased, a hyphen that joins a word of more than one word). The analysis logs and HANDOFF.md of the bases,
+written with their own words, are checked too.
+
+Johan's review of f447220 (2026-11-22): every rendered report sheet (4 bases x 10 word sets) also passes
+hub/check_report.check_sheet_layout(), every label and every word of its text inside its column and the page; and the
+HYPHEN finding has a planted error with a clean control on the sheet of the long table of the second structure with its
+own words: the clean sentence "Is the pattern of sex, age group and education the same in every area?" passes, and the
+sentence of f447220, "Is the sex-age group-education pattern the same in every area?", is found. The VOWEL set has a
+period of two words (academic year), the PERSON set an area of two words (European country).
 
 The planted errors of the four patterns, with a clean control, are in tests/planted_errors/test_planted_errors.py.
 Run: python tests/wording/test_wording.py [--out <folder>]
@@ -53,7 +61,8 @@ from hub import build_strata, check_report as C, keys as K, report_full, report_
 EXTRA = {
     "VOWEL": dict(units={"singular": "inpatient stay", "plural": "inpatient stays"},
                   cases=[{"singular": "outpatient visit", "plural": "outpatient visits"}], labels=["Outpatient visit"],
-                  area=("island", "islands"), period=("hour", "hours"), dims=["income", "education", "age group"]),
+                  area=("island", "islands"), period=("academic year", "academic years"),
+                  dims=["income", "education", "age group"]),
     "PERSON": dict(units={"singular": "child", "plural": "children"},
                    cases=[{"singular": "unemployed person", "plural": "unemployed people"}], labels=["GP visit"],
                    area=("European country", "European countries"), period=("census", "censuses"),
@@ -143,7 +152,7 @@ def render(R, spec, out, pid, figures):
     with open(os.path.join(out, f"{pid}_data_report.json"), encoding="utf-8") as f:
         rep = json.load(f)
     data = build_strata.data_report_md(spec, rep)
-    return dict(full=full, sheet=" ".join(sheet_text(h) for h in sheets), data=data)
+    return dict(full=full, sheet=" ".join(sheet_text(h) for h in sheets), data=data), sheets
 
 
 def main(argv=None):
@@ -163,6 +172,7 @@ def main(argv=None):
              ("golden Malmö", os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")),
              ("minn", minn.write_inputs(d))]
     total, texts = 0, 0
+    sheet_files = []
     for bname, sp_path in bases:
         bo = os.path.join(out, "base_" + re.sub(r"\W+", "_", bname))
         try:
@@ -196,7 +206,7 @@ def main(argv=None):
             sp2 = with_words(spec, w)
             R = K.Results(res_json, sp2)
             try:
-                tx = render(R, sp2, bo, pid, figs)
+                tx, sheets = render(R, sp2, bo, pid, figs)
             except Exception as e:                               # noqa: BLE001
                 chk(f"base {bname}, words of {wname}: rendered", False, f"{type(e).__name__}: {str(e)[:200]}")
                 continue
@@ -208,6 +218,27 @@ def main(argv=None):
                 if nf:
                     bad.append(f"{tname}: " + "; ".join(lines[1:4]))
             chk(f"base {bname}, words of {wname}: full report, report sheet and data report", not bad, " | ".join(bad))
+            for i, h in enumerate(sheets):
+                stem = re.sub(r"\W+", "_", bname) + "__" + re.sub(r"\W+", "_", wname)
+                fn = os.path.join(out, "sheets", f"{stem}_{i + 1}.html")
+                os.makedirs(os.path.dirname(fn), exist_ok=True)
+                with open(fn, "w", encoding="utf-8") as f:
+                    f.write(h)
+                sheet_files.append(fn)
+            if bname == "second_long" and wname == "second_long":            # HYPHEN: planted error, clean control
+                clean = "Is the pattern of sex, age group and education the same in every area?"
+                planted = "Is the sex-age group-education pattern the same in every area?"
+                nf0, l0 = C.check_wording(sp2, tx["sheet"], strata)
+                nf1, l1 = C.check_wording(sp2, tx["sheet"].replace(clean, planted, 1), strata)
+                chk("HYPHEN clean control: the sheet of the long table with its own words holds the clean sentence and "
+                    "passes", clean in tx["sheet"] and nf0 == 0, l0[0])
+                chk("HYPHEN planted error: 'Is the sex-age group-education pattern ...' is found",
+                    nf1 >= 1 and any(x.strip().startswith("HYPHEN (dimension 'age group')") for x in l1), "; ".join(l1[:3]))
+    nfl, lay = C.check_sheet_layout(sheet_files)
+    nlines = sum(int(m.group(1)) for x in lay for m in [re.search(r"labels and (\d+) lines of text", x)] if m)
+    chk(f"layout: {len(sheet_files)} report sheets, every label and every word of the text inside its column and the "
+        f"page ({nlines} lines of text)", nfl == 0 and len(lay) == len(sheet_files),
+        "; ".join(x.strip() for x in lay if not x.endswith(" 0 outside"))[:600])
     n_ok = sum(ok for _, ok, _ in res)
     for name, ok, d_ in res:
         print(f"{'PASS' if ok else 'FAIL'} {name}{': ' + d_ if d_ else ''}")

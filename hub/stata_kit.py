@@ -27,6 +27,8 @@ Adaptations (each change from the VT programs):
       on area and strata_sociodem_id, count of differences, sums) is kept.
   T4. The guide (README.md) is generated with the totals of the locked file; the VT-specific notes (Gävleborg,
       patient-chosen columns, version history of 1.8.x) are left out.
+  T5. The comment of the do-file names the rows "<area>-by-sociodemographic" where the area label is a single word,
+      else "area-by-sociodemographic" (V8 of hub/spec.py; Johan's review of f447220, 2026-11-22).
 Unchanged: the import of the stratum table, `drop if n == 0` before the call (the Python engine skips those cells),
 the optional `compare` call, and what to report back.
 
@@ -101,7 +103,7 @@ def validation_do(spec, R, kitname):
 * with the expected values below. Report back as README.md says.
 *
 * The analysis runs with the smaihda command v{meta['engine']['version']}, unchanged, from the
-* stratum tables of the analysis, one row per {A}-by-sociodemographic
+* stratum tables of the analysis, one row per {A if ' ' not in A.strip() else 'area'}-by-sociodemographic
 * stratum with the number of individuals (n) and of cases (cases). The command
 * reads the table with the option n(). Rows with n = 0 are dropped before the
 * call, as the Python engine skips them.

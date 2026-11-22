@@ -60,6 +60,15 @@ Adaptations (each change from the VT program):
       the period word is that of the spec (period.plural, V7 of hub/spec.py), not the label with an s. The area and
       the dimensions are listed with "and" before the last ("area and group" with one dimension, where "area, group"
       before), and so are the outcome labels of the default title.
+  S13. Johan's review of f447220 (2026-11-22). The words of a stratum wrap as the rest of the text does (class st, no
+      longer the no-wrap class nw), with a range of numbers (55–64) kept whole (class nb); before, a no-wrap span ran
+      5 px into the gutter on page 2 of the golden Malmö sheet ("(women aged 55–64 with low income)."), and a longer
+      stratum would have overlapped the next column. An inline block that wraps only when the whole stratum does not
+      fit was tried and left short lines ("from 13.6%" alone on its line). The dimension labels are no longer joined with hyphens ("the
+      sex-age group-income pattern"): Question 2 asks "Is the pattern of <dimensions> the same in every <area>?" and
+      answers "the difference by <dimensions> in the <area> departed from the shared difference", Questions 3 and 5
+      name "the strata of <dimensions>", and the caption of page 1 "each stratum of <dimensions>", the form of
+      Question 4. The area-periods are named by hub/spec.py combination() (V8).
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -71,6 +80,7 @@ import csv
 import html
 import math
 import os
+import re
 import subprocess
 import sys
 
@@ -237,7 +247,6 @@ class Sheet:
         self.A, self.Ap = spec["area"]["label"], spec["area"]["plural"]
         self.U = spec["units"]
         dl = [d["label"] for d in spec["sociodemographic"]]
-        self.dimc = "-".join(dl)                                     # sex-age
         self.dimp = " and ".join(dl) if len(dl) <= 2 else ", ".join(dl[:-1]) + " and " + dl[-1]   # sex and age
         self.adim = andlist([spec["area"]["label"]] + dl)            # S12: region, sex and age; area and group
         self.small = spec["settings"]["small_stratum"]
@@ -251,6 +260,7 @@ class Sheet:
             else "the level of the outcome"
         self.P = spec["period"].get("label", "period")
         self.Pp = spec["period"].get("plural", self.P + "s")                  # S12, V7
+        self.APp = specmod.area_period(spec)[1]                               # S13, V8
 
     # ---- key access: every number on the sheet passes through one of these (unchanged) ------------------------------------
     def _log(self, key, s):
@@ -289,13 +299,15 @@ class Sheet:
     def day(self, key):
         return self._log(key, self.R.render(key, "date")[0])
 
-    def stratum(self, key):
-        """A stratum in words, from its stored id and the words of the spec (S3)."""
+    def stratum(self, key, before="", after=""):
+        """A stratum in words, from its stored id and the words of the spec (S3). S13: the words wrap as the rest of the
+        text does, with a range of numbers (55–64) kept whole."""
         sid = int(self.v(key))
         self._log(key, str(sid))
         w = self.R.words[sid]
         self._log("sd.words", w)
-        return f"<span class='nw'>{esc(w)}</span>"
+        inner = re.sub(r"(\S*\d–\d\S*)", r"<span class='nb'>\1</span>", esc(w))
+        return f"<span class='st'>{esc(before)}{inner}{esc(after)}</span>"
 
     # ---- wording rules -------------------------------------------------------------------------------------------------
     def q1(self, p):
@@ -303,8 +315,8 @@ class Sheet:
         return (f"The overall share of {o['case_words']['plural']} was {self.pct(p + '.prevalence')}. "       # S12
                 f"By {self.A} the share ranged from {self.pct(p + '.d.crude_min')} in {esc(self.txt(p + '.d.crude_min_area'))} "
                 f"to {self.pct(p + '.d.crude_max')} in {esc(self.txt(p + '.d.crude_max_area'))}, and by {self.dimp} from "
-                f"{self.pct(p + '.d.sd_pooled_min')} ({self.stratum(p + '.d.sd_pooled_min_sd')}) to "
-                f"{self.pct(p + '.d.sd_pooled_max')} ({self.stratum(p + '.d.sd_pooled_max_sd')})." + self.q1_benchmark(p))
+                f"{self.pct(p + '.d.sd_pooled_min')} {self.stratum(p + '.d.sd_pooled_min_sd', '(', ')')} to "     # S13
+                f"{self.pct(p + '.d.sd_pooled_max')} {self.stratum(p + '.d.sd_pooled_max_sd', '(', ').')}" + self.q1_benchmark(p))
 
     def q1_benchmark(self, p):
         """S10: the benchmark in the answer to Question 1, where the spec gives one."""
@@ -315,10 +327,10 @@ class Sheet:
                 f"in {self.cnt(p + '.bm.areas_crude_met')} of {self.cnt(p + '.d.n_areas')} {self.Ap}.")
 
     def q2(self, p):
-        return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.d.K_std')} strata the {self.dimc} difference in the "
-                f"{self.A} departed from the shared {self.dimc} difference by more than 1.96 standard errors, against "
+        return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.d.K_std')} strata the difference by {self.dimp} in "  # S13
+                f"the {self.A} departed from the shared difference by more than 1.96 standard errors, against "
                 f"{self.dec(p + '.d.gamma_sig_chance')} expected by chance. "
-                f"The departures were largest in the stratum ({self.stratum(p + '.d.gamma_msq_top_sd')}).")   # S12
+                f"The departures were largest in the stratum {self.stratum(p + '.d.gamma_msq_top_sd', '(', ').')}")
 
     def q3(self, p):
         bs, br = self.txt(p + ".band.AUC_s"), self.txt(p + ".band.AUC_area_s")
@@ -356,12 +368,12 @@ class Sheet:
         c, A = self.cases, self.A
         return [
             ("Q1", f"How common are {c}, and where?", self.q1, f"Crude share of {c}"),
-            ("Q2", f"Is the {self.dimc} pattern the same in every {A}?", self.q2,
+            ("Q2", f"Is the pattern of {self.dimp} the same in every {A}?", self.q2,                          # S13
              "Stratum ARD modification components (γ) beyond 1.96 SE. Stratum with the largest mean squared γ"),
             ("Q3", f"How much of the heterogeneity between {self.U['plural']} is structured by the {A} and the "
-                   f"{self.dimc} strata?", self.q3, "General contextual effect: coAUC*, VPC*"),
+                   f"strata of {self.dimp}?", self.q3, "General contextual effect: coAUC*, VPC*"),
             ("Q4", "Where do the differences between strata lie?", self.q4, "Shares of the variance between strata: CCI, G, CMI"),
-            ("Q5", f"How well are {c} classified by the {A} and the {self.dimc} strata?", self.q5,
+            ("Q5", f"How well are {c} classified by the {A} and the strata of {self.dimp}?", self.q5,
              "Discriminatory accuracy: coAUC"),
             ("Q6", "What would be reached, and what would be left out, by a strategy directed at the high-risk strata?",
              self.q6, "Classification at the overall share: sensitivity, false negatives"),
@@ -588,7 +600,7 @@ class Sheet:
                          f"{self.panel_svg(o['alias'], xmax, W)}</div>" for o in self.outcomes)
         cap = (f"Share of {self.cases} by {self.A} and by {self.dimp}. Top of each panel: the {self.Ap} ordered by their "
                f"share, crude (filled dot) and standardised for {self.dimp} (open dot). Below: the share in each "
-               f"{self.dimc} stratum, a dot for each {self.A} (strata with at least {self.small} {self.U['plural']}), and the "
+               f"stratum of {self.dimp}, a dot for each {self.A} (strata with at least {self.small} {self.U['plural']}), and the "
                f"share of the stratum in all {self.Ap}.")
         return (f"<section class='page p1'><h1>{esc(self.title())}</h1>"
                 f"<p class='sub'>{sub}</p>{kpi}<section class='fig'><h2>Where are {self.cases} common?</h2>"
@@ -600,8 +612,8 @@ class Sheet:
             p, lab = oc["alias"], oc["label"]
             m = (f"{self.cnt(p + '.build.masked_n')} {self.U['plural']} ({self.pct(p + '.build.masked_share', 2)}) were masked"
                  if self.v(p + ".build.masked_n") > 0 else "no cells were masked")
-            parts.append(f"{lab}: {m} and {self.cnt(p + '.build.area_periods_nonreported')} {self.A}-{self.Pp} were not reported.")
-        return (f"Cells masked for small numbers and {self.A}-{self.Pp} not reported are left out (complete case). " + " ".join(parts))
+            parts.append(f"{lab}: {m} and {self.cnt(p + '.build.area_periods_nonreported')} {self.APp} were not reported.")
+        return (f"Cells masked for small numbers and {self.APp} not reported are left out (complete case). " + " ".join(parts))
 
     def page2(self):
         notes = Notes()
@@ -615,7 +627,7 @@ class Sheet:
             cells = "".join(f"<td>{fn(o['alias'])}</td>" for o in self.outcomes)
             row = (f"<tr><td class='q'><span class='qn'>{qid}</span><span class='qt'>{esc(question)}</span></td>"
                    f"{cells}<td class='mm'>{esc(measure)}</td></tr>")
-            rows.append(row.replace(f"{self.dimc}", f"<span class='nw'>{self.dimc}</span>") if "-" in self.dimc else row)
+            rows.append(row)
         src = self.spec["source"]
         note = self.spectext("report.data_note") if self.spec["report"].get("data_note") else ""
         pooled = "" if len(self.spec["period"]["periods"]) == 1 else f"{self.cnt('periods.n')} {self.Pp} pooled, "   # S8, V7
@@ -693,7 +705,7 @@ footer { margin-top: 9pt; color: var(--muted); font-size: 8pt; line-height: 1.36
 footer p { margin: 0 0 3pt 0; }
 footer p.prov { font-size: 7.2pt; }
 sup { font-size: 0.72em; line-height: 0; }
-.nw { white-space: nowrap; }
+.nb { white-space: nowrap; }
 """
 
 

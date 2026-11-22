@@ -44,7 +44,9 @@ Adaptations (each change from the VT program):
   B12. The data report names the counts with the unit of the spec ("Contacts (denominator), analysed", "Masked
        contacts" for VT), not with the fixed word "individuals", and puts the area label at the start of a row with
        its first letter raised and the rest as the spec gives it, where str.capitalize() lowered the rest (Johan's
-       review of 65c3feb, 2026-11-22).
+       review of 65c3feb, 2026-11-22). The area-periods are named by hub/spec.py combination() (V8; review of
+       f447220): "Region-periods", or "Combinations of European country and period" where the area label has more
+       than one word.
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -136,7 +138,8 @@ def build(spec, profile, src):
         if no_area or no_nat:                                                                   # B10
             A = spec["area"]["label"]
             raise BuildError(
-                f"{al}: the source publishes no {A} total for {len(no_area)} {A}-periods ({', '.join(no_area[:3])}"
+                f"{al}: the source publishes no {A} total for {len(no_area)} "
+                f"{specmod.area_period(spec, generic=True)[1]} ({', '.join(no_area[:3])}"
                 f"{', ...' if len(no_area) > 3 else ''}) and no national total for {len(no_nat)} periods. v1.0.0 needs the "
                 f"published margins (the {A} totals, the national totals and the one-way margins) to check the stratum "
                 f"table against the published totals and, where cells are masked, to classify them and to run the "
@@ -451,6 +454,7 @@ def fmt_stratum(x):
 def data_report_md(spec, rep):
     A, Ap = spec["area"]["label"], spec["area"]["plural"]
     Up = spec["units"]["plural"]                                                    # B12
+    APp = specmod.area_period(spec, generic=True)[1]                                # B12, V8: region-periods
     cap = lambda x: x[:1].upper() + x[1:]
     L = [f"# Data report: {spec['id']}", "",
          f"Source: {spec['source']['dataset']}, {spec['source'].get('url', '')}, extracted {spec['source']['extract_date']}. "
@@ -480,15 +484,15 @@ def data_report_md(spec, rep):
               f"| Masked {Up}, derived from the {A} margins | {c['masked_n']} ({c['masked_share_pct']:.2f}% of the published total) |",
               f"| Published total = analysed + masked | {'yes' if c['national_reconciliation_pass'] else 'NO'} |",
               f"| Checksums of the spec | {('passed' if c.get('checksum_pass') else 'FAILED') if 'checksum_pass' in c else 'none given'} |",
-              f"| {cap(A)}-periods | {c['area_periods']}, of which {c['area_periods_nonreported']} not reported by the {A} and {c['area_periods_masking']} with masked cells |",
+              f"| {cap(APp)} | {c['area_periods']}, of which {c['area_periods_nonreported']} not reported by the {A} and {c['area_periods_masking']} with masked cells |",
               f"| Stratum-periods masked / not reported | {c['stratum_periods_masked']} / {c['stratum_periods_unreported']} |",
-              f"| {cap(A)} margins additive where every cell is visible | {c['additivity_pass']} of {c['additivity_checked']} {A}-periods |",
+              f"| {cap(A)} margins additive where every cell is visible | {c['additivity_pass']} of {c['additivity_checked']} {APp} |",
               f"| Empty strata after masking | {len(c['empty_strata'])} |",
               f"| Strata below minn ({spec['settings']['minn']}) | {len(c['strata_below_minn'])} |",
               f"| Smallest stratum | {fmt_stratum(c['smallest_stratum'])} |",
               f"| Anomaly flags | {c['anomaly_flags']} |", ""]
         if c["area_periods_nonreported_list"]:
-            L += [f"{cap(A)}-periods not reported: " + ", ".join(f"{a} {p}" for a, p in c["area_periods_nonreported_list"]) + ".", ""]
+            L += [f"{cap(APp)} not reported: " + ", ".join(f"{a} {p}" for a, p in c["area_periods_nonreported_list"]) + ".", ""]
         if c["empty_strata"]:
             L += ["Empty strata: " + ", ".join(f"{e['area_label']} stratum {e['strata_sociodem_id']}" for e in c["empty_strata"]) + ".", ""]
         fl = [f for f in rep["flags"] if f["outcome"] == o["alias"]]

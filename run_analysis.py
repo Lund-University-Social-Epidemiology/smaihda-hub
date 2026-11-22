@@ -239,13 +239,11 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
     fails_f, lines_f = C.check_figures(R, fig_keys, spec, text)
     htmls = sorted(os.path.join(out, x) for x in os.listdir(out) if x.startswith(f"{pid}_report_sheet") and x.endswith(".html"))
     fails_s, lines_s = C.check_sheet(R, spec, htmls, os.path.join(out, f"{pid}_report_sheet_keys.csv"))
-    if pdf:                                        # P2: the labels of the sheet inside their column and the page
-        fl_, ln_ = C.check_sheet_layout(htmls)
-        fails_s += fl_
-        lines_s = [x for x in lines_s if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails_s == 0 else f"FAIL ({fails_s})")]
-    else:
-        lines_s = [x for x in lines_s if not x.startswith("RESULT")] + ["7. layout: not checked (--no-pdf)"] + \
-            [x for x in lines_s if x.startswith("RESULT")]
+    # P2, P3: the labels and every word of the text of the sheet inside their column and the page; required with the
+    # PDF, and also run without it where the browser is installed (every run of the tests; Johan's review of f447220)
+    fl_, ln_ = C.check_sheet_layout(htmls, required=pdf)
+    fails_s += fl_
+    lines_s = [x for x in lines_s if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails_s == 0 else f"FAIL ({fails_s})")]
     for name, fl, ln, key in (("Full report", fails_t, lines_t, "2. numbers"), ("Figures", fails_f, lines_f, "figures:"),
                               ("Report sheet", fails_s, lines_s, ("2. plotted marks", "7. layout"))):
         summ = "; ".join(x.strip() for x in ln if x.strip().startswith(key))
