@@ -10,7 +10,8 @@ array examples.<o>.fig2 of the locked file through Fig.val() and their labels th
 the stratum table); D2. the example areas of the spec (figures.examples) and their names; the stratum is the one
 build_results.py chose by the same rule (largest shared component); D3. the words of the spec and the terms of the
 ESS preprint ("Reference", "ARD*", "Shared ARD component", "ARD modification component"); D4. the output
-<ID>_fig2_<o>.png and .pdf. Unchanged: the bars, the dotted joins, the vertical axis computed from the values, the
+<ID>_fig2_<o>.png and .pdf; D5. the outcome label in the title as the spec gives it, never lower-cased
+(Johan's review of 65c3feb, 2026-11-22). Unchanged: the bars, the dotted joins, the vertical axis computed from the values, the
 CCI, G and CMI labels on the last panel.
 """
 import numpy as np
@@ -75,7 +76,7 @@ def draw(R, spec, al, outdir, log):
     cw = o["case_words"]["plural"]
     axes[0].set_ylabel(f"{cw[:1].upper()}{cw[1:]} (%)", fontsize=10.5)
     fig.suptitle(f"The same sociodemographic position in the example {F.Ap}: {F.lab(al + '.d.delta_max_sd', 'stratum')} "
-                 f"({o['label'].lower()})", fontsize=10.5, y=0.995)
+                 f"({o['label']})", fontsize=10.5, y=0.995)                      # D5
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     out = outfile(outdir, spec["id"], f"fig2_{al}")
     save(fig, out)

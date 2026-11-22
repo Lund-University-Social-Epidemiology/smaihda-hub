@@ -35,7 +35,8 @@ Adaptations of SI-3a (the tables of the masking handlings), each change from the
       margin. A national stratum with no individuals gives a proportion of zero in place of a division by
       zero.
   M7. The handlings to run come from masking.sensitivity. The labels name the area and the period of the
-      spec ("H5 incomplete region-months dropped", "H6 the 8 regions with masking dropped" for VT).
+      spec ("H5 incomplete region-months dropped", "H6 the 8 regions with masking dropped" for VT), the plural of
+      the period word as the spec gives it (period.plural, V7 of hub/spec.py; Johan's review of 65c3feb, 2026-11-22).
   M8. The allocation log is part of <ID>_sensitivity.json, without the lines VT wrote for Gävleborg 0-17.
       The tables are written as <ID>_sens_table_<alias>_<tag>.csv, in the columns of the stratum table.
 Unchanged: ipf() with its 500 iterations and its margin error; the seed of the case allocation (allocated
@@ -272,10 +273,11 @@ def masking_tables(spec, res, al, handlings):
 def handling_label(spec, h, n_masked_areas):
     A, Ap = spec["area"]["label"], spec["area"]["plural"]
     P = spec["period"].get("label", "period")
+    Pp = spec["period"].get("plural", P + "s")                                     # M7, V7
     return {"H2": "H2 margin allocation",
             "H3": "H3 margins, low-risk strata first",
             "H4": "H4 margins, high-risk strata first",
-            "H5": f"H5 incomplete {A}-{P}s dropped",
+            "H5": f"H5 incomplete {A}-{Pp} dropped",
             "H6": f"H6 the {n_masked_areas} {Ap if n_masked_areas != 1 else A} with masking dropped"}[h]
 
 

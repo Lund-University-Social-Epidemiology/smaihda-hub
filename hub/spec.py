@@ -19,7 +19,8 @@ sums per stratum (<prefix>_sum, _cases, _sq_cases, _sq_noncases; ESS SI-3). The 
 
 Words of the reports (optional; hub/report_sheet.py and hub/report_full.py write every sentence by rule from them):
 units (singular, plural; default individual, individuals), outcomes[].case_words (singular, plural; default case,
-cases), sociodemographic[].label (the dimension in words; default its name), area categories and sociodemographic
+cases), period.label and period.plural (the period in words; default period, and the label with an s; V7),
+sociodemographic[].label (the dimension in words; default its name), area categories and sociodemographic
 categories (display: label in tables; text: words in running text), report.title, report.case_definition (one
 sentence that defines a case), report.data_note (sentences on the unit and the source), figures.category_order (the
 order of the categories of a dimension in the figures, by label).
@@ -45,6 +46,9 @@ refuses it with a message that names the question for the user, and run_analysis
       is converted by the analysis chat to the case (at most 20% long waits) and recorded with published: value (the
       stated share, 0 to 100) and wording (the statement in words); value must then be 100 minus published.value.
       Anything else is refused at locking with its question.
+  V7. period.plural (optional; Johan's review of 65c3feb, 2026-11-22): the plural of the period word, as units and the
+      area have theirs, so that no sentence forms it by adding an s to the label ("census", "censuses"). The default is
+      the label with an s, which every spec of the tests uses, so that no earlier output changes.
 """
 import copy
 import datetime
@@ -121,6 +125,9 @@ def with_defaults(spec):
         o.setdefault("case_words", {"singular": "case", "plural": "cases"})
     for d in s.get("sociodemographic") or []:
         d.setdefault("label", d.get("name"))
+    if isinstance(s.get("period"), dict):                       # V7: the plural of the period word comes from the spec
+        s["period"].setdefault("label", "period")
+        s["period"].setdefault("plural", s["period"]["label"] + "s")
     s.setdefault("toolkit", {})
     return s
 

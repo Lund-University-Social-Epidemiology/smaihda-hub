@@ -71,6 +71,7 @@ sociodemographic:                      # the order of dimensions and categories 
 period:
   variable: year_month
   label: month                         # (optional) the word for a period
+  plural: months                       # (optional) its plural; default the label with an s
   periods: [YYYY-MM]
   pooled: true                         # the only option of v1.0.0
 

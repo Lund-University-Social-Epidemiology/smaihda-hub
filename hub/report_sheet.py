@@ -46,6 +46,18 @@ Adaptations (each change from the VT program):
       share meets it and how many areas do.
   S11. The count of Question 2 is out of K_std, the strata with at least settings.minn individuals, which alone have a
       modification component (P7).
+  S12. No article, verb or construction depends on what a word of the spec names (Johan's review of 65c3feb,
+      2026-11-22): a case word names an event in some specs (long wait, event) and a person in others (user), and a
+      word may begin with a vowel. The note on the bands says that the strata "structure the share of <case words>"
+      (else "the level of the outcome", the rule of the heading of Question 2 of the full report) and "identify the
+      <case words>", not "the risk of a <case word>" and "identify the <units> with <case words>"; Question 1 opens
+      "The overall share of <case words> was", not "<share> of <units> were <case words>"; Question 4 says "in a
+      pattern of <dimensions> common to all <areas>" and "in patterns of <dimensions> specific to each <area>", not
+      "in a <dimension> pattern"; Question 6 says that the other cases "were in strata", not that they "arose" there.
+      The words of a stratum stand in parentheses (Question 1, "from 5.0% (men aged 35–44) to"; Question 2, "largest
+      in the stratum (men aged 35–44)"), since the category text of a spec may be a noun ("men") or a qualifier ("with
+      high income", "in group 1"): "from 5.0% in with high income" and "largest for in group 1" before. The plural of
+      the period word is that of the spec (period.plural, V7 of hub/spec.py), not the label with an s.
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -224,8 +236,12 @@ class Sheet:
         self.group = g
         cases = {o["case_words"]["plural"] for o in outcomes}
         self.cases = cases.pop() if len(cases) == 1 else "cases"     # one word for the sheet when the outcomes share it
-        sing = {o["case_words"]["singular"] for o in outcomes}
-        self.case_singular = sing.pop() if len(sing) == 1 else "case"
+        # S12: the rule of the heading of Question 2 of the full report (F6): the share of the shared case words, else
+        # the level of the outcome; no article or verb that depends on what the case word names
+        self.level = f"the share of {self.cases}" if len({o["case_words"]["plural"] for o in outcomes}) == 1 \
+            else "the level of the outcome"
+        self.P = spec["period"].get("label", "period")
+        self.Pp = spec["period"].get("plural", self.P + "s")                  # S12, V7
 
     # ---- key access: every number on the sheet passes through one of these (unchanged) ------------------------------------
     def _log(self, key, s):
@@ -275,11 +291,11 @@ class Sheet:
     # ---- wording rules -------------------------------------------------------------------------------------------------
     def q1(self, p):
         o = self.o(p)
-        return (f"{self.pct(p + '.prevalence')} of {self.U['plural']} were {o['case_words']['plural']}. "
+        return (f"The overall share of {o['case_words']['plural']} was {self.pct(p + '.prevalence')}. "       # S12
                 f"By {self.A} the share ranged from {self.pct(p + '.d.crude_min')} in {esc(self.txt(p + '.d.crude_min_area'))} "
                 f"to {self.pct(p + '.d.crude_max')} in {esc(self.txt(p + '.d.crude_max_area'))}, and by {self.dimp} from "
-                f"{self.pct(p + '.d.sd_pooled_min')} in {self.stratum(p + '.d.sd_pooled_min_sd')} to "
-                f"{self.pct(p + '.d.sd_pooled_max')} in {self.stratum(p + '.d.sd_pooled_max_sd')}." + self.q1_benchmark(p))
+                f"{self.pct(p + '.d.sd_pooled_min')} ({self.stratum(p + '.d.sd_pooled_min_sd')}) to "
+                f"{self.pct(p + '.d.sd_pooled_max')} ({self.stratum(p + '.d.sd_pooled_max_sd')})." + self.q1_benchmark(p))
 
     def q1_benchmark(self, p):
         """S10: the benchmark in the answer to Question 1, where the spec gives one."""
@@ -293,7 +309,7 @@ class Sheet:
         return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.d.K_std')} strata the {self.dimc} difference in the "
                 f"{self.A} departed from the shared {self.dimc} difference by more than 1.96 standard errors, against "
                 f"{self.dec(p + '.d.gamma_sig_chance')} expected by chance. "
-                f"The departures were largest for {self.stratum(p + '.d.gamma_msq_top_sd')}.")
+                f"The departures were largest in the stratum ({self.stratum(p + '.d.gamma_msq_top_sd')}).")   # S12
 
     def q3(self, p):
         bs, br = self.txt(p + ".band.AUC_s"), self.txt(p + ".band.AUC_area_s")
@@ -304,8 +320,8 @@ class Sheet:
                 f"{self.U['plural']} (VPC*).")
 
     def q4(self, p):
-        phr = {"CCI": f"between {self.Ap}", "G": f"in a {self.dimc} pattern common to all {self.Ap}",
-               "CMI": f"in {self.dimc} patterns specific to each {self.A}"}
+        phr = {"CCI": f"between {self.Ap}", "G": f"in a pattern of {self.dimp} common to all {self.Ap}",       # S12
+               "CMI": f"in patterns of {self.dimp} specific to each {self.A}"}
         vals = {k: self.v(p + "." + k) for k in phr}
         top = max(vals, key=vals.get)                   # comparison of stored values, no new number
         rest = [k for k in phr if k != top]
@@ -325,7 +341,7 @@ class Sheet:
         cw = self.o(p)["case_words"]["plural"]
         return (f"High-risk strata, at or above the overall share, held {self.pct(p + '.d.flag_share_individuals')} of "
                 f"{self.U['plural']} and {self.pct(p + '.sens')} of {cw}. The other {self.pct(p + '.d.FN_share')} of "
-                f"{cw} arose in strata below the overall share.")
+                f"{cw} were in strata below the overall share.")                                                   # S12
 
     def questions(self):
         c, A = self.cases, self.A
@@ -524,7 +540,7 @@ class Sheet:
     def strata_note(self, p, notes):
         if int(self.v(p + ".build.empty_strata")) == 0:
             return ""
-        P = self.spec["period"].get("label", "period")
+        P = self.P
         return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(p + '.build.empty_strata')} strata without "
                                        f"reported {self.U['plural']}, since their cells were masked or zero in every {P}. "
                                        f"They are left out.")
@@ -552,8 +568,8 @@ class Sheet:
                f"Strata are the combinations of {self.A}, {self.dimp}.")
         kpi = (f"<section class='kpi'><h2>How much do {self.A}, {self.dimp} matter for {self.cases}?</h2>{self.gauges_svg()}"
                f"<p class='note'>coAUC* gives every stratum the same size and shows how strongly {self.A}, "
-               f"{self.dimp} structure the risk of a {self.case_singular}. coAUC counts {self.U['plural']} and shows "
-               f"how well {self.A}, {self.dimp} identify the {self.U['plural']} with {self.cases}. Both run from 50% (no separation) to "
+               f"{self.dimp} structure {self.level}. coAUC counts {self.U['plural']} and shows "                  # S12
+               f"how well {self.A}, {self.dimp} identify the {self.cases}. Both run from 50% (no separation) to "
                f"100% (complete separation). {self.A[0].upper()}{self.A[1:]} alone: the same measure with the {self.A} as "
                f"the only context.</p></section>")
         xmax = self.xmax_common()
@@ -570,14 +586,13 @@ class Sheet:
                 f"<div class='pns'>{panels}</div>{self.legend()}<p class='cap'>{esc(cap)}</p>{notes.html()}</section></section>")
 
     def missing(self):
-        P = self.spec["period"].get("label", "period")
         parts = []
         for oc in self.outcomes:
             p, lab = oc["alias"], oc["label"]
             m = (f"{self.cnt(p + '.build.masked_n')} {self.U['plural']} ({self.pct(p + '.build.masked_share', 2)}) were masked"
                  if self.v(p + ".build.masked_n") > 0 else "no cells were masked")
-            parts.append(f"{lab}: {m} and {self.cnt(p + '.build.area_periods_nonreported')} {self.A}-{P}s were not reported.")
-        return (f"Cells masked for small numbers and {self.A}-{P}s not reported are left out (complete case). " + " ".join(parts))
+            parts.append(f"{lab}: {m} and {self.cnt(p + '.build.area_periods_nonreported')} {self.A}-{self.Pp} were not reported.")
+        return (f"Cells masked for small numbers and {self.A}-{self.Pp} not reported are left out (complete case). " + " ".join(parts))
 
     def page2(self):
         notes = Notes()
@@ -593,9 +608,8 @@ class Sheet:
                    f"{cells}<td class='mm'>{esc(measure)}</td></tr>")
             rows.append(row.replace(f"{self.dimc}", f"<span class='nw'>{self.dimc}</span>") if "-" in self.dimc else row)
         src = self.spec["source"]
-        P = self.spec["period"].get("label", "period")
         note = self.spectext("report.data_note") if self.spec["report"].get("data_note") else ""
-        pooled = "" if len(self.spec["period"]["periods"]) == 1 else f"{self.cnt('periods.n')} {P}s pooled, "   # S8
+        pooled = "" if len(self.spec["period"]["periods"]) == 1 else f"{self.cnt('periods.n')} {self.Pp} pooled, "   # S8, V7
         data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
                 f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}")
         method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "

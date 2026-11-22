@@ -44,6 +44,12 @@ Adaptations (each change from the VT program):
       stratum below minn, and as the occupied strata otherwise, where the two are equal (P7, Johan, 2026-11-21).
   T10. With one period (a cross-section), the note of Table A leaves out the sentences on pooling ("The <periods> are
       pooled, ..." and "The pooled design treats ..."), as the full report does (F10).
+  T11. The label of an outcome is written as the spec gives it, never lower-cased (Johan's review of 65c3feb,
+      2026-11-22: "Private GP choice" became "private gp choice"): it stands in parentheses (Table 1, the note of
+      Table 6), after a colon (the note of Table 2) or as a sentence of its own after the title (Tables 6, A and S1).
+      The plural of the period word is that of the spec (period.plural, V7 of hub/spec.py). The note of Table 1 lists
+      three or more dimensions with commas ("by sex, age group and education", not "by sex and age group and
+      education").
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -103,6 +109,11 @@ class Builder:
             out += [(i, j) for j in js]
         return out
 
+    @staticmethod
+    def andlist(xs):
+        xs = list(xs)
+        return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
     def period_text(self):
         if len(self.spec["period"]["periods"]) == 1:                 # a single period is named once
             return k("periods.first", "period")
@@ -146,10 +157,10 @@ class Builder:
                     cells.append(k(f"{sel}.pct.{self.dims[i]['name']}.{j + 1}", "1"))
                 cells.append(k(sel + ".pct_cases", "1"))
                 body.append(cells)
-        ns = ", ".join(f"{o['label'].lower()} N = {k(o['alias'] + '.N', 'n')}" for o in self.outs)
+        ns = ", ".join(f"{o['label']} N = {k(o['alias'] + '.N', 'n')}" for o in self.outs)                       # T11
         title = (f"Table 1. Distribution of the variables used in the {k(self.outs[0]['alias'] + '.d.n_areas', 'n')} {self.Ap}, "
                  f"{self.period_text()}. Analytical sample ({ns}).")
-        dimtxt = " and ".join(d["label"] for d in self.dims)
+        dimtxt = self.andlist(d["label"] for d in self.dims)                                              # T11
         note = (f"N is the number of {self.U}. The other columns are percentages of the {self.U} of the {self.A}, by {dimtxt}, "
                 f"and the share of cases, the outcome of the panel")
         cdef = self.spec["report"].get("case_definition")
@@ -187,7 +198,8 @@ class Builder:
                 f"observed sizes. p<sub>stratum</sub> is observed and carries no asterisk. Δ<sub>stratum</sub>, δ<sub>SD</sub> and "
                 f"γ<sub>stratum</sub> are measured from references with an asterisk.")
         if len(self.outs) > 1:
-            note += " Where a cell of N holds a value for each outcome, the values are those of " + " and ".join(o["label"].lower() for o in self.outs) + "."
+            note += (" Where a cell of N holds a value for each outcome, the values follow the order of the outcomes: "  # T11
+                     + self.andlist(o["label"] for o in self.outs) + ".")
         self.table("Table2", title, head, body, note)
 
     # ---- Table 3 -------------------------------------------------------------------------------------------------
@@ -319,10 +331,10 @@ class Builder:
                 R6("Q6. Positive predictive value (%)", lambda p: k(p + ".ppv", "1")),
                 R6("Q6. False negatives (%)", lambda p: k(p + ".d.FN_share", "1")),
                 R6("Q6. False positives (%)", lambda p: k(p + ".d.FP_share", "1"))]
-        title = (f"Table 6. Simple-Means MAIHDA summary measures by question, {', '.join(o['label'].lower() for o in self.outs)}. "
+        title = (f"Table 6. Simple-Means MAIHDA summary measures by question. {self.andlist(o['label'] for o in self.outs)}, "  # T11
                  f"{k(al0 + '.d.n_areas', 'n')} {self.Ap}, {self.period_text()}.")
         chance = " and ".join(f"about {k(o['alias'] + '.d.gamma_sig_chance', '0')} of the {k(o['alias'] + '.d.K_std', 'n')} "
-                              f"strata of {o['label'].lower()}" for o in self.outs)
+                              f"strata ({o['label']})" for o in self.outs)
         below = any(self.R.S[o["alias"] + ".d.n_below_minn"]["value"] for o in self.outs)             # T9
         kdef = (f"K, the number of A-SD strata with at least {self.spec['settings']['minn']} {self.U}, those of the "
                 f"size-standardised decomposition" if below else "K, the number of occupied A-SD strata")
@@ -346,6 +358,7 @@ class Builder:
     # ---- Table A ---------------------------------------------------------------------------------------------------
     def tableA(self):
         A, P = self.A, self.spec["period"].get("label", "period")
+        Pp = self.spec["period"].get("plural", P + "s")                                              # T11
         periods = [str(p) for p in self.spec["period"]["periods"]]
         nsd = len(specmod.sociodem_index(self.spec))
         for n_, o in enumerate(self.outs):
@@ -370,20 +383,20 @@ class Builder:
                 body.append(cells)
             body.append([f"All {self.Ap}"] + [k(f"arrays.series.{al}[period={p}].n", "n") for p in pers] + [k(al + ".tA.total", "n")])
             letter = "" if len(self.outs) == 1 else str(n_ + 1)
-            title = f"Table A{letter} (SI-A). {cap(self.U)} in the analytical sample by {self.A} and {P}, {o['label'].lower()}."
+            title = f"Table A{letter} (SI-A). {cap(self.U)} in the analytical sample by {self.A} and {P}. {o['label']}."   # T11
             one = len(self.spec["period"]["periods"]) == 1                                          # T10
-            note = ("" if one else f"The {P}s are pooled, so that each A-SD stratum combines the {self.U} of the "
-                    f"{k(al + '.build.n_periods_in_analysis', 'n')} {P}s. ") + (f"-- = the {A} reported no figures for the {P} "
-                    f"({k(al + '.build.area_periods_nonreported', 'n')} {A}-{P}"
-                    f"{'' if self.R.S[al + '.build.area_periods_nonreported']['value'] == 1 else 's'}")
+            note = ("" if one else f"The {Pp} are pooled, so that each A-SD stratum combines the {self.U} of the "
+                    f"{k(al + '.build.n_periods_in_analysis', 'n')} {Pp}. ") + (f"-- = the {A} reported no figures for the {P} "
+                    f"({k(al + '.build.area_periods_nonreported', 'n')} {A}-"
+                    f"{P if self.R.S[al + '.build.area_periods_nonreported']['value'] == 1 else Pp}")
             if self.R.S[al + ".build.area_periods_nonreported"]["value"]:
                 note += f": {k(al + '.build.nonreported_list', 'aplist')}"
             note += (f"). n (k) = k of the {nsd} sociodemographic cells of the {A}-{P} were masked by the publisher and are not "
-                     f"in the analytical sample ({k(al + '.build.stratum_periods_masked', 'n')} stratum-{P}s in "
-                     f"{k(al + '.build.area_periods_masking', 'n')} {A}-{P}s, {k(al + '.build.masked_n', 'n')} {self.U} derived "
+                     f"in the analytical sample ({k(al + '.build.stratum_periods_masked', 'n')} stratum-{Pp} in "
+                     f"{k(al + '.build.area_periods_masking', 'n')} {A}-{Pp}, {k(al + '.build.masked_n', 'n')} {self.U} derived "
                      f"from the published margins of the {A}).")
             if not one:
-                note += (f" The pooled design treats the {P}s as repeated observations of the same {self.Ap} and does not "
+                note += (f" The pooled design treats the {Pp} as repeated observations of the same {self.Ap} and does not "
                          f"model change over time.")
             note = note.replace(f"of the {nsd} sociodemographic", "of the sociodemographic")
             self.table(f"TableA{letter}", title, head, body, note, part="SI-A")
@@ -505,7 +518,7 @@ class Builder:
                 ["Specificity (%)"] + both(lambda p: [k(q(p) + ".sm.spec", "1"), k(q(p) + ".re.spec", "1")]),
                 ["Positive predictive value (%)"] + both(lambda p: [k(q(p) + ".sm.ppv", "1"), k(q(p) + ".re.ppv", "1")]),
                 [f"False negatives ({self.U})"] + both(lambda p: [k(q(p) + ".sm.FN", "n"), k(q(p) + ".re.FN", "n")])]
-        title = f"Table S1 (S4 Text). Simple-means against random-effects MAIHDA, {', '.join(o['label'].lower() for o in self.outs)}."
+        title = f"Table S1 (S4 Text). Simple-means against random-effects MAIHDA. {self.andlist(o['label'] for o in self.outs)}."   # T11
         note = (f"Random-effects model: logistic regression with a random intercept per A-SD stratum, no covariates, adaptive "
                 f"quadrature (R {k('meta.R', 't')}, lme4), fitted to the stratum table in binomial form. VPC = variance partition "
                 f"coefficient on the probability scale. VPC* = standardised VPC. For the random-effects model the VPC is obtained by "

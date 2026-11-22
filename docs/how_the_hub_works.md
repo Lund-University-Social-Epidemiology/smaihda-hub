@@ -39,4 +39,4 @@ Before a run, `run_analysis.py` checks that the engine is at the pinned commit a
 
 ## Tests
 
-`tests/run_tests.sh` runs the unit tests, the golden cases (the waiting-time study, the ESS application, the Malmö table of the S-MAIHDA preprint, the S8 toy spreadsheet), the engine version test, synthetic data of known structure, and a suite of planted errors that the checks must catch. It writes `TEST_REPORT.md`, which names the commit it was produced from.
+`tests/run_tests.sh` runs the unit tests, the golden cases (the waiting-time study, the ESS application, the Malmö table of the S-MAIHDA preprint, the S8 toy spreadsheet), the engine version test, synthetic data of known structure, the wording of the generated texts with the words of every spec of the tests, and a suite of planted errors that the checks must catch. It writes `TEST_REPORT.md`, which names the commit it was produced from.

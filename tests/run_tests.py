@@ -65,10 +65,18 @@ TESTS = [
     ("s8_toy/test_toy", "fast", ["tests/s8_toy/test_toy.py", "--out", "{out}"],
      "The toy example of S8 File (3 areas by 2 strata): the hub, run end to end, gives every measure, variance and "
      "cell value that the spreadsheet computes by formula, within 1e-9, and the check cells of the spreadsheet are 0."),
+    ("wording/test_wording", "fast", ["tests/wording/test_wording.py", "--out", "{out}"],
+     "No article, verb or construction of the generated texts depends on what a word of the spec names: four runs that "
+     "reach every branch of the wording (second structure long table and microdata, golden Malmö, the hand-computed "
+     "case of minn) render the full report, the report sheet and the data report with the words of every spec of the "
+     "tests and of two more sets (case and dimension words beginning with a vowel, case words naming a person, "
+     "irregular plurals, a label with a capital), and hub/check_report.check_wording() finds no article before a word "
+     "of the spec, none of the four patterns of the review (the risk of a, in a <dimension> pattern, without a, arose), "
+     "no preposition or verb before the words of a stratum, no plural formed with an s and no lower-cased label."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
-     "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, and in the benchmark "
-     "of a small case (typed in the text, a line that differs from the spec, a missing line), must be caught; the counts "
-     "by kind are given below."),
+     "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
+     "of a small case (typed in the text, a line that differs from the spec, a missing line), and the four sentences of "
+     "the review of the wording planted in the golden VT reports, must be caught; the counts by kind are given below."),
     ("golden_vt/test_build", "golden", ["tests/golden_vt/test_build.py", "--out", "{out}"],
      "From the raw extract of 17 September 2026: the stratum tables, margins, masking and data report of the VT "
      "package v1.9.1, with the confirmed record-system changes flagged (Södermanland September 2025 in both phases, "
@@ -132,6 +140,10 @@ UNTESTED = [
     "end without a published reference.",
     "SI-3b of the ESS supplement (bootstrap of the individual records) needs the ESS records and is not part of v1.0.0.",
     "The patient-chosen sensitivity analysis of VT is out of scope (withdrawn in VT, rerun pending).",
+    "The wording test (wording/test_wording) checks the text of the full report, the report sheet and the data report "
+    "with the words of every spec of the tests; the words inside the figure images (axis labels, legends, the boxes of "
+    "Figure 1) are not read by a test, and the words of a stratum are those of the spec's category texts, whose "
+    "default, where a category has no text, is its label in lower case.",
 ]
 
 

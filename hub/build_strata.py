@@ -41,6 +41,10 @@ Adaptations (each change from the VT program):
   B11. An area with no stratum of settings.minn or more individuals, or a sociodemographic stratum that reaches minn in
        no area, stops the build with a message that names the question for the user (P7, Johan, 2026-11-21; the case of
        hub/derived.py D9, asked here at the STOP of stage 1, before the spec is locked).
+  B12. The data report names the counts with the unit of the spec ("Contacts (denominator), analysed", "Masked
+       contacts" for VT), not with the fixed word "individuals", and puts the area label at the start of a row with
+       its first letter raised and the rest as the spec gives it, where str.capitalize() lowered the rest (Johan's
+       review of 65c3feb, 2026-11-22).
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -446,6 +450,8 @@ def fmt_stratum(x):
 
 def data_report_md(spec, rep):
     A, Ap = spec["area"]["label"], spec["area"]["plural"]
+    Up = spec["units"]["plural"]                                                    # B12
+    cap = lambda x: x[:1].upper() + x[1:]
     L = [f"# Data report: {spec['id']}", "",
          f"Source: {spec['source']['dataset']}, {spec['source'].get('url', '')}, extracted {spec['source']['extract_date']}. "
          f"Licence: {spec['source']['licence']}. Profile: {spec['source']['profile']}.", "",
@@ -466,23 +472,23 @@ def data_report_md(spec, rep):
         L += [f"## Outcome {o['alias']}: {o['label']}", "",
               f"Case: {o['case']}. Denominator: {o['denominator']}. Direction: {o['direction'].strip()}", "",
               "| Item | Value |", "|---|---|",
-              f"| Individuals (denominator), analysed | {c['N']} |",
+              f"| {cap(Up)} (denominator), analysed | {c['N']} |",
               f"| Cases, analysed | {c['cases']} |",
               f"| Share of cases, % | {c['share_pct']} |",
               f"| Strata occupied (n > 0) of the {A} by stratum grid | {c['K_n_gt_0']} of {c['K_grid']} |",
               f"| Published national total, included periods | {c['published_national_total']} |",
-              f"| Masked individuals, derived from the {A} margins | {c['masked_n']} ({c['masked_share_pct']:.2f}% of the published total) |",
+              f"| Masked {Up}, derived from the {A} margins | {c['masked_n']} ({c['masked_share_pct']:.2f}% of the published total) |",
               f"| Published total = analysed + masked | {'yes' if c['national_reconciliation_pass'] else 'NO'} |",
               f"| Checksums of the spec | {('passed' if c.get('checksum_pass') else 'FAILED') if 'checksum_pass' in c else 'none given'} |",
-              f"| {A.capitalize()}-periods | {c['area_periods']}, of which {c['area_periods_nonreported']} not reported by the {A} and {c['area_periods_masking']} with masked cells |",
+              f"| {cap(A)}-periods | {c['area_periods']}, of which {c['area_periods_nonreported']} not reported by the {A} and {c['area_periods_masking']} with masked cells |",
               f"| Stratum-periods masked / not reported | {c['stratum_periods_masked']} / {c['stratum_periods_unreported']} |",
-              f"| {A.capitalize()} margins additive where every cell is visible | {c['additivity_pass']} of {c['additivity_checked']} {A}-periods |",
+              f"| {cap(A)} margins additive where every cell is visible | {c['additivity_pass']} of {c['additivity_checked']} {A}-periods |",
               f"| Empty strata after masking | {len(c['empty_strata'])} |",
               f"| Strata below minn ({spec['settings']['minn']}) | {len(c['strata_below_minn'])} |",
               f"| Smallest stratum | {fmt_stratum(c['smallest_stratum'])} |",
               f"| Anomaly flags | {c['anomaly_flags']} |", ""]
         if c["area_periods_nonreported_list"]:
-            L += [f"{A.capitalize()}-periods not reported: " + ", ".join(f"{a} {p}" for a, p in c["area_periods_nonreported_list"]) + ".", ""]
+            L += [f"{cap(A)}-periods not reported: " + ", ".join(f"{a} {p}" for a, p in c["area_periods_nonreported_list"]) + ".", ""]
         if c["empty_strata"]:
             L += ["Empty strata: " + ", ".join(f"{e['area_label']} stratum {e['strata_sociodem_id']}" for e in c["empty_strata"]) + ".", ""]
         fl = [f for f in rep["flags"] if f["outcome"] == o["alias"]]
@@ -490,7 +496,7 @@ def data_report_md(spec, rep):
         L += [f"Anomaly flags (rule {an['rule']}: the {A}'s share of the national total of the period, against its median share; "
               f"flagged below {an['low']} or above {an['high']} times the median). Reported, not acted on.", ""]
         if fl:
-            L += [f"| {A.capitalize()} | Period | Ratio to median |", "|---|---|---|"]
+            L += [f"| {cap(A)} | Period | Ratio to median |", "|---|---|---|"]
             L += [f"| {f['area_label']} | {f['period']} | {f['ratio']:.2f} |" for f in fl]
             L.append("")
         L += ["National series by period", "", "| Period | Published n | Published cases | Analysed n | Analysed cases |", "|---|---|---|---|---|"]

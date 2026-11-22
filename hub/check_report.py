@@ -71,6 +71,10 @@ Adaptations (each change from the VT program):
       lies inside its column and the page (P2).
   C17. The phrase "fewer than / at least <minn> <unit>" is set aside as the phrase of small_stratum is (C2, C7), since
       the sentence of the strata below minn is written from the rule of the figures (C15), as that of the small strata.
+  C18. check_wording() (new; Johan's review of 65c3feb, 2026-11-22): the constructions on the words of the spec, an
+      article before a word of the spec and the patterns of the review, for the generated texts of the tests
+      (tests/wording/test_wording.py, tests/planted_errors). spec_words() takes the plural of the period word from the
+      spec (period.plural, V7 of hub/spec.py).
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -104,7 +108,7 @@ def spec_words(spec):
     "quarter" is not a number word."""
     w = set()
     per = (spec.get("period") or {}).get("label", "period")
-    w |= {per, per + "s"}
+    w |= {per, per + "s", (spec.get("period") or {}).get("plural", per + "s")}          # C18: the plural of the spec (V7)
     for d in ((spec.get("units") or {}), ):
         w |= {str(x) for x in d.values()}
     w |= {spec["area"]["label"], spec["area"]["plural"]}
@@ -580,6 +584,109 @@ def check_sheet_layout(html_paths):
 
 
 # ---- the figures --------------------------------------------------------------------------------------------------------
+WORDING_VERBS = re.compile(r"\b(?:arose|arise|arises|arisen|occurred|lived|happened)\b", re.I)
+
+
+def wording_words(spec):
+    """C18: the words of the spec that the generators build sentences on, as (word, what it is): the unit, the case
+    words of every outcome, the area, the period (singular and plural), each sociodemographic dimension and their
+    compound (sex-age)."""
+    out = []
+    u = spec.get("units") or {}
+    out += [(u.get("singular"), "unit"), (u.get("plural"), "unit")]
+    for o in spec.get("outcomes") or []:
+        cw = o.get("case_words") or {}
+        out += [(cw.get("singular"), "case word"), (cw.get("plural"), "case word")]
+    out += [(spec["area"]["label"], "area"), (spec["area"]["plural"], "area")]
+    per = spec.get("period") or {}
+    out += [(per.get("label", "period"), "period"), (per.get("plural", per.get("label", "period") + "s"), "period")]
+    dl = [d.get("label", d.get("name")) for d in spec.get("sociodemographic") or []]
+    out += [(x, "dimension") for x in dl] + [("-".join(dl), "dimension")]
+    seen, res = set(), []
+    for w, what in out:
+        if w and w.lower() not in seen:
+            seen.add(w.lower())
+            res.append((w, what))
+    return res
+
+
+def check_wording(spec, text, strata=(), set_aside=()):
+    """C18 (Johan's review of 65c3feb, 2026-11-22): no generated sentence depends on what a word of the spec names. A
+    case or unit word names an event in some specs (long wait, event, contact) and a person in others (user,
+    individual); a word may begin with a vowel; a category text may be a noun (men) or a qualifier (with high income,
+    in group 1). Fails on
+      ARTICLE      "a" or "an" directly before a word of the spec ("the risk of a event", "a income pattern");
+      PATTERN      the patterns of the review: "the risk of a", "in a <dimensions> pattern", "<units> without" (with
+                   "without a <case word>" under ARTICLE) and the verbs that presuppose an event or a person (arose,
+                   occurred, lived, happened); and "<units> with <case words>", "<units> were <case words>";
+      STRATUM      a preposition or a verb directly before the words of a stratum (strata: the words of every
+                   stratum, R.words), which stand in parentheses or after a comma ("largest for in group 1");
+      PLURAL       a plural formed from a word of the spec by adding an s where the spec gives another plural
+                   ("censuss"), and "every <plural>";
+      LABEL        an outcome label lower-cased where it holds a capital after its first letter ("private gp choice").
+    Run by tests/wording/test_wording.py on the full report, the report sheet and the data report rendered with the
+    words of every test spec, and by tests/planted_errors on planted errors and a clean control. It is not run on an
+    analysis: a word of a spec may coincide with a fixed word of the text (a unit called "share"), which the rules
+    above cannot tell apart. set_aside: texts that the user wrote in the spec and the generators copy (a definition,
+    a title), removed before the rules apply. Returns (failures, lines)."""
+    found = []
+    flat = re.sub(r"\s+", " ", text)
+    for x in sorted({re.sub(r"\s+", " ", str(y)).strip() for y in set_aside if str(y).strip()}, key=len, reverse=True):
+        flat = flat.replace(x, " | ")
+    words = wording_words(spec)
+
+    def hit(kind, m, what=""):
+        a, b = max(0, m.start() - 40), min(len(flat), m.end() + 40)
+        found.append(f"{kind}{(' (' + what + ')') if what else ''}: ...{flat[a:b]}...")
+    for w, what in sorted(words, key=lambda x: -len(x[0])):
+        for m in re.finditer(r"\b(?:a|an)\s+" + re.escape(w) + r"\b", flat, re.I):
+            hit("ARTICLE", m, f"{what} '{w}'")
+    for m in re.finditer(r"\brisk of an?\b", flat, re.I):
+        hit("PATTERN", m, "the risk of a")
+    dl = [d.get("label", d.get("name")) for d in spec.get("sociodemographic") or []]
+    for dimw in {"-".join(dl), *dl}:
+        for m in re.finditer(r"\bin (?:an? )?" + re.escape(dimw) + r" patterns?\b", flat, re.I):
+            hit("PATTERN", m, "in a <dimension> pattern")
+    for m in WORDING_VERBS.finditer(flat):
+        hit("PATTERN", m, "a verb that presupposes an event or a person")
+    units = [w for w, what in words if what == "unit"]
+    cases = [w for w, what in words if what == "case word"]
+    for u in units:
+        for m in re.finditer(r"\b" + re.escape(u) + r"\s+without\b", flat, re.I):
+            hit("PATTERN", m, "<units> without")
+        for c in cases:
+            for m in re.finditer(r"\b" + re.escape(u) + r"\s+with\s+(?:an?\s+|the\s+)?" + re.escape(c) + r"\b", flat, re.I):
+                hit("PATTERN", m, "<units> with <case words>")
+            for m in re.finditer(r"\b" + re.escape(u) + r"\s+(?:were|was|are|is)\s+(?:an?\s+)?" + re.escape(c) + r"\b", flat, re.I):
+                hit("PATTERN", m, "<units> were <case words>")
+    for s in sorted({str(x) for x in strata}, key=len, reverse=True):
+        for m in re.finditer(r"\b(?:in|among|for|is|was|were|of|by|to|from|at|with)\s+" + re.escape(s) + r"(?![\w–-])", flat):
+            hit("STRATUM", m, f"'{s}'")
+    pairs = [((spec.get("units") or {}).get("singular"), (spec.get("units") or {}).get("plural")),
+             (spec["area"]["label"], spec["area"]["plural"]),
+             ((spec.get("period") or {}).get("label", "period"),
+              (spec.get("period") or {}).get("plural", (spec.get("period") or {}).get("label", "period") + "s"))]
+    pairs += [((o.get("case_words") or {}).get("singular"), (o.get("case_words") or {}).get("plural"))
+              for o in spec.get("outcomes") or []]
+    for sg, pl in pairs:
+        if not sg or not pl:
+            continue
+        if pl != sg + "s":
+            for m in re.finditer(r"\b" + re.escape(sg + "s") + r"\b", flat):
+                hit("PLURAL", m, f"'{sg}s' for '{pl}'")
+        if sg != pl:
+            for m in re.finditer(r"\bevery\s+" + re.escape(pl) + r"\b", flat):
+                hit("PLURAL", m, f"every '{pl}'")
+    for o in spec.get("outcomes") or []:
+        lab = o.get("label") or ""
+        if lab[1:] != lab[1:].lower():
+            for m in re.finditer(re.escape(lab.lower()), flat):
+                hit("LABEL", m, f"'{lab}' lower-cased")
+    lines = [f"wording: {len(found)} findings ({len(words)} words of the spec, {len(set(strata))} strata)"]
+    lines += ["  " + x for x in found[:40]]
+    return len(found), lines
+
+
 def small_expected(R, spec, fig):
     """The keys (ending in .n) of the strata below settings.small_stratum that figure fig must record (C12)."""
     small = spec["settings"]["small_stratum"]

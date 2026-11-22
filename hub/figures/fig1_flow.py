@@ -8,7 +8,9 @@ locked file through Fig.lab() (VT: from VT_build_checks.json and VT_stratum_mont
 dimensions, outcomes and period word of the spec, one box per outcome (VT: the two phases); L3. the box on the empty
 strata gives their number per outcome (VT: named Gävleborg 0-17 and counted its masked months); L4. the dashed box of
 the patient-chosen sensitivity analysis is replaced by one that names the sensitivity analyses of the spec, where
-there are any; L5. the output <ID>_fig1_flow.png and .pdf. Unchanged: the layout, the boxes and the arrows.
+there are any; L5. the output <ID>_fig1_flow.png and .pdf; L6. the outcome labels as the spec gives them, never
+lower-cased ("private gp choice" before), and the plural of the period word from the spec (period.plural, V7 of
+hub/spec.py; Johan's review of 65c3feb, 2026-11-22). Unchanged: the layout, the boxes and the arrows.
 """
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
@@ -22,6 +24,7 @@ def draw(R, spec, outdir, log):
     F = Fig(R, spec, "fig1", log)
     outs = spec["outcomes"]
     P = spec["period"].get("label", "period")
+    Pp = spec["period"].get("plural", P + "s")                                     # L6
     al0 = outs[0]["alias"]
     L = F.lab
     fig = plt.figure(figsize=(7.6, 8.4))
@@ -45,29 +48,29 @@ def draw(R, spec, outdir, log):
     X, W, XR, WR = 34, 54, 81, 34
     dims = " x ".join(d["label"] for d in spec["sociodemographic"])
     src = [L("spec.source.dataset", "t"), f"extracted {L('build.extract_date', 'date')}",
-           (f"{L('periods.first', 'period')} to {L('periods.last', 'period')} ({L('periods.n', 'n')} {P}s)"
+           (f"{L('periods.first', 'period')} to {L('periods.last', 'period')} ({L('periods.n', 'n')} {Pp})"
             if len(spec["period"]["periods"]) > 1 else f"{P} {L('periods.first', 'period')}"),
            f"{L(al0 + '.d.n_areas', 'n')} {F.Ap} x {dims}"]
     for o in outs:
         al = o["alias"]
         src.append(f"{o['label']}: {L(al + '.build.area_periods_reported', 'n')} of {L(al + '.build.area_periods', 'n')} "
-                   f"{F.A}-{P}s reported")
+                   f"{F.A}-{Pp} reported")
     box(X, 89, W, 3.0 + 2.05 * len(src), src, fs=7.4, bold=(0,))
     arrow(X, 89 - (3.0 + 2.05 * len(src)) / 2, X, 76.5)
-    tot = ["Published national totals"] + [f"{o['label'].lower()} N = {L(o['alias'] + '.build.published_national_total', 'n')}" for o in outs]
+    tot = ["Published national totals"] + [f"{o['label']} N = {L(o['alias'] + '.build.published_national_total', 'n')}" for o in outs]
     box(X, 72.5, W, 2.6 + 2.05 * len(tot), tot, bold=(0,))
     arrow(X, 72.5 - (2.6 + 2.05 * len(tot)) / 2, X, 57.5)
     arrow(X, 63, XR - WR / 2, 63)
-    exc = ["Excluded: masked stratum-" + P + "s"]
+    exc = ["Excluded: masked stratum-" + Pp]
     for o in outs:
         al = o["alias"]
         if R.S[al + ".build.masked_n"]["value"] > 0:
-            exc.append(f"{o['label'].lower()}: {L(al + '.build.stratum_periods_masked', 'n')} stratum-{P}s,")
+            exc.append(f"{o['label']}: {L(al + '.build.stratum_periods_masked', 'n')} stratum-{Pp},")
             exc.append(f"{L(al + '.build.masked_n', 'n')} {F.U} ({L(al + '.build.masked_share', '2%')})")
         else:
-            exc.append(f"{o['label'].lower()}: none")
+            exc.append(f"{o['label']}: none")
     box(XR, 63, WR, 2.6 + 2.05 * len(exc), exc, fs=7.4)
-    ns = ", ".join(f"{o['label'].lower()} N = {L(o['alias'] + '.N', 'n')}" for o in outs)
+    ns = ", ".join(f"{o['label']} N = {L(o['alias'] + '.N', 'n')}" for o in outs)
     box(X, 53, W, 9, ["Analytical sample (complete case)", ns,
                       f"{L(al0 + '.d.n_areas', 'n')} {F.Ap} x {L(al0 + '.d.n_sd', 'n')} sociodemographic strata"],
         lw=1.6, bold=(0, 1), fs=7.4)
@@ -85,7 +88,7 @@ def draw(R, spec, outdir, log):
     if emp:
         arrow(X + W / 2, 34, XR - WR / 2, 34)
         box(XR, 34, WR, 2.6 + 2.05 * (len(emp) + 1), ["Empty A-SD strata"] +
-            [f"{o['label'].lower()}: {L(o['alias'] + '.build.empty_strata', 'n')}, masked or zero in every {P}" for o in emp], fs=7.0)
+            [f"{o['label']}: {L(o['alias'] + '.build.empty_strata', 'n')}, masked or zero in every {P}" for o in emp], fs=7.0)
     vers = [r for r in (R.A.get("sensitivity") or []) if r["tag"] != "H1"]
     if vers:
         tags = sorted({r["tag"] for r in vers})

@@ -24,8 +24,11 @@ pinned as the submodule `engine/`.
   results: the full report, the report sheet (with the layout of its labels) and the figures.
 - Tests: golden cases (the waiting-time study, the ESS application, the Malmö table, the S8 toy spreadsheet), the
   engine version test (v1.9.0 against v1.10.0), synthetic data of known and of a second structure, a hand-computed case
-  with strata below minn, a stress case beyond the tested ranges, planted errors, and the run of the README commands
-  without Claude (`tests/run_tests.sh`, GitHub Actions).
+  with strata below minn, a stress case beyond the tested ranges, the wording of the generated texts with the words of
+  every spec of the tests, planted errors, and the run of the README commands without Claude (`tests/run_tests.sh`,
+  GitHub Actions).
+- Sentences written by rule from the words of the specification (unit, case words, area, period, dimensions,
+  category texts) with no article, verb or construction that depends on what a word names.
 - Templates of the specification, the request, the analysis log, the reports and `HANDOFF.md`.
 
 Built from the analysis package of the waiting-time study (VT package v1.9.1) and the package of the ESS application;

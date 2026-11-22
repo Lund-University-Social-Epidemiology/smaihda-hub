@@ -37,6 +37,7 @@ One line per outcome. Outcomes are analysed apart and never pooled.
 
 ## Period
 - Periods to include:
+- The period in words (singular, plural; for example month, months):
 - Pooled into one period: yes (the only option of v1.0.0; an analysis per period is a spec per period)
 
 ## Questions of the scope of v1.0.0

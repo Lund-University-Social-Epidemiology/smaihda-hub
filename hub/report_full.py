@@ -54,6 +54,22 @@ Adaptations (each change from the VT program):
       pooled, ..." and closes the count of the strata with "from a single <period>" in place of "1 <periods> pooled"
       (found in the golden Malmö report: "1 tables pooled"). With every area-period reported, it writes "All n
       <area>-<periods> were reported" in place of "Of the n <area>-<periods>, 0 were not reported".
+  F11. No article, verb or construction depends on what a word of the spec names (Johan's review of 65c3feb,
+      2026-11-22): a case or unit word names an event in some specs (long wait, event, contact) and a person in others
+      (user, individual), and a word may begin with a vowel. an(), which chose "a" or "an" by the first letter, is
+      removed: "The strata added up to the published margin in x of the y <area>-<periods> where every cell was visible"
+      and, in the caption of Figure 3a, "a dot for each <area>". Questions 3, 5 and 6 name the cases and the non-cases:
+      "the <case words> were in strata whose share was on average x points higher than that of the strata of the
+      non-cases" (Tjur), "separated the <case words> from the non-cases", "Of the <case words>, x% were in strata
+      classified as low risk" and "Of the non-cases, x% were in strata classified as high risk", in place of "the <units>
+      with <case words> lived in", "classified the <units> with <case words>", "arose in" and "Of the <units> without a
+      <case word>, x% lived in". The data section says that the sample "holds n <units> and counts c <case words>", not
+      "n <units> with c <case words>". The words of a stratum stand in parentheses where a sentence would otherwise
+      put a preposition or a verb before them ("largest in the stratum (...)", "Its pair, which differs from it only
+      in <dimension>, is the stratum (...)", "in the stratum (...) in <areas>"), since the category text of a spec may
+      be a noun ("men") or a qualifier ("with high income", "in group 1"). The coAUC "counts every <unit> once" with
+      the singular of the spec, not the plural without its last s. The plural of the period word is that of the spec
+      (period.plural, V7 of hub/spec.py).
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -99,11 +115,6 @@ def k(key, spec):
     return T.k(key, spec)
 
 
-def an(word):
-    """The indefinite article of a word of the spec."""
-    return "an" if word[:1].lower() in "aeiou" else "a"
-
-
 def cap(s):
     return s[:1].upper() + s[1:]
 
@@ -118,6 +129,8 @@ class Report:
         self.A, self.Ap = spec["area"]["label"], spec["area"]["plural"]
         self.U = spec["units"]["plural"]
         self.P = spec["period"].get("label", "period")
+        self.Pp = spec["period"].get("plural", self.P + "s")                  # F11: the plural of the spec (V7)
+        self.Usg = spec["units"]["singular"]
         self.outs = spec["outcomes"]
         dl = [d["label"] for d in spec["sociodemographic"]]
         self.dimp = " and ".join(dl) if len(dl) <= 2 else ", ".join(dl[:-1]) + " and " + dl[-1]
@@ -182,39 +195,39 @@ class Report:
     # ---- data and strata -------------------------------------------------------------------------------------------
     def data(self):
         sec = "Data and strata"
-        A, Ap, U, P = self.A, self.Ap, self.U, self.P
+        A, Ap, U, P, Pp = self.A, self.Ap, self.U, self.P, self.Pp
         self.add("h2", sec, sec)
         one = len(self.spec["period"]["periods"]) == 1                                              # F10
-        pooled = "" if one else f"The {P}s are pooled, so that each stratum combines the {U} of all {P}s of the analysis. "
+        pooled = "" if one else f"The {Pp} are pooled, so that each stratum combines the {U} of all {Pp} of the analysis. "
         self.add("p", sec, f"The strata are the combinations of {A}, {self.dimp}. {pooled}Table 1 describes the analytical sample, Figure 1 the flow into "
                            f"it, Table A the {U} by {A} and {P} and Table B the national series by {P}. The data report of the "
                            f"package gives every check of the build.")
         for o in self.outs:
             al = o["alias"]
             b = f"{al}.build."
-            t = (f"**{self.lab(al)}.** The analytical sample holds {k(al + '.N', 'n')} {U} with {k(al + '.cases', 'n')} "
+            t = (f"**{self.lab(al)}.** The analytical sample holds {k(al + '.N', 'n')} {U} and counts {k(al + '.cases', 'n')} "   # F11
                  f"{self.cw(al)} ({k(al + '.prevalence', '1%')}) in {k(al + '.K_all', 'n')} occupied strata of the "
                  f"{k(b + 'table_rows', 'n')} cells of the {A} by stratum grid ({k(al + '.d.n_areas', 'n')} {Ap} by "
                  f"{k(al + '.d.n_sd', 'n')} sociodemographic strata), "
-                 + (f"from a single {P}. " if one else f"{k(b + 'n_periods_in_analysis', 'n')} {P}s pooled. "))
+                 + (f"from a single {P}. " if one else f"{k(b + 'n_periods_in_analysis', 'n')} {Pp} pooled. "))
             if self.has(b + "checksum_pass"):
                 t += ("The checksums of the specification hold. " if self.v(b + "checksum_pass") else
                       "The checksums of the specification do not hold. ")
             if self.v(b + "area_periods_nonreported"):
-                t += (f"Of the {k(b + 'area_periods', 'n')} {A}-{P}s, {k(b + 'area_periods_nonreported', 'n')} "
+                t += (f"Of the {k(b + 'area_periods', 'n')} {A}-{Pp}, {k(b + 'area_periods_nonreported', 'n')} "
                       f"{self.pl(b + 'area_periods_nonreported', 'was', 'were')} not reported by the {A} "
                       f"({k(b + 'nonreported_list', 'aplist')}). ")
             else:                                                                                       # F10
-                t += f"All {k(b + 'area_periods', 'n')} {A}-{P}s were reported. "
+                t += f"All {k(b + 'area_periods', 'n')} {A}-{Pp} were reported. "
             if self.v(b + "masked_n") > 0:
-                t += (f"The publisher masked {k(b + 'stratum_periods_masked', 'n')} stratum-{P}s in {k(b + 'area_periods_masking', 'n')} "
-                      f"{A}-{P}s, {k(b + 'masked_n', 'n')} {U} ({k(b + 'masked_share', '2%')} of the published total of "
+                t += (f"The publisher masked {k(b + 'stratum_periods_masked', 'n')} stratum-{Pp} in {k(b + 'area_periods_masking', 'n')} "
+                      f"{A}-{Pp}, {k(b + 'masked_n', 'n')} {U} ({k(b + 'masked_share', '2%')} of the published total of "
                       f"{k(b + 'published_national_total', 'n')}), derived from the published margins of the {A}. They are left "
                       f"out of the main analysis (complete case) and allocated or dropped in the sensitivity analyses. ")
             else:
                 t += "No cell was masked. "
-            t += (f"Where every cell of {an(A)} {A}-{P} was visible, the strata added up to the published margin in "
-                  f"{k(b + 'additivity_pass', 'n')} of {k(b + 'additivity_checked', 'n')} {A}-{P}s. ")
+            t += (f"The strata added up to the published margin in {k(b + 'additivity_pass', 'n')} of the "          # F11
+                  f"{k(b + 'additivity_checked', 'n')} {A}-{Pp} where every cell was visible. ")
             if self.v(b + "empty_strata"):
                 t += (f"{k(b + 'empty_strata', 'n')} {self.pl(b + 'empty_strata', 'stratum holds', 'strata hold')} no {U} once the "
                       f"masked cells are left out. ")
@@ -252,7 +265,7 @@ class Report:
             self.add("p", sec, t.strip())
             flags = self.R.A.get("flags", {}).get(al) or []
             ft = (f"The anomaly rule of the data report compares the share of each {A}-{P} in the national total of the {P} "
-                  f"with the median share of the {A}. It flags {k(b + 'anomaly_flags', 'n')} {A}-{P}{self.pl(b + 'anomaly_flags', '', 's')}")
+                  f"with the median share of the {A}. It flags {k(b + 'anomaly_flags', 'n')} {A}-{self.pl(b + 'anomaly_flags', P, Pp)}")
             if flags:
                 parts = []
                 for f_ in flags:
@@ -266,7 +279,7 @@ class Report:
     # ---- methods -----------------------------------------------------------------------------------------------------
     def methods(self):
         sec = "Methods"
-        A, Ap, U, P = self.A, self.Ap, self.U, self.P
+        A, Ap, U, P, Pp = self.A, self.Ap, self.U, self.P, self.Pp
         f = self.B.f
         small = self.spec["settings"]["small_stratum"]
         self.add("h2", sec, sec)
@@ -295,7 +308,7 @@ class Report:
                  f"A-SD strata and for the {A}, and the coAUC*EAR represents each {A} by its EAR, so that it is standardised for "
                  f"size and composition.")
         self.add("p", sec,
-                 f"Discriminatory accuracy. The coAUC counts every {U[:-1] if U.endswith('s') else U} once, with the strata at their "
+                 f"Discriminatory accuracy. The coAUC counts every {self.Usg} once, with the strata at their "
                  f"observed sizes. At the threshold of the crude overall share, the strata at or above it are classified as high "
                  f"risk, and the sensitivity, specificity, positive predictive value, false negatives and false positives follow. "
                  f"The coAUC* and the coAUC are rated with the bands of Table 5 (Table 1 of the S-MAIHDA preprint, after Merlo, "
@@ -315,7 +328,7 @@ class Report:
                     if self.figures and any(self.v(o["alias"] + ".d.n_below_minn") for o in self.outs) else ""))
         m = self.spec.get("masking") or {}
         sens = list(m.get("sensitivity") or []) + [x["tag"] for x in self.spec.get("sensitivity_extra") or []]
-        t = (f"Masked cells. The main analysis is complete case: the masked stratum-{P}s are left out. ")
+        t = (f"Masked cells. The main analysis is complete case: the masked stratum-{Pp} are left out. ")
         if sens:
             t += f"The sensitivity analyses ({', '.join(sens)}) are described with Table SI-3."
         self.add("p", sec, t.strip())
@@ -345,7 +358,8 @@ class Report:
                 names = [k(s + ".area_name", "t") for s in sels]
                 nm = " and ".join(names) if len(names) <= 2 else ", ".join(names[:-1]) + " and " + names[-1]
                 parts.append(f"{nm} ({k(sels[0] + '.gamma', '+1')} points{' in each' if len(sels) > 1 else ''})")
-            out.append(f"among {k(skey, 'stratum')} in " + (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]))
+            areas = ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
+            out.append(f"in the stratum ({k(skey, 'stratum')}) in {areas}")                                         # F11
         return out
 
     def results(self):
@@ -422,10 +436,11 @@ class Report:
         top = f"{k(d + 'gamma_msq_top_sd', 'stratum')}"
         if self.has(d + "gamma_msq_twin_sd"):
             dl = next(x["label"] for x in self.spec["sociodemographic"] if x["name"] == dim)
-            t += (f"The mean squared modification component was largest in {top}, and the stratum that differs from it only "
-                  f"in {dl} is {k(d + 'gamma_msq_twin_sd', 'stratum')}. ")                                  # F5
+            t += (f"The mean squared modification component was largest in the stratum ({top}). Its pair, which differs "
+                  f"from it only in {dl}, is the stratum ({k(d + 'gamma_msq_twin_sd', 'stratum')}). ")      # F5, F11
         else:
-            t += (f"The mean squared modification component was largest in {top}. No second stratum is paired with it, since "
+            t += (f"The mean squared modification component was largest in the stratum ({top}). No second stratum is paired "
+                  f"with it, since "
                   f"the first sociodemographic dimension is not binary and the spec names no other dimension for the "
                   f"pair. ")                                                              # F5 (F9: no number word)
         parts = self.most_evident(p)
@@ -437,8 +452,8 @@ class Report:
     def q3(self, p):
         A, Ap, U = self.A, self.Ap, self.U
         t = (f"The VPC* was {k(p + '.VPC_ASD_c', '1%')} for the A-SD strata and {k(p + '.VPC_A_c', '1%')} for the {A} alone "
-             f"(Table 6). Read as proposed by Tjur, the {U} with {self.cw(p)} lived in strata whose share was on average "
-             f"{k(p + '.VPC_ASD_c', '1')} points higher than that of the strata of the {U} without, the reading of the "
+             f"(Table 6). Read as proposed by Tjur, the {self.cw(p)} were in strata whose share was on average "          # F11
+             f"{k(p + '.VPC_ASD_c', '1')} points higher than that of the strata of the non-cases, the reading of the "
              f"corrected VPC* where all strata have the same size and there is no binomial noise. By the categorisation of "
              f"Table 5, the coAUC* rated the general contextual effect as {k(p + '.band.AUC_s', 't')} for the A-SD strata, "
              f"with a coAUC* of {k(p + '.AUC_s', 'CI1%')}. For the {A}, the coAUC* was {k(p + '.AUC_area_s', '1%')} ({k(p + '.band.AUC_area_s', 't')}) "
@@ -465,21 +480,21 @@ class Report:
 
     def q5(self, p):
         A, U = self.A, self.U
-        return (f"The A-SD strata classified the {U} with {self.cw(p)} with a coAUC of {k(p + '.AUC', '1%')}, rated "
+        return (f"The A-SD strata separated the {self.cw(p)} from the non-cases with a coAUC of {k(p + '.AUC', '1%')}, rated "   # F11
                 f"{k(p + '.band.AUC', 't')} by the categorisation of Table 5, and the {A} alone with a coAUC of "
                 f"{k(p + '.AUC_area', '1%')}, rated {k(p + '.band.AUC_area', 't')} (Table 6). The difference between them, the "
                 f"discriminatory information that the sociodemographic dimensions add to the {A}, was "
                 f"{k(p + '.AUC_added_by_SD', '+1')} points.")
 
     def q6(self, p):
-        U, cw, cs = self.U, self.cw(p), self.cw(p, "singular")
+        U, cw = self.U, self.cw(p)
         d = p + ".d."
         return (f"At the overall share of {k(p + '.prevalence', '1%')}, {k(d + 'flag_n', 'n')} of the {k(p + '.K_all', 'n')} strata "
                 f"were classified as high risk. They held {k(d + 'flag_share_individuals', '1%')} of the {U} and "
                 f"{k(d + 'flag_share_cases', '1%')} of the {cw}, a sensitivity of {k(p + '.sens', '1%')}, with a specificity of "
-                f"{k(p + '.spec', '1%')} and a positive predictive value of {k(p + '.ppv', '1%')}. Of the {cw}, "
-                f"{k(d + 'FN_share', '1%')} arose in strata classified as low risk (false negatives, {k(d + 'FN', 'n')} of "
-                f"{k(p + '.cases', 'n')}). Of the {U} without a {cs}, {k(d + 'FP_share', '1%')} lived in strata classified as high "
+                f"{k(p + '.spec', '1%')} and a positive predictive value of {k(p + '.ppv', '1%')}. Of the {cw}, "            # F11
+                f"{k(d + 'FN_share', '1%')} were in strata classified as low risk (false negatives, {k(d + 'FN', 'n')} of "
+                f"{k(p + '.cases', 'n')}). Of the non-cases, {k(d + 'FP_share', '1%')} were in strata classified as high "
                 f"risk (false positives, {k(d + 'FP', 'n')} of {k(d + 'noncases', 'n')}).")
 
     # ---- sensitivity analyses --------------------------------------------------------------------------------------------
@@ -516,7 +531,7 @@ class Report:
         self.add("h2", sec, sec)
         items = []
         if self.has("build.period_count_test_pass"):
-            items.append(f"The {P}s of the analysis are those of the specification ({k('periods.n', 'n')} {P}s): "
+            items.append(f"The {self.Pp} of the analysis are those of the specification ({k('periods.n', 'n')} {self.Pp}): "
                          + ("passed." if self.v("build.period_count_test_pass") else "failed."))
         for o in self.outs:
             al = o["alias"]
@@ -564,7 +579,7 @@ class Report:
         cap["fig3a"] = lambda al: (
             f"Figure 3a, {self.lab(al)}. Questions 1 and 2. The share of {self.cw(al)} in the {Ap} and in the A-SD strata. Top "
             f"band: a row for each {A}, ordered by crude share. Filled dot, crude share with its Wilson 95% confidence interval. "
-            f"Open dot, EAR. The segment between them is the composition gap. Lower bands: each dot is {an(A)} {A} within a "
+            f"Open dot, EAR. The segment between them is the composition gap. Lower bands: a dot for each {A} within a "
             f"sociodemographic stratum, with its Wilson 95% confidence interval, sorted by share. The black tick marks the "
             f"share of the stratum in all {Ap} pooled. Strata with fewer than {small} {U} are not shown "
             f"({k(al + '.n_lt30', 'n')} of {k(al + '.K_all', 'n')}). The vertical dashed line marks the overall share "

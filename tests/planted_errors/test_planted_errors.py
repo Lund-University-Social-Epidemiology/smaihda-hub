@@ -16,7 +16,11 @@ file that differs from MANIFEST.sha256, and an engine commit that differs from t
 (run_analysis.check_toolkit stops), each with a clean control; P7. the benchmark (Johan, 2026-11-21): on a small case of
 its own with a benchmark (3 areas by 2 strata, written by the test), a benchmark typed in the full report in place of its
 key, and on the report sheet a benchmark line that differs from the spec and a panel without its benchmark line, each
-with a clean control.
+with a clean control; P8. the constructions on the words of the spec (hub/check_report.check_wording(); Johan's review
+of 65c3feb, 2026-11-22): the four sentences of the review planted in the full report and the report sheet of the golden
+VT case ("the risk of a long wait", "in a sex-age pattern common to all regions", "Of the contacts without a long
+wait", "arose in strata"), each found, with the clean full report and the clean report sheet as controls. The planted
+typed number of the report sheet follows the new wording of Question 1 ("The overall share of long waits was").
 Unchanged: the 13 tests of VT, each with the exit status and the message that must appear.
 
 Run: python tests/planted_errors/test_planted_errors.py [--out <folder with the golden VT run>]
@@ -24,6 +28,7 @@ Without --out, or where the folder holds no locked results, the golden VT chain 
 """
 import argparse
 import csv
+import html
 import json
 import os
 import re
@@ -122,6 +127,48 @@ def benchmark_errors(out):
         o = "\n".join(lines)
         want = 0 if hh is h else 1
         out_.append((name, (1 if fails else 0) == want and must in o, f"failures {fails}, '{must}' "
+                     f"{'found' if must in o else 'NOT found'}", o))
+    return out_
+
+
+def html_text(h):
+    """The text of the report sheet: the figures, the letters of the footnotes and the tags left out."""
+    t = re.sub(r"<style.*?</style>", " ", h, flags=re.S)
+    t = re.sub(r"<svg.*?</svg>", " ", t, flags=re.S)
+    t = re.sub(r"<sup>.*?</sup>", " ", t, flags=re.S)
+    t = re.sub(r"</(?:p|td|th|h1|h2|div)>", ". ", t)
+    return html.unescape(re.sub(r"<[^>]+>", "", t))
+
+
+def wording_errors(R, spec, text, rows, h):
+    """P8. The four sentences of Johan's review of 65c3feb planted in the full report and the report sheet of the golden
+    VT case; the clean texts are the controls. The texts that the user wrote in the spec are set aside (in the full
+    report the text of every spec key, on the sheet the title, the definition of a case, the note on the data, the
+    dataset and the licence)."""
+    strata = list(R.words.values())
+    aside_t = [r["written"] for r in rows if r["key"].startswith("spec.")]
+    aside_s = [spec["report"].get(x) or "" for x in ("title", "case_definition", "data_note")] + \
+        [spec["source"]["dataset"], spec["source"]["licence"]]
+    sheet = html_text(h)
+    out_ = []
+    for name, t, aside, old, new, must in (
+            ("wording_clean_report", text, aside_t, None, None, "wording: 0 findings"),
+            ("wording_clean_sheet", sheet, aside_s, None, None, "wording: 0 findings"),
+            ("wording_risk_of_a", sheet, aside_s, "structure the share of long waits", "structure the risk of a long wait",
+             "ARTICLE (case word 'long wait')"),
+            ("wording_dimension_pattern", sheet, aside_s, "in a pattern of sex and age common to all regions",
+             "in a sex-age pattern common to all regions", "PATTERN (in a <dimension> pattern)"),
+            ("wording_without_a", text, aside_t, "Of the non-cases,", "Of the contacts without a long wait,",
+             "ARTICLE (case word 'long wait')"),
+            ("wording_arose", text, aside_t, "were in strata classified as low risk", "arose in strata classified as low risk",
+             "PATTERN (a verb that presupposes an event or a person)")):
+        if old is not None:
+            assert old in t, old
+            t = t.replace(old, new, 1)
+        fails, lines = C.check_wording(spec, t, strata, set_aside=aside)
+        o = "\n".join(lines)
+        want = 0 if old is None else 1
+        out_.append((name, (1 if fails else 0) == want and must in o, f"findings {fails}, '{must}' "
                      f"{'found' if must in o else 'NOT found'}", o))
     return out_
 
@@ -271,7 +318,8 @@ def main(argv=None):
     with open(sheet, encoding="utf-8") as f:
         h = f.read()
     for name, old, new, must in (("sheet_clean", None, None, "RESULT: PASS"),
-                                 ("sheet_typed_number", "were long waits.", "were long waits, 17.2 in all.", "NUMBER '17.2'"),
+                                 ("sheet_typed_number", "The overall share of long waits was",
+                                  "The overall share of long waits, 17.2 in all, was", "NUMBER '17.2'"),
                                  ("sheet_contextual_AUC", "coAUC* ", "contextual AUC* ", "'contextual AUC'")):
         hp = os.path.join(out, f"planted_{name}.html")
         with open(hp, "w", encoding="utf-8") as f:
@@ -326,12 +374,13 @@ def main(argv=None):
 
     results += toolkit_errors(out)
     results += benchmark_errors(out)
+    results += wording_errors(R, spec, base, keys, h)
 
     # the kind of each check (Johan's review of part 7c, item 4): a planted error that must fail, the swapped numbers
     # that must give the CONTEXT warning, or a clean control that must pass
     CONTROLS = {"clean", "working_appendix_ignored", "references_ignored", "sheet_clean", "figures_clean",
                 "spec_unchanged_after_lock", "manifest_matches", "engine_commit_pinned", "benchmark_text_clean",
-                "benchmark_sheet_clean"}
+                "benchmark_sheet_clean", "wording_clean_report", "wording_clean_sheet"}
     WARNINGS = {"swapped_numbers"}
     kind = lambda n: "control" if n in CONTROLS else "warning" if n in WARNINGS else "error"
     nfail = 0
