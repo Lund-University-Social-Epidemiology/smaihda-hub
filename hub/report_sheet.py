@@ -57,7 +57,9 @@ Adaptations (each change from the VT program):
       The words of a stratum stand in parentheses (Question 1, "from 5.0% (men aged 35–44) to"; Question 2, "largest
       in the stratum (men aged 35–44)"), since the category text of a spec may be a noun ("men") or a qualifier ("with
       high income", "in group 1"): "from 5.0% in with high income" and "largest for in group 1" before. The plural of
-      the period word is that of the spec (period.plural, V7 of hub/spec.py), not the label with an s.
+      the period word is that of the spec (period.plural, V7 of hub/spec.py), not the label with an s. The area and
+      the dimensions are listed with "and" before the last ("area and group" with one dimension, where "area, group"
+      before), and so are the outcome labels of the default title.
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -83,6 +85,12 @@ BANDS = [(50, 55, "absent"), (55, 61, "very small"), (61, 66, "small"), (66, 72,
          (77, 100, "very large")]
 BAND_FILL = ["#f3f3f0", "#e8e8e4", "#dddcd7", "#d0cfc9", "#c3c2bb", "#b5b4ad"]
 MONTHS = K.MONTHS
+
+
+def andlist(xs):
+    """S12: a list in running text, "a", "a and b", "a, b and c"."""
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
 def esc(x):
@@ -231,6 +239,7 @@ class Sheet:
         dl = [d["label"] for d in spec["sociodemographic"]]
         self.dimc = "-".join(dl)                                     # sex-age
         self.dimp = " and ".join(dl) if len(dl) <= 2 else ", ".join(dl[:-1]) + " and " + dl[-1]   # sex and age
+        self.adim = andlist([spec["area"]["label"]] + dl)            # S12: region, sex and age; area and group
         self.small = spec["settings"]["small_stratum"]
         g = spec["area"].get("group")
         self.group = g
@@ -554,7 +563,7 @@ class Sheet:
     def title(self):
         if self.spec["report"].get("title"):
             return self.spectext("report.title")
-        return f"{', '.join(o['label'] for o in self.outcomes)} by {self.A}, {self.dimp}"
+        return f"{andlist(o['label'] for o in self.outcomes)} by {self.adim}"                              # S12
 
     def page1(self):
         notes = Notes()
@@ -565,11 +574,11 @@ class Sheet:
                 else f"{self.period('periods.first')} to {self.period('periods.last')}")         # S8: one period, named once
         sub = (f"{self.U['plural'][0].upper()}{self.U['plural'][1:]} in the {self.cnt(al0 + '.d.n_areas')} {self.Ap}, "
                f"{when}. {esc(cdef)} "
-               f"Strata are the combinations of {self.A}, {self.dimp}.")
-        kpi = (f"<section class='kpi'><h2>How much do {self.A}, {self.dimp} matter for {self.cases}?</h2>{self.gauges_svg()}"
-               f"<p class='note'>coAUC* gives every stratum the same size and shows how strongly {self.A}, "
-               f"{self.dimp} structure {self.level}. coAUC counts {self.U['plural']} and shows "                  # S12
-               f"how well {self.A}, {self.dimp} identify the {self.cases}. Both run from 50% (no separation) to "
+               f"Strata are the combinations of {self.adim}.")
+        kpi = (f"<section class='kpi'><h2>How much do {self.adim} matter for {self.cases}?</h2>{self.gauges_svg()}"
+               f"<p class='note'>coAUC* gives every stratum the same size and shows how strongly {self.adim} "
+               f"structure {self.level}. coAUC counts {self.U['plural']} and shows "                               # S12
+               f"how well {self.adim} identify the {self.cases}. Both run from 50% (no separation) to "
                f"100% (complete separation). {self.A[0].upper()}{self.A[1:]} alone: the same measure with the {self.A} as "
                f"the only context.</p></section>")
         xmax = self.xmax_common()

@@ -69,7 +69,8 @@ Adaptations (each change from the VT program):
       in <dimension>, is the stratum (...)", "in the stratum (...) in <areas>"), since the category text of a spec may
       be a noun ("men") or a qualifier ("with high income", "in group 1"). The coAUC "counts every <unit> once" with
       the singular of the spec, not the plural without its last s. The plural of the period word is that of the spec
-      (period.plural, V7 of hub/spec.py).
+      (period.plural, V7 of hub/spec.py). The area and the dimensions are listed with "and" before the last ("the
+      combinations of area and group" with one dimension, where "area, group" before).
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -134,6 +135,8 @@ class Report:
         self.outs = spec["outcomes"]
         dl = [d["label"] for d in spec["sociodemographic"]]
         self.dimp = " and ".join(dl) if len(dl) <= 2 else ", ".join(dl[:-1]) + " and " + dl[-1]
+        al_ = [spec["area"]["label"]] + dl                                    # F11: area and group; region, sex and age
+        self.adim = al_[0] if len(al_) == 1 else ", ".join(al_[:-1]) + " and " + al_[-1]
         self.figures = figures or []
         self.notes = notes
         self.blocks = []
@@ -199,7 +202,7 @@ class Report:
         self.add("h2", sec, sec)
         one = len(self.spec["period"]["periods"]) == 1                                              # F10
         pooled = "" if one else f"The {Pp} are pooled, so that each stratum combines the {U} of all {Pp} of the analysis. "
-        self.add("p", sec, f"The strata are the combinations of {A}, {self.dimp}. {pooled}Table 1 describes the analytical sample, Figure 1 the flow into "
+        self.add("p", sec, f"The strata are the combinations of {self.adim}. {pooled}Table 1 describes the analytical sample, Figure 1 the flow into "
                            f"it, Table A the {U} by {A} and {P} and Table B the national series by {P}. The data report of the "
                            f"package gives every check of the build.")
         for o in self.outs:
@@ -286,8 +289,8 @@ class Report:
         self.add("p", sec,
                  f"The analysis applies Simple-Means MAIHDA (S-MAIHDA) as the S-MAIHDA preprint defines it, version 2, and reads "
                  f"the measures by the questions of the ESS preprint, version 2, Sections 2.3.1 and 2.3.2, with their formulas "
-                 f"in S2 Text of the ESS preprint (SI-B). The {A} is the context, and the strata are the combinations of {A}, "
-                 f"{self.dimp}, kept intact. Every measure is computed from the observed shares of the {A}-sociodemographic "
+                 f"in S2 Text of the ESS preprint (SI-B). The {A} is the context, and the strata are the combinations of "
+                 f"{self.adim}, kept intact. Every measure is computed from the observed shares of the {A}-sociodemographic "
                  f"(A-SD) strata, and no model is fitted for the main results. The engine is smaihda {k('meta.engine.version', 't')} "
                  f"in Python. Its R version recomputes every point estimate as an independent check.")
         self.add("p", sec,
