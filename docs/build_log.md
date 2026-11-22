@@ -1256,10 +1256,12 @@ Patch release v1.0.x: wording, records and labels, no golden value changes.
 4. **Records of the tag written before the release** (found in step 5, for Johan to decide). The README says "Status:
    version 1.0.0 in preparation, private", `CHANGELOG.md` heads its section "v1.0.0 (not yet released)", and
    `docs/design/request_template.md` is the design draft of step 1, which differs from `templates/request_template.md`,
-   the template of the release (it has no questions of the scope and no benchmark, and offers Swedish for the report sheet). The README and the
-   changelog are in `MANIFEST.sha256`, so a change to them on `main` alone would make `main` fail the manifest check:
-   the fix belongs to the v1.0.1 release (the status and the date of v1.0.0, the design draft removed or marked as
-   superseded).
+   the template of the release (it has no questions of the scope and no benchmark, and offers Swedish for the report sheet). `docs/design/project_instructions.md`,
+   pasted into the project, still says "Until v1.0.0 is released, every chat is a build chat, and the documents in the
+   reading order below do not exist yet." The README, the changelog and the project instructions are in
+   `MANIFEST.sha256`, so a change to them on `main` alone would make `main` fail the manifest check: the fix belongs to
+   the v1.0.1 release (the status and the date of v1.0.0, the sentence of the project instructions, the design draft
+   removed or marked as superseded). Johan may change the sentence in the project instructions of the project at once.
 
 Minor versions or later, decided when the data of the ST project show what is needed (unchanged): P1 and P3 to P6
 (layout for many areas and strata, section of the step 4 STOP), P8 (benchmark and strategy, v1.1.0, section of build
