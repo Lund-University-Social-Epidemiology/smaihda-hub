@@ -1148,11 +1148,51 @@ test spec: golden VT 127 labels and 147 lines, golden Malmö 137 and 148, second
 
 `TEST_REPORT.md` from `4bb97bb` and the test lines of `docs/design/release_notes_v1.0.0.md` are committed in the records
 commit that follows `4bb97bb`, which differs from it only in those two files and this log and is the target commit of
-the release. The golden job on it and the release checklist are recorded in the commit after it.
+the release: `6cfd49a` (`6cfd49a94213aa74c57c5f545bc82d45a9098404`).
+
+GitHub Actions on `6cfd49a`: run 45023374272 (golden dispatched by Claude, decision d), fast passed and golden passed:
+15 passed, 0 failed, 3 skipped (the golden ESS tests, without the ESS stratum table), among them `wording/test_wording`
+48 of 48 and `planted_errors/test_planted_errors` 46 of 46; `golden_vt/test_results` 32 of 32 with 598 of the 644 glmer
+values differing from VT on the runner, the largest relative difference 3.2e-6 (`tr.re.area.absdiff_max`), 0 beyond 1e-5
+and 0 changed at the printed precision, as in every earlier golden run. The counts are read from the log of the job. The
+push and the pull request of `6cfd49a` also passed (runs 45023367461 and 45023372919), and so did the fast job on `bc6431d`
+and `4bb97bb`.
+
+`docs/design/release_checklist.md` is filled in with the target commit `6cfd49a`, the SHA-256 of the attachments and the
+notes, and the steps for Johan, in the commit that follows `6cfd49a` (the head of `build/v1.0.0`), which differs from it
+only in the checklist and this log.
 
 ## Next step
 
-State (2026-11-22, build chat 7): Johan's decisions on `f447220` are built (section above), all tests pass from `4bb97bb`
-(18 of 18 with the ESS table). To do in build chat 7: the golden job on the records commit that follows `4bb97bb`, the
-release checklist with that target and the SHA-256 of its files, and this section brought up to date. Then STOP for
-Johan.
+State (2026-11-22, build chat 7): Johan's decisions on `65c3feb` and `f447220` are built (sections "Build chat 7" and
+"Build chat 7 (continued)" above), all tests pass from `4bb97bb` (18 of 18 with the ESS table), the fast and golden jobs
+passed on the target commit `6cfd49a` (run 45023374272), and `docs/design/release_checklist.md` is filled in with that
+target. `docs/design/project_instructions.md` is unchanged.
+
+1. **Johan** reads the report of build chat 7 and, if he approves, performs in the GitHub web interface, following
+   `docs/design/release_checklist.md`: the merge of pull request #1 (`build/v1.0.0` into `main`) with a merge commit,
+   and the release `v1.0.0` on the target commit named there (`6cfd49a`, not `d32bac6` or `a2dee0f`). If he does not
+   approve, a build chat makes the changes on `build/v1.0.0`, reruns every test and fills in the checklist again with
+   the new target commit.
+2. **A new build chat** then takes over step 5:
+   1. **Checks** and records in this log: the tag `v1.0.0` points to the target commit of the checklist; `main`
+      contains the target commit and every tagged commit of both repositories (`git merge-base --is-ancestor`); the
+      submodule `engine/` on `main` pins `1ec2dc4`; the notes of the release equal `docs/design/release_notes_v1.0.0.md`
+      at the target commit and hold no "TO FILL"; the attachments `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md`
+      equal those files at the target commit; the golden job of GitHub Actions ran on the tag and passed;
+      `smaihda-hub` is private (no Zenodo archive until it is public).
+   2. **Writes the project documents of step 5.2** in the hub project: `claude/00_START_HERE.md`,
+      `claude/HUB_rules.md`, `claude/HUB_changelog.md` (hub tag and commit, engine tag and commit, default settings,
+      the test results one line each, the untested paths), `claude/HUB_registry.md` (header row only) and
+      `claude/HUB_request_template.md` (the request template of the release, with its questions of the scope and the
+      period in words, singular and plural). Johan pastes `docs/design/project_instructions.md` of the release into
+      the project instructions.
+   3. **Commits the step 5 record of this log** on a new branch from `main` (the tag stays on the release commit),
+      through a pull request that Johan merges.
+   4. **Reminds Johan** to remove the build inputs from the project files of the hub project, the VT package in
+      particular, since it holds the locked results of an unpublished study. The ESS stratum table stays (the golden
+      ESS tests need it, and it is never committed).
+3. Requests for later versions, decided when the data of the ST project show what is needed: P1 and P3 to P6 (layout
+   for many areas and strata, section of the step 4 STOP; the stress sheet still runs to five pages), P8 (benchmark and
+   strategy, v1.1.0, section of build chat 6), and from build chat 7 whether a category must state its text in running
+   text (now its label in lower case by default).
