@@ -1025,7 +1025,7 @@ GitHub Actions on `a2dee0f`: run 45009150702 (golden dispatched by Claude, decis
 notes, and the steps for Johan, in the commit that follows `a2dee0f` (the head of `build/v1.0.0`), which differs from it
 only in the checklist and this log.
 
-## Next step
+## Next step as of 2026-11-22, after the golden run on a2dee0f (build chat 7), superseded
 
 State (2026-11-22, build chat 7): Johan's decision on `65c3feb` is built (section "Build chat 7" above), all tests pass
 from `14b6505` (18 of 18 with the ESS table), the fast and golden jobs passed on the target commit `a2dee0f` (run
@@ -1058,3 +1058,101 @@ is unchanged.
    for many areas and strata, section of the step 4 STOP), P8 (benchmark and strategy, v1.1.0, section of build chat
    6), and from build chat 7 whether a category must state its text in running text (now its label in lower case by
    default).
+
+## 2026-11-22. Build chat 7 (continued): Johan's review of f447220; the text of the sheet inside its columns, no hyphen that joins a word of more than one word
+
+Johan reviewed `f447220` (tested `14b6505`, proposed target `a2dee0f`) (USER). Confirmed: `d7fd312` and `14b6505` as
+described, `a2dee0f` and `f447220` changing only records; `hub.manifest --check` at `a2dee0f`, 145 files and 0 problems;
+engine `1ec2dc4`; the SHA-256 of `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` equal to the attachments; release notes
+without "TO FILL"; `project_instructions.md` unchanged; golden run 45009150702 on `a2dee0f` passed; a full rerun in his
+review session on `a2dee0f`, 15 passed and 3 skipped (ESS), glmer values identical to VT. The reworded sentences, read side
+by side for Malmö, the synthetic specs, the S8 toy and minn, are correct for case words naming an event and a person.
+
+Decisions (USER, Johan, 2026-11-22): V7 (`period.plural`) is accepted. Two defects of the report sheet are fixed before
+the release:
+1. Layout. The words of a stratum were a no-wrap span (class `nw`), followed by ")" and the punctuation. On page 2 of the
+   golden Malmö sheet, "(women aged 55–64 with low income)." in Q1 and Q2 of psychotropic medication ran about 5 px
+   beyond its column into the gutter (Playwright at A4 width), and a longer stratum text in a sheet with two or three
+   outcomes would overlap the next column. `check_sheet_layout()` measured the labels of the figures, not the text of
+   the question table. Asked: a rule that keeps every line inside its column, the check extended to every text line of
+   the sheet for every test spec, a planted error.
+2. Wording. `self.dimc` joined the dimension labels with hyphens, so that a label of more than one word gave
+   "sex-age group-income" (Malmö, second_long, second_microdata) in the heading and answer of Q2, the headings of Q3 and
+   Q5 and the caption of page 1. Asked: the form of Q4 (or the compound only where every label is a single word), a
+   finding of `check_wording()` for a hyphen that joins a label of more than one word, a planted error.
+
+### What was built
+
+| | Was | Now |
+|---|---|---|
+| Words of a stratum on the sheet | a no-wrap span (`nw`) | they wrap as the rest of the text (class `st`), a range of numbers (55–64) kept whole (class `nb`). An inline block that wraps only when the whole stratum does not fit the column was tried on the Malmö sheet and left short lines ("from 13.6%" alone on its line) |
+| `check_sheet_layout()` (P3) | the labels of the figures, the headings and notes by their box | also every word of the text outside the figures (headings, question table, notes, footer), measured by its line box against the content box of its column (a cell of a table, else the nearest block, without its padding) and the page. The line of the checks reads "n labels and m lines of text inside their column and the page, k outside" |
+| When the layout is checked | with the PDF only | on every run where Chromium for Playwright is installed, required with the PDF (`run_analysis.py`), so on the run of every test spec. Without the browser and without the PDF it is reported as not checked (README) |
+| Q2 of the sheet | "Is the sex-age group-income pattern the same in every area?", "the sex-age group-income difference in the area departed from the shared sex-age group-income difference" | "Is the pattern of sex, age group and income the same in every area?", "the difference by sex, age group and income in the area departed from the shared difference" |
+| Q3, Q5, caption of page 1 | "the sex-age group-income strata", "in each sex-age group-income stratum" | "the strata of sex, age group and income", "in each stratum of sex, age group and income" |
+| The combination of the area and the period, and of a stratum and the period (full report, Tables A and SI-3, sheet, Figure 1, the H5 label, data report) | "{area}-{periods}" for any label: "European country-censuses" | `hub/spec.py` `combination()` (V8): "region-months" where both words are single words, "combinations of European country and census" otherwise |
+| "{area}-sociodemographic (A-SD) strata" (full report, Table 2, the do-file comment) | "European country-sociodemographic" | `asd_words()` (V8): the generic term of the ESS preprint, "area-sociodemographic", where the area label has more than one word |
+
+The form of Q4 was chosen for the dimensions rather than the compound for single words: one form for every spec, with
+no rule that depends on the words. The area-period compound is kept for single words, since "region-month" is the
+term of VT throughout the reports and the H5 label of the locked results, and every spec of the tests has single
+words; no output of a test spec changes by V8. The section "Build chat 7" above said that the compounds "{area}-{period}"
+"assume no property of either" word; that was wrong for a label of more than one word, and V8 corrects it.
+
+`check_wording()` (C18) finds a hyphen that joins a word of the spec of more than one word to another word (HYPHEN), for
+every word of the spec (dimension, area, period, unit, case words). The VOWEL set of the wording test has a period of
+two words (academic year), the PERSON set an area of two words (European country).
+
+Tests: `tests/wording/test_wording.py` checks the layout of its 40 rendered sheets (4 bases x 10 word sets) and holds the
+HYPHEN planted error with its clean control on the sheet of the long table of the second structure with its own words
+("Is the sex-age group-education pattern the same in every area?" found, "Is the pattern of sex, age group and education
+the same in every area?" passes): 48 of 48. `tests/planted_errors/test_planted_errors.py` (P9): a stratum that cannot wrap,
+longer than its column, planted in Q1 of the golden VT sheet, found ("TEXT OUTSIDE page 2 td"), with the clean sheet as
+control: 46 checks, 32 planted errors caught, the swapped numbers warned, 13 clean controls passed. The same wording test
+against the generators of `f447220` (the new check functions appended): 23 of 48 checks, 255 findings, among them the
+compounds of the dimensions on the sheets of Malmö, second_long and second_microdata, the area-period compounds of the
+VOWEL and PERSON sets, and words outside their column on 13 of the 40 sheets: ").", 5.5 px into the gutter, on every sheet
+of the Malmö base (the case of the review), and, with the longer dimension words of the VOWEL and PERSON sets, the no-wrap
+compound of the dimensions in the question column and the answers, up to 75.3 px beyond it ("household type-occupation"),
+a second form of the defect of item 1 that the new check finds. Malmö now: 137 labels and 148 lines of text inside their
+column and the page.
+
+Found while reading the page 2 preview of the long table of the second structure, and fixed in `4bb97bb`: a count of
+one took the plural. The sheet wrote "1 area-quarters were not reported" (footer); it now writes "1 area-quarter was not
+reported", "1 individual (0.01%) was masked" and "has 1 stratum without reported ..." (S14). A search of the outputs of the
+full run for "1" followed by a plural found two more in the full report: "raised the level of 1 areas" (Question 1, the
+known-equal synthetic spec), now "1 area", and "The tables of the analysis are those of the specification (1 tables)"
+(checks, every spec with one period), now "The table of the analysis is that of the specification (1 table)" (F12).
+
+Commits: `bc6431d` (the layout, the hyphen, V8, the tests) and `4bb97bb` (a count of one). A full run from `bc6431d` passed
+18 of 18; its `TEST_REPORT.md` was committed with `4bb97bb` by mistake and is replaced by the one from `4bb97bb` below.
+`docs/design/project_instructions.md` is not changed by the fix.
+
+### The final run
+
+Tested commit `4bb97bb` (the last change to the toolkit; `MANIFEST.sha256` regenerated and checked, 145 files). All
+tests with the ESS stratum table supplied, working tree clean (`tests/run_tests.sh all`, 22 minutes): **18 passed,
+0 failed, 0 skipped of 18**. Fast: `unit/test_keys` 38 of 38, `unit/test_scope` 19 of 19, `golden_malmo/test_malmo` 16
+of 16, `synthetic/test_synthetic` 32 of 32, `minn/test_minn` 24 of 24, `s8_toy/test_toy` 47 of 47, `wording/test_wording`
+48 of 48 (128 texts, 0 findings, 40 sheets with 0 lines outside their column), `planted_errors/test_planted_errors` 46 of
+46 (32 planted errors caught, the swapped numbers warned, 13 clean controls passed). Golden: `golden_vt/test_build` 47 of
+47, `golden_vt/test_engine` 31 of 31, `golden_vt/test_sensitivity` 21 of 21, `golden_vt/test_results` 32 of 32 (644 glmer
+values, 0 differ from VT), `readme_run/test_readme` 5 of 5, `stress/test_stress` 6 of 6, `engine_version/diff_results` 0
+changes, `golden_ess/test_programs` 5 of 5 outputs, `golden_ess/test_derived` 115 of 115, `golden_ess/test_weighted` 9 of 9.
+No golden value changed.
+
+The layout of the report sheet, every label and every line of text inside its column and the page, in the run of every
+test spec: golden VT 127 labels and 147 lines, golden Malmö 137 and 148, second_long 62 and 95, second_microdata 59 and
+94, the known structure 55 to 56 and 86 to 87, the S8 toy 47 and 83, minn 49 and 82, stress 334 and 252 (strata from 8:
+340 and 252), the benchmark case of the planted errors 48 and 84; 0 outside in each.
+
+`TEST_REPORT.md` from `4bb97bb` and the test lines of `docs/design/release_notes_v1.0.0.md` are committed in the records
+commit that follows `4bb97bb`, which differs from it only in those two files and this log and is the target commit of
+the release. The golden job on it and the release checklist are recorded in the commit after it.
+
+## Next step
+
+State (2026-11-22, build chat 7): Johan's decisions on `f447220` are built (section above), all tests pass from `4bb97bb`
+(18 of 18 with the ESS table). To do in build chat 7: the golden job on the records commit that follows `4bb97bb`, the
+release checklist with that target and the SHA-256 of its files, and this section brought up to date. Then STOP for
+Johan.
