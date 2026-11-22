@@ -834,6 +834,24 @@ P1 (sheet: the areas as a distribution with the highest and lowest named), P3 (o
 report only), P5 (Figure S2 beyond about 25 areas) and P6 (heatmaps beyond about 40 areas) stay requests, described in
 the section of the step 4 STOP above, decided when the data of the ST project show what is needed.
 
+## 2026-11-22. Build chat 6: the final run
+
+Tested commit `cbbe6e3` (the last change to the toolkit; `MANIFEST.sha256` regenerated and checked, 144 files). All
+tests with the ESS stratum table supplied, working tree clean (`tests/run_tests.sh all`, 23 minutes): **17 passed,
+0 failed, 0 skipped of 17**. Fast: `unit/test_keys` 38 of 38, `unit/test_scope` 19 of 19, `golden_malmo/test_malmo` 16
+of 16, `synthetic/test_synthetic` 32 of 32, `minn/test_minn` 24 of 24, `s8_toy/test_toy` 47 of 47,
+`planted_errors/test_planted_errors` 38 of 38 (27 planted errors caught, the swapped numbers warned, 10 clean controls
+passed). Golden: `golden_vt/test_build` 47 of 47, `golden_vt/test_engine` 31 of 31, `golden_vt/test_sensitivity` 21 of
+21, `golden_vt/test_results` 32 of 32 (644 glmer values, 0 differ from VT), `readme_run/test_readme` 5 of 5,
+`stress/test_stress` 6 of 6 (both variants: every check of the reports passed, 334 and 340 labels of the sheet inside
+their column and the page, 0 outside), `engine_version/diff_results` 0 changes, `golden_ess/test_programs` 5 of 5
+outputs, `golden_ess/test_derived` 115 of 115, `golden_ess/test_weighted` 9 of 9. No golden value changed.
+
+`TEST_REPORT.md` from `cbbe6e3` and the test lines of `docs/design/release_notes_v1.0.0.md` are committed in the
+records commit that follows `cbbe6e3`; it differs from `cbbe6e3` only in `TEST_REPORT.md`, the release notes and this
+log. GitHub Actions on `cbbe6e3`: the fast job passed (run 44996334481, push; 44996338718, pull request). The golden job
+on the records commit and the release checklist are recorded below once done.
+
 ## Next step
 
 State (2026-11-22, build chat 6): Johan's decisions of 2026-11-21 on `7d11c9b` are built (section above). The final
