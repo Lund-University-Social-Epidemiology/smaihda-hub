@@ -1162,7 +1162,7 @@ and `4bb97bb`.
 notes, and the steps for Johan, in the commit that follows `6cfd49a` (the head of `build/v1.0.0`), which differs from it
 only in the checklist and this log.
 
-## Next step
+## Next step as of 2026-11-22, after the golden run on 6cfd49a (build chat 7), superseded
 
 State (2026-11-22, build chat 7): Johan's decisions on `65c3feb` and `f447220` are built (sections "Build chat 7" and
 "Build chat 7 (continued)" above), all tests pass from `4bb97bb` (18 of 18 with the ESS table), the fast and golden jobs
@@ -1196,3 +1196,100 @@ target. `docs/design/project_instructions.md` is unchanged.
    for many areas and strata, section of the step 4 STOP; the stress sheet still runs to five pages), P8 (benchmark and
    strategy, v1.1.0, section of build chat 6), and from build chat 7 whether a category must state its text in running
    text (now its label in lower case by default).
+
+## 2026-11-22. Build chat 8: step 5, the release checked and the project documents
+
+Johan reported (USER, 2026-11-22): pull request #1 merged with a merge commit (`cce9a28`); release `v1.0.0` published on
+`6cfd49a94213aa74c57c5f545bc82d45a9098404` with the notes of `docs/design/release_notes_v1.0.0.md` and the three
+attachments; the golden job on the tag is run 45054548799; `docs/design/project_instructions.md` of the release
+(SHA-256 `299e90c4…`) pasted into the project instructions; V8 (`combination()`) accepted.
+
+### The checks of step 5.1
+
+Made in this chat with the GitHub API, a clone of `main` and a fresh clone of the tag with its submodule.
+
+| Check | Result |
+|---|---|
+| The tag `v1.0.0` points to the target commit of the checklist | Pass: a lightweight tag on `6cfd49a94213aa74c57c5f545bc82d45a9098404`. Release "smaihda-hub v1.0.0", published 2026-11-22 18:20 UTC by Johan, latest, not a draft, not a pre-release |
+| `main` holds the merge | Pass: `main` is `cce9a28a326a783da5afce94d975148f32b533f0`, a merge commit with the parents `08cf6a9` (the earlier `main`) and `78d31bd` (the head of `build/v1.0.0`); pull request #1 merged by Johan at 18:16 UTC. The tree of `main` equals that of `78d31bd` |
+| `main` contains the target commit and every tagged commit (`git merge-base --is-ancestor`) | Pass: `6cfd49a`, `4bb97bb` and `78d31bd` in `main` of `smaihda-hub`; `6daa022` (`v1.9.0`) and `1ec2dc4` (`v1.10.0`) in `main` of `smaihda` (`7f9f73a`), each tag on its commit of the checklist |
+| The submodule `engine/` pins `1ec2dc4` | Pass: on `main` and at the tag, `1ec2dc474f74bae9e6f8060f2b075ee85328a6a8`; the fresh clone of the tag checked it out from the public `smaihda` without a credential |
+| The notes equal `docs/design/release_notes_v1.0.0.md` at the target commit and hold no "TO FILL" | Pass: equal after normalising the line endings (the web form stores the body with CRLF, 4,767 bytes against 4,744); "TO FILL" absent from both |
+| The attachments equal the files at the target commit | Pass, byte for byte: `MANIFEST.sha256` `442432d2…`, `KEYS.md` `16d580f3…`, `TEST_REPORT.md` `83eb6838…`, as in the checklist |
+| The golden job ran on the tag and passed | Pass: run 45054548799 (event push, ref `v1.0.0`, `6cfd49a`), job golden success in 20 minutes, the fast job skipped on a tag by the workflow. 15 passed, 0 failed, 3 skipped (the golden ESS tests, without the ESS stratum table); `golden_vt/test_results` 32 of 32 with 598 of the 644 glmer values differing from VT, the largest relative difference 3.2e-6 (`tr.re.area.absdiff_max`), 0 beyond 1e-5 and 0 at the printed precision, as in the earlier golden runs. The push of `main` (run 45054120210) also passed |
+| `smaihda-hub` is private | Pass: private (GitHub API), no Zenodo archive |
+| The fresh clone of the tag as an analysis chat makes it | Pass: `git clone --branch v1.0.0 --depth 1 --recurse-submodules --shallow-submodules`, the hub at `6cfd49a`, `engine/` at `1ec2dc4`, `VERSION` 1.0.0, `python -m hub.manifest --check` 145 files and 0 problems |
+
+The branch `build/v1.0.0` is kept until Johan deletes it; its head `78d31bd` is in `main`.
+
+### The project documents of step 5.2
+
+Written in the hub project (Projects tool) on 2026-11-22. The SHA-256 of each equals the version the project returned.
+
+| Document | SHA-256 | Content and sources |
+|---|---|---|
+| `claude/00_START_HERE.md` | `8bca7be7…` | Reading order, the role of each project document and project file, the two repositories, how an analysis chat clones and checks the release in force (the commands of the check above), the commands of an analysis |
+| `claude/HUB_rules.md` | `9d985f96…` | §1 to §4 of `VT_writing_rules.md` (revision 3), generalised to the words of the spec and matched to what `hub/check_report.py` of the release fails and warns: the allow-list (95, 1.96, 50, 100 and the design constants), the fixed phrases, the number words, the formats of the keys, the terms with the area label, V8 (`combination()`, `asd_words()`), the count of one, the content rules, the style. A table at the end lists what was left out and why (the waiting-time study, the manuscript, BMC, the workflow in Claude Docs) |
+| `claude/HUB_changelog.md` | `1e562688…` | v1.0.0 in force: hub tag and commit, engine tag, commit and DOIs, the SHA-256 of the manifest, `KEYS.md`, `TEST_REPORT.md`, the project instructions and the request template, the tested environment, the defaults of `hub/spec.py` (`DEFAULT_SETTINGS`, `DEFAULT_MASKING` and the defaults of the words), the 18 tests one line each with the tag run, the untested paths of the README and the release notes, and the known defects (requests 1 and 2 below) |
+| `claude/HUB_registry.md` | `5e8912dc…` | The header row only: ID, date, source, extract date, licence, SHA-256 of data and spec, hub and engine tags, level, status |
+| `claude/HUB_request_template.md` | `6d03809b…` | `templates/request_template.md` of the release, unchanged (the same SHA-256). Not `docs/design/request_template.md`, the design draft of step 1 (request 4) |
+
+### Requests for later versions
+
+Patch release v1.0.x: wording, records and labels, no golden value changes.
+
+1. **Cross-section wording** (USER, Johan, 2026-11-22). With a single period, leave out the sentences on area-periods.
+   The Malmö sheet (one period, labelled "table") writes "0 area-tables were not reported" in the footer of page 2
+   (`hub/report_sheet.py`, `missing()`, lines 617–627 at `6cfd49a`), whose first sentence also names "area-tables not
+   reported". The same holds for every generated text that writes such a sentence with one period.
+2. **Count of one** (USER, Johan, 2026-11-22). The search of build chat 7 covered the outputs of the tests, not every
+   construction of the generators. `hub/report_full.py` (lines 234–235 at `6cfd49a`, the masked strata of the data
+   section) and `hub/tables.py` (lines 400–401, the note of the table) would still write "1 stratum-months in 1
+   region-months, 1 individuals". Add a check that renders the texts with every count set to 1.
+3. **The label "P3"** (USER, Johan, 2026-11-22). The check of the layout of the text of the report sheet is labelled
+   "P3" in `hub/check_report.py` (lines 79, 557 and 603 at `6cfd49a`), `run_analysis.py` (line 242),
+   `tests/golden_malmo/test_malmo.py` (line 90), `tests/planted_errors/test_planted_errors.py` (line 24) and this log
+   (section "Build chat 7 (continued)", "What was built"). This clashes with request P3 of the scope table (one sheet per
+   group of areas, not built). Rename it, for example "P2, text", so that P3 is not read as built. Found while listing
+   these: "P3." also numbers an adaptation in the header lists of `hub/check_report.py` (line 361) and
+   `tests/planted_errors/test_planted_errors.py` (line 7), a third use of the label that the rename can cover.
+4. **Records of the tag written before the release** (found in step 5, for Johan to decide). The README says "Status:
+   version 1.0.0 in preparation, private", `CHANGELOG.md` heads its section "v1.0.0 (not yet released)", and
+   `docs/design/request_template.md` is the design draft of step 1, which differs from `templates/request_template.md`,
+   the template of the release (it has no questions of the scope and no benchmark, and offers Swedish for the report sheet). The README and the
+   changelog are in `MANIFEST.sha256`, so a change to them on `main` alone would make `main` fail the manifest check:
+   the fix belongs to the v1.0.1 release (the status and the date of v1.0.0, the design draft removed or marked as
+   superseded).
+
+Minor versions or later, decided when the data of the ST project show what is needed (unchanged): P1 and P3 to P6
+(layout for many areas and strata, section of the step 4 STOP), P8 (benchmark and strategy, v1.1.0, section of build
+chat 6), whether a category must state its text in running text (build chat 7), and the requests named in the
+questions of the scope of `templates/request_template.md` (reports in Swedish, neutral wording of a direction that is
+not a judgement, a strategy worded from the benchmark, other presentations of many areas).
+
+### Step 5.3 and 5.4
+
+This record is committed on the branch `build/v1.0.0-step5`, made from `main` at `cce9a28`, and goes to `main` through
+a pull request that Johan merges. The tag stays on `6cfd49a`. The build log is one of the records that
+`MANIFEST.sha256` leaves out (`hub/manifest.py`), so the change keeps `main` valid against the manifest.
+
+Johan is reminded to remove the build inputs from the project files of the hub project: the VT package v1.9.1 in
+particular, since it holds the locked results of an unpublished study, and the VT tools and ESS v1.39, which the
+release has replaced. The ESS stratum table stays (the golden ESS tests need it, and it is never committed), as do the
+two preprints with their supplements and Merlo, Wagner and Leckie (2019), which `claude/00_START_HERE.md` lists as
+sources of the method.
+
+## Next step
+
+State (2026-11-22, build chat 8): v1.0.0 is released and checked (section "Build chat 8" above), the five project
+documents of step 5.2 are in the hub project, and the project instructions are those of the release. The build of
+v1.0.0 is complete once this record is in `main`.
+
+1. **Johan** merges the pull request of `build/v1.0.0-step5` into `main` with a merge commit, removes the build inputs
+   from the project files (step 5.4 above), and may delete the branches `build/v1.0.0` and `build/v1.0.0-step5`.
+2. **Analysis chats** can start with the release in force: `claude/00_START_HERE.md`, then a filled copy of
+   `claude/HUB_request_template.md` and the data. The first planned is the ST project (waiting times in primary care).
+3. **A build chat for v1.0.1**, when Johan decides (before the first analysis or after its first gaps): requests 1 to 3
+   above, and 4 if Johan accepts it, on a new branch `build/v1.0.1` from `main`; every test rerun with the ESS table and
+   the golden job on the target commit; a release checklist and release notes for v1.0.1; after Johan's release, the
+   checks of step 5.1 and a new first section of `claude/HUB_changelog.md` (the known defects that are fixed moved out).
