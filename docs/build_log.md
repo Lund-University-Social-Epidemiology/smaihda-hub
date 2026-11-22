@@ -864,7 +864,7 @@ proxy); the counts are read from the log of the job. The push of `d32bac6` also 
 notes, and the steps for Johan, in the commit that follows `d32bac6` (the head of `build/v1.0.0`), which differs from it
 only in the checklist and this log.
 
-## Next step
+## Next step as of 2026-11-22, after the final run (build chat 6), superseded
 
 State (2026-11-22, build chat 6): Johan's decisions of 2026-11-21 on `7d11c9b` are built, all tests pass from
 `cbbe6e3` (17 of 17 with the ESS table), the fast and golden jobs passed on the target commit `d32bac6` (run
@@ -894,3 +894,128 @@ State (2026-11-22, build chat 6): Johan's decisions of 2026-11-21 on `7d11c9b` a
 3. Requests for later versions, decided when the data of the ST project show what is needed: P1 and P3 to P6 (layout
    for many areas and strata, section of the step 4 STOP) and P8 (benchmark and strategy, v1.1.0, section of build
    chat 6).
+
+## 2026-11-22. Build chat 7: Johan's review of 65c3feb; the wording of the generated sentences
+
+Johan reviewed `65c3feb` (tested `cbbe6e3`, proposed target `d32bac6`) (USER). Confirmed: the commit chain, with
+`d32bac6` and `65c3feb` changing only records; `hub.manifest --check`, 144 files and 0 problems; engine `1ec2dc4`; the
+SHA-256 of the four release files equal to the checklist; golden run 44998169651 on `d32bac6` passed (glmer within the
+rule, largest relative difference 3.2e-6); a full rerun in his review session on `d32bac6`, 14 passed and 3 skipped
+(ESS). Read in the rendered outputs: both benchmark cases (direction, the conversion from 65.0 to 35.0, the line on
+page 1), the minn sentences, the Malmö sheet and the stress sheets.
+
+Decision (USER, Johan, 2026-11-22): one defect is fixed before the release. Some generated sentences assumed what a word
+of the spec names. A case word names an event in some specs ("long wait", "event", "private choice") and a person in
+others ("user", "respondent in poor health"), and a dimension may begin with a vowel. Rendered in the test outputs of
+`d32bac6`, and caught by no check:
+
+| | Sentence | Rendered in `d32bac6` |
+|---|---|---|
+| 1 | `hub/report_sheet.py`, legend of the band panel: "structure the risk of a {case singular}" | "the risk of a event" (second_long), "the risk of a respondent in poor health" (second_microdata) |
+| 2 | `hub/report_sheet.py`, Question 4: "in a {dimc} pattern common to all {Ap}" | "in a income pattern" (S8 toy) |
+| 3 | `hub/report_full.py`, Question 6: "Of the {U} without a {cs}" | "Of the persons without a event", "Of the individuals without a user" (Malmö), "Of the respondents without a respondent in poor health" |
+| 4 | `hub/report_full.py`, Question 6: "Of the {cw}, x% arose in strata classified as low risk" | "Of the users, ... arose", "Of the respondents in poor health, ... arose" |
+
+Asked (USER): (a) reword so that no article, verb or construction depends on what a word of the spec names, keeping the
+meaning and the keys of each sentence (choosing "a" or "an" by the first letter is not sufficient); (b) search every
+generator for further constructions of the kind, fix them in the same way and list them; (c) a test that renders the
+sentences with the words of every test spec, a case word and a dimension beginning with a vowel and a case word naming a
+person, and fails on an article before a word of the spec or on the four patterns, with a planted error and a clean
+control; (d) the release procedure again. `docs/design/project_instructions.md` is not changed by the fix.
+
+### The four sentences (a)
+
+| | Now (keys unchanged) |
+|---|---|
+| 1 | "coAUC* gives every stratum the same size and shows how strongly {area and dimensions} structure the share of {case words}", by the rule of the heading of Question 2 of the full report (F6): "the level of the outcome" when the outcomes of the sheet do not share their case words (Malmö). The second sentence of the legend reads "identify the {case words}" (was "identify the {units} with {case words}") |
+| 2 | "in a pattern of {dimensions} common to all {areas}", and for the CMI "in patterns of {dimensions} specific to each {area}" |
+| 3 | "Of the non-cases, x% were in strata classified as high risk (false positives, FP of non-cases)" |
+| 4 | "Of the {case words}, x% were in strata classified as low risk (false negatives, FN of cases)" |
+
+### Further constructions found (b)
+
+Found by running the second-structure long table and microdata, the golden Malmö case and the hand-computed case of minn
+with a sentinel word for every word of the spec (unit, case words, area, period, dimensions; singular and plural), and
+reading every sentence of every output that holds one (full report, report sheet, data report, analysis log,
+HANDOFF.md, the CSV and text outputs, the Stata kit), and by reading the code of the figures.
+
+| Kind | Where | Was | Now |
+|---|---|---|---|
+| Article before a word of the spec | `hub/report_full.py`, data section (`an()`) | "Where every cell of a region-month was visible, the strata added up to the published margin in x of y region-months" ("an European country" by the first letter) | "The strata added up to the published margin in x of the y {area}-{periods} where every cell was visible". `an()` removed |
+| Article before a word of the spec | `hub/report_full.py`, caption of Figure 3a (`an()`) | "each dot is an area within a sociodemographic stratum" | "a dot for each {area} within a sociodemographic stratum", as on the report sheet |
+| A verb or construction that assumes a person or an event | `hub/report_full.py`, Question 3 (Tjur) | "the {units} with {case words} lived in strata ... than that of the strata of the {units} without" ("the contacts with long waits lived", "the individuals with users") | "the {case words} were in strata ... than that of the strata of the non-cases" |
+| Same | `hub/report_full.py`, Question 5 | "classified the {units} with {case words}" | "separated the {case words} from the non-cases" |
+| Same | `hub/report_full.py`, data section | "holds n {units} with c {case words}" ("individuals with users") | "holds n {units} and counts c {case words}" |
+| Same | `hub/report_sheet.py`, Question 1 | "x% of {units} were {case words}" ("of persons were events") | "The overall share of {case words} was x%" |
+| Same | `hub/report_sheet.py`, Question 6 | "The other x% of {case words} arose in strata below the overall share" | "... were in strata below the overall share" |
+| Words of a stratum after a preposition or a verb (a category text may be a noun, "men", or a qualifier, "with high income", "in group 1") | `hub/report_sheet.py`, Questions 1 and 2 | "from 10.0% in in group 1", "from 10.0% in with high income", "The departures were largest for in group 1" | "from 10.0% (in group 1)", "The departures were largest in the stratum (in group 1)" |
+| Same | `hub/report_full.py`, Question 2 | "largest in in group 1", "the stratum that differs from it only in sex is women aged ..." , "among in group 1 in Area A" | "largest in the stratum (...)", "Its pair, which differs from it only in {dimension}, is the stratum (...)", "in the stratum (...) in {areas}" |
+| A form derived from a word of the spec | `hub/report_full.py`, methods | "counts every {plural without its last s} once" ("every people" for people) | the singular of the spec |
+| Same | `hub/tables.py` (Tables 1, 2, 6, A, S1), `hub/figures/fig1_flow.py`, `hub/figures/fig2_decomposition.py` | outcome labels lower-cased: "private gp choice" (Malmö) | the label as the spec gives it, in parentheses, after a colon or as a sentence of its own after the title |
+| Same | every generator of a period plural (full report, sheet, Tables A and B, Figure 1, the H5 label of `hub/sensitivity.py`) | the label with an s ("censuss" for census) | `period.plural`, optional, default the label with an s (V7 of `hub/spec.py`), so that no output of an earlier spec changes. Spec template, request template and README updated |
+| Same | `hub/build_strata.py`, data report | `str.capitalize()` on the area label ("Eu country-periods"), the fixed word "individuals" for the unit ("Individuals (denominator)" for contacts) | the first letter raised and the rest as the spec gives it, the unit of the spec (B12) |
+| A list (found on the way) | `hub/tables.py`, note of Table 1 | "by sex and age group and education" | "by sex, age group and education" |
+| A list (found while reading the rendered sentences) | `hub/report_sheet.py` and `hub/report_full.py`, wherever the area and the dimensions are named together | with one dimension "how strongly area, group structure", "the combinations of area, income" | "area and group", "area and income"; with two or more dimensions unchanged |
+
+Left as they are, with the reason:
+- A category without `text` gets its label in lower case as its words in running text (`hub/keys.py`, `stratum_texts()`).
+  It is the default for a missing field, and every spec of the tests states the text. Requiring the text is a decision
+  for a later version.
+- "individuals" as the engine's term in the rule of minn: the analysis log ("kept in those that count individuals"), the
+  stop message B11 of `hub/build_strata.py` and the definitions of `KEYS.md`. They state the rule of the engine (note of
+  v1.6.2), not a count of the spec's units, and `KEYS.md` is unchanged.
+- The compounds "{area}-{period}" and "stratum-{periods}" of the VT design. They join two nouns of the spec and assume no
+  property of either.
+- The words inside the figure images (axis labels, legends, the boxes of Figure 1) were read in the code, not by a test
+  (`tests/run_tests.py`, "Not tested").
+
+### The test (c)
+
+`hub/check_report.check_wording()` (C18) fails on: an article ("a", "an") directly before a word of the spec; the four
+patterns of the review ("risk of a", "in (a) {dimension} pattern", "{units} without", the verbs arose, occurred, lived and
+happened); "{units} with {case words}" and "{units} were {case words}"; a preposition or a verb directly before the words
+of a stratum; a plural formed with an s where the spec gives another, and "every {plural}"; an outcome label lower-cased
+where it holds a capital after its first letter. It is a function for the tests and is not run on an analysis, since a
+word of a spec may coincide with a fixed word of the text.
+
+`tests/wording/test_wording.py` (fast): four bases (the second-structure long table at level publication and microdata,
+the golden Malmö case, the hand-computed case of minn) run once each; the full report, the report sheet and the data
+report are then rendered from their locked results with the words of every spec of the tests (golden VT, golden Malmö,
+second_long, second_microdata, the specs of the known structure, the S8 toy, the stress case, minn) and of two more sets:
+VOWEL (inpatient stays, outpatient visits, islands, hours, income, education) and PERSON (children, unemployed people,
+European countries, censuses, an outcome label "GP visit"). The texts that the user writes in a spec are replaced by
+neutral ones. 45 of 45 checks, 128 texts, 0 findings. The same test against the generators of `65c3feb` (the new check
+function added): 5 of 45 checks, 1,289 findings, the four sentences of the review among them.
+
+`tests/planted_errors/test_planted_errors.py` (P8): the four sentences of the review planted in the full report and the
+report sheet of the golden VT case, each found, and the clean full report and report sheet as controls (the texts of
+the spec written through keys set aside). The planted typed number of the sheet follows the new wording of Question 1.
+44 checks: 31 planted errors caught, the swapped numbers warned, 12 clean controls passed.
+
+Commits: `d7fd312` (the fix, the check and the tests), `14b6505` (the lists with "and"). No key and no golden value
+changes.
+
+### The final run
+
+Tested commit `14b6505` (the last change to the toolkit; `MANIFEST.sha256` regenerated and checked, 145 files). All
+tests with the ESS stratum table supplied, working tree clean (`tests/run_tests.sh all`, 23 minutes): **18 passed,
+0 failed, 0 skipped of 18**. Fast: `unit/test_keys` 38 of 38, `unit/test_scope` 19 of 19, `golden_malmo/test_malmo` 16
+of 16, `synthetic/test_synthetic` 32 of 32, `minn/test_minn` 24 of 24, `s8_toy/test_toy` 47 of 47, `wording/test_wording`
+45 of 45 (128 texts, 0 findings), `planted_errors/test_planted_errors` 44 of 44 (31 planted errors caught, the swapped
+numbers warned, 12 clean controls passed). Golden: `golden_vt/test_build` 47 of 47, `golden_vt/test_engine` 31 of 31,
+`golden_vt/test_sensitivity` 21 of 21, `golden_vt/test_results` 32 of 32 (644 glmer values, 0 differ from VT),
+`readme_run/test_readme` 5 of 5, `stress/test_stress` 6 of 6 (334 and 340 labels of the sheet inside their column and the
+page), `engine_version/diff_results` 0 changes, `golden_ess/test_programs` 5 of 5 outputs, `golden_ess/test_derived` 115
+of 115, `golden_ess/test_weighted` 9 of 9. No golden value changed. GitHub Actions: the fast job passed on `d7fd312`
+(runs 45006960373, push, and 45006965404, pull request) and on `14b6505` (45007175141 and 45007179443).
+
+`TEST_REPORT.md` from `14b6505` and the test lines of `docs/design/release_notes_v1.0.0.md` are committed in the records
+commit that follows `14b6505`. It differs from `14b6505` only in `TEST_REPORT.md`, the release notes and this log, and it
+is the target commit of the release. The golden job on it and the release checklist are recorded in the commit after it.
+
+## Next step
+
+State (2026-11-22, build chat 7): Johan's decision on `65c3feb` is built (section above), all tests pass from `14b6505`
+(18 of 18 with the ESS table). To do in build chat 7: the golden job on the records commit that follows `14b6505`, the
+release checklist with that target and the SHA-256 of its files, and this section brought up to date. Then STOP for
+Johan.
