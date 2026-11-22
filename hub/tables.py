@@ -42,6 +42,8 @@ Adaptations (each change from the VT program):
   T9. Table 6 counts the modification components of Question 2 against K_std, the strata with at least settings.minn
       individuals, which alone have one (hub/derived.py D10); the note defines K by that rule where an outcome has a
       stratum below minn, and as the occupied strata otherwise, where the two are equal (P7, Johan, 2026-11-21).
+  T10. With one period (a cross-section), the note of Table A leaves out the sentences on pooling ("The <periods> are
+      pooled, ..." and "The pooled design treats ..."), as the full report does (F10).
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -369,8 +371,9 @@ class Builder:
             body.append([f"All {self.Ap}"] + [k(f"arrays.series.{al}[period={p}].n", "n") for p in pers] + [k(al + ".tA.total", "n")])
             letter = "" if len(self.outs) == 1 else str(n_ + 1)
             title = f"Table A{letter} (SI-A). {cap(self.U)} in the analytical sample by {self.A} and {P}, {o['label'].lower()}."
-            note = (f"The {P}s are pooled, so that each A-SD stratum combines the {self.U} of the "
-                    f"{k(al + '.build.n_periods_in_analysis', 'n')} {P}s. -- = the {A} reported no figures for the {P} "
+            one = len(self.spec["period"]["periods"]) == 1                                          # T10
+            note = ("" if one else f"The {P}s are pooled, so that each A-SD stratum combines the {self.U} of the "
+                    f"{k(al + '.build.n_periods_in_analysis', 'n')} {P}s. ") + (f"-- = the {A} reported no figures for the {P} "
                     f"({k(al + '.build.area_periods_nonreported', 'n')} {A}-{P}"
                     f"{'' if self.R.S[al + '.build.area_periods_nonreported']['value'] == 1 else 's'}")
             if self.R.S[al + ".build.area_periods_nonreported"]["value"]:
@@ -378,8 +381,10 @@ class Builder:
             note += (f"). n (k) = k of the {nsd} sociodemographic cells of the {A}-{P} were masked by the publisher and are not "
                      f"in the analytical sample ({k(al + '.build.stratum_periods_masked', 'n')} stratum-{P}s in "
                      f"{k(al + '.build.area_periods_masking', 'n')} {A}-{P}s, {k(al + '.build.masked_n', 'n')} {self.U} derived "
-                     f"from the published margins of the {A}). The pooled design treats the {P}s as repeated observations of the same "
-                     f"{self.Ap} and does not model change over time.")
+                     f"from the published margins of the {A}).")
+            if not one:
+                note += (f" The pooled design treats the {P}s as repeated observations of the same {self.Ap} and does not "
+                         f"model change over time.")
             note = note.replace(f"of the {nsd} sociodemographic", "of the sociodemographic")
             self.table(f"TableA{letter}", title, head, body, note, part="SI-A")
 

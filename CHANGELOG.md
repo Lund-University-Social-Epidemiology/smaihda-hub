@@ -23,8 +23,9 @@ pinned as the submodule `engine/`.
 - The key system (`{key|spec}`), the key catalogue (`KEYS.md`), and three checks of every report against the locked
   results: the full report, the report sheet (with the layout of its labels) and the figures.
 - Tests: golden cases (the waiting-time study, the ESS application, the Malmö table, the S8 toy spreadsheet), the
-  engine version test (v1.9.0 against v1.10.0), synthetic data of known and of a second structure, planted errors,
-  and the run of the README commands without Claude (`tests/run_tests.sh`, GitHub Actions).
+  engine version test (v1.9.0 against v1.10.0), synthetic data of known and of a second structure, a hand-computed case
+  with strata below minn, a stress case beyond the tested ranges, planted errors, and the run of the README commands
+  without Claude (`tests/run_tests.sh`, GitHub Actions).
 - Templates of the specification, the request, the analysis log, the reports and `HANDOFF.md`.
 
 Built from the analysis package of the waiting-time study (VT package v1.9.1) and the package of the ESS application;

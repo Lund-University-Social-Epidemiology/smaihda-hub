@@ -275,7 +275,7 @@ Added to the list for the step 4 STOP (wording, no change now) (USER):
 
 The `.gitignore` patterns for `third_party/ess_si/` stay as planned for part 8 (USER).
 
-## Next step (written in build chat 5, 2026-11-20)
+## Next step as of 2026-11-20 (build chat 5), superseded
 
 State: steps 0, 1 and 2a done; step 2b parts 1 to 7c done and pushed (last commit of build chat 5: part 7c, tables, figures,
 the full report, templates and planted errors). Every test passes (above). The draft pull request `smaihda-hub` #1 is open.
@@ -373,7 +373,7 @@ README sections on running an analysis, the specification, reproducing a publish
 `.gitignore` keeps the files of `third_party/ess_si/` (`!third_party/ess_si/SI-*/*`) before the rules on the ESS stratum
 table, which stays ignored everywhere, `third_party/` included.
 
-## Next step (written in build chat 5 after part 8, 2026-11-21)
+## Next step as of 2026-11-21, after part 8 (build chat 5), superseded
 
 State: steps 0, 1, 2a and 2b done and pushed; step 3 run. **Step 3 STOP**: Johan reads `TEST_REPORT.md` and the GitHub
 Actions run of the fast tests on `build/v1.0.0` (the golden job runs on tags or by hand with "Run workflow"). After his
@@ -419,7 +419,7 @@ Golden VT rendered with these changes: full report 2,220 key rows, 1,854 numbers
 spans, 0 failures; figures 14, 9,803 values drawn, 1,970 labels, 18 small strata, 0 failures; report sheet 121 keys,
 1,783 marks, 0 failures. Fast tests on the changes: 5 of 5.
 
-## Next step (written in build chat 5 after the golden run, 2026-11-21)
+## Next step as of 2026-11-21, after the golden run (build chat 5), superseded
 
 Find why `golden_vt/test_results` and `readme_run/test_readme` fail in the golden job: from the "Failing lines" of the
 artifact TEST_REPORT-golden of run 44905918253, or from a new golden run (Johan's permission), whose log now carries
@@ -468,7 +468,7 @@ differing scalars are the number of run 44905918253, and on the runner every sca
 identical, so the differences of that run were glmer values. `readme_run/test_readme` passed 5 of 5 on the runner,
 including the check of the printed precision. The condition of the step 3 approval is met.
 
-## Next step (written in build chat 5 after golden run 44910618353, 2026-11-21)
+## Next step as of 2026-11-21, after golden run 44910618353 (build chat 5), superseded
 
 **Step 4 STOP**: Johan reviews the rendered golden VT full report (Markdown and Word) and report sheet of `99c090a`,
 sent in the chat and not committed, with the changes listed under "Step 4, prepared". After his approval, and any
@@ -589,7 +589,7 @@ the golden test reproduces the preprint, which classifies its strata as for the 
 **All tests here on the changes** (ESS table supplied, scratch report): 16 of 16 passed, among them `unit/test_scope`
 (11), `synthetic/test_synthetic` (22) and `stress/test_stress` (3).
 
-## Next step (written in build chat 5 after the scope work, 2026-11-21)
+## Next step as of 2026-11-21, after the scope work (build chat 5), superseded
 
 **Stopped before the final run**, as Johan instructed for D: the stress case crashed on strata below `settings.minn`
 (D9 and P7 above). Johan decides: (a) v1.0.0 keeps the refusal with its question (D9) and P7 follows in a later
@@ -598,7 +598,7 @@ changed. After his decision: all tests with the ESS table on the final commit, `
 the release notes regenerated, the fast and golden jobs passed on that commit (golden dispatch, decision d), the
 release checklist filled in with the target commit, and the report to Johan.
 
-### Taking over step 5 after Johan's merge and release (decision 5)
+### Taking over step 5 after Johan's merge and release (decision 5; carried into the current "Next step" at the end)
 
 Done by then: steps 0 to 4 of the build prompt; `smaihda` v1.9.0 (`6daa022`) and v1.10.0 (`1ec2dc4`) released by Johan
 on 2026-11-20 and public; `smaihda-hub` tested and its release prepared in `docs/design/release_checklist.md` (tag
@@ -622,3 +622,245 @@ chat then:
 4. **Reminds Johan** to remove the build inputs from the project files of the hub project, the VT package in
    particular, since it holds the locked results of an unpublished study. The ESS stratum table stays (the golden ESS
    tests need it, and it is never committed).
+
+## 2026-11-21 and 22. Build chat 6: Johan's review of 7d11c9b; P7, the benchmark and P2 built
+
+Built on 2026-11-21 in commits `d43bd2c`, `a9bca43` and `b4e9472` (pushed; the fast job passed on each). The session
+stopped before this section and the final run were committed; it was resumed on 2026-11-22 from the build branch and the
+draft of this section, and the changes of 22 November are listed under "Found on the way".
+
+Johan checked `7d11c9b` against the report of build chat 5 (USER): the commit holds the scope of v1.0.0 as described;
+golden run 44935997974 on `7d11c9b` passed (fast passed; golden 13 passed, 0 failed, 3 skipped for ESS, among them
+`unit/test_scope` 11 of 11 and `stress/test_stress` 3 of 3; the glmer values as before). His rendering of the golden
+Malmö report sheet from `7d11c9b` (25 areas, 3 dimensions, 12 strata, inside the tested ranges) clipped the stratum
+labels at the left ("en, 35–44, Low income") and the outcome labels of the band scale ("otropic medication").
+
+Decisions (USER, Johan, 2026-11-21): Johan wants the hub as complete as possible in v1.0.0.
+
+| | Decision | Done |
+|---|---|---|
+| 1 | P7 now, before the final run: a small stratum is a stratum like any other, shown with its own share and (wide) interval and counted wherever a measure counts individuals, and left out only where the engine leaves it out; no golden value may change | `hub/derived.py` D10, below |
+| 2a | Malmö: `higher_is_worse: true` with its comment confirmed; question 2 of the request template says that an outcome whose direction is not a judgement is worded in v1.0.0 as a share where higher is worse, the analysis chat tells the user and records it, and neutral wording is a request for a later version | `tests/golden_malmo/spec.yaml` unchanged; request template |
+| 2b | Benchmark (target) per outcome in v1.0.0 | Spec V6, results R15, full report F8, sheet S10, check C16, below |
+| 2c | P8 recorded as a request for v1.1.0 | Below |
+| 3 | P2 now, since the clipping occurs inside the tested ranges | Sheet S9, `check_sheet_layout()`, below |
+| 4 | P1 and P3 to P6 are not built in v1.0.0; they stay as requests, decided when the data of the ST project show what is needed | Below |
+| 5 | One section named "Next step", the current one, at the end; the earlier ones renamed | Five earlier sections renamed "Next step as of ..., superseded" |
+
+### P7: strata below `settings.minn`, by the rule of the engine
+
+The rule of the engine (`engine/python/S2_File_smaihda_python.py`, note of v1.6.2): a measure that counts cells applies
+minn, a measure that counts individuals uses every cell. In the engine, `decompose()` (its size-standardised block),
+`auc_std()`, `auc_area_std()`, `auc_area_ear()` and `three_way()` keep the cells with n >= minn; the weighted (crude)
+partition, `auc()`, `auc_area()`, `classify()` and `deviations()` use every cell. `hub/derived.py` (adaptation D10) now
+follows that rule measure by measure: the quantities that give every stratum the same weight use the strata with
+n >= minn, every other quantity uses every stratum. Nothing else is left out. Wherever no stratum is below minn (ESS,
+VT, Malmö, the synthetic cases) every value is the one before: the restriction selects every element in the same order,
+and the golden tests compare with == (results below).
+
+How a stratum below minn enters, per measure:
+
+| Measure or quantity | A stratum below minn | Program |
+|---|---|---|
+| Its own share and Wilson interval (`cells.p`, `p_lo`, `p_hi`) | Shown | engine `per_cell`, `wilson_vec` |
+| Crude shares of the areas with their intervals, and their range (Question 1) | Counted | `derived.py` |
+| Pooled shares of the sociodemographic strata with their intervals, and their range (Question 1) | Counted | `derived.py` |
+| Range of the stratum shares of Question 1 (`d.cell_large_min`, `max`) | Counted if n >= `small_stratum`, as every stratum | `derived.py` |
+| Crude partition (VPC area, VPC A-SD, GCCI) and the crude Tjur reading | Counted | engine `decompose()` (weighted block); `derived.py` |
+| coAUC of the strata and of the areas | Counted | engine `auc()`, `auc_area()` |
+| Classification at the overall share (high-risk strata, sensitivity, specificity, PPV, false negatives and positives; Question 6) | Counted | engine `classify()` |
+| Deviation from the crude share of its area (`d`) and its Wilson-shift flag (Step 4, `dev_crude_*`) | Counted | engine `deviations()` |
+| Diagnostics of B.0 (K, smallest, median and largest stratum, strata below 10, below `small_stratum`, without cases) | Counted | `derived.py`, engine |
+| p\*, the plain mean of the stratum shares | Left out | engine `pbar_s`; `derived.py` |
+| EAR of each area, area ARD\*, composition gap and the counts of areas raised and lowered | Left out of the mean | engine `auc_area_ear()`; `derived.py` |
+| Size-standardised partition, uncorrected and corrected (V_A_s, V_SD_s, V_I_s; VPC\* of the area and of the A-SD strata) | Left out | engine `decompose()` |
+| coAUC\* of the strata and of the areas, coAUC\*EAR | Left out | engine `auc_std()`, `auc_area_std()`, `auc_area_ear()` |
+| CCI, G, CMI | Left out | engine `three_way()` |
+| Its stratum ARD (Δ), modification component (γ) with its SE and flag, expected share, floor, reading, deviation from the EAR, γ' | Null in `cells` (`below_minn` true) | `derived.py` |
+| The shared stratum ARD component (δ) of its sociodemographic stratum | Shown on its row; the mean over the strata of that stratum with n >= minn | `derived.py` |
+| Summaries of the decomposition: ranges of δ and γ, γ beyond 1.96 SE (out of K_std, chance 5% of K_std), floor strata and their share of V_CMI, mean squared γ and the stratum of Question 2, the most evident modifications, the correlations, the deviations from the EAR (out of K_std) | Left out | `derived.py` |
+| Uncorrected shares `std_unc_*`, the crude chain of SI-B B.1 (`crude_chain_*`, δ', γ'), the standardised Tjur reading | Left out | `derived.py` |
+| Sensitivity analyses, bootstrap comparison, cluster bootstrap | By the engine's rule, as above | engine (`sensitivity.py`, `bootstrap_compare.py`) |
+| Random-effects comparison (S4 Text) | Counted (glmer on every stratum) | `re_compare.R` |
+| Stata validation kit | By the engine's rule (`minn()` of `smaihda.ado`) | `stata_kit.py` |
+
+How a stratum below minn is shown, per table and figure:
+
+| Table or figure | A stratum below minn |
+|---|---|
+| Tables 1, A, B, SI-3 | Counted with its individuals |
+| Table 2, 4, 5 | Formulas and bands only |
+| Table 3 and Figure 2 (examples) | Never shown: an example area whose stratum of Figure 2 or Table 3 is below minn stops the run with its question (`build_results.py` R14), since both show the decomposition of that stratum |
+| Table 6 | The count of Question 2 is out of K = K_std; where a stratum is below minn, the note defines K as the A-SD strata with at least minn individuals, those of the size-standardised decomposition, and otherwise as the occupied strata (`tables.py` T9) |
+| Figure 1 | Counted |
+| Figure 3a | Drawn by its share under the rule of `small_stratum` (left out below it; drawn when `small_stratum` <= n < minn) |
+| Figures 3b and 3c | Hatched, no value (it has no stratum ARD and no modification component), with a dotted outline when below `small_stratum`; the legend names the hatch; the counts of the captions are out of K_std (`figures/common.py` G6, `heatmaps.py` H4) |
+| Figure S1 | Drawn (deviation from the crude share), outlined below `small_stratum` |
+| Figure S2 | Its spoke left out (no expected share), recorded (`figS2_radar.py` S5) |
+| Figure S9 | Drawn (random effects), hollow below `small_stratum` |
+| Report sheet, page 1 | Strip plots by the rule of `small_stratum` (shares); the EAR of its area from the strata with n >= minn |
+| Report sheet, page 2 | Question 2 counts out of K_std (`report_sheet.py` S11); Question 6 counts every stratum |
+
+`hub/check_report.check_figures()` checks the records of the strata below minn as it checks the small strata (C15): each
+recorded stratum is below minn and treated by the rule, every such stratum is recorded in Figures 3b, 3c and S2, and
+the full report holds the sentence of the rule. The phrase "fewer than / at least <minn> <unit>" is set aside in the
+number check as the phrase of `small_stratum` is (C17).
+
+The sentences of the full report, by rule from keys (the hand-computed case of `tests/minn/test_minn.py`, minn 10,
+small_stratum 15):
+- Data and strata: "1 of the 9 strata holds fewer individuals than the minimum size of the engine, minn = 10 (5
+  individuals). As in the engine, it is left out of the measures that give every stratum the same weight: the
+  size-standardised variance partition (VPC\*), the coAUC\* and the coAUC\*EAR, the EAR of the areas and the area ARD\*,
+  the shared stratum ARD components and the stratum ARD modification components, and the CCI, G and CMI. It enters,
+  with its own share and Wilson interval, every measure that counts individuals: the crude shares of the areas and of
+  the sociodemographic strata, the crude VPC, the coAUC and the classification of Question 6. 2 of the 9 strata hold
+  fewer than 15 individuals (settings.small_stratum). They are not drawn in Figure 3a or in the strip plots of the
+  report sheet, and they are left out of the range of stratum shares of Question 1 and of the most evident modification
+  components of Question 2." Without a stratum below minn: "No stratum is below the minimum size of the engine, minn =
+  10." (unchanged).
+- Methods: "The minimum stratum size of the engine is minn = 10: a measure that gives every stratum the same weight
+  uses the strata with at least minn individuals, and a measure that counts individuals uses every stratum (smaihda,
+  note of version 1.6.2)." Then the sentence of the small strata as before and, where a stratum is below minn:
+  "Strata with fewer than 10 individuals, which have no stratum ARD, modification component or expected share, are
+  hatched in Figures 3b and 3c and left out of Figure S2."
+- Question 1 gives the range that the small strata are left out of, as the ESS text does: "Among the A-SD strata with
+  at least 15 individuals, the share ranged from 10.0% (in group 1 in Area A) to 40.0% (in group 3 in Area A)."
+- Captions of Figures 3b and 3c, where a stratum is below minn: "Hatched: strata with fewer than 10 individuals, which
+  have no stratum ARD (minn)." and "... which have no modification component (minn)."
+
+D9 kept for the case the fix cannot handle: an area in which no stratum reaches minn has no EAR, and a
+sociodemographic stratum that reaches minn in no area has no shared component, so the size-standardised decomposition
+does not exist for them. The build stops with a message that names the question (lower minn, merge categories, or
+leave the area out), at the STOP of stage 1, before the spec is locked (`build_strata.py` B11; `derived.py` keeps D9 as
+a guard). Found while testing: with the check only in `derived.py`, the R twin met the case first and failed on NA.
+
+Found on the way and fixed (USER decisions of item 1 apply; no golden value changes):
+- F9: Question 2 without a pair said "has more than two categories", a number word that the check refuses; now "is not
+  binary". Every earlier test spec had a first dimension of two categories.
+- N6 (`check_numbers.py`): the day of the extract date, written as a date on the report sheet ("21 November 2026"), was
+  not allowed in check 4 of the sheet; VT, Malmö and the synthetic cases passed only because a stored value equalled the
+  day.
+- F10 and T10 (2026-11-22, `report_full.py`, `tables.py`): with one period (a cross-section: Malmö, the microdata case,
+  the hand-computed case of minn) the full report wrote "1 tables pooled", "The tables are pooled, ..." and, in the
+  note of Table A, "... of the 1 tables" and "The pooled design treats the tables as repeated observations ...". With
+  one period the data section now closes with "from a single <period>" and leaves out the sentences on pooling, as the
+  report sheet already did (S8). With every area-period reported it writes "All n <area>-<periods> were reported" in
+  place of "Of the n <area>-<periods>, 0 were not reported by the <area>".
+- F7 completed (2026-11-22): where no stratum is below small_stratum, the data section says so ("No stratum holds fewer
+  than 30 individuals (settings.small_stratum)."), as it says for minn.
+- Request template and README (2026-11-22): question 10 and the README row "Small strata" said that a stratum below
+  small_stratum enters every measure; they now add "unless it is also below minn" ("and at least minn" in the README).
+  Questions 1 and 8 got the full stop after their bold heading that the others have.
+
+Tests of P7:
+- `tests/minn/test_minn.py` (new, fast), in the manner of the S8 toy: a 3 by 3 table with one stratum of 5 individuals
+  (below minn 10) and one of 10 (below small_stratum 15), run at level publication, every value computed by hand with
+  exact fractions: 39 scalars and 97 array values within 1e-9; 11 identities with the engine (p\*, the standardised and
+  the crude Tjur readings against the uncorrected VPC\* and the crude VPC, the uncorrected CCI share and the G plus CMI
+  shares against V_A_s and V_SD_s of `decompose()`, the shares summing to 100, the coAUC\*EAR of the derived EARs against
+  the engine's, K_std and N_excl, the classification and Step 4, CCI + G + CMI = 100, the stratum below minn classified
+  high risk with every stratum); the records of the figures and the sentences of the full report; minn = 1 puts every
+  stratum in every measure (the same hand computation on nine strata, 39 and 99 values); example areas below minn stop
+  the run (R14); minn = 25 stops the build with the question (B11). 24 of 24.
+- `tests/stress/test_stress.py`: the variant from 8 individuals (3, 3 and 5 strata below minn in the three outcomes) now
+  runs to the end, at level publication with the PDF, with every check passed; its derived quantities apply the rule
+  (K_std and N_excl equal the engine's, a null decomposition exactly below minn), its figures hatch or leave out each of
+  the 11 strata in Figures 3b, 3c and S2 (33 records), and its full report states them per outcome.
+- `tests/golden_vt/test_engine.py`: the three new derived scalars (K_std, n_below_minn, N_below_minn) have no VT
+  counterpart and are checked against the engine (K_std, K_all minus K_std, N_excl); every other value is compared with
+  == as before.
+
+### The benchmark (decision 2b)
+
+- Spec (`hub/spec.py` V6): `outcomes[].benchmark`, optional, with `value` (a share from 0 to 100, percent, for the
+  analysed case, met at or below it) and `source` (in words); `published` (`value`, `wording`) where the benchmark was
+  stated for the published direction, and then `value` must be 100 minus `published.value`. Refused at locking: a value
+  outside 0 to 100 or not a number, no source, an unknown field, an incomplete `published`, a value not converted (with
+  the question "which value applies to the analysed case?").
+- Results (`build_results.py` R15): `<o>.bm.value`, `bm.published`, `bm.source`, `bm.diff` (overall share minus the
+  benchmark), `bm.diff_abs`, `bm.met`, `bm.areas_crude_met`, `bm.areas_ear_met`, `bm.strata_met` (at or below, with a
+  tolerance of 1e-9 points for the floating point); in the catalogue and `KEYS.md`.
+- Analysis log (`run_analysis.py`): a row "Benchmark" with the value, the source and, where given, the stated value with
+  its wording and the conversion.
+- Full report (F8), by rule from keys. Data and strata, after the smallest stratum: "The benchmark is a share of
+  respondents in poor health of at most 35.0%, met at or below it, from <source>. It was stated for the published
+  direction as 65.0% and is converted to the analysed case as 100% minus that value." Question 1: "The overall share met
+  the benchmark of 35.0%: it lay 3.9 points below it. Of the 6 regions, 4 met it by their crude share and 4 by their
+  EAR, and 30 of the 48 A-SD strata by their share." When not met: "The overall share did not meet the benchmark of
+  20.0%: it lay 0.5 points above it. Of the 7 areas, 3 met it by their crude share and 3 by their EAR, and 42 of the 80
+  A-SD strata by their share." At the benchmark: "The overall share lay at the benchmark of X%, which meets it."
+- Report sheet (S10): a solid green line in the panel of the outcome on page 1, beside the dashed line of the overall
+  share, its label "Benchmark 35.0%" on a row of its own above the panel; the legend item "Benchmark, met at or below
+  it"; Question 1: "The benchmark, at most 35.0%, was met overall and in 4 of 6 regions." or "The benchmark, at most
+  20.0%, was not met overall, and was met in 3 of 7 areas."
+- Check (C16, `check_sheet()`): the line carries the key `<o>.bm.value` and is checked like every mark (value and
+  position); each panel of an outcome with a benchmark has exactly one, the stored value equals the spec, and an outcome
+  without a benchmark has none.
+- Tests: `unit/test_scope` (8 new checks of V6); `synthetic/test_synthetic` (the long table with a benchmark stated for
+  the analysed case, not met; the microdata with one stated for the published direction and converted, met; keys,
+  comparisons recomputed from the arrays, full report, sheet, analysis log); `planted_errors` (a benchmark typed in the
+  text in place of its key, a benchmark line that differs from the spec, a panel without its line, each caught, with two
+  clean controls). The golden specs have no benchmark, so no golden value changes.
+- Templates: the spec template (`benchmark`), the request template (question 2 and a column of the outcome table), the
+  README scope table, the project instructions.
+
+### P8: benchmark and strategy (request for v1.1.0)
+
+Recorded as a request (USER, Johan, 2026-11-21), with the ST project (waiting times in primary care) as the first
+case: the scenario of Öberg 2025 (AIHDA), which combines whether the benchmark is met with the band of the coAUC and
+words a strategy of universal or targeted interventions. Left out of v1.0.0 because it puts recommendations into
+automated reports and needs its own design.
+
+### P2: the labels of the report sheet
+
+`hub/report_sheet.py` S9: the width of every label of page 1 is measured with the advance widths of Carlito, the font
+embedded in the PDF (`measure()`, with a margin of 3%). The label column of each panel is widened to the widest label
+(area names, and stratum labels on at most two lines), up to 45% of the panel; stratum labels wrap at the comma between
+two categories, and inside a category only when it does not fit on a line, with the band of a stratum made taller when
+a label needs more lines; a heading wider than its panel wraps; the label of the overall share (and of the benchmark)
+moves inside the panel at either edge. The band scale widens its label column to the widest outcome label (up to 60 mm,
+wrapped beyond) and narrows the scale so that the value, band and area text fit at the right. Three panels are 57.3 mm
+wide: at 58 mm, three panels and their two gaps ran 2 mm beyond the page (found by the new check on the stress case).
+
+Check (`hub/check_report.check_sheet_layout()`, run by `run_analysis.py` whenever the sheet is rendered as PDF): in
+Chromium (Playwright, print media), the box of every text of every SVG of the sheet must lie inside its SVG (the column
+of its panel or the band scale) and inside the page, and the panel heads, legend items, headings, captions and notes
+inside the page without overflow; a label outside is a failure of the report sheet. The layout is checked in the golden
+VT, golden Malmö, synthetic (second structure) and stress runs, all with the PDF.
+
+### Requests not built in v1.0.0 (decision 4)
+
+P1 (sheet: the areas as a distribution with the highest and lowest named), P3 (one sheet per group of areas), P4 (full
+report only), P5 (Figure S2 beyond about 25 areas) and P6 (heatmaps beyond about 40 areas) stay requests, described in
+the section of the step 4 STOP above, decided when the data of the ST project show what is needed.
+
+## Next step
+
+State (2026-11-22, build chat 6): Johan's decisions of 2026-11-21 on `7d11c9b` are built (section above). The final
+run of all tests with the ESS table, `TEST_REPORT.md`, the test lines of the release notes, the fast and golden jobs on
+the target commit and the release checklist are recorded in the section "Build chat 6: the final run" once done.
+
+1. **Johan** reads the report of build chat 6 and, if he approves, performs in the GitHub web interface, following
+   `docs/design/release_checklist.md`: the merge of pull request #1 (`build/v1.0.0` into `main`) with a merge commit,
+   and the release `v1.0.0` on the target commit named there. If he does not approve, a build chat makes the changes on
+   `build/v1.0.0`, reruns every test and fills in the checklist again with the new target commit.
+2. **A new build chat** then takes over step 5:
+   1. **Checks** and records in this log: the tag `v1.0.0` points to the target commit of the checklist; `main`
+      contains the target commit and every tagged commit of both repositories (`git merge-base --is-ancestor`); the
+      submodule `engine/` on `main` pins `1ec2dc4`; the notes of the release equal `docs/design/release_notes_v1.0.0.md`
+      at the target commit and hold no "TO FILL"; the attachments `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md`
+      equal those files at the target commit; the golden job of GitHub Actions ran on the tag and passed;
+      `smaihda-hub` is private (no Zenodo archive until it is public).
+   2. **Writes the project documents of step 5.2** in the hub project: `claude/00_START_HERE.md`,
+      `claude/HUB_rules.md`, `claude/HUB_changelog.md` (hub tag and commit, engine tag and commit, default settings,
+      the test results one line each, the untested paths), `claude/HUB_registry.md` (header row only) and
+      `claude/HUB_request_template.md` (the request template of the release, with its questions of the scope). Johan
+      pastes `docs/design/project_instructions.md` of the release into the project instructions.
+   3. **Commits the step 5 record of this log** on a new branch from `main` (the tag stays on the release commit),
+      through a pull request that Johan merges.
+   4. **Reminds Johan** to remove the build inputs from the project files of the hub project, the VT package in
+      particular, since it holds the locked results of an unpublished study. The ESS stratum table stays (the golden
+      ESS tests need it, and it is never committed).
+3. Requests for later versions, decided when the data of the ST project show what is needed: P1 and P3 to P6 (layout
+   for many areas and strata, section of the step 4 STOP) and P8 (benchmark and strategy, v1.1.0, section of build
+   chat 6).

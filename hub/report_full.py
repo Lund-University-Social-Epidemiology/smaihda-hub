@@ -50,6 +50,10 @@ Adaptations (each change from the VT program):
   F9. Question 2 without a pair says that the first dimension is "not binary" in place of "has more than two
       categories", a number word that the check of the full report refuses (found by tests/minn/test_minn.py, the first
       spec of the tests whose first dimension has more than two categories).
+  F10. With one period (a cross-section), as on the report sheet (S8): the data section leaves out "The <periods> are
+      pooled, ..." and closes the count of the strata with "from a single <period>" in place of "1 <periods> pooled"
+      (found in the golden Malmö report: "1 tables pooled"). With every area-period reported, it writes "All n
+      <area>-<periods> were reported" in place of "Of the n <area>-<periods>, 0 were not reported".
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -180,8 +184,9 @@ class Report:
         sec = "Data and strata"
         A, Ap, U, P = self.A, self.Ap, self.U, self.P
         self.add("h2", sec, sec)
-        self.add("p", sec, f"The strata are the combinations of {A}, {self.dimp}. The {P}s are pooled, so that each stratum combines "
-                           f"the {U} of all {P}s of the analysis. Table 1 describes the analytical sample, Figure 1 the flow into "
+        one = len(self.spec["period"]["periods"]) == 1                                              # F10
+        pooled = "" if one else f"The {P}s are pooled, so that each stratum combines the {U} of all {P}s of the analysis. "
+        self.add("p", sec, f"The strata are the combinations of {A}, {self.dimp}. {pooled}Table 1 describes the analytical sample, Figure 1 the flow into "
                            f"it, Table A the {U} by {A} and {P} and Table B the national series by {P}. The data report of the "
                            f"package gives every check of the build.")
         for o in self.outs:
@@ -190,13 +195,17 @@ class Report:
             t = (f"**{self.lab(al)}.** The analytical sample holds {k(al + '.N', 'n')} {U} with {k(al + '.cases', 'n')} "
                  f"{self.cw(al)} ({k(al + '.prevalence', '1%')}) in {k(al + '.K_all', 'n')} occupied strata of the "
                  f"{k(b + 'table_rows', 'n')} cells of the {A} by stratum grid ({k(al + '.d.n_areas', 'n')} {Ap} by "
-                 f"{k(al + '.d.n_sd', 'n')} sociodemographic strata), {k(b + 'n_periods_in_analysis', 'n')} {P}s pooled. ")
+                 f"{k(al + '.d.n_sd', 'n')} sociodemographic strata), "
+                 + (f"from a single {P}. " if one else f"{k(b + 'n_periods_in_analysis', 'n')} {P}s pooled. "))
             if self.has(b + "checksum_pass"):
                 t += ("The checksums of the specification hold. " if self.v(b + "checksum_pass") else
                       "The checksums of the specification do not hold. ")
-            t += (f"Of the {k(b + 'area_periods', 'n')} {A}-{P}s, {k(b + 'area_periods_nonreported', 'n')} "
-                  f"{self.pl(b + 'area_periods_nonreported', 'was', 'were')} not reported by the {A}")
-            t += f" ({k(b + 'nonreported_list', 'aplist')}). " if self.v(b + "area_periods_nonreported") else ". "
+            if self.v(b + "area_periods_nonreported"):
+                t += (f"Of the {k(b + 'area_periods', 'n')} {A}-{P}s, {k(b + 'area_periods_nonreported', 'n')} "
+                      f"{self.pl(b + 'area_periods_nonreported', 'was', 'were')} not reported by the {A} "
+                      f"({k(b + 'nonreported_list', 'aplist')}). ")
+            else:                                                                                       # F10
+                t += f"All {k(b + 'area_periods', 'n')} {A}-{P}s were reported. "
             if self.v(b + "masked_n") > 0:
                 t += (f"The publisher masked {k(b + 'stratum_periods_masked', 'n')} stratum-{P}s in {k(b + 'area_periods_masking', 'n')} "
                       f"{A}-{P}s, {k(b + 'masked_n', 'n')} {U} ({k(b + 'masked_share', '2%')} of the published total of "
@@ -228,6 +237,8 @@ class Report:
                       f"drawn in Figure 3a or in the strip plots of the report sheet, and {self.pl(d + 'n_small', 'it is', 'they are')} left out of "
                       f"the range of stratum shares of Question 1 and of the most evident modification components of "
                       f"Question 2. ")
+            else:                                                                                       # F7
+                t += f"No stratum holds fewer than {self.spec['settings']['small_stratum']} {U} (settings.small_stratum). "
             if self.has(b + "smallest_area"):
                 t += (f"The smallest stratum, {k(b + 'smallest_sd', 'stratum')} in {k(b + 'smallest_area', 't')}, held "
                       f"{k(b + 'smallest_n', 'n')} {U}. ")
