@@ -849,14 +849,26 @@ outputs, `golden_ess/test_derived` 115 of 115, `golden_ess/test_weighted` 9 of 9
 
 `TEST_REPORT.md` from `cbbe6e3` and the test lines of `docs/design/release_notes_v1.0.0.md` are committed in the
 records commit that follows `cbbe6e3`; it differs from `cbbe6e3` only in `TEST_REPORT.md`, the release notes and this
-log. GitHub Actions on `cbbe6e3`: the fast job passed (run 44996334481, push; 44996338718, pull request). The golden job
-on the records commit and the release checklist are recorded below once done.
+log. GitHub Actions on `cbbe6e3`: the fast job passed (run 44996334481, push; 44996338718, pull request).
+
+The records commit is `d32bac6` (`d32bac653132028a1acde4a0c415a64409ba72c2`), the target commit of the release.
+GitHub Actions on `d32bac6`: run 44998169651 (golden dispatched by Claude, decision d), fast passed (7 of 7) and golden
+passed: 14 passed, 0 failed, 3 skipped (the golden ESS tests, without the ESS stratum table), among them `minn/test_minn`
+24 of 24 and `stress/test_stress` 6 of 6 (873 s on the runner); `golden_vt/test_results` 32 of 32 with 598 of the 644
+glmer values differing from VT on the runner, the largest relative difference 3.2e-6 (`tr.re.area.absdiff_max`),
+0 beyond 1e-5 and 0 changed at the printed precision, as in every earlier golden run (decision 4 of the step 4 STOP).
+The artifact `TEST_REPORT-golden` could not be downloaded here (its storage host is not allowed by the session's
+proxy); the counts are read from the log of the job. The push of `d32bac6` also passed the fast job (run 44998166434).
+
+`docs/design/release_checklist.md` is filled in with the target commit `d32bac6`, the SHA-256 of the attachments and the
+notes, and the steps for Johan, in the commit that follows `d32bac6` (the head of `build/v1.0.0`), which differs from it
+only in the checklist and this log.
 
 ## Next step
 
-State (2026-11-22, build chat 6): Johan's decisions of 2026-11-21 on `7d11c9b` are built (section above). The final
-run of all tests with the ESS table, `TEST_REPORT.md`, the test lines of the release notes, the fast and golden jobs on
-the target commit and the release checklist are recorded in the section "Build chat 6: the final run" once done.
+State (2026-11-22, build chat 6): Johan's decisions of 2026-11-21 on `7d11c9b` are built, all tests pass from
+`cbbe6e3` (17 of 17 with the ESS table), the fast and golden jobs passed on the target commit `d32bac6` (run
+44998169651), and `docs/design/release_checklist.md` is filled in (sections above).
 
 1. **Johan** reads the report of build chat 6 and, if he approves, performs in the GitHub web interface, following
    `docs/design/release_checklist.md`: the merge of pull request #1 (`build/v1.0.0` into `main`) with a merge commit,
