@@ -2,7 +2,12 @@
 
 An analysis hub for Simple-Means MAIHDA (S-MAIHDA). It takes published aggregated statistics or open survey microdata, structures them into intersectional strata, runs the smaihda program, and delivers a locked results file, a full analysis report and a report sheet. Every number in a report is written from the locked results file through a key, and every report is checked against that file before delivery.
 
-**Status: version 1.0.0 in preparation, private.** The design is in `docs/design/`, the build in `docs/build_log.md`, the changes in `CHANGELOG.md`. Version 1.0.0 is built from the analysis package of a study of waiting times in Swedish specialised care and from the package of an S-MAIHDA application to the European Social Survey, and is tested against both before release.
+The hub is built from the analysis package of a study of waiting times in Swedish specialised care and from the package of an S-MAIHDA application to the European Social Survey, and is tested against both. The changes of each version are in `CHANGELOG.md`, and the releases on GitHub.
+
+Where to start:
+- **Without Claude:** the commands below ("Getting the code", "Running an analysis") and `docs/how_the_hub_works.md`, which describes the pipeline, the defaults of the specification, the keys and the checks.
+- **With Claude (analysis chats of the hub project):** `docs/claude/`, the project instructions and the analysis guide, with the rules of the reports in `docs/reporting_rules.md`.
+- **Maintainers (build and review chats):** `docs/maintenance/`, the build prompt, the review prompt and the release checklist. The current build log is `docs/build_log.md`, the build of v1.0.0 is in `docs/history/` and its design in `docs/design/`, and the notes and checklist of each release are in `docs/releases/`.
 
 ## Repositories
 - `smaihda-hub` (this repository): the pipeline, templates, tests and documentation. Private until the study of waiting times, the first publication that mentions it, is submitted or posted as a preprint.
@@ -55,7 +60,7 @@ The hub serves any binary outcome of an indicator published as counts by area an
 The masking handlings H2 to H6 run by default. For an outcome without masked cells they are not run, and the analysis log and the results say so (`tests/golden_vt/test_sensitivity.py`: first visit has no masked cells). A source with masked cells must publish its margins: without area and national totals the build stops with its question (`tests/synthetic/test_synthetic.py`, the long table without its margins), and without a published one-way margin that a handling needs, the handling stops and names the area-period (`hub/sensitivity.py`, M6).
 
 ## After the release: a gap found in an analysis
-1. The gap is recorded in the analysis log of the analysis that found it and in `docs/build_log.md`.
+1. The gap is recorded in the analysis log of the analysis that found it, and a build chat records it as a request in `docs/build_log.md` (`docs/claude/analysis_guide.md`, section 7).
 2. A build chat fixes it on a new branch, never in an analysis.
 3. It is released as a patch (v1.0.x) when no golden value changes, or as a minor version (v1.x.0) when it adds an option or a question, with every test and the golden job of GitHub Actions passing.
 4. Each analysis records the hub version in its lock file; a rerun with a newer version is recorded in the analysis log.
@@ -83,7 +88,7 @@ S-MAIHDA is described in Merlo J, Bashir NZ, Rodriguez-Lopez M, Khalaf K, Öberg
 Cite the hub through `CITATION.cff`. Cite the engine with the S-MAIHDA preprint and the Zenodo DOI of the version used, for the pinned version: Merlo J, Bashir NZ, Rodriguez-Lopez M, Khalaf K, Öberg J, Perez-Vicente R. smaihda: Simple-Means MAIHDA for binary outcomes in Stata, Python and R. Version 1.10.0. Zenodo. 2026. doi:10.5281/zenodo.24404839.
 
 ## Use of generative AI
-The hub is built and run with Claude (Anthropic). The design, the decisions and every step of the build, with its checks, are recorded in `docs/build_log.md`. Claude orchestrates and reports. All computation is done by the code in this repository and the pinned engine, and is tested against independent references.
+The hub is built and run with Claude (Anthropic). The design, the decisions and every step of the build, with its checks, are recorded in `docs/history/build_log_v1.0.0.md` for v1.0.0 and in `docs/build_log.md` from v1.0.1 on. Claude orchestrates and reports. All computation is done by the code in this repository and the pinned engine, and is tested against independent references.
 
 ## Licences
 - Code: MIT, see `LICENSE`. The templates under `templates/` are under the same MIT licence, with the code.

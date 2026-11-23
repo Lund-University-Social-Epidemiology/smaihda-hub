@@ -1,6 +1,6 @@
 # Analysis log: <ID>
 
-Every step of the analysis, each decision with its source and each check with its result. Sources: USER (Johan Öberg), ESS (the ESS preprint and its supplement), METHOD (the S-MAIHDA preprint and S2 Text of the ESS preprint), PROFILE (the source profile), DEFAULT (the defaults of the toolkit, `claude/HUB_changelog.md`). A decision that none of these settles is asked, never assumed.
+Every step of the analysis, each decision with its source and each check with its result. Sources: USER (Johan Öberg), ESS (the ESS preprint and its supplement), METHOD (the S-MAIHDA preprint and S2 Text of the ESS preprint), PROFILE (the source profile), DEFAULT (the defaults of the toolkit, `docs/how_the_hub_works.md`, section "Defaults of the specification"). A decision that none of these settles is asked, never assumed.
 
 Toolkit: smaihda-hub <tag>, commit <commit>. Engine: smaihda <tag>, commit <commit>. Clone checked against the changelog: <yes/no>. `MANIFEST.sha256`: <n> of <n> files match.
 

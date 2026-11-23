@@ -18,7 +18,7 @@ What a writing project needs from this package, and how to use the keys there.
 No number is typed by hand or taken from an earlier analysis, a document or memory. A number the toolkit does not give is a new release of the toolkit, not a calculation in the writing project.
 
 ## Terms
-The terms of the ESS preprint: coAUC, coAUC*, coAUC*EAR, <area> ARD*, shared stratum ARD component (δ), stratum ARD modification component (γ), CCI, G, CMI, VPC*. `claude/HUB_rules.md` holds the rules for numbers, terms and style that the check enforces.
+The terms of the ESS preprint: coAUC, coAUC*, coAUC*EAR, <area> ARD*, shared stratum ARD component (δ), stratum ARD modification component (γ), CCI, G, CMI, VPC*. `docs/reporting_rules.md` of the toolkit release holds the rules for numbers, terms, content and style that the check enforces.
 
 ## Citing
 The toolkit release with its DOI, the engine with the S-MAIHDA preprint and the DOI of the engine version, and the study repository of the analysis with its DOI when it is published.
