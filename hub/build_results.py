@@ -51,6 +51,8 @@ Adaptations (each change from the VT program):
   R11. For the full report (hub/report_full.py), new: the area and stratum of the smallest stratum
       (build.smallest_area, build.smallest_sd) and the anomaly flags of the data report as an array (flags.<o>:
       area, area_name, period, ratio, direction), so that the report names them through keys.
+  R16. v1.1.0, item 5: the provenance records the source profile (meta.profile: the name or path of the spec, its file
+      name and its SHA-256, as locked with the spec), a field of meta and not a key; no key or value changes.
 Unchanged: put() and its refusal of a duplicate key; the bands of ESS Table 5; the scales (percent for shares,
 the decomposition as printed); the assertions of the engine against SI-2b and SI-2c; the rules of the
 quantities computed here from other scalars (bands, AUC_added_by_SD, AUC_s_minus_AUC, AUC_area_s_minus_EAR,
@@ -70,7 +72,7 @@ import sys
 
 import numpy as np
 
-from hub import build_strata, catalogue, keys as keysmod, spec as specmod
+from hub import build_strata, catalogue, keys as keysmod, profile as profmod, spec as specmod
 
 HUB_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = "https://github.com/Lund-University-Social-Epidemiology/smaihda-hub"
@@ -157,7 +159,7 @@ def build(spec_path, outdir):
     put("build.period_count_test_pass", 1 if bc["period_count_test"]["passed"] else 0, "flag", "data report, period count test")
     put("build.extract_date", str(spec["source"]["extract_date"]), "date", "spec source.extract_date")
     put("build.source_title", bc["workbook"]["title"], "text", "data report")
-    codes = build_strata.load_profile(spec["source"]["profile"]).get("codes", {})
+    codes = build_strata.load_profile(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path))).get("codes", {})
     by_status = collections.Counter()
     for sym, n in bc["symbols_all_cells"].items():
         by_status["count" if sym == "int" else codes[sym]["status"]] += n
@@ -492,7 +494,8 @@ def build(spec_path, outdir):
         version = f.read().strip()
     meta = dict(created=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), id=pid, level=spec["level"],
                 spec=dict(file=os.path.basename(spec_path), sha256=lock["spec_sha256"], locked_at=lock["locked_at"]),
-                data=data, tables={al: specmod.sha256_file(P(f"stratum_table_{al}.csv")) for al in aliases},
+                data=data, profile=lock.get("profile") or profmod.record(spec["source"]["profile"], base),   # R16
+                tables={al: specmod.sha256_file(P(f"stratum_table_{al}.csv")) for al in aliases},
                 toolkit=dict(repository=REPO, version=version, commit=lock.get("toolkit_commit")),
                 engine=dict(version=ev, commit=est["engine"]["commit"], python_sha256=est["engine"]["sha256"],
                             r_sha256=specmod.sha256_file(rfile) if os.path.exists(rfile) else None),

@@ -56,6 +56,13 @@ refuses it with a message that names the question for the user, and run_analysis
       country-census"). asd_words(): "region-sociodemographic (A-SD)" where the area is a single word, else the generic
       term of the ESS preprint, "area-sociodemographic". Every spec of the tests has single words, so that no earlier
       output changes.
+  V10. settings.threshold (v1.1.0; Johan, STOP A of 2026-11-23): the hub classifies the high-risk strata at the crude
+      overall share only (hub/run_engine.py), and a spec with another threshold is refused at locking with its question,
+      where v1.0.x stopped only when the engine ran.
+  V11. report_language (v1.1.0, item 6): en or sv, the language of the report sheet; the full report, the data report,
+      the analysis log and the keys files are in English. With sv, the Swedish words of the sheet are required (sv_problems()).
+  V12. source.profile (v1.1.0, item 5): the name of a profile of profiles/ or the path of a profile file, validated against
+      the schema of hub/profile.py; its SHA-256 is locked with the spec and checked by check_lock().
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -71,6 +78,8 @@ import re
 import subprocess
 
 import yaml
+
+from hub import profile as profmod
 
 HUB_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -88,6 +97,7 @@ DEFAULT_MASKING = {"primary": "complete_case", "sensitivity": ["H2", "H3", "H4",
 MASKING_HANDLINGS = ("H2", "H3", "H4", "H5", "H6")     # hub/sensitivity.py (VT SI-3a)
 TAG_RE = re.compile(r"^[A-Z][A-Z0-9]{1,5}$")
 
+LANGUAGES = ("en", "sv")                 # V11 (v1.1.0): the language of the report sheet; the full report is in English
 REQUIRED = ["id", "purpose", "level", "report_language", "source", "outcomes", "area",
             "sociodemographic", "period"]
 ID_RE = re.compile(r"^[A-Z0-9]+-\d{8}-[a-z0-9][a-z0-9-]*$")
@@ -165,7 +175,7 @@ def scope_warnings(spec):
                        f"spoke per area) and the heatmaps have not been checked for layout at this size. Question for the "
                        f"user: how should the sheet and the figures present the areas and strata (all of them, the highest "
                        f"and lowest strata and areas, the larger areas, one sheet per group, or the full report only)? "
-                       f"v1.0.0 renders all of them; anything else is a request for a later version")
+                       f"the hub renders all of them; anything else is a request for a later version")
     return out
 
 
@@ -180,13 +190,19 @@ def validate(spec, base_dir="."):
         _err(e, f"id {spec['id']!r} is not <SOURCE>-<YYYYMMDD>-<short name>")
     if spec["level"] not in ("standard", "publication"):
         _err(e, "level must be standard or publication")
-    if spec["report_language"] != "en":                                                     # V1, scope A
-        _err(e, f"report_language {spec['report_language']!r}: v1.0.0 writes its reports in English only (en). Question "
-                "for the user: the language of the reports; Swedish (sv) is a request for a later version")
+    if spec["report_language"] not in LANGUAGES:                                             # V1, scope A; V11
+        _err(e, f"report_language {spec['report_language']!r}: the hub writes the full report in English and the report "
+                "sheet in English (en) or Swedish (sv). Question for the user: the language of the report sheet, English or "
+                "Swedish? Reports in another language are a request for a later version")
     src = spec["source"]
     for k in ("profile", "dataset", "extract_date", "legal_status", "licence", "files"):
         if k not in src:
             _err(e, f"source.{k} missing")
+    if "profile" in src:                                                                    # V12
+        try:
+            profmod.load(src["profile"], base_dir)
+        except profmod.ProfileError as ex:
+            _err(e, str(ex))
     for f in src.get("files", []):
         p = f["path"] if os.path.isabs(f["path"]) else os.path.join(base_dir, f["path"])
         if not os.path.exists(p):
@@ -201,7 +217,7 @@ def validate(spec, base_dir="."):
             if k not in o:
                 _err(e, f"outcome {o.get('alias')}: {k} missing")
         if o.get("higher_is_worse") is not True:                                            # V2, scope B
-            _err(e, f"outcome {o.get('alias')}: higher_is_worse must be true. v1.0.0 classifies high-risk strata and "
+            _err(e, f"outcome {o.get('alias')}: higher_is_worse must be true. The hub classifies high-risk strata and "
                     "words its reports (Rose's prevention paradox, the strata below the overall share) for a share where "
                     "a higher share is worse. Question for the user: is a higher share worse? If not, which unfavourable "
                     "case is analysed instead (as the waiting-time study counts waits over 90 days instead of the "
@@ -242,7 +258,7 @@ def validate(spec, base_dir="."):
     if len(a.get("categories", [])) < 2:                                                    # V3, scope C
         _err(e, f"area: {len(a.get('categories', []))} categories; S-MAIHDA needs at least two areas. Question for the "
                 "user: which area level (region, municipality, care unit or another organisational unit)? A design "
-                "without a geographic or organisational context, such as strata only, is outside v1.0.0 and is a "
+                "without a geographic or organisational context, such as strata only, is outside the hub and is a "
                 "request for a later version")
     codes = [c.get("code") for c in a.get("categories", [])]
     if None not in codes and len(set(codes)) != len(codes):
@@ -252,7 +268,7 @@ def validate(spec, base_dir="."):
             if k not in d:
                 _err(e, f"sociodemographic dimension {d.get('name')}: {k} missing")
     if not spec["period"].get("pooled", True):
-        _err(e, "period.pooled false is not supported in v1.0.0: the periods are pooled into one analysis. Question for "
+        _err(e, "period.pooled false is not supported by the hub: the periods are pooled into one analysis. Question for "
                 "the user: should the periods be pooled, or analysed one by one (a separate spec per period; an "
                 "analysis per period in one spec is a request for a later version)?")
     st = spec["settings"]
@@ -260,6 +276,10 @@ def validate(spec, base_dir="."):
         _err(e, "settings.minn must be a positive integer")
     if not (isinstance(st["B"], int) and st["B"] > 0):
         _err(e, "settings.B must be a positive integer")
+    if st["threshold"] != DEFAULT_SETTINGS["threshold"]:                                    # V10
+        _err(e, f"settings.threshold {st['threshold']!r}: the hub classifies a stratum as high risk at or above the crude "
+                "overall share, its only threshold. Question for the user: is a stratum high risk at or above the overall "
+                "share? Another threshold is a request for a later version")
     an = st["anomaly"]
     if an["rule"] not in ("national_share", "own_median"):
         _err(e, "settings.anomaly.rule must be national_share or own_median")
@@ -270,7 +290,7 @@ def validate(spec, base_dir="."):
             _err(e, "design_constants entries need value and meaning")
     m = spec["masking"]
     if m.get("primary") != "complete_case":
-        _err(e, "masking.primary must be complete_case, the only primary handling of v1.0.0; the handlings H2 to H6 "
+        _err(e, "masking.primary must be complete_case, the only primary handling of the hub; the handlings H2 to H6 "
                 "are run as sensitivity analyses. Question for the user: is complete case acceptable as the primary "
                 "handling, with the others as sensitivity analyses?")
     bad = [h for h in m.get("sensitivity") or [] if h not in MASKING_HANDLINGS]
@@ -436,12 +456,13 @@ def git_commit(path):
 
 def lock(spec_path, lock_dir=None):
     """Validates the spec and writes its lock. An invalid spec is refused (SpecError) and not locked."""
-    load(spec_path)
+    spec = load(spec_path)
     sha = sha256_file(spec_path)
     rec = dict(spec=os.path.basename(spec_path), spec_sha256=sha,
                locked_at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                toolkit_version=open(os.path.join(HUB_ROOT, "VERSION"), encoding="utf-8").read().strip(),   # scope H
-               toolkit_commit=git_commit(HUB_ROOT), engine_commit=git_commit(os.path.join(HUB_ROOT, "engine")))
+               toolkit_commit=git_commit(HUB_ROOT), engine_commit=git_commit(os.path.join(HUB_ROOT, "engine")),
+               profile=profmod.record(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path))))   # V12
     out = lock_path(spec_path, lock_dir)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1)
@@ -466,4 +487,24 @@ def check_lock(spec_path, lock_dir=None):
     sha = sha256_file(spec_path)
     if sha != rec["spec_sha256"]:
         raise SpecError(f"the spec was changed after locking: SHA-256 {sha} differs from {rec['spec_sha256']}")
+    check_profile_lock(spec_path, rec)
     return rec
+
+
+def check_profile_lock(spec_path, rec):
+    """V12: the profile of a locked spec is the one locked with it. A lock of v1.0.x holds no profile; a profile of
+    profiles/ is then checked through MANIFEST.sha256 only, and a profile file given by its path stops the run."""
+    with open(spec_path, encoding="utf-8") as f:
+        pv = ((yaml.safe_load(f) or {}).get("source") or {}).get("profile")
+    base = os.path.dirname(os.path.abspath(spec_path))
+    if "profile" not in rec:
+        if pv is not None and profmod.is_path(pv):
+            raise SpecError(f"the lock holds no SHA-256 of the profile file {pv}: lock the spec again")
+        return
+    path = profmod.resolve(rec["profile"]["profile"], base)
+    if not os.path.exists(path):
+        raise SpecError(f"the profile {rec['profile']['profile']} locked with the spec is not found ({path})")
+    sha = profmod.sha256(path)
+    if sha != rec["profile"]["sha256"]:
+        raise SpecError(f"the profile {rec['profile']['profile']} was changed after locking: SHA-256 {sha} differs from "
+                        f"{rec['profile']['sha256']}")

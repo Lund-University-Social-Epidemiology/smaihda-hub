@@ -27,21 +27,21 @@ smaihda-hub turns a published table, or open survey microdata, into a Simple-Mea
 
 ## Defaults of the specification
 
-`hub/spec.py` applies these defaults where a specification omits a field (`DEFAULT_SETTINGS`, `DEFAULT_MASKING` and `with_defaults()`), and the analysis log gives each the source DEFAULT. The questions are those of the section "Questions of the scope of v1.0.0" of `templates/request_template.md`, which the analysis chats ask before a specification is locked. `tests/unit/test_docs.py` compares this table with the code, so that the two cannot drift apart: a default in backticks must equal the value of the code, and a default in words is checked against the rule it states.
+`hub/spec.py` applies these defaults where a specification omits a field (`DEFAULT_SETTINGS`, `DEFAULT_MASKING` and `with_defaults()`), and the analysis log gives each the source DEFAULT. The request template (`templates/request_template.md`) asks about the defaults marked with its section, and the analysis chat asks about each empty field of sections 2 to 6 of the request before a specification is locked (`docs/claude/analysis_guide.md`, section 4). `tests/unit/test_docs.py` compares this table with the code, so that the two cannot drift apart: a default in backticks must equal the value of the code, and a default in words is checked against the rule it states.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `settings.minn` | `10` | A measure that gives every stratum the same weight (VPC\*, coAUC\*, coAUC\*EAR, the EAR of the areas, the size-standardised decomposition with CCI, G and CMI) uses the strata with at least minn individuals, by the rule of the engine. Every other measure uses every stratum. Question 6 |
-| `settings.small_stratum` | `30` | A stratum below it is not drawn in Figure 3a or in the strip plots of the report sheet, and is left out of the range of stratum shares in the text and of the most evident modification components of Question 2. Question 10 |
-| `settings.B` | `2000` | Bootstrap replicates |
-| `settings.seed` | `2026` | Seed of the bootstrap |
+| `settings.minn` | `10` | A measure that gives every stratum the same weight (VPC\*, coAUC\*, coAUC\*EAR, the EAR of the areas, the size-standardised decomposition with CCI, G and CMI) uses the strata with at least minn individuals, by the rule of the engine. Every other measure uses every stratum. Request, section 6 |
+| `settings.small_stratum` | `30` | A stratum below it is not drawn in Figure 3a or in the strip plots of the report sheet, and is left out of the range of stratum shares in the text and of the most evident modification components of Question 2. Request, section 6 |
+| `settings.B` | `2000` | Bootstrap replicates. Request, section 6 |
+| `settings.seed` | `2026` | Seed of the bootstrap. Request, section 6 |
 | `settings.bootstrap` | `within-context` | Resampling within each cell of an area and a stratum |
 | `settings.interval` | `recentred and truncated percentile` | Intervals of the bootstrap |
-| `settings.threshold` | `crude overall share` | Threshold of the classification of Question 6: a stratum at or above it is high risk |
+| `settings.threshold` | `crude overall share` | Threshold of the classification of Question 6: a stratum at or above it is high risk. The only threshold of the hub; another is refused at locking. Request, section 6 |
 | `settings.anomaly` | `{rule: national_share, low: 0.5, high: 2.0}` | An area-period is flagged when its share of the national total of the same period falls below 50% or above 200% of the area's median share over the included periods. Flags are reported in the data report, never acted on. The alternative rule `own_median` compares the area's own counts with their median. With one period the rule cannot flag and is not reported |
-| `masking.primary` | `complete_case` | The only primary handling of v1.0.x. Question 8 |
-| `masking.sensitivity` | `[H2, H3, H4, H5, H6]` | Run for an outcome with masked cells, not run without them. Question 5 |
-| `period.pooled` | `true` | The only option of v1.0.x. Question 7 |
+| `masking.primary` | `complete_case` | The only primary handling of the hub. Request, section 6 |
+| `masking.sensitivity` | `[H2, H3, H4, H5, H6]` | Run for an outcome with masked cells, not run without them. Request, section 6 |
+| `period.pooled` | `true` | The only option of the hub. Request, section 5 |
 | `period.label` | `period` | The period in running text |
 | `period.plural` | the label with an s | The plural of the period in running text ("censuses" must be given) |
 | `units` | `{singular: individual, plural: individuals}` | The unit of the counts in running text |
@@ -49,7 +49,7 @@ smaihda-hub turns a published table, or open survey microdata, into a Simple-Mea
 | `sociodemographic[].label` | the name of the dimension | The dimension in running text |
 | `twin_dimension` | the first dimension when it has two categories, otherwise none | The pair of the most evident modification components (rule D5 of `hub/derived.py`) |
 
-Required without a default: `id`, `purpose`, `level`, `report_language`, `source`, `outcomes`, `area`, `sociodemographic`, `period`. `report_language` must be `en` (Question 1), every outcome needs `higher_is_worse: true` (Question 2), and the area at least two categories (Question 3).
+Required without a default: `id`, `purpose`, `level`, `report_language`, `source`, `outcomes`, `area`, `sociodemographic`, `period`. `report_language` is `en` or `sv`, the language of the report sheet (request, section 1), every outcome needs `higher_is_worse: true` (section 3), and the area at least two categories (section 4).
 
 ## Keys
 

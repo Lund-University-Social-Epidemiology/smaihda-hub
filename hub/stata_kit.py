@@ -291,7 +291,7 @@ def run(spec_path, outdir):
     files = {"validation_do": os.path.join(kit, f"{pid}_stata_validation.do")}
     with open(files["validation_do"], "w", encoding="utf-8") as f:
         f.write(validation_do(spec, R, kit))
-    profile = build_strata.load_profile(spec["source"]["profile"])
+    profile = build_strata.load_profile(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path)))
     note = None
     if profile["reader"] == "wide_xlsx":
         with open(os.path.join(outdir, f"{pid}_data_report.json"), encoding="utf-8") as f:

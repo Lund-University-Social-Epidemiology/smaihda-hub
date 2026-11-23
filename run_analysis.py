@@ -1,8 +1,9 @@
 """
 run_analysis.py: the command line of the SMAIHDA hub. It needs no Claude.
 
-  python run_analysis.py inspect --data <file> --profile <name>
-      lists the columns of a long table or of microdata with their values, to draft a specification.
+  python run_analysis.py inspect --data <file> --profile <name or path>
+      lists the columns of a long table (CSV or Excel) or of microdata with their values, to draft a specification; the
+      profile is a name of profiles/ or the path of a profile file (v1.1.0).
   python run_analysis.py stage1 --spec <spec.yaml> --out <folder>
       reads the data with the source profile named in the spec, builds the stratum tables, writes the data report
       and a draft of the specification with the published totals as checksums (<ID>_spec_draft.yaml), for
@@ -34,7 +35,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from hub import manifest, spec as specmod  # noqa: E402
+from hub import manifest, profile as profmod, spec as specmod  # noqa: E402
 
 
 class RunError(Exception):
@@ -122,19 +123,25 @@ def stage1(spec_path, out):
 
 
 def inspect(data, profile_name, limit=30):
-    from hub import build_strata
-    prof = build_strata.load_profile(profile_name)
-    lay = prof.get("layout", {})
-    with open(data, newline="", encoding=lay.get("encoding", "utf-8")) as f:
-        rd = csv.DictReader(f, delimiter=lay.get("delimiter", ","))
-        vals = {c: {} for c in rd.fieldnames}
-        n = 0
-        for r in rd:
-            n += 1
-            for c, v in r.items():
-                d = vals[c]
-                if len(d) <= limit:
-                    d[v] = d.get(v, 0) + 1
+    """The columns of a long table (CSV or Excel) or of microdata with their values, read as the profile (a name of
+    profiles/ or the path of a profile file) says (v1.1.0: Excel, and a profile from a path)."""
+    from hub import build_strata, ingest
+    try:
+        prof = build_strata.load_profile(profile_name, os.getcwd())
+    except build_strata.BuildError as e:
+        raise RunError(str(e))
+    lay = dict(prof.get("layout", {}))
+    if prof["reader"] == "microdata_csv":
+        lay.setdefault("encoding", "utf-8")
+    header, rows = ingest.read_table(data, lay)
+    vals = {c: {} for c in header}
+    n = 0
+    for r in rows:
+        n += 1
+        for c in header:
+            v, d = r.get(c), vals[c]
+            if len(d) <= limit:
+                d[v] = d.get(v, 0) + 1
     print(f"{os.path.basename(data)}: {n} rows, {len(vals)} columns (profile {profile_name})")
     for c, d in vals.items():
         more = " ..." if len(d) > limit else ""
@@ -166,7 +173,7 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
     pid = spec["id"]
     for w in specmod.scope_warnings(spec):         # V5: a warning in the analysis log, not a stop (scope D)
         print(f"WARNING {w}", file=sys.stderr)
-        L("Stage 1", "Scope warning", "Outside the tested ranges of v1.0.0; the question is asked before the spec is "
+        L("Stage 1", "Scope warning", "Outside the tested ranges of this release; the question is asked before the spec is "
           "locked, and the user's choice is recorded in this log (USER)", f"WARNING {w}")
     lp = specmod.lock_path(spec_path, out)
     if os.path.exists(lp):
@@ -316,6 +323,13 @@ def build_package(spec, spec_path, out, log):
             files.append(n)
     shutil.copy2(spec_path, os.path.join(pk, os.path.basename(spec_path)))
     files.append(os.path.basename(spec_path))
+    pv = spec["source"]["profile"]                     # v1.1.0, item 5: a profile from a path travels with the analysis
+    if profmod.is_path(pv):
+        pf = profmod.resolve(pv, os.path.dirname(os.path.abspath(spec_path)))
+        shutil.copy2(pf, os.path.join(pk, os.path.basename(pf)))
+        files.append(os.path.basename(pf))
+        log.append(("Stage 3", "Package", f"The profile file {pv} copied beside the spec; a rerun places it at the path of "
+                    "the spec (USER)", f"SHA-256 {profmod.sha256(pf)}, as locked"))
     if spec["level"] == "publication":
         kit = next((x for x in os.listdir(out) if x.startswith(pid) and x.endswith("_stata_kit") and os.path.isdir(os.path.join(out, x))), None)
         if kit:
@@ -381,7 +395,7 @@ def main(argv=None):
                 print(f"{st} | {step} | {dec} | {chk}")
             if r["package"]:
                 print(f"package: {r['package']}")
-    except (RunError, specmod.SpecError) as e:
+    except (RunError, specmod.SpecError, profmod.ProfileError) as e:
         print(f"STOP: {e}", file=sys.stderr)
         return 1
     return 0

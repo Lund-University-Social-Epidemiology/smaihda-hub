@@ -82,6 +82,9 @@ Adaptations (each change from the VT program):
       the combination of the area or a stratum with the period and the anomaly rule (CROSS-SECTION: "0 area-tables were
       not reported", golden Malmö), and, in any spec, a count of one before a plural (COUNT ONE: "1 stratum-months in 1
       region-months, 1 individuals"). Both run in the tests only, as the rest of check_wording() does.
+  C20. v1.1.0, item 4: check_period_count() finds a sentence of the section Checks that counts the periods of the
+      source as those of the analysis ("(4 quarters)" for one analysed quarter of four, the known defect of v1.0.1). It
+      runs in the tests only, as check_wording() does.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -820,6 +823,29 @@ def check_wording(spec, text, strata=(), set_aside=()):
     lines = [f"wording: {len(found)} findings ({len(words)} words of the spec, {len(set(strata))} strata)"]
     lines += ["  " + x for x in found[:40]]
     return len(found), lines
+
+
+def check_period_count(R, spec, text):
+    """C20 (v1.1.0, item 4): the sentence of the section Checks on the periods counts the periods of the analysis
+    (<o>.build.n_periods_in_analysis of the first outcome) and, where the source holds more, names the periods of the
+    source after them: "(1 of the 4 quarters of the source)"; where the source holds exactly the periods of the analysis,
+    "(13 months)". Fails on any other count, as v1.0.1 wrote "(4 quarters)" for one analysed quarter of four. Run by
+    tests/wording/test_wording.py, with a planted error and a clean control. Returns (failures, lines)."""
+    per = spec.get("period") or {}
+    P, Pp = per.get("label", "period"), per.get("plural", per.get("label", "period") + "s")
+    n = int(R.S[f"{spec['outcomes'][0]['alias']}.build.n_periods_in_analysis"]["value"])
+    ns = int(R.S["periods.n"]["value"])
+    flat = re.sub(r"\s+", " ", text)
+    pw = "|".join(re.escape(x) for x in sorted({P, Pp}, key=len, reverse=True))
+    found = list(re.finditer(rf"\bThe (?:{pw}) of the analysis (?:is that|are those) of the specification \(([^()]*)\)", flat))
+    word = lambda c: P if c == 1 else Pp
+    want = f"{K.n0(n)} {word(n)}" if n == ns else f"{K.n0(n)} of the {K.n0(ns)} {word(ns)} of the source"
+    bad = [m.group(1) for m in found if m.group(1) != want]
+    lines = [f"period count: {len(found)} sentences, expected ({want}), {len(bad)} wrong"]
+    lines += [f"  PERIOD COUNT: ({b}) for ({want})" for b in bad]
+    if not found:
+        lines.append("  PERIOD COUNT: no sentence on the periods of the analysis")
+    return len(bad) + (0 if found else 1), lines
 
 
 # ---- the figures --------------------------------------------------------------------------------------------------------

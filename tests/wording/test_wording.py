@@ -51,6 +51,11 @@ v1.0.1 (Johan, STOP A of 2026-11-23):
   passes, and the sentence of the request, "The publisher masked 1 stratum-months in 1 region-months, 1 contacts", is
   found.
 
+v1.1.0, item 4 (the known defect of v1.0.1): for every base, hub/check_report.check_period_count() finds that the section
+Checks of the full report counts the periods of the analysis, and names those of the source where they differ (clean
+controls: "(4 quarters)" for the long table, "(1 table)" for Malmö, "(1 of the 4 quarters of the source)" for the long
+table with one quarter). Planted error: the sentence of v1.0.1 for the base of one quarter, "(4 quarters)", is found.
+
 The planted errors of the four patterns, with a clean control, are in tests/planted_errors/test_planted_errors.py.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
@@ -332,6 +337,17 @@ def main(argv=None):
             chk(f"base {bname}, words of {wname or 'the base'}, every count 1: the full report with its tables and "
                 f"captions, the report sheet, the data report and Figure 1 hold no count of one before a plural",
                 not bad, " | ".join(bad))
+        # v1.1.0, item 4: the period count of the section Checks, with the words of the base (C20)
+        full0 = render(R0, spec, bo, pid, figs)[0]["full"]
+        npc, lpc = C.check_period_count(R0, spec, full0)
+        chk(f"base {bname}: the section Checks counts the periods of the analysis, and those of the source where they "
+            f"differ (clean control)", npc == 0, "; ".join(lpc))
+        if bname == "second_long, one period":                # PERIOD COUNT: planted error (the sentence of v1.0.1)
+            clean = "(1 of the 4 quarters of the source)"
+            nf1, l1 = C.check_period_count(R0, spec, full0.replace(clean, "(4 quarters)", 1))
+            chk("PERIOD COUNT planted error: 'The quarter of the analysis is that of the specification (4 quarters)', the "
+                "sentence of v1.0.1 for one quarter of four, is found; the clean sentence holds (1 of the 4 quarters of the "
+                "source)", clean in full0 and nf1 == 1, "; ".join(l1))
         if bname == "second_long":                           # COUNT ONE: planted error, clean control (golden VT words)
             sp1 = with_words(spec, sets["golden VT"])
             full1 = render(K.Results(R1, sp1), sp1, bo, pid, figs, one=True)[0]["full"]
