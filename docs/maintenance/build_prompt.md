@@ -6,7 +6,7 @@ Version 3.0 (2026-11-23, Johan). It replaces build prompt 2.3 (`docs/design/buil
 I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda-hub` with push access in this chat. You commit only on a branch `build/v<version>` that you create from `main`, and you may dispatch the workflow `tests` on that branch. A change to the engine `smaihda` is a release of the engine, prepared in a build chat that first asks for push access to `smaihda`. I perform every merge into `main`, every tag, every release, every deletion of a branch and every change of visibility myself in the GitHub web interface. You prepare them and check them afterwards.
 
 ## Start
-1. Attach `smaihda-hub`, clone `main` and run `git submodule update --init engine`, then `bash setup.sh`. The ESS stratum table is a file of the hub project ("ESS tabla estratos n casos.csv"). It is never committed. Give its path in `SMAIHDA_ESS_TABLE`.
+1. Attach `smaihda-hub`, clone `main` and run `git submodule update --init engine`, then `bash setup.sh`. The ESS stratum table is a file of the hub project (`ESS_tabla_estratos_n_casos.csv`). It is never committed. Give its path in `SMAIHDA_ESS_TABLE`.
 2. Read in this order: the task; `docs/build_log.md` (the current "Next step" and "Requests for later versions"); `CHANGELOG.md`; `claude/HUB_changelog.md` of the hub project (the release in force); `docs/maintenance/release_checklist.md`; `docs/how_the_hub_works.md`; and the code the task touches.
 3. Decide the version by the rule of `CHANGELOG.md`, and state it:
    - patch (v1.0.x): no reported number, key or format of the locked results file changes;

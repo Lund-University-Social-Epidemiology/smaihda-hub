@@ -9,8 +9,8 @@ Version 1.0 (2026-11-23, Johan). Johan pastes this file as the first message of 
 - If a change touches the golden VT values or the reproduction of the waiting-time study, tell Johan. The roadmap of the waiting-time study (A5, item 17), in his VT project, may need an update.
 
 ## Setup
-- Clone the branch under review with `git clone --depth 1 --branch build/v<version> https://github.com/Lund-University-Social-Epidemiology/smaihda-hub`, then `git fetch --depth=30 origin build/v<version> main`. Run `git submodule update --init engine` after each checkout.
-- Run `bash setup.sh`. Set `SMAIHDA_ESS_TABLE` to the project file "ESS tabla estratos n casos.csv". Without it, the three golden ESS tests skip.
+- Clone the branch under review with `git clone --depth 1 --branch build/v<version> https://github.com/Lund-University-Social-Epidemiology/smaihda-hub`, then `git fetch --depth=30 origin build/v<version> main tag <tag of the release in force>` (the tag that `claude/HUB_changelog.md` names; without `tag`, the fetch brings its commit but not the tag, and the diff of check 2 fails on the tag's name). Run `git submodule update --init engine` after each checkout.
+- Run `bash setup.sh`. Set `SMAIHDA_ESS_TABLE` to the project file `ESS_tabla_estratos_n_casos.csv`. Without it, the three golden ESS tests skip.
 - Run every test: `python3 tests/run_tests.py all --out <work folder> --report <path outside the repository>`. It takes about 30 minutes, so run it in the background while you read the diff.
 - Where the outputs are in the work folder:
   - the golden VT case: `planted_errors_test_planted_errors/`;
