@@ -29,6 +29,24 @@ Asked (USER): requests 1 to 4 of the build log of v1.0.0 and decisions 5 to 7 of
 
 **The release prepared.** Target `2aea9daa87bddcb23c86cbc55d2aa81a39125e0e`, the records commit (it differs from `c936d7b` only in `TEST_REPORT.md`, `docs/releases/v1.0.1_notes.md` and this log). GitHub Actions run 45166387730, dispatched on `build/v1.0.1` at the target: fast and golden passed, golden 16 passed, 0 failed, 3 skipped (the golden ESS tests, without the ESS stratum table); `golden_vt/test_results` 32 of 32 with 598 of the 644 glmer values differing from VT by a relative 3.2e-6 at most, 0 beyond 1e-5 and 0 at the printed precision, as in every earlier golden run. The runner installed Python 3.13.18 and the packages of `TEST_REPORT.md`, and R 4.3.3 with lme4 1.1.35.1, Matrix 1.6.5, MASS 7.3.60.0.1, lattice 0.22.5, nlme 3.1.164, boot 1.3.30, minqa 1.2.6, nloptr 2.0.3, Rcpp 1.0.12 and RcppEigen 0.3.4.0.0, the versions of this chat. `docs/releases/v1.0.1_checklist.md` (the head) gives the SHA-256 of the attachments and Johan's steps; draft pull request #3.
 
+## 2026-11-23. Build chat 10: v1.1.0, up to STOP S
+
+**v1.0.1 released.** Release `v1.0.1` on `2aea9daa87bddcb23c86cbc55d2aa81a39125e0e`, published by Johan on 2026-11-23. Checked here with the GitHub API and a fresh clone: the tag on the target; `main` (`e46e51e`) contains it through the merge commit of pull request #3; the submodule `engine/` on `main` at `1ec2dc4`; the release notes equal `docs/releases/v1.0.1_notes.md`, line endings aside; the three attachments byte-equal to the files at the target; the golden job on the tag passed (run 45189533640); the repository private; a fresh clone of the tag: 152 files, 0 problems. The steps after the release were not done at the start of this chat (STOP A); with Johan's approval: `claude/HUB_changelog.md` rewritten (v1.0.1 in force, its two known defects: the period count and H5 and H6 with one period), `claude/00_START_HERE.md`, `claude/HUB_rules.md` and `claude/HUB_request_template.md` deleted, and the text of `docs/claude/project_instructions.md` that Johan pasted in the chat checked equal to the file at the tag (USER).
+
+Asked (USER): the task `task_v1.1.0.md` (items 1 to 7) with build prompt 3.0; STOP A approved on 2026-11-23 with the answers below. A minor version: new capability, no key added (`KEYS.md` unchanged), no golden value changed; the locked results gain the provenance field `meta.profile`, not a key.
+
+| Item | Decision (source) | Check and result |
+|---|---|---|
+| 2, template | Committed verbatim (`0b9ea67`, SHA-256 equal to the attachment); then G1 (the Swedish words in full), G2 (the threshold as the only option), G3 (further sensitivity analyses) (USER, STOP A) | |
+| 3, version | Refusals, the stop B10, the warning of the log, the defaults table, the rules and the spec template name the hub, not v1.0.0 (USER) | `unit/test_scope` 22 of 22: 7 messages name no version, planted error found |
+| 4, period count | The count of the analysis from `<o>.build.n_periods_in_analysis` (USER, STOP A); F15, C20 | Wording test: clean on 5 bases, "(4 quarters)" of v1.0.1 planted and found |
+| 5, profiles | `hub/profile.py`: a name or a path ending in .yaml; schema refusals name the field; SHA-256 in the lock (V12) and `meta.profile` (R16); a profile file copied beside the spec in the package; Excel in the long-table reader (`read_table()`: format, sheet, header_row) (USER) | `profiles/test_profiles` 16 of 16: the Excel twin equals the CSV twin but `build.source_title`; 3 planted errors found |
+| 6, Swedish sheet | sv blocks beside each word field, required with sv (V11); `hub/sv.py` (glossary with "95 %-intervall", 67 fixed phrases, closed vocabulary); `SheetSV`; with sv the package holds the Swedish sheet and the English one beside it (`<ID>_report_sheet_en`) (USER, STOP A); numbers with non-breaking spaces (K8); C21, C22. Extra words of the sheet: outcome label, group label, data note; optional Swedish area name (USER) | `swedish/test_swedish` 44 of 44: VT (level standard), Malmö and second_long end to end, same numbers on both sheets, 4 word sets and every count 1 with 0 findings, 21 sheets inside their columns, 3 planted errors found |
+| 7, tidy | `tests/golden/<case>/` with READMEs and `tests/golden/LICENSES.md`; `tests/synthetic/data/` (MIT); `hub/third_party/SI-4b_compare_re_R.R` (USER, STOP A); SI-1, the seven figure programs, `_mapa_comun.py` and the SI-6 README removed (USER) | `unit/test_docs` 11 of 11 (top level, planted `data/` found); golden ESS programs, derived, Malmö and S8 passed after the move |
+| New requests | A threshold other than the overall share refused at locking (V10); `outcomes[].microdata` and `weights[].column` in the spec template (USER, STOP A) | `unit/test_scope` |
+
+**English outputs against v1.0.1** (golden VT, golden Malmö, second_long, second_microdata, run from `main` and from this branch): scalars and arrays of the locked results identical; the full report, the data report, the report sheet, the analysis log and the checks identical but the toolkit commit, the manifest line of a run with `--no-manifest`, and the path of the data file in the provenance of the full report, which item 7 moved (`input/...` for `../../data/...`). The period sentence is unchanged in these cases, whose source holds exactly the periods of the analysis.
+
 ## Requests for later versions
 
 Patch or minor, when Johan decides:
@@ -39,16 +57,15 @@ Minor versions or later, decided when the data of the ST project show what is ne
 - P1 and P3 to P6, the layout for many areas and strata (section "Step 4 STOP", "The scope of v1.0.0"). P3 is one sheet per group of areas.
 - P8, benchmark and strategy, v1.1.0 (section "Build chat 6").
 - Whether a category must state its text in running text, now its label in lower case by default (section "Build chat 7").
-- The requests named in the questions of the scope of `templates/request_template.md`: reports in Swedish, neutral wording of a direction that is not a judgement, a strategy worded from the benchmark, other presentations of many areas.
+- The requests of the scope of v1.0.0, as "What the hub does not do" of `templates/request_template.md` states them since v1.1.0: a full report in Swedish (the report sheet is Swedish since v1.1.0), neutral wording of a direction that is not a judgement, a strategy worded from the benchmark, other presentations of many areas.
 
 ## Next step
 
-State (2026-11-23, build chat 9): v1.0.1 is built and tested on `build/v1.0.1`; the target of the release is the records commit that follows `c936d7b` and adds `TEST_REPORT.md`, `docs/releases/v1.0.1_notes.md` and this log. `docs/releases/v1.0.1_checklist.md`, in the head of the branch, names it with the golden run and the SHA-256 of the attachments.
+State (2026-11-23, build chat 10): `build/v1.1.0` holds items 2 to 7 and the new requests of STOP A, with their tests; STOP S is reported (the Swedish sheets of VT, Malmö and second_long with their previews, and every fixed phrase of `hub/sv.py`).
 
-1. **Johan** reads the report of STOP B, starts a review chat with `docs/maintenance/review_prompt.md` and that report, and, if he approves, merges the pull request with a merge commit and creates the release `v1.0.1` on the target, following `docs/releases/v1.0.1_checklist.md`. He reports "release done" in a build chat.
-2. **The build chat after the release** (`docs/maintenance/release_checklist.md`, "After the release"):
-   1. checks the release with the GitHub API and a fresh clone of the tag, and records the checks in its section of this log;
-   2. deletes `claude/00_START_HERE.md`, `claude/HUB_rules.md` and `claude/HUB_request_template.md` from the hub project with the Projects tool, and keeps `claude/HUB_registry.md`;
-   3. rewrites `claude/HUB_changelog.md` in the form of the build prompt, under about 40 lines: v1.0.1 in force, the known defects (H5 and H6 with one period), v1.0.0 in one line;
-   4. asks Johan to paste `docs/claude/project_instructions.md` of the release into the instructions of the hub project, and checks that the pasted text equals the file. Not before the release, since the text refers to files that v1.0.0 lacks.
-3. **Analysis chats** start with the release in force, from the project instructions and `docs/claude/analysis_guide.md` of the clone.
+1. **Johan** reads the Swedish sheets and the list of phrases, and approves them or corrects them.
+2. **This build chat, or the next one** (it reads this log first):
+   1. applies the corrections of STOP S to `hub/sv.py` and the glossary;
+   2. item 1 and the documents of items 2, 5 and 6: `README.md` (first screen), `docs/maintenance/README.md`, `docs/user_guide.md`, `docs/claude/analysis_guide.md` (section 4, profiles, the Swedish sheet), `docs/claude/project_instructions.md` (the sentence on the Swedish sheet), `docs/how_the_hub_works.md`, the Swedish section of `docs/reporting_rules.md` with a test of the glossary against `hub/sv.py`, a pointer line atop the files of `docs/maintenance/`, and a test that no current document describes the hub as v1.0.0;
+   3. the release of `docs/maintenance/release_checklist.md`: `CHANGELOG.md`, `VERSION`, `CITATION.cff` and `.zenodo.json` at 1.1.0, `KEYS.md` regenerated (unchanged), `MANIFEST.sha256`, every test on the tested commit with the ESS table, the records commit, the golden job, the checklist commit, a draft pull request, STOP B.
+3. **After the release:** `claude/HUB_changelog.md` with v1.1.0 in force (the known defect of the period count goes, H5 and H6 with one period stays), and Johan pastes `docs/claude/project_instructions.md`.
