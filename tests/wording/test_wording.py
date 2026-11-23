@@ -37,6 +37,20 @@ own words: the clean sentence "Is the pattern of sex, age group and education th
 sentence of f447220, "Is the sex-age group-education pattern the same in every area?", is found. The VOWEL set has a
 period of two words (academic year), the PERSON set an area of two words (European country).
 
+v1.0.1 (Johan, STOP A of 2026-11-23):
+- Request 1, a single period: a fifth base, the long table of the second structure restricted to its first quarter
+  (one period with masked cells, which none of the other bases has), so that the sentences on masked cells are
+  rendered with one period. check_wording() finds, with one period, any word for the combination of the area or a
+  stratum with the period and the anomaly rule (CROSS-SECTION). The planted error of the golden Malmö sheet, with its
+  clean control, is in tests/golden_malmo/test_malmo.py.
+- Request 2, a count of one: every base is rendered again with every count of its locked results (unit count) and of
+  its data report set to 1, with its own words and with those of the PERSON set, and check_wording() must find no
+  count of one before a plural (COUNT ONE) in the full report with its tables and captions, the report sheet, the data
+  report and the lines of Figure 1. Planted error and clean control on the long table of the second structure with the
+  words of the golden VT spec: the clean sentence "The publisher masked 1 stratum-month in 1 region-month, 1 contact"
+  passes, and the sentence of the request, "The publisher masked 1 stratum-months in 1 region-months, 1 contacts", is
+  found.
+
 The planted errors of the four patterns, with a clean control, are in tests/planted_errors/test_planted_errors.py.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
@@ -138,12 +152,51 @@ def sheet_text(h):
     t = re.sub(r"<style.*?</style>", " ", h, flags=re.S)
     t = re.sub(r"<svg.*?</svg>", " ", t, flags=re.S)           # the figures: labels and numbers, no sentences
     t = re.sub(r"<sup>.*?</sup>", " ", t, flags=re.S)           # the letters of the footnotes
+    t = t.replace("</span><span", "</span> <span")                 # v1.0.1: adjacent spans read as two words
     t = re.sub(r"</(?:p|td|th|h1|h2|div|span class='qt')>", ". ", t)
     return html.unescape(re.sub(r"<[^>]+>", "", t))
 
 
-def render(R, spec, out, pid, figures):
-    """The full report (Markdown), the report sheet (HTML text) and the data report of a spec on the results R."""
+def figure1_lines(R, spec):
+    """The lines of text of Figure 1 (hub/figures/fig1_flow.py), drawn into a temporary folder (v1.0.1)."""
+    from hub.figures import fig1_flow
+    got, keep = [], fig1_flow.save
+
+    def grab(fig, out, **kw):
+        import matplotlib.pyplot as plt
+        got.extend(t.get_text() for ax in fig.axes for t in ax.texts)
+        plt.close(fig)
+    fig1_flow.save = grab
+    try:
+        fig1_flow.draw(R, spec, tempfile.mkdtemp(prefix="fig1_"), [])
+    finally:
+        fig1_flow.save = keep
+    return got
+
+
+def counts_one(res_json):
+    """v1.0.1, request 2: the locked results with every count (unit count) set to 1."""
+    r = copy.deepcopy(res_json)
+    for v in r["scalars"].values():
+        if v.get("unit") == "count":
+            v["value"] = 1
+    return r
+
+
+def data_one(rep):
+    """v1.0.1, request 2: the data report with every count of an outcome set to 1."""
+    r = copy.deepcopy(rep)
+    for c in r["checks"].values():
+        if isinstance(c, dict):
+            for k_, v in c.items():
+                if isinstance(v, int) and not isinstance(v, bool):
+                    c[k_] = 1
+    return r
+
+
+def render(R, spec, out, pid, figures, one=False):
+    """The full report (Markdown), the report sheet (HTML text) and the data report of a spec on the results R;
+    one=True (v1.0.1): every count of the data report set to 1, and the lines of Figure 1."""
     blocks = report_full.Report(R, spec, figures).build()
     rendered, rows = report_full.render(R, blocks)
     full = report_full.to_markdown(rendered)
@@ -151,8 +204,30 @@ def render(R, spec, out, pid, figures):
     sheets = [report_sheet.Sheet(R, spec, outs[i:i + 3]).document() for i in range(0, len(outs), 3)]
     with open(os.path.join(out, f"{pid}_data_report.json"), encoding="utf-8") as f:
         rep = json.load(f)
-    data = build_strata.data_report_md(spec, rep)
-    return dict(full=full, sheet=" ".join(sheet_text(h) for h in sheets), data=data), sheets
+    data = build_strata.data_report_md(spec, data_one(rep) if one else rep)
+    tx = dict(full=full, sheet=" ".join(sheet_text(h) for h in sheets), data=data)
+    if one:
+        tx["Figure 1"] = ". ".join(figure1_lines(R, spec))
+    return tx, sheets
+
+
+def one_period_spec(d):
+    """v1.0.1, request 1: the long table of the second structure restricted to its first quarter, written to d."""
+    p = os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")
+    with open(p, encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    sp["id"] = "SYN-20261123-second-long-q1"
+    sp["purpose"] = "Test of the wording with a single quarter and masked cells."
+    sp["period"]["periods"] = sp["period"]["periods"][:1]
+    for x in sp["source"]["files"]:
+        x["path"] = os.path.normpath(os.path.join(os.path.dirname(p), x["path"]))
+    for o in sp["outcomes"]:
+        o.pop("checksums", None)
+    os.makedirs(d, exist_ok=True)
+    out = os.path.join(d, "second_long_q1.yaml")
+    with open(out, "w", encoding="utf-8") as f:
+        yaml.safe_dump(sp, f, sort_keys=False, allow_unicode=True)
+    return out
 
 
 def main(argv=None):
@@ -170,7 +245,9 @@ def main(argv=None):
     bases = [("second_long", os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")),
              ("second_microdata", os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")),
              ("golden Malmö", os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")),
-             ("minn", minn.write_inputs(d))]
+             ("minn", minn.write_inputs(d)),
+             ("second_long, one period", one_period_spec(os.path.join(out, "specs", "second_long_one")))]   # v1.0.1
+    n_one, n_one_texts = 0, 0
     total, texts = 0, 0
     sheet_files = []
     for bname, sp_path in bases:
@@ -234,6 +311,38 @@ def main(argv=None):
                     "passes", clean in tx["sheet"] and nf0 == 0, l0[0])
                 chk("HYPHEN planted error: 'Is the sex-age group-education pattern ...' is found",
                     nf1 >= 1 and any(x.strip().startswith("HYPHEN (dimension 'age group')") for x in l1), "; ".join(l1[:3]))
+        # v1.0.1, request 2: every count set to 1, with the words of the base and of the PERSON set
+        R1 = counts_one(res_json)
+        for wname in (bname if bname in sets else None, "PERSON"):
+            w = sets.get(wname) if wname else None
+            sp1 = with_words(spec, w) if w else spec
+            try:
+                tx1, _ = render(K.Results(R1, sp1), sp1, bo, pid, figs, one=True)
+            except Exception as e:                               # noqa: BLE001
+                chk(f"base {bname}, words of {wname or 'the base'}, every count 1: rendered", False,
+                    f"{type(e).__name__}: {str(e)[:200]}")
+                continue
+            bad = []
+            for tname, t in tx1.items():
+                nf, lines = C.check_wording(sp1, t, strata, set_aside=aside if not w else ())
+                n_one += nf
+                n_one_texts += 1
+                if nf:
+                    bad.append(f"{tname}: " + "; ".join(lines[1:4]))
+            chk(f"base {bname}, words of {wname or 'the base'}, every count 1: the full report with its tables and "
+                f"captions, the report sheet, the data report and Figure 1 hold no count of one before a plural",
+                not bad, " | ".join(bad))
+        if bname == "second_long":                           # COUNT ONE: planted error, clean control (golden VT words)
+            sp1 = with_words(spec, sets["golden VT"])
+            full1 = render(K.Results(R1, sp1), sp1, bo, pid, figs, one=True)[0]["full"]
+            clean = "The publisher masked 1 stratum-month in 1 region-month, 1 contact"
+            planted = "The publisher masked 1 stratum-months in 1 region-months, 1 contacts"
+            nf0, l0 = C.check_wording(sp1, full1, strata)
+            nf1, l1 = C.check_wording(sp1, full1.replace(clean, planted, 1), strata)
+            chk("COUNT ONE clean control: the full report of the long table with the words of the golden VT spec and "
+                "every count 1 holds the clean sentence and passes", clean in full1 and nf0 == 0, l0[0])
+            chk("COUNT ONE planted error: 'The publisher masked 1 stratum-months in 1 region-months, 1 contacts' is found",
+                nf1 == 3 and sum(x.strip().startswith("COUNT ONE") for x in l1) == 3, "; ".join(l1[:4]))
     nfl, lay = C.check_sheet_layout(sheet_files)
     nlines = sum(int(m.group(1)) for x in lay for m in [re.search(r"labels and (\d+) lines of text", x)] if m)
     chk(f"layout: {len(sheet_files)} report sheets, every label and every word of the text inside its column and the "
@@ -243,7 +352,7 @@ def main(argv=None):
     for name, ok, d_ in res:
         print(f"{'PASS' if ok else 'FAIL'} {name}{': ' + d_ if d_ else ''}")
     print(f"wording/test_wording: {n_ok} of {len(res)} checks passed ({len(bases)} bases x {len(sets)} word sets, "
-          f"{texts} texts, {total} findings; output in {out})")
+          f"{texts} texts, {total} findings; every count 1: {n_one_texts} texts, {n_one} findings; output in {out})")
     return 0 if n_ok == len(res) else 1
 
 

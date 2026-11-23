@@ -56,6 +56,11 @@ refuses it with a message that names the question for the user, and run_analysis
       country-census"). asd_words(): "region-sociodemographic (A-SD)" where the area is a single word, else the generic
       term of the ESS preprint, "area-sociodemographic". Every spec of the tests has single words, so that no earlier
       output changes.
+  V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
+      area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
+      the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
+      sentences whose subject is the area-periods, reported or not, and the anomaly rule (rule a). With more than one
+      period nothing changes.
 """
 import copy
 import datetime
@@ -321,17 +326,29 @@ def combination(first, second, second_plural=None):
     return f"{first}-{second}", f"{first}-{second_plural or second + 's'}"
 
 
+def single_period(spec):
+    """V9: True when the spec has one period (a cross-section)."""
+    return len((spec.get("period") or {}).get("periods") or []) == 1
+
+
 def area_period(spec, generic=False):
     """V8: (singular, plural) of the combination of the area and the period of the spec; generic=True uses the word
-    "period" for the period (the data report)."""
+    "period" for the period (the data report). V9: with one period, the area itself ("area", "areas")."""
+    if single_period(spec):
+        return spec["area"]["label"], spec["area"].get("plural", spec["area"]["label"] + "s")
     per = spec.get("period") or {}
     P = "period" if generic else per.get("label", "period")
     Pp = "periods" if generic else per.get("plural", P + "s")
     return combination(spec["area"]["label"], P, Pp)
 
 
-def stratum_period(spec):
-    """V8: (singular, plural) of the combination of a stratum and the period of the spec ("stratum-month")."""
+def stratum_period(spec, generic=False):
+    """V8: (singular, plural) of the combination of a stratum and the period of the spec ("stratum-month"); generic=True
+    uses the word "period" (the data report). V9: with one period, the stratum itself ("stratum", "strata")."""
+    if single_period(spec):
+        return "stratum", "strata"
+    if generic:
+        return "stratum-period", "stratum-periods"
     per = spec.get("period") or {}
     P = per.get("label", "period")
     return combination("stratum", P, per.get("plural", P + "s"))

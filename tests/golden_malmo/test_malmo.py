@@ -16,6 +16,11 @@ Golden Malmö test: the stratum table of S5 File of the S-MAIHDA preprint (data/
   4. The report sheet is rendered as PDF, and every label of it lies inside its column and the page
      (hub/check_report.check_sheet_layout(), P2: build chat 5 found the stratum labels of three dimensions and the
      outcome label "Psychotropic medication" clipped at the left).
+  5. v1.0.1, request 1 (Johan, 2026-11-22 and STOP A of 2026-11-23): Malmö has one period, so no generated text names
+     the combination of the area and the period or the anomaly rule (hub/check_report.check_wording(), CROSS-SECTION).
+     Clean control: the full report, the report sheet, the data report, the analysis log and the lines of Figure 1 of
+     the run hold none. Planted error: the sentence of v1.0.0, "Psychotropic medication: no cells were masked and 0
+     area-tables were not reported.", put back on the report sheet, is found.
 This test runs in GitHub Actions. Run: python tests/golden_malmo/test_malmo.py [--out <folder>]
 """
 import argparse
@@ -30,6 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import run_analysis  # noqa: E402
+from hub import check_report as C, keys as K, spec as specmod  # noqa: E402
 
 TABLE = os.path.join(ROOT, "data", "malmo", "dataset-smaihda_stratum_table.csv")
 S6 = os.path.join(ROOT, "third_party", "smaihda_s6")
@@ -87,8 +93,30 @@ def main(argv=None):
     chk("hub: Python and R agree to 8 decimals", S["R.all_agree_8dp"]["value"] == 1)
     with open(os.path.join(hub_out, "S5-20260817-malmo_checks.txt"), encoding="utf-8") as f:
         lay = [x.strip() for x in f if x.startswith("7. layout")]
-    chk("hub: every label and every word of the text of the report sheet lie inside their column and the page (P2, P3)",
+    chk("hub: every label and every word of the text of the report sheet lie inside their column and the page (P2 and P2, text)",
         len(lay) == 1 and lay[0].endswith(" 0 outside"), "; ".join(lay))
+    # 5. v1.0.1, request 1: one period, no sentence on the area-periods and no anomaly rule
+    spec = specmod.load(SPEC)
+    texts = {}
+    for name, fn in (("full report", "S5-20260817-malmo_full_report.md"), ("data report", "S5-20260817-malmo_data_report.md"),
+                     ("analysis log", "S5-20260817-malmo_analysis_log.md")):
+        with open(os.path.join(hub_out, fn), encoding="utf-8") as f:
+            texts[name] = f.read()
+    with open(os.path.join(hub_out, "S5-20260817-malmo_report_sheet.html"), encoding="utf-8") as f:
+        texts["report sheet"] = sheet_text(f.read())
+    texts["Figure 1"] = ". ".join(figure1_lines(K.Results(L, spec), spec))
+    aside = [o["direction"] for o in spec["outcomes"]] + [spec["purpose"]]
+    cs = {n: [x for x in C.check_wording(spec, t, set_aside=aside)[1][1:] if x.strip().startswith("CROSS-SECTION")]
+          for n, t in texts.items()}
+    chk("request 1, clean control: the full report, the report sheet, the data report, the analysis log and Figure 1 "
+        "name no area-period and no anomaly rule", not any(cs.values()) and "were masked" in texts["report sheet"],
+        "; ".join(f"{n}: {v[0].strip()}" for n, v in cs.items() if v))
+    planted = texts["report sheet"].replace(
+        "Psychotropic medication: no cells were masked.",
+        "Psychotropic medication: no cells were masked and 0 area-tables were not reported.", 1)
+    found = [x for x in C.check_wording(spec, planted, set_aside=aside)[1][1:] if x.strip().startswith("CROSS-SECTION")]
+    chk("request 1, planted error: '0 area-tables were not reported' on the report sheet is found",
+        planted != texts["report sheet"] and len(found) == 1, "; ".join(x.strip() for x in found))
     r1 = lambda x: round(float(x), 1)
     for al, gap_mean in (("ps", 0.6), ("pr", 1.2)):
         gaps = [abs(x["gap"]) * 100 for x in A["areas"][al]]
@@ -105,6 +133,35 @@ def main(argv=None):
         chk(f"hub pr: low-income men aged 35 to 44 in area {area}, observed share {obs}% (Section 3.1.3)",
             r1(100 * c["p"]) == obs, f"{100 * c['p']:.3f}")
     return report(res, out)
+
+
+def sheet_text(h):
+    """The text of a report sheet outside its figures, as tests/wording/test_wording.py reads it."""
+    import html
+    import re
+    t = re.sub(r"<style.*?</style>", " ", h, flags=re.S)
+    t = re.sub(r"<svg.*?</svg>", " ", t, flags=re.S)
+    t = re.sub(r"<sup>.*?</sup>", " ", t, flags=re.S)
+    t = t.replace("</span><span", "</span> <span")                 # v1.0.1: adjacent spans read as two words
+    t = re.sub(r"</(?:p|td|th|h1|h2|div|span class='qt')>", ". ", t)
+    return html.unescape(re.sub(r"<[^>]+>", "", t))
+
+
+def figure1_lines(R, spec):
+    """The lines of text of Figure 1 (hub/figures/fig1_flow.py), drawn into a temporary folder."""
+    from hub.figures import fig1_flow
+    got, keep = [], fig1_flow.save
+
+    def grab(fig, out, **kw):
+        got.extend(t.get_text() for ax in fig.axes for t in ax.texts)
+        import matplotlib.pyplot as plt
+        plt.close(fig)
+    fig1_flow.save = grab
+    try:
+        fig1_flow.draw(R, spec, tempfile.mkdtemp(prefix="fig1_"), [])
+    finally:
+        fig1_flow.save = keep
+    return got
 
 
 def report(res, out):

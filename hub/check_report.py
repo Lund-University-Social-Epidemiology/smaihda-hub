@@ -76,8 +76,12 @@ Adaptations (each change from the VT program):
       (tests/wording/test_wording.py, tests/planted_errors). spec_words() takes the plural of the period word from the
       spec (period.plural, V7 of hub/spec.py). Johan's review of f447220 (2026-11-22): check_wording() also finds a
       hyphen that joins a word of the spec of more than one word (HYPHEN), and check_sheet_layout() measures every
-      word of the text of the sheet against the content box of its column (P3), with required=False for a run
+      word of the text of the sheet against the content box of its column (P2, text), with required=False for a run
       without a PDF, where a missing browser is reported and not failed.
+  C19. v1.0.1, requests 1 and 2 (Johan, STOP A of 2026-11-23): check_wording() also finds, with one period, a word for
+      the combination of the area or a stratum with the period and the anomaly rule (CROSS-SECTION: "0 area-tables were
+      not reported", golden Malmö), and, in any spec, a count of one before a plural (COUNT ONE: "1 stratum-months in 1
+      region-months, 1 individuals"). Both run in the tests only, as the rest of check_wording() does.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -356,11 +360,11 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
 
 
 # ---- the report sheet ----------------------------------------------------------------------------------------------------
-# From manuscript/report_sheet/check_report_sheet.py (VT package v1.9.1). Adaptations: P1. the locked file, the spec, the
-# sheet and its keys file are given; P2. the allow-list of the strict check is that of the build prompt plus the design
-# constants and small_stratum of the spec (VT: 90, 1.96, 50, 100, 95, 30); P3. text taken from the spec is recorded as
-# spec.<path> and must equal the spec; stratum words (sd.words) must be words of the locked file; P4. the package number
-# check is hub/check_numbers.py; P5. style check 6 accepts AUC only as coAUC, coAUC* or coAUC*EAR and refuses "contextual
+# From manuscript/report_sheet/check_report_sheet.py (VT package v1.9.1). Adaptations: SC1. the locked file, the spec, the
+# sheet and its keys file are given; SC2. the allow-list of the strict check is that of the build prompt plus the design
+# constants and small_stratum of the spec (VT: 90, 1.96, 50, 100, 95, 30); SC3. text taken from the spec is recorded as
+# spec.<path> and must equal the spec; stratum words (sd.words) must be words of the locked file; SC4. the package number
+# check is hub/check_numbers.py; SC5. style check 6 accepts AUC only as coAUC, coAUC* or coAUC*EAR and refuses "contextual
 # AUC" (VT: AUC only after "contextual"), since the sheet writes the terms of the full report (Johan, 2026-11-20).
 # Unchanged: the checks 1 to 6 and their other rules.
 ATTR = re.compile(r'([\w-]+)="([^"]*)"')
@@ -554,7 +558,7 @@ LAYOUT_JS = """() => {
       out.push({page: pi + 1, col: e.className || e.tagName, text: e.textContent.slice(0, 60),
                 ok: b.left >= P.left - tol && b.right <= P.right + tol && e.scrollWidth <= e.clientWidth + 1, over: []});
     });
-    // P3: every word of the text outside the figures (headings, the question table, the notes, the footer) inside the
+    // P2, text: every word of the text outside the figures (headings, the question table, the notes, the footer) inside the
     // content box of its column (a cell of a table, else the nearest block) and inside the page
     const colOf = el => {
       for (let e = el; e && e !== pg; e = e.parentElement) {
@@ -600,7 +604,7 @@ LAYOUT_JS = """() => {
 
 def check_sheet_layout(html_paths, required=True):
     """P2: every label of the report sheet lies inside its column (the SVG of its panel or of the band scale) and inside
-    the page; P3 (Johan's review of f447220, 2026-11-22): every word of the text outside the figures (headings, the
+    the page; P2, text (Johan's review of f447220, 2026-11-22): every word of the text outside the figures (headings, the
     question table, the notes and the footer) lies inside the content box of its column (a cell of a table, else the
     nearest block, without its padding) and inside the page. Measured in Chromium (Playwright) on the HTML that is
     printed, A4 width. Returns (failures, lines). Without Playwright or its browser: with required=False (a run without
@@ -667,6 +671,56 @@ def wording_words(spec):
     return res
 
 
+# C19: the fixed plurals that the generators write after a count, with their singulars
+FIXED_PLURALS = {"strata": "stratum", "cells": "cell", "tables": "table", "components": "component",
+                 "replicates": "replicate", "periods": "period", "areas": "area", "individuals": "individual",
+                 "cases": "case", "combinations": "combination", "outcomes": "outcome", "versions": "version",
+                 "flags": "flag", "rows": "row", "values": "value", "labels": "label", "keys": "key", "files": "file",
+                 "records": "record", "categories": "category", "dimensions": "dimension", "handlings": "handling",
+                 "deviations": "deviation", "differences": "difference", "pairs": "pair", "examples": "example",
+                 "stratum-periods": "stratum-period", "area-periods": "area-period", "non-cases": "non-case"}
+COUNT_ONE_STOP = {"of", "the", "in", "and", "or", "to", "from", "by", "with", "for", "at", "on", "was", "were", "is",
+                  "are", "a", "an", "than", "more", "fewer", "least", "each", "every", "per", "as", "that", "which",
+                  "it", "its", "their", "not", "no", "times", "x"}
+
+
+def plural_words(spec):
+    """C19: {plural: singular} of the spec, of its combinations of the area or a stratum with the period (in the words
+    of the spec and the generic ones), and of the fixed plurals of the generators. A word whose plural is its singular
+    is left out."""
+    out = dict(FIXED_PLURALS)
+    per = spec.get("period") or {}
+    P = per.get("label", "period")
+    Pp = per.get("plural", P + "s")
+    pairs = [((spec.get("units") or {}).get("singular"), (spec.get("units") or {}).get("plural")),
+             (spec["area"]["label"], spec["area"]["plural"]), (P, Pp)]
+    pairs += [((o.get("case_words") or {}).get("singular"), (o.get("case_words") or {}).get("plural"))
+              for o in spec.get("outcomes") or []]
+    A = spec["area"]["label"]
+    pairs += [specmod.combination(A, P, Pp), specmod.combination("stratum", P, Pp),
+              specmod.combination(A, "period", "periods"), specmod.combination("stratum", "period", "periods")]
+    for sg, pl in pairs:
+        if sg and pl and sg.lower() != pl.lower():
+            out[pl.lower()] = sg.lower()
+    return out
+
+
+def cross_section_patterns(spec):
+    """C19: with one period, the words for the combination of the area or a stratum with the period, and the anomaly
+    rule, as (pattern, what)."""
+    per = spec.get("period") or {}
+    P = per.get("label", "period")
+    Pp = per.get("plural", P + "s")
+    pw = "|".join(re.escape(x) for x in sorted({P, Pp, "period", "periods"}, key=len, reverse=True))
+    out = []
+    for first in (spec["area"]["label"], "stratum"):
+        f = re.escape(first)
+        out.append((rf"\b{f}-(?:{pw})\b", f"{first} and the period"))
+        out.append((rf"\bcombinations? of {f} and (?:{pw})\b", f"{first} and the period"))
+    out.append((r"\banomal(?:y|ies)\b", "the anomaly rule"))
+    return out
+
+
 def check_wording(spec, text, strata=(), set_aside=()):
     """C18 (Johan's review of 65c3feb, 2026-11-22): no generated sentence depends on what a word of the spec names. A
     case or unit word names an event in some specs (long wait, event, contact) and a person in others (user,
@@ -682,7 +736,13 @@ def check_wording(spec, text, strata=(), set_aside=()):
                    ("censuss"), and "every <plural>";
       LABEL        an outcome label lower-cased where it holds a capital after its first letter ("private gp choice");
       HYPHEN       a hyphen that joins a word of the spec of more than one word to another word ("sex-age group-income",
-                   "European country-census"; Johan's review of f447220, 2026-11-22).
+                   "European country-census"; Johan's review of f447220, 2026-11-22);
+      CROSS-SECTION  with one period, a word for the combination of the area or a stratum with the period, in the words
+                   of the spec or the generic ones ("area-tables", "stratum-periods", "combinations of European country
+                   and census"), or the anomaly rule (C19; v1.0.1, request 1);
+      COUNT ONE    the count 1 before a plural, with at most two other words between them ("1 stratum-months",
+                   "1 sociodemographic strata"; C19; v1.0.1, request 2): the plurals of the spec and of its combinations,
+                   and the fixed plurals of the generators (FIXED_PLURALS).
     Run by tests/wording/test_wording.py on the full report, the report sheet and the data report rendered with the
     words of every test spec, and by tests/planted_errors on planted errors and a clean control. It is not run on an
     analysis: a word of a spec may coincide with a fixed word of the text (a unit called "share"), which the rules
@@ -745,6 +805,18 @@ def check_wording(spec, text, strata=(), set_aside=()):
         if " " in w.strip() and "-" not in w:
             for m in re.finditer(r"(?:\w-" + re.escape(w) + r"\b|\b" + re.escape(w) + r"-\w)", flat, re.I):
                 hit("HYPHEN", m, f"{what} '{w}'")
+    if specmod.single_period(spec):                                                       # C19, request 1
+        for pat, what in cross_section_patterns(spec):
+            for m in re.finditer(pat, flat, re.I):
+                hit("CROSS-SECTION", m, what)
+    plurals = plural_words(spec)                                                          # C19, request 2
+    alt = "|".join(re.escape(x) for x in sorted(plurals, key=len, reverse=True))
+    one = re.compile(r"(?<![\w.,−+-])1\s+((?:[\w*-]+\s+){0,2}?)(" + alt + r")(?![\w-])", re.I)
+    for m in one.finditer(flat):
+        between = m.group(1).split()
+        if any(w.lower() in COUNT_ONE_STOP or not re.search(r"[a-z]", w, re.I) for w in between):
+            continue
+        hit("COUNT ONE", m, f"'{m.group(2)}' for '{plurals[m.group(2).lower()]}'")
     lines = [f"wording: {len(found)} findings ({len(words)} words of the spec, {len(set(strata))} strata)"]
     lines += ["  " + x for x in found[:40]]
     return len(found), lines

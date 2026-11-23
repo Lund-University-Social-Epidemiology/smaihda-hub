@@ -72,6 +72,11 @@ Adaptations (each change from the VT program):
   S14. A count of one takes the singular on the sheet, as in the full report: "1 area-quarter was not reported" (was
       "1 area-quarters were not reported", page 2 of the long table of the second structure), "1 individual (0.01%)
       was masked", "has 1 stratum without reported individuals".
+  S15. v1.0.1, request 1 (Johan, STOP A of 2026-11-23): with one period, missing() leaves out the area-periods, reported
+      or not ("0 area-tables were not reported" on the golden Malmö sheet): "Cells masked for small numbers are left out
+      (complete case)." and, per outcome, the masked cells only (rule a of hub/spec.py V9).
+  S16. v1.0.1, request 2: every count before a fixed plural takes the singular after a count of one (pl()), on both
+      pages ("in 1 of the 1 strata", "1 stratum").
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -331,10 +336,11 @@ class Sheet:
             return ""
         met = self.v(p + ".bm.met")
         return (f" The benchmark, at most {self.pct(p + '.bm.value')}, was {'met overall and' if met else 'not met overall, and was met'} "
-                f"in {self.cnt(p + '.bm.areas_crude_met')} of {self.cnt(p + '.d.n_areas')} {self.Ap}.")
+                f"in {self.cnt(p + '.bm.areas_crude_met')} of {self.cnt(p + '.d.n_areas')} {self.pl(p + '.d.n_areas', self.A, self.Ap)}.")
 
     def q2(self, p):
-        return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.d.K_std')} strata the difference by {self.dimp} in "  # S13
+        return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.d.K_std')} {self.pl(p + '.d.K_std', 'stratum', 'strata')} "  # S13, S16
+                f"the difference by {self.dimp} in "
                 f"the {self.A} departed from the shared difference by more than 1.96 standard errors, against "
                 f"{self.dec(p + '.d.gamma_sig_chance')} expected by chance. "
                 f"The departures were largest in the stratum {self.stratum(p + '.d.gamma_msq_top_sd', '(', ').')}")
@@ -576,9 +582,9 @@ class Sheet:
 
     def panel_head(self, p, lab, notes):
         cw = self.o(p)["case_words"]["plural"]
-        return (f"<div class='ph'><span class='ph-t'>{esc(lab)}</span><span class='ph-k'>{self.cnt(p + '.N')} "
-                f"{self.U['plural']} · {self.pct(p + '.prevalence')} {cw} · {self.cnt(p + '.K_all')}"
-                f"{self.strata_note(p, notes)} strata</span></div>")
+        return (f"<div class='ph'><span class='ph-t'>{esc(lab)}</span><span class='ph-k'>{self.cnt(p + '.N')} "      # S16
+                f"{self.pl(p + '.N', self.U['singular'], self.U['plural'])} · {self.pct(p + '.prevalence')} {cw} · "
+                f"{self.cnt(p + '.K_all')}{self.strata_note(p, notes)} {self.pl(p + '.K_all', 'stratum', 'strata')}</span></div>")
 
     def title(self):
         if self.spec["report"].get("title"):
@@ -592,7 +598,8 @@ class Sheet:
         single = len(self.spec["period"]["periods"]) == 1
         when = (self.period('periods.first') if single
                 else f"{self.period('periods.first')} to {self.period('periods.last')}")         # S8: one period, named once
-        sub = (f"{self.U['plural'][0].upper()}{self.U['plural'][1:]} in the {self.cnt(al0 + '.d.n_areas')} {self.Ap}, "
+        sub = (f"{self.U['plural'][0].upper()}{self.U['plural'][1:]} in the {self.cnt(al0 + '.d.n_areas')} "        # S16
+               f"{self.pl(al0 + '.d.n_areas', self.A, self.Ap)}, "
                f"{when}. {esc(cdef)} "
                f"Strata are the combinations of {self.adim}.")
         kpi = (f"<section class='kpi'><h2>How much do {self.adim} matter for {self.cases}?</h2>{self.gauges_svg()}"
@@ -621,9 +628,14 @@ class Sheet:
             m = (f"{self.cnt(p + '.build.masked_n')} {self.pl(p + '.build.masked_n', self.U['singular'], self.U['plural'])} "
                  f"({self.pct(p + '.build.masked_share', 2)}) {self.pl(p + '.build.masked_n', 'was', 'were')} masked"
                  if self.v(p + ".build.masked_n") > 0 else "no cells were masked")
+            if specmod.single_period(self.spec):                                       # S15, V9 rule a
+                parts.append(f"{lab}: {m}.")
+                continue
             k_ = p + ".build.area_periods_nonreported"
             parts.append(f"{lab}: {m} and {self.cnt(k_)} {self.pl(k_, self.AP, self.APp)} "
                          f"{self.pl(k_, 'was', 'were')} not reported.")
+        if specmod.single_period(self.spec):                                           # S15
+            return "Cells masked for small numbers are left out (complete case). " + " ".join(parts)
         return (f"Cells masked for small numbers and {self.APp} not reported are left out (complete case). " + " ".join(parts))
 
     def page2(self):
@@ -641,7 +653,8 @@ class Sheet:
             rows.append(row)
         src = self.spec["source"]
         note = self.spectext("report.data_note") if self.spec["report"].get("data_note") else ""
-        pooled = "" if len(self.spec["period"]["periods"]) == 1 else f"{self.cnt('periods.n')} {self.Pp} pooled, "   # S8, V7
+        pooled = ("" if len(self.spec["period"]["periods"]) == 1 else                                 # S8, V7, S16
+                  f"{self.cnt('periods.n')} {self.pl('periods.n', self.P, self.Pp)} pooled, ")
         data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
                 f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}")
         method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "
