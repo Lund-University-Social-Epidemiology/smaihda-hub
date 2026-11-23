@@ -3,7 +3,8 @@ Documentation licence of smaihda-hub
 The README and every file under docs/ are licensed under the Creative Commons
 Attribution 4.0 International licence (CC BY 4.0), reproduced below.
 The code is licensed under the MIT licence (see LICENSE).
-Files under data/ carry their own licences (see data/LICENSES.md).
+Files under tests/golden/ and hub/third_party/ carry their own licences (see the LICENSES.md
+of each folder).
 
 ----------------------------------------------------------------------
 

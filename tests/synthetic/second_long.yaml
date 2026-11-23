@@ -1,5 +1,5 @@
 # Second structure, long table: 7 areas, 3 dimensions (sex x age x education = 12 strata), 4 quarters, masked cells
-# and an area-quarter not reported (data/synthetic/second_long.csv, made by tests/synthetic/make_synthetic.py).
+# and an area-quarter not reported (tests/synthetic/data/second_long.csv, made by tests/synthetic/make_synthetic.py).
 id: SYN-20261121-second-long
 purpose: Test of the hub on a long table with another number of areas, a third dimension, masking and a period not reported.
 level: publication
@@ -12,7 +12,7 @@ source:
   legal_status: Synthetic data made by the code of the repository
   licence: MIT
   files:
-    - path: ../../data/synthetic/second_long.csv
+    - path: data/second_long.csv
       sha256: 1b39052764d4ec181115ee60eb7334bcf8cdb224aa407697d90e13756a511749
   measures: [cases, total]
 units: {singular: person, plural: persons}

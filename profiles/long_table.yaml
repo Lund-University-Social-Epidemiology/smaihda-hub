@@ -4,18 +4,24 @@
 # names (area.variable, sociodemographic[].variable, period.variable, outcomes[].filter); the measures are
 # source.measures of the spec. What one dataset holds is stated in the spec, not here.
 #
-# For a new source, copy this profile under a new name, set its codes and their meaning with their source (the
-# publisher's documentation or an answer from the publisher), and have it approved at the STOP of stage 1.
+# For a new source, the analysis chat copies this profile into a profile file beside the spec (source.profile:
+# <file>.yaml), sets its layout (an Excel file: format xlsx, sheet and header_row; a CSV file: delimiter, encoding and
+# header_row), its codes and their meaning with their source (the publisher's documentation or an answer from the
+# publisher), and has it approved with the spec at the STOP of stage 1. The schema is that of hub/profile.py. A profile
+# that proves general is added to profiles/ by a build chat in a later release.
 profile: long_table
 profile_version: 1
 description: Long aggregated table (CSV), one row per area, stratum or margin and period, one column per measure
 publisher: to be stated in a copy for each source
 licence: to be stated in the spec (source.licence) for each dataset
 
-reader: long_csv
+reader: long_csv                # reads CSV and Excel (v1.1.0)
 layout:
-  delimiter: ","
+  delimiter: ","                # CSV: the delimiter and the encoding
   encoding: utf-8
+  # format: xlsx                # Excel (or a file ending in .xlsx), with
+  # sheet: Tabell 1             #   the sheet (default the first) and
+  # header_row: 3               #   the row of the column names (default 1, for CSV too)
 
 codes:                          # non-numeric cell values and their meaning (a copy for a source states its own)
   "X":

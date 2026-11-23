@@ -5,6 +5,30 @@ reported number or of the format of the locked results file is a major or minor 
 no number is a patch. Each release names the engine it pins. Each version is headed with the date of its tested
 commit, the commit that the tests of its release ran on.
 
+## v1.1.0 (2026-11-23)
+
+A minor version: new capabilities; no key added (`KEYS.md` unchanged) and no golden value changed. The locked results
+record the source profile in their provenance (`meta.profile`), a field of `meta`, not a key. Engine: smaihda v1.10.0,
+as in v1.0.0.
+
+- A report sheet in Swedish: `report_language: sv`, with the Swedish words of the specification in an `sv` block beside
+  each word, the fixed phrases and the glossary of `hub/sv.py`, Swedish numbers (16,5 %, 2 665 119) and dates; the
+  package holds the English sheet beside the Swedish one, and both are checked. The full report stays in English.
+- Source profiles by path: `source.profile` names a profile of `profiles/` or gives the path of a profile file, validated
+  against the schema of `hub/profile.py`, locked with its SHA-256, recorded in the provenance and copied into the package.
+  The long-table reader and `inspect` read Excel as well as CSV (sheet, header row).
+- The section "Checks" of the full report counts the periods of the analysis, and names those of the source where they
+  differ (the known defect of v1.0.1).
+- A classification threshold other than the overall share is refused at locking with its question.
+- The refusals, warnings and documents describe the scope as that of the hub, not of v1.0.0.
+- A new request template (`templates/request_template.md`), a user guide (`docs/user_guide.md`), a first screen of the
+  README for users, and `docs/maintenance/README.md` for maintainers.
+- A tidy repository: each golden case in `tests/golden/<case>/` with its inputs, references, specification and README;
+  the synthetic data in `tests/synthetic/data/`; `compare_re()` in `hub/third_party/`; the folders data and third_party
+  removed from the top level; unused programs of the ESS supplement removed.
+- Tests: `tests/swedish/test_swedish.py`, `tests/profiles/test_profiles.py`; the wording test checks the period count;
+  the unit tests check the refusals, the Swedish glossary, the versions named in the documents and the top level.
+
 ## v1.0.1 (2026-11-23)
 
 A patch: no reported number, key or format of the locked results file changes, and `KEYS.md` is unchanged. Engine:

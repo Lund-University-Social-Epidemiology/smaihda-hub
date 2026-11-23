@@ -3,7 +3,7 @@ hub/re_compare.py: runs hub/re_compare.R, the random-effects comparison of compa
 
 New in the hub. In the VT package SI-4b_run_RE_VT.R was run by hand beside its tables. Here the tables, the words of
 the area and the output files come from the locked spec, so that run_analysis.py can run the whole chain.
-compare_re() is SI-4b_compare_re_R.R of the ESS S1 File, used unchanged from third_party/ess_si/SI-4_R/; its SHA-256
+compare_re() is SI-4b_compare_re_R.R of the ESS S1 File, used unchanged from hub/third_party/; its SHA-256
 is recorded with the outputs. The run stops if the spec is not locked or was changed after locking, or if Rscript
 fails.
 
@@ -20,7 +20,7 @@ from hub import run_engine, spec as specmod
 
 HUB_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNNER = os.path.join(HUB_ROOT, "hub", "re_compare.R")
-COMPARE_RE = os.path.join(HUB_ROOT, "third_party", "ess_si", "SI-4_R", "SI-4b_compare_re_R.R")
+COMPARE_RE = os.path.join(HUB_ROOT, "hub", "third_party", "SI-4b_compare_re_R.R")
 NAGQ = 7
 
 

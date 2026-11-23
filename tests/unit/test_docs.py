@@ -17,7 +17,17 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    A path with a placeholder (<ID>, <version>) or a wildcard is not checked, and a path in the work folder of
    tests/run_tests.py (review prompt) must begin with the folder of one of its tests. Planted errors: a document that names
    claude/00_START_HERE.md, and one that names docs/design/project_instructions.md, are each found; the documents of
-   the repository are the clean control.
+   the repository are the clean control. v1.1.0: the user guide, the README and LICENSES.md of the golden cases, the
+   licence note of hub/third_party/ and of the synthetic data are current documents too, and a path in a document may
+   also be given from the document's own folder (input/ of a golden case).
+4. The top level of the repository holds only the hub (v1.1.0, item 7): hub/, engine/, profiles/, templates/, docs/,
+   tests/, run_analysis.py, setup.sh, requirements.txt, the README, the licences, the records and the git files.
+   Planted error: data/ and third_party/ at the top level are found; the tracked files are the clean control.
+5. The Swedish glossary of docs/reporting_rules.md, section 5, equals GLOSSARY of hub/sv.py (v1.1.0, item 6), with a
+   planted error ("95 % konfidensintervall").
+6. The documents of item 3 of v1.1.0 (README.md, docs/how_the_hub_works.md, docs/user_guide.md, docs/claude/, templates/)
+   name no version of the hub, but where the README names the history of the build, with a planted error ("v1.0.0 writes
+   the full report ..."). The history, the release notes, CHANGELOG.md, the rules and the prompts date their decisions.
 Run: python tests/unit/test_docs.py
 """
 import copy
@@ -60,12 +70,12 @@ def table_rows(section):
 
 
 def golden():
-    return S.load(os.path.join(ROOT, "tests", "golden_vt", "spec.yaml"))
+    return S.load(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"))
 
 
 def word_defaults():
     """The defaults of the words, from with_defaults() on the golden VT spec without them."""
-    sp = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden_vt", "spec.yaml"), encoding="utf-8"))
+    sp = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
     sp.pop("units", None)
     sp["period"] = {k: v for k, v in sp["period"].items() if k not in ("label", "plural")}
     for o in sp["outcomes"]:
@@ -82,13 +92,13 @@ def pooled_default():
     sp = golden()
     del sp["period"]["pooled"]
     try:
-        S.validate(sp, os.path.join(ROOT, "tests", "golden_vt"))
+        S.validate(sp, os.path.join(ROOT, "tests", "golden", "vt"))
         ok_without = True
     except S.SpecError:
         ok_without = False
     sp["period"]["pooled"] = False
     try:
-        S.validate(sp, os.path.join(ROOT, "tests", "golden_vt"))
+        S.validate(sp, os.path.join(ROOT, "tests", "golden", "vt"))
         refused = False
     except S.SpecError:
         refused = True
@@ -190,10 +200,12 @@ PROJECT_DOCS = {"claude/HUB_changelog.md", "claude/HUB_registry.md"}
 
 def current_documents():
     out = [os.path.join(ROOT, x) for x in ("README.md", "CHANGELOG.md", "docs/how_the_hub_works.md",
-                                           "docs/reporting_rules.md")]
+                                           "docs/reporting_rules.md", "docs/user_guide.md", "tests/golden/LICENSES.md",
+                                           "hub/third_party/LICENSES.md", "tests/synthetic/data/README.md")]
+    out += [os.path.join(ROOT, "tests", "golden", c, "README.md") for c in ("vt", "malmo", "ess", "s8")]   # v1.1.0
     for d in ("docs/claude", "docs/maintenance", "templates"):
         out += [os.path.join(ROOT, d, f) for f in sorted(os.listdir(os.path.join(ROOT, d)))]
-    return out
+    return [x for x in out if os.path.exists(x)]
 
 
 def work_folders():
@@ -208,7 +220,8 @@ def work_folders():
 WORK = work_folders()
 
 
-def path_problems(text, name):
+def path_problems(text, name, base=None):
+    """base: the folder of the document; a path that exists from it (input/ of a golden case) is not broken."""
     probs = []
     for tok in re.findall(r"`([^`\n]+)`", text):
         t = tok.strip()
@@ -222,7 +235,7 @@ def path_problems(text, name):
             continue
         if t.split("/")[0] in WORK:                  # a folder of the work folder of tests/run_tests.py (review prompt)
             continue
-        if not os.path.exists(os.path.join(ROOT, t.rstrip("/"))):
+        if not os.path.exists(os.path.join(ROOT, t.rstrip("/"))) and not (base and os.path.exists(os.path.join(base, t.rstrip("/")))):
             probs.append(f"{name}: names {t}, which does not exist")
     return probs
 
@@ -231,13 +244,82 @@ docs = current_documents()
 probs = []
 for p in docs:
     with open(p, encoding="utf-8") as f:
-        probs += path_problems(f.read(), os.path.relpath(p, ROOT))
+        probs += path_problems(f.read(), os.path.relpath(p, ROOT), os.path.dirname(p))
 check(f"paths: every path named in the {len(docs)} current documents exists, and the only project documents named are "
       f"claude/HUB_changelog.md and claude/HUB_registry.md (clean control)", not probs, "; ".join(probs[:8]))
 pl1 = path_problems("Read `claude/00_START_HERE.md` first.", "planted")
 check("paths, planted error: a document that names claude/00_START_HERE.md is found", len(pl1) == 1, "; ".join(pl1))
 pl2 = path_problems("Johan pastes `docs/design/project_instructions.md`.", "planted")
 check("paths, planted error: a document that names docs/design/project_instructions.md is found", len(pl2) == 1, "; ".join(pl2))
+
+# ---- 4. the top level of the repository (v1.1.0, item 7) ----------------------------------------------------------------
+TOP = {"hub", "engine", "profiles", "templates", "docs", "tests", "run_analysis.py", "setup.sh", "requirements.txt",
+       "README.md", "LICENSE", "LICENSE-docs", "CHANGELOG.md", "CITATION.cff", ".zenodo.json", "VERSION", "MANIFEST.sha256",
+       "KEYS.md", "TEST_REPORT.md", ".github", ".gitignore", ".gitattributes", ".gitmodules"}
+
+
+def top_level_problems(paths):
+    """The entries of the top level that are not the hub's (the folders, programs and records of TOP)."""
+    return sorted({x.split("/")[0] for x in paths} - TOP)
+
+
+import subprocess  # noqa: E402
+tracked = subprocess.run(["git", "-C", ROOT, "ls-files"], capture_output=True, text=True, check=True).stdout.splitlines()
+tp = top_level_problems(tracked)
+check(f"top level: the {len({x.split('/')[0] for x in tracked})} entries of the top level are the hub's: hub/, engine/, "
+      f"profiles/, templates/, docs/, tests/, the programs and the records (clean control)", not tp, str(tp))
+tp1 = top_level_problems(tracked + ["data/malmo/dataset-smaihda_stratum_table.csv", "third_party/LICENSES.md"])
+check("top level, planted error: data/ and third_party/ at the top level are found", tp1 == ["data", "third_party"], str(tp1))
+
+# ---- 5. the Swedish glossary (v1.1.0, item 6) --------------------------------------------------------------------------
+import html as htmlmod  # noqa: E402
+from hub import sv as svmod  # noqa: E402
+
+
+def glossary_rows(text):
+    """(English, Svenska) of the table of section 5 of docs/reporting_rules.md."""
+    m = re.search(r"^## 5\. The report sheet in Swedish\n(.*?)(?=^## )", text, re.S | re.M)
+    rows = []
+    for line in (m.group(1) if m else "").splitlines():
+        c = [htmlmod.unescape(x.strip()) for x in line.strip().strip("|").split("|")]
+        if len(c) == 2 and c[0] not in ("English", "---") and not c[0].startswith("---"):
+            rows.append((c[0], c[1]))
+    return rows
+
+
+RULES = open(os.path.join(ROOT, "docs", "reporting_rules.md"), encoding="utf-8").read()
+gr = glossary_rows(RULES)
+check(f"glossary: the {len(gr)} rows of the Swedish glossary of docs/reporting_rules.md equal hub/sv.py GLOSSARY "
+      f"(clean control)", gr == list(svmod.GLOSSARY), str([x for x in gr if x not in svmod.GLOSSARY][:3]))
+pl = glossary_rows(RULES.replace("| 95% interval | 95 %-intervall |", "| 95% interval | 95 % konfidensintervall |"))
+check("glossary, planted error: '95 % konfidensintervall' in the table of the rules is found", pl != list(svmod.GLOSSARY))
+
+# ---- 6. no current document describes the hub by a version number (v1.1.0, item 3) ---------------------------------------
+NAMES_A_RELEASE = re.compile(r"build_log_v1\.0\.0\.md` for v1\.0\.0 and in|from v1\.0\.1 on")   # the history of the README
+SCOPE_DOCS = ("README.md", "docs/how_the_hub_works.md", "docs/user_guide.md", "docs/claude/", "templates/")   # item 3
+
+
+def version_problems(text, name):
+    """A version of the hub (v1.0.0, v1.0.x, v1.1.0; not an engine version such as v1.10.0) where it does not name a
+    release (the history, the release notes, the dated notes of the changes)."""
+    out = []
+    for m in re.finditer(r"\bv1\.[01]\.(?:\d+|x)\b", text):
+        ctx = text[max(0, m.start() - 30):m.end() + 30]
+        if not NAMES_A_RELEASE.search(ctx):
+            out.append(f"{name}: ...{ctx.strip()}...")
+    return out
+
+
+vp = []
+for p in docs:
+    if not os.path.relpath(p, ROOT).startswith(SCOPE_DOCS):
+        continue
+    with open(p, encoding="utf-8") as f:
+        vp += version_problems(f.read(), os.path.relpath(p, ROOT))
+check(f"version: the README, docs/how_the_hub_works.md, the user guide, docs/claude/ and templates/ describe the hub "
+      f"without a version number (clean control)", not vp, "; ".join(vp[:6]))
+pv = version_problems("v1.0.0 writes the full report and the report sheet in English.", "planted")
+check("version, planted error: 'v1.0.0 writes the full report ...' is found", len(pv) == 1, "; ".join(pv))
 
 n_ok = sum(ok for _, ok, _ in results)
 for name, ok, d in results:

@@ -1,0 +1,3 @@
+# Third-party code called by the hub
+
+`SI-4b_compare_re_R.R` (the function `compare_re()`) is used unchanged from S1 File, folder SI-4_R, of Merlo J, Öberg J, Rodriguez-Lopez M, Perez-Vicente R. Inequalities in self-rated health across European Union countries: a Simple-Means MAIHDA demonstration using the European Social Survey. Version 2. medRxiv. 2026. doi:10.64898/2026.10.20.26366006. Licence: CC BY 4.0, with attribution to the authors and the preprint. It is not covered by the MIT licence of the hub's code. `hub/re_compare.py` calls it for the random-effects comparison of level publication, and the golden ESS test runs it with the programs of S1 File.

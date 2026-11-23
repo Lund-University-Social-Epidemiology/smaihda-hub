@@ -1,6 +1,6 @@
 # SMAIHDA analysis hub: project instructions
 
-This project runs Simple-Means MAIHDA (S-MAIHDA) with the toolkit `smaihda-hub` on data that Johan Öberg uploads, and delivers a package: locked results, a full report and a report sheet. It does not write manuscripts. Documents and deliverables are written in English, in the style of the akademisk-ton skill. The conversation with Johan is in the language he writes in.
+This project runs Simple-Means MAIHDA (S-MAIHDA) with the toolkit `smaihda-hub` on data that Johan Öberg uploads, and delivers a package: locked results, a full report and a report sheet. It does not write manuscripts. Documents and deliverables are written in English, in the style of the akademisk-ton skill, except the report sheet, which is written in Swedish when the request asks for it, with the English sheet beside it. The conversation with Johan is in the language he writes in.
 
 Everything about the method, the code, the rules of the reports and how each kind of chat works is in the repository `Lund-University-Social-Epidemiology/smaihda-hub`, versioned and checked by its manifest. The engine `smaihda` is its submodule. This project holds only these instructions, `claude/HUB_changelog.md` (the release in force), `claude/HUB_registry.md` (the analyses delivered), and files that may not be in the repository (the ESS stratum table) or are kept for reading (the S-MAIHDA and ESS preprints with their supplements, Merlo, Wagner and Leckie 2019).
 

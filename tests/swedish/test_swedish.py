@@ -1,0 +1,278 @@
+"""
+The report sheet in Swedish (v1.1.0, item 6 of the task of 2026-11-23; the design, the grammar rules and the number format
+approved by Johan at STOP A, 2026-11-23).
+
+1. Runs: the golden VT case (at level standard, which leaves the sheet unchanged), the golden Malmö case and the long table
+   of the second structure, each with its Swedish words (tests/swedish/sv_words.py) and report_language sv, run end to end
+   with the PDF (run_analysis.run): every check passes, the Swedish sheet among them (hub/check_report.check_sheet(lang
+   sv): every number in its Swedish form against the locked file, the words of the strata, the bands and the areas, no
+   decimal point, the closed vocabulary) and the layout of both sheets (every label and every word of the text inside its
+   column, P2); the package holds the Swedish sheet as <ID>_report_sheet and the English one beside it as
+   <ID>_report_sheet_en, each with its keys file.
+2. The Swedish and the English sheet of the same locked file carry the same numbers, as a multiset (the Swedish forms read
+   as the English ones; version numbers, ISO dates and the name of the licence aside), and the English sheet of a Swedish spec equals that of the
+   same spec without its Swedish words, byte for byte.
+3. Grammar (hub/check_report.check_wording_sv(), C22): the Swedish sheet of each run, rendered with its own words and with
+   the four Swedish word sets of tests/swedish/sv_words.py (ett nouns and plurals equal to the singular: län, besök,
+   kvartal; en nouns: kommun, patient; words of more than one word and a person: europeiskt land, inskriven patient,
+   arbetslös person; an event: lång väntetid, vårdkontakt), and with every count of the locked results set to 1, has no
+   gendered determiner before a word of the spec, no definite ending on it, no gendered adjective after it, no
+   preposition before the words of a stratum, no hyphen joining a word of more than one word and no count of one before a
+   plural; every such sheet passes check_sheet(lang sv) and the check of its layout.
+4. Planted errors, each with a clean control: an English word left on the Swedish sheet ("Overall share" in the legend of
+   the VT sheet) is found by the closed vocabulary; a decimal point in Swedish text (16.5 %) is found; a Swedish word that
+   assumes the gender of a word of the spec ("i en region" in Question 2 of the VT sheet, which would read "i en län"
+   with an ett noun) is found, and so is a definite ending ("med området som enda kontext" on the Malmö sheet).
+5. Refusals: a spec with report_language sv without the Swedish words of the area is refused, naming area.sv.label and
+   area.sv.plural with the question.
+Run: python tests/swedish/test_swedish.py [--out <folder>]
+"""
+import argparse
+import collections
+import copy
+import csv
+import html
+import json
+import os
+import re
+import sys
+import tempfile
+import zipfile
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)
+import run_analysis  # noqa: E402
+import sv_words  # noqa: E402
+from hub import check_report as C, keys as K, report_sheet as RS, spec as specmod  # noqa: E402
+
+CASES = [("golden VT", os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml")),
+         ("golden Malmö", os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")),
+         ("second_long", os.path.join(ROOT, "tests", "synthetic", "second_long.yaml"))]
+VERSION = re.compile(r"\bv?\d+\.\d+\.\d+\b|\b20\d\d-\d\d(?:-\d\d)?\b")
+
+
+def sv_spec(name, path, d):
+    """The spec of a case with its Swedish words, written to d with absolute paths to its data."""
+    with open(path, encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    for x in sp["source"]["files"]:
+        x["path"] = os.path.normpath(os.path.join(os.path.dirname(path), x["path"]))
+    if name == "golden VT":
+        sp["level"] = "standard"
+        sp["id"] = "SDB-20260917-vt-sv"
+    sp = sv_words.add_sv(sp, name)
+    os.makedirs(d, exist_ok=True)
+    out = os.path.join(d, "spec_sv.yaml")
+    with open(out, "w", encoding="utf-8") as f:
+        yaml.safe_dump(sp, f, sort_keys=False, allow_unicode=True)
+    return out
+
+
+def visible(h, keep_nbsp=True):
+    t = re.sub(r"<style.*?</style>|<title>.*?</title>", " ", h, flags=re.S)
+    t = re.sub(r"<sup>[a-h]</sup>", " ", t)
+    t = html.unescape(re.sub(r"<[^>]+>", " ", t))
+    return re.sub(r"[^\S ]+" if keep_nbsp else r"\s+", " ", t)
+
+
+def numbers(text, lang):
+    """The numbers of a text as a multiset of English forms without separators."""
+    t = VERSION.sub(" ", text)
+    if lang == "sv":
+        return collections.Counter(C.sv_canon(m.group(0)).lstrip("+") for m in C.TOKEN_SV.finditer(t))
+    return collections.Counter(m.group(0).replace("−", "-").replace(",", "").rstrip(".").lstrip("+") for m in C.TOKEN.finditer(t))
+
+
+def keys_file(sh, path):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["key", "written_as", "unit", "source"])
+        for k in sorted(sh.USED):
+            w.writerow([k, " | ".join(sorted(sh.USED[k])), "", ""])
+    return path
+
+
+def counts_one(res_json):
+    r = copy.deepcopy(res_json)
+    for v in r["scalars"].values():
+        if v.get("unit") == "count":
+            v["value"] = 1
+    return r
+
+
+def check_html(R, sp, h, d, stem):
+    """check_sheet(lang sv) of an HTML text with the keys of its Sheet; returns (failures, lines)."""
+    hp = os.path.join(d, stem + ".html")
+    with open(hp, "w", encoding="utf-8") as f:
+        f.write(h)
+    return hp
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    out = a.out or tempfile.mkdtemp(prefix="swedish_")
+    os.makedirs(out, exist_ok=True)
+    res = []
+    chk = lambda name, ok, d="": res.append((name, bool(ok), d))
+    runs = {}
+    # 1. the runs
+    for name, path in CASES:
+        d = os.path.join(out, re.sub(r"\W+", "_", name))
+        sp_path = sv_spec(name, path, os.path.join(d, "spec"))
+        o = os.path.join(d, "run")
+        try:
+            run_analysis.run(sp_path, o, pdf=True, package=True, skip_manifest=True)
+        except Exception as e:                                       # noqa: BLE001
+            chk(f"{name}: the run with the Swedish sheet passes every check", False, f"{type(e).__name__}: {str(e)[:400]}")
+            continue
+        sp = specmod.load(sp_path)
+        pid = sp["id"]
+        with open(os.path.join(o, f"{pid}_results_locked.json"), encoding="utf-8") as f:
+            rj = json.load(f)
+        runs[name] = (sp_path, sp, o, rj)
+        with open(os.path.join(o, f"{pid}_checks.txt"), encoding="utf-8") as f:
+            checks = f.read()
+        sv_part = checks.split("## Swedish sheet")[-1].split("## English sheet")[0]
+        chk(f"{name}: the run passes every check; the Swedish sheet: "
+            + "; ".join(x.strip() for x in sv_part.splitlines() if x.strip().startswith(("1. keys", "3. strict", "8a.", "8b.", "7. layout"))),
+            "## Swedish sheet" in checks and "## English sheet" in checks and "RESULT: PASS" in checks)
+        z = zipfile.ZipFile(os.path.join(o, f"{pid}_package.zip")).namelist()
+        want = [f"{pid}_report_sheet.pdf", f"{pid}_report_sheet_en.pdf", f"{pid}_report_sheet_keys.csv",
+                f"{pid}_report_sheet_en_keys.csv", f"{pid}_report_sheet.html", f"{pid}_report_sheet_en.html"]
+        miss = [w for w in want if not any(n.endswith("/" + w) for n in z)]
+        chk(f"{name}: the package holds the Swedish sheet as the report sheet and the English one beside it, each with "
+            f"its keys file", not miss, str(miss))
+        with open(os.path.join(o, f"{pid}_report_sheet.html"), encoding="utf-8") as f:
+            hsv = f.read()
+        with open(os.path.join(o, f"{pid}_report_sheet_en.html"), encoding="utf-8") as f:
+            hen = f.read()
+        chk(f"{name}: the Swedish sheet is marked lang sv and the English one lang en",
+            "<html lang='sv'>" in hsv and "<html lang='en'>" in hen)
+        # 2. the same numbers
+        lic = str(sp["source"]["licence"])                       # a name with a version (CC0 1.0), not a number
+        nsv = numbers(visible(hsv).replace(lic, " "), "sv")
+        nen = numbers(visible(hen, False).replace(lic, " "), "en")
+        diff = (nsv - nen) + (nen - nsv)
+        chk(f"{name}: the Swedish and the English sheet carry the same {sum(nsv.values())} numbers (multiset)",
+            not diff and sum(nsv.values()) > 50, str(dict(list(diff.items())[:8])))
+        en_spec = copy.deepcopy(sp)
+        en_spec["report_language"] = "en"
+        R = K.Results(rj, sp)
+        same = all(RS.Sheet(R, sp, sp["outcomes"][i:i + 3]).document() == RS.Sheet(K.Results(rj, en_spec), en_spec,
+                   en_spec["outcomes"][i:i + 3]).document() for i in range(0, len(sp["outcomes"]), 3))
+        chk(f"{name}: the English sheet of the Swedish spec equals that of the spec without its Swedish words", same)
+
+    # 3. grammar: own words, the word sets, every count 1
+    sheets, n_texts, n_find = [], 0, 0
+    for name, (sp_path, sp, o, rj) in runs.items():
+        sets = [("own words", sp)] + [(k, sv_words.with_sv_words(sp, w)) for k, w in sv_words.SETS.items()]
+        variants = [(wn, s2, rj) for wn, s2 in sets] + [("every count 1", sp, counts_one(rj)),
+                                                         ("PERSON, every count 1", sets[3][1], counts_one(rj))]
+        for wn, s2, rr in variants:
+            R = K.Results(rr, s2)
+            strata = list(K.stratum_texts(s2, "sv")[1].values())
+            bad = []
+            for i in range(0, len(s2["outcomes"]), 3):
+                sh = RS.SheetSV(R, s2, s2["outcomes"][i:i + 3])
+                h = sh.document()
+                stem = re.sub(r"\W+", "_", f"{name}__{wn}_{i // 3 + 1}")
+                hp = os.path.join(out, "sheets", stem + ".html")
+                os.makedirs(os.path.dirname(hp), exist_ok=True)
+                with open(hp, "w", encoding="utf-8") as f:
+                    f.write(h)
+                sheets.append(hp)
+                nf, lines = C.check_wording_sv(s2, visible(re.sub(r"<svg.*?</svg>", " ", h, flags=re.S), False), strata,
+                                               set_aside=[s2["report"].get("sv", {}).get(k, "") for k in
+                                                          ("title", "case_definition", "data_note")])
+                n_texts += 1
+                n_find += nf
+                if nf:
+                    bad.append("; ".join(lines[1:4]))
+                if "every count 1" not in wn:                             # the counts of one are not the locked file
+                    fs, ls = C.check_sheet(R, s2, [hp], keys_file(sh, hp[:-5] + "_keys.csv"), lang="sv")
+                    if fs:
+                        bad.append("; ".join(x.strip() for x in ls if x.startswith("   "))[:300])
+            chk(f"{name}, Swedish words of {wn}: the grammar of the Swedish sheet"
+                + ("" if "every count 1" in wn else " and check_sheet(lang sv)"), not bad, " | ".join(bad)[:500])
+    nfl, lay = C.check_sheet_layout(sheets)
+    nlines = sum(int(m.group(1)) for x in lay for m in [re.search(r"labels and (\d+) lines of text", x)] if m)
+    chk(f"layout: {len(sheets)} Swedish sheets (3 runs x 7 word sets), every label and every word of the text inside its "
+        f"column and the page ({nlines} lines of text)", nfl == 0 and len(lay) == len(sheets),
+        "; ".join(x.strip() for x in lay if not x.endswith(" 0 outside"))[:600])
+
+    # 4. planted errors
+    if "golden VT" in runs:
+        sp_path, sp, o, rj = runs["golden VT"]
+        pid = sp["id"]
+        R = K.Results(rj, sp)
+        kp = os.path.join(o, f"{pid}_report_sheet_keys.csv")
+        with open(os.path.join(o, f"{pid}_report_sheet.html"), encoding="utf-8") as f:
+            h = f.read()
+        pdir = os.path.join(out, "planted")
+        os.makedirs(pdir, exist_ok=True)
+
+        def sheet_fails(text, stem):
+            hp = os.path.join(pdir, stem + ".html")
+            with open(hp, "w", encoding="utf-8") as f:
+                f.write(text)
+            return C.check_sheet(R, sp, [hp], kp, lang="sv")
+        n0, l0 = sheet_fails(h, "clean")
+        chk("planted, clean control: the Swedish VT sheet passes check_sheet(lang sv)", n0 == 0, "; ".join(l0[-3:]))
+        n1, l1 = sheet_fails(h.replace("<span>Total andel</span>", "<span>Overall share</span>", 1), "english")
+        chk("PLANTED: an English word left on the Swedish sheet ('Overall share' in the legend) is found by the closed "
+            "vocabulary", "<span>Total andel</span>" in h and n1 >= 1 and any("'Overall'" in x for x in l1), "; ".join(l1[-4:]))
+        x = K.num(R.S["fv.prevalence"]["value"], 1, lang="sv")
+        n2, l2 = sheet_fails(h.replace(f"var {x} %", f"var {x.replace(',', '.')} %", 1), "decimal")
+        chk(f"PLANTED: a decimal point in Swedish text ('var {x.replace(',', '.')} %') is found",
+            f"var {x} %" in h and any("DECIMAL POINT" in y for y in l2), "; ".join(l2[-4:]))
+        strata = list(K.stratum_texts(sp, "sv")[1].values())
+        t0 = visible(re.sub(r"<svg.*?</svg>", " ", h, flags=re.S), False)
+        aside = [sp["report"]["sv"][k] for k in ("title", "case_definition", "data_note")]
+        g0, gl0 = C.check_wording_sv(sp, t0, strata, aside)
+        g1, gl1 = C.check_wording_sv(sp, t0.replace("detsamma i varje region", "detsamma i en region", 1), strata, aside)
+        chk("planted, clean control: the Swedish VT sheet passes check_wording_sv()", g0 == 0, "; ".join(gl0[:3]))
+        chk("PLANTED: 'i en region', a word that assumes the gender of the area (it would read 'i en län'), is found",
+            "detsamma i varje region" in t0 and g1 >= 1 and any(y.strip().startswith("ARTICLE") for y in gl1), "; ".join(gl1[:3]))
+    if "golden Malmö" in runs:
+        sp_path, sp, o, rj = runs["golden Malmö"]
+        with open(os.path.join(o, f"{sp['id']}_report_sheet.html"), encoding="utf-8") as f:
+            t0 = visible(re.sub(r"<svg.*?</svg>", " ", f.read(), flags=re.S), False)
+        strata = list(K.stratum_texts(sp, "sv")[1].values())
+        aside = [sp["report"]["sv"]["title"]]
+        g1, gl1 = C.check_wording_sv(sp, t0.replace("med områden som enda kontext", "med området som enda kontext", 1),
+                                     strata, aside)
+        chk("PLANTED: 'med området som enda kontext', a definite ending on the area (ett noun område), is found",
+            "med områden som enda kontext" in t0 and any(y.strip().startswith("DEFINITE") for y in gl1), "; ".join(gl1[:3]))
+
+    # 5. refusals
+    if runs:
+        sp_path = next(iter(runs.values()))[0]
+        with open(sp_path, encoding="utf-8") as f:
+            s = yaml.safe_load(f)
+        s["area"].pop("sv")
+        p = os.path.join(out, "refused_spec.yaml")
+        with open(p, "w", encoding="utf-8") as f:
+            yaml.safe_dump(s, f, sort_keys=False, allow_unicode=True)
+        try:
+            specmod.load(p)
+            chk("refusal: report_language sv without the Swedish words of the area is refused", False, "loaded")
+        except specmod.SpecError as e:
+            chk("refusal: report_language sv without the Swedish words of the area is refused, naming area.sv.label and "
+                "area.sv.plural with the question", "area.sv.label, area.sv.plural" in str(e) and "Question for the user" in str(e),
+                str(e)[:200])
+    n_ok = sum(ok for _, ok, _ in res)
+    for name, ok, d in res:
+        print(f"{'PASS' if ok else 'FAIL'} {name}{': ' + d if d and not ok else ''}")
+    print(f"swedish/test_swedish: {n_ok} of {len(res)} checks passed ({len(runs)} runs, {n_texts} Swedish sheets, "
+          f"{n_find} findings of the grammar; output in {out})")
+    return 0 if n_ok == len(res) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

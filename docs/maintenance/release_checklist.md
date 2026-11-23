@@ -1,3 +1,5 @@
+> How the chats, the stops and a release fit together: `docs/maintenance/README.md`.
+
 # Release checklist
 
 The procedure of a release of smaihda-hub, without the values of any release. Claude prepares a release in a build chat (`docs/maintenance/build_prompt.md`), a review chat checks it (`docs/maintenance/review_prompt.md`), and Johan performs it in the GitHub web interface: every merge into `main`, every tag, every release, every deletion of a branch and every change of visibility. Claude checks the release afterwards. Generalised in v1.0.1 from the checklist of v1.0.0, which is kept filled in as `docs/releases/v1.0.0_checklist.md`.

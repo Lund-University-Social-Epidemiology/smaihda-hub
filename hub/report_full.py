@@ -83,6 +83,10 @@ Adaptations (each change from the VT program):
       areas and strata (rule b).
   F14. v1.0.1, request 2: every count before a fixed plural takes the singular after a count of one (pl()), in the
       text, the tables and the captions ("in 1 stratum-month in 1 region-month, 1 individual").
+  F15. v1.1.0, item 4 (the known defect of v1.0.1): the check of the periods in the section Checks counts the periods of
+      the analysis (<o>.build.n_periods_in_analysis) and names the periods of the source after them where the source
+      holds more: "The quarter of the analysis is that of the specification (1 of the 4 quarters of the source)", where
+      v1.0.1 wrote "(4 quarters)"; "(13 months)" where the source holds exactly the periods of the analysis.
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -563,12 +567,15 @@ class Report:
         self.add("h2", sec, sec)
         items = []
         if self.has("build.period_count_test_pass"):
-            if self.v("periods.n") == 1:                                       # F12: a count of one takes the singular
-                items.append(f"The {self.P} of the analysis is that of the specification ({k('periods.n', 'n')} {self.P}): "
-                             + ("passed." if self.v("build.period_count_test_pass") else "failed."))
-            else:
-                items.append(f"The {self.Pp} of the analysis are those of the specification ({k('periods.n', 'n')} "
-                             f"{self.Pp}): " + ("passed." if self.v("build.period_count_test_pass") else "failed."))
+            # F15 (v1.1.0, item 4): the count of the analysis is that of its periods (<o>.build.n_periods_in_analysis of the
+            # first outcome, equal to the periods of the spec when the test passes), and the periods of the source follow
+            # it where the source holds more ("(1 of the 4 quarters of the source)"); F12: a count of one takes the singular
+            nk = f"{self.outs[0]['alias']}.build.n_periods_in_analysis"
+            n, ns = self.v(nk), self.v("periods.n")
+            src = "" if n == ns else f" of the {k('periods.n', 'n')} {self.pl('periods.n', self.P, self.Pp)} of the source"
+            head = (f"The {self.P} of the analysis is that" if n == 1 else f"The {self.Pp} of the analysis are those")
+            items.append(f"{head} of the specification ({k(nk, 'n')}{src if src else ' ' + self.pl(nk, self.P, self.Pp)}): "
+                         + ("passed." if self.v("build.period_count_test_pass") else "failed."))
         for o in self.outs:
             al = o["alias"]
             if self.has(f"{al}.build.checksum_pass"):

@@ -23,6 +23,8 @@ Adaptations (each change from the VT program):
   N6. The day and the year of the extract date of the spec are allowed, since the report sheet writes the date in words
       ("21 November 2026"; found by tests/minn/test_minn.py: VT, Malmö and the synthetic cases passed only because a
       stored value equalled the day).
+  N7. v1.1.0, item 6: check_text(lang="sv") reads the numbers of a Swedish report sheet in their Swedish form, and the
+      numbers inside the Swedish texts of the spec (source.sv.dataset, report.sv) are allowed as those of N5.
 Unchanged: the formats tried for every stored value (0 to 4 and 8 decimals, with and without sign and thousands
 separator), the token pattern and the report of unmatched tokens with their context.
 
@@ -67,6 +69,8 @@ def allow_list(spec):
             out.setdefault(str(int(t)), "period of the spec")
     texts = [spec["source"].get(k) for k in ("dataset", "licence")] + \
             [(spec.get("report") or {}).get(k) for k in ("title", "data_note", "case_definition")]
+    texts += [(spec["source"].get("sv") or {}).get("dataset")] + \
+             [((spec.get("report") or {}).get("sv") or {}).get(k) for k in ("title", "data_note", "case_definition")]   # N7
     for t in texts:                                                                       # N5
         for tok in re.findall(r"\d+(?:\.\d+)?", str(t or "")):
             out.setdefault(tok, "number in a text of the spec")
@@ -130,12 +134,20 @@ def strip(txt):
     return txt
 
 
-def check_text(txt, ok, allow, label, out=print):
-    """Unmatched number tokens of a text: prints each with its context and returns their number."""
+TOKEN_SV = re.compile(r"(?<![\w.,\u00a0])[−+\-]?\d{1,3}(?:\u00a0\d{3})+(?:,\d+)?(?![\w])"
+                      r"|(?<![\w.,\u00a0])[−+\-]?\d+(?:,\d+)?(?![\w])")
+
+
+def check_text(txt, ok, allow, label, out=print, lang="en"):
+    """Unmatched number tokens of a text: prints each with its context and returns their number. N7 (v1.1.0, item 6): lang
+    sv reads the Swedish form of a number (a decimal comma, a non-breaking space between the groups of thousands) and
+    compares it as the English form."""
     txt = strip(txt)
     bad = []
-    for m in TOKEN.finditer(txt):
+    for m in (TOKEN if lang == "en" else TOKEN_SV).finditer(txt):
         t = m.group(0).replace("−", "-").rstrip(",")
+        if lang == "sv":
+            t = t.replace("\u00a0", "").replace(",", ".")
         c = {t, t.lstrip("+"), t.replace(",", ""), t.lstrip("+-"), t.lstrip("+-").replace(",", "")}
         if c & ok or c & set(allow):
             continue

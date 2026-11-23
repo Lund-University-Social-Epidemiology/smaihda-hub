@@ -5,10 +5,14 @@ benchmark, with and without its statement for the published direction, loads; a 
 source, an unknown field, an incomplete statement for the published direction and a value that is not 100 minus the
 published one are refused. The golden VT spec is copied with absolute data paths and changed
 one field at a time; each changed spec must be refused with its question, and the unchanged spec must load.
+v1.1.0: report_language is en or sv (V11), and another language is refused with the question of the language of the
+report sheet; a settings.threshold other than the overall share is refused at locking with its question (V10); no
+refusal or warning names a version of the hub (item 3), with a planted error.
 Run: python tests/unit/test_scope.py
 """
 import copy
 import os
+import re
 import sys
 import tempfile
 
@@ -19,8 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 from hub import spec as specmod  # noqa: E402
 
-VT = os.path.join(ROOT, "tests", "golden_vt", "spec.yaml")
-MALMO = os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")
+VT = os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml")
+MALMO = os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")
 
 
 def base(path):
@@ -36,6 +40,11 @@ def load(s, tmp):
     with open(p, "w", encoding="utf-8") as f:
         yaml.safe_dump(s, f, sort_keys=False, allow_unicode=True)
     return specmod.load(p)
+
+
+def version_named(text):
+    """v1.1.0, item 3: a version of the hub (v1.0.0, v1.0.x, v1.1.0; not an engine version such as v1.10.0) in a text."""
+    return re.search(r"\bv1\.[01]\.(?:\d+|x)\b", text) is not None
 
 
 def main():
@@ -57,8 +66,11 @@ def main():
         res.append(("the golden VT spec loads, with no scope warning", not specmod.scope_warnings(sp), ""))
     except specmod.SpecError as e:
         res.append(("the golden VT spec loads, with no scope warning", False, str(e)[:200]))
-    refused("V1 report_language sv refused with the question of the language",
-            lambda s: s.update(report_language="sv"), "Question for the user: the language of the reports")
+    refused("V1 report_language de refused with the question of the language of the report sheet (v1.1.0: en or sv)",
+            lambda s: s.update(report_language="de"), "Question for the user: the language of the report sheet")
+    refused("V10 settings.threshold other than the overall share refused at locking with its question (v1.1.0)",
+            lambda s: s.setdefault("settings", {}).update(threshold="median share"),
+            "Question for the user: is a stratum high risk at or above the overall share?")
     refused("V2 higher_is_worse false refused with the question of the direction",
             lambda s: s["outcomes"][0].update(higher_is_worse=False), "Question for the user: is a higher share worse?")
     refused("V2 higher_is_worse missing refused with the question of the direction",
@@ -114,6 +126,26 @@ def main():
         dict(variable="edu", name="edu", label="education", categories=[dict(label="Low"), dict(label="High")])), 1, "24 strata")
     warned("V5 3 outcomes give one warning", lambda s: s["outcomes"].append(dict(s["outcomes"][0], alias="xx")), 1, "3 outcomes")
     res.append(("V5 the Malmö spec gives no scope warning", not specmod.scope_warnings(base(MALMO)), ""))
+    # v1.1.0, item 3: no refusal or warning names a version of the hub where it describes what the hub does
+    msgs = []
+    for change in (lambda s: s.update(report_language="de"), lambda s: s["outcomes"][0].update(higher_is_worse=False),
+                   lambda s: s["area"].update(categories=s["area"]["categories"][:1]),
+                   lambda s: s["period"].update(pooled=False),
+                   lambda s: s.setdefault("masking", {}).update(primary="H2"),
+                   lambda s: s.setdefault("settings", {}).update(threshold="median share")):
+        s = copy.deepcopy(vt)
+        change(s)
+        try:
+            load(s, tmp)
+        except specmod.SpecError as e:
+            msgs.append(str(e))
+    msgs += specmod.scope_warnings(dict(copy.deepcopy(vt), outcomes=vt["outcomes"] * 2))
+    hits = [m for m in msgs if version_named(m)]
+    res.append((f"item 3: the {len(msgs)} refusals and warnings name no version of the hub (clean control)",
+                len(msgs) == 7 and not hits, "; ".join(h[:120] for h in hits)))
+    planted = "report_language 'sv': v1.0.0 writes its reports in English only (en)"
+    res.append(("item 3, planted error: a refusal that says 'v1.0.0 writes its reports in English only' is found",
+                version_named(planted), planted))
     n_ok = sum(ok for _, ok, _ in res)
     for name, ok, d in res:
         print(f"{'PASS' if ok else 'FAIL'} {name}{': ' + d if d and not ok else ''}")

@@ -37,7 +37,7 @@ Adaptations (each change from the VT program):
       log, and the full report says when no pair is formed. For the ESS and VT designs the rule is
       unchanged.
   D6. The validation on the ESS stratum table (option --ess, ess_validation()) is not part of this
-      module. It moves to the golden ESS test (tests/golden_ess/), where it is checked against the
+      module. It moves to the golden ESS test (tests/golden/ess/), where it is checked against the
       ESS preprint instead of ESS v1.23.
   D7. Output: <ID>_derived.json (keyed by outcome alias in place of phase, with each cell's reading)
       and <ID>_derived_output.txt (the printed lines), in the output folder.

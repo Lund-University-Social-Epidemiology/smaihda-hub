@@ -1,11 +1,11 @@
 """
 Without Claude (build prompt, step 3, test 9): the command of the README, run as a subprocess in a fresh folder,
-  python run_analysis.py run --spec tests/golden_vt/spec.yaml --out <folder>
+  python run_analysis.py run --spec tests/golden/vt/spec.yaml --out <folder>
 must end with every check passed and a package, and its locked results must equal those of the golden VT test
-(tests/golden_vt/test_results.py, which checks them against the VT file): every scalar and every array identical, the
+(tests/golden/vt/test_results.py, which checks them against the VT file): every scalar and every array identical, the
 meta block (time of creation, paths) aside. The package must hold the full report (Markdown and Word), the report
 sheet (PDF and HTML), the keys files, the analysis log and MANIFEST.sha256. The precision at which the reports print
-the glmer values (PRINTED of tests/golden_vt/re_tolerance.py, rule (1) of decision a) must be that of the keys files of
+the glmer values (PRINTED of tests/golden/vt/re_tolerance.py, rule (1) of decision a) must be that of the keys files of
 this run: every glmer key written in the full report with the spec of PRINTED, every key of PRINTED written, and no
 glmer key on the report sheet. In GitHub Actions the same command runs
 after the README's setup commands, with no Claude taking part, which is the standing proof.
@@ -25,10 +25,10 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SPEC = os.path.join("tests", "golden_vt", "spec.yaml")
+SPEC = os.path.join("tests", "golden", "vt", "spec.yaml")
 PID = "SDB-20260917-vt-specialised"
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "tests", "golden_vt"))
+sys.path.insert(0, os.path.join(ROOT, "tests", "golden", "vt"))
 import re_tolerance as RT  # noqa: E402
 
 

@@ -42,7 +42,7 @@ v1.0.1 (Johan, STOP A of 2026-11-23):
   (one period with masked cells, which none of the other bases has), so that the sentences on masked cells are
   rendered with one period. check_wording() finds, with one period, any word for the combination of the area or a
   stratum with the period and the anomaly rule (CROSS-SECTION). The planted error of the golden Malmö sheet, with its
-  clean control, is in tests/golden_malmo/test_malmo.py.
+  clean control, is in tests/golden/malmo/test_malmo.py.
 - Request 2, a count of one: every base is rendered again with every count of its locked results (unit count) and of
   its data report set to 1, with its own words and with those of the PERSON set, and check_wording() must find no
   count of one before a plural (COUNT ONE) in the full report with its tables and captions, the report sheet, the data
@@ -50,6 +50,11 @@ v1.0.1 (Johan, STOP A of 2026-11-23):
   words of the golden VT spec: the clean sentence "The publisher masked 1 stratum-month in 1 region-month, 1 contact"
   passes, and the sentence of the request, "The publisher masked 1 stratum-months in 1 region-months, 1 contacts", is
   found.
+
+v1.1.0, item 4 (the known defect of v1.0.1): for every base, hub/check_report.check_period_count() finds that the section
+Checks of the full report counts the periods of the analysis, and names those of the source where they differ (clean
+controls: "(4 quarters)" for the long table, "(1 table)" for Malmö, "(1 of the 4 quarters of the source)" for the long
+table with one quarter). Planted error: the sentence of v1.0.1 for the base of one quarter, "(4 quarters)", is found.
 
 The planted errors of the four patterns, with a clean control, are in tests/planted_errors/test_planted_errors.py.
 Run: python tests/wording/test_wording.py [--out <folder>]
@@ -108,13 +113,13 @@ def words_of(sp):
 def word_sets(work):
     """The words of every spec of the tests, and the extra sets."""
     out = {}
-    out["golden VT"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "golden_vt", "spec.yaml")))
-    out["golden Malmö"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")))
+    out["golden VT"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml")))
+    out["golden Malmö"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")))
     out["second_long"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")))
     out["second_microdata"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")))
     syn = load_module("test_synthetic", os.path.join(ROOT, "tests", "synthetic", "test_synthetic.py"))
     out["known structure"] = words_of(specmod.with_defaults(copy.deepcopy(syn.KNOWN)))
-    toy = load_module("test_toy", os.path.join(ROOT, "tests", "s8_toy", "test_toy.py"))
+    toy = load_module("test_toy", os.path.join(ROOT, "tests", "golden", "s8", "test_toy.py"))
     d = os.path.join(work, "specs", "s8")
     os.makedirs(d, exist_ok=True)
     out["S8 toy"] = words_of(yaml_spec(toy.write_inputs(toy.workbook(), d)))
@@ -244,7 +249,7 @@ def main(argv=None):
     os.makedirs(d, exist_ok=True)
     bases = [("second_long", os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")),
              ("second_microdata", os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")),
-             ("golden Malmö", os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")),
+             ("golden Malmö", os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")),
              ("minn", minn.write_inputs(d)),
              ("second_long, one period", one_period_spec(os.path.join(out, "specs", "second_long_one")))]   # v1.0.1
     n_one, n_one_texts = 0, 0
@@ -332,6 +337,17 @@ def main(argv=None):
             chk(f"base {bname}, words of {wname or 'the base'}, every count 1: the full report with its tables and "
                 f"captions, the report sheet, the data report and Figure 1 hold no count of one before a plural",
                 not bad, " | ".join(bad))
+        # v1.1.0, item 4: the period count of the section Checks, with the words of the base (C20)
+        full0 = render(R0, spec, bo, pid, figs)[0]["full"]
+        npc, lpc = C.check_period_count(R0, spec, full0)
+        chk(f"base {bname}: the section Checks counts the periods of the analysis, and those of the source where they "
+            f"differ (clean control)", npc == 0, "; ".join(lpc))
+        if bname == "second_long, one period":                # PERIOD COUNT: planted error (the sentence of v1.0.1)
+            clean = "(1 of the 4 quarters of the source)"
+            nf1, l1 = C.check_period_count(R0, spec, full0.replace(clean, "(4 quarters)", 1))
+            chk("PERIOD COUNT planted error: 'The quarter of the analysis is that of the specification (4 quarters)', the "
+                "sentence of v1.0.1 for one quarter of four, is found; the clean sentence holds (1 of the 4 quarters of the "
+                "source)", clean in full0 and nf1 == 1, "; ".join(l1))
         if bname == "second_long":                           # COUNT ONE: planted error, clean control (golden VT words)
             sp1 = with_words(spec, sets["golden VT"])
             full1 = render(K.Results(R1, sp1), sp1, bo, pid, figs, one=True)[0]["full"]

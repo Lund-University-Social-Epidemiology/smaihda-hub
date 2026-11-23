@@ -19,7 +19,7 @@ def check(name, ok, detail=""):
     results.append((name, ok, detail))
 
 
-src = os.path.join(ROOT, "tests", "golden_vt", "spec.yaml")
+src = os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml")
 sp = S.load(src)
 check("golden VT spec validates", True)
 idx = S.sociodem_index(sp)
@@ -82,7 +82,7 @@ tmpd = tempfile.mkdtemp(dir=os.path.dirname(src))
 try:
     cp = os.path.join(tmpd, "spec.yaml")
     with open(src, encoding="utf-8") as f:
-        txt = f.read().replace("../../data/", "../../../data/")
+        txt = f.read().replace("path: input/", "path: ../input/")
     with open(cp, "w", encoding="utf-8") as f:
         f.write(txt)
     S.load(cp)

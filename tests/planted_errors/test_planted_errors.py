@@ -51,11 +51,11 @@ from hub import (bootstrap_compare, build_results, build_strata, catalogue, chec
 from hub.r_twin import compare as rcompare, run as rrun  # noqa: E402
 import run_analysis  # noqa: E402
 
-SPEC = os.path.join(ROOT, "tests", "golden_vt", "spec.yaml")
+SPEC = os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml")
 
 
 def chain(out):
-    """The golden VT chain up to the reports, as tests/golden_vt/test_results.py runs it."""
+    """The golden VT chain up to the reports, as tests/golden/vt/test_results.py runs it."""
     build_strata.run(SPEC, out)
     specmod.lock(SPEC, out)
     run_engine.run(SPEC, out)
@@ -197,7 +197,7 @@ def toolkit_errors(out):
             return False, f"stopped: {str(e)[:160]}"
 
     # a spec changed after locking: the Malmö spec, copied with absolute data paths, locked, then changed
-    m = os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")
+    m = os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")
     with open(m, encoding="utf-8") as f:
         sp = yaml.safe_load(f)
     for fl in sp["source"]["files"]:

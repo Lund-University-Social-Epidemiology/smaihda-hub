@@ -77,6 +77,12 @@ Adaptations (each change from the VT program):
       (complete case)." and, per outcome, the masked cells only (rule a of hub/spec.py V9).
   S16. v1.0.1, request 2: every count before a fixed plural takes the singular after a count of one (pl()), on both
       pages ("in 1 of the 1 strata", "1 stratum").
+  S17. v1.1.0, item 6 (Johan, task of 2026-11-23 and STOP A): the sheet in Swedish. With report_language sv, SheetSV
+      writes the sheet from the fixed phrases of hub/sv.py and the Swedish words of the spec, with the numbers in their
+      Swedish form, as <ID>_report_sheet, and Sheet writes the English sheet beside it as <ID>_report_sheet_en, each with
+      its keys file (stems()); both are checked. The words of the figures, the legend and the band scale of Sheet are
+      written by small methods (t_axis(), t_head_areas(), legend_texts(), band(), area_name() and the others) that SheetSV
+      overrides; every English string is the one written before, and the English sheet is unchanged.
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -92,7 +98,7 @@ import re
 import subprocess
 import sys
 
-from hub import keys as K, spec as specmod
+from hub import keys as K, spec as specmod, sv as svmod
 
 INK, MUTED, RULE, GRID = "#16181d", "#555a63", "#d9dbe0", "#ecebe8"
 BM_C = "#1d7a46"                          # S10: the benchmark line, distinct from the dashed overall share and the groups
@@ -269,6 +275,48 @@ class Sheet:
         self.P = spec["period"].get("label", "period")
         self.Pp = spec["period"].get("plural", self.P + "s")                  # S12, V7
         self.AP, self.APp = specmod.area_period(spec)                         # S13, V8
+        self.words, self.labels = self.R.words, self.R.labels                 # S17: the strata in words and in tables
+
+    # ---- S17 (v1.1.0, item 6): the words of the figures, the legend and the band scale, which SheetSV writes in Swedish
+    lang = "en"
+
+    def t_axis(self, cw):
+        return f"{cw[0].upper()}{cw[1:]} (%)"
+
+    def t_head_areas(self):
+        return f"{self.Ap[0].upper()}{self.Ap[1:]}, ordered by share"
+
+    def t_head_strata(self):
+        return f"{self.dimp[0].upper()}{self.dimp[1:]} stratum, a dot for each {self.A}"
+
+    def t_bm(self, x):
+        return f"Benchmark {x}"
+
+    def t_gauge_heads(self):
+        return "General contextual effect", "Discriminatory accuracy"
+
+    def t_gauge_area(self, x):
+        return f"{self.A} alone {x}"
+
+    def band_name(self, name):
+        return name
+
+    def band(self, key):
+        """The band of a stored value, in the language of the sheet (S17)."""
+        return self._log(key, self.band_name(str(self.v(key))))
+
+    def area_name(self, label):
+        return label
+
+    def lab(self, o):
+        """The label of an outcome on the sheet."""
+        return o["label"]
+
+    def legend_texts(self):
+        return dict(other=f"Other {self.Ap}", share="Share with its 95% interval",
+                    std=f"{self.A[0].upper()}{self.A[1:]} standardised for {self.dimp}", stratum=f"Stratum in all {self.Ap}",
+                    overall="Overall share", bm="Benchmark, met at or below it",
+                    group=(self.group or {}).get("label"))
 
     # ---- key access: every number on the sheet passes through one of these (unchanged) ------------------------------------
     def _log(self, key, s):
@@ -279,17 +327,17 @@ class Sheet:
         return self.S[key]["value"]
 
     def pct(self, key, d=1):
-        return self._log(key, K.num(self.v(key), d)) + "%"
+        return self._log(key, K.num(self.v(key), d, lang=self.lang)) + K.pct_sign(self.lang)
 
     def cnt(self, key):
-        return self._log(key, K.n0(self.v(key)))
+        return self._log(key, K.n0(self.v(key), self.lang))
 
     def pl(self, key, sg, pl):
         """S14: the singular after a count of one, else the plural."""
         return sg if self.v(key) == 1 else pl
 
     def dec(self, key, d=1):
-        return self._log(key, K.num(self.v(key), d))
+        return self._log(key, K.num(self.v(key), d, lang=self.lang))
 
     def txt(self, key):
         return self._log(key, str(self.v(key)))
@@ -306,17 +354,17 @@ class Sheet:
         return self._log("spec." + path, str(v))
 
     def period(self, key):
-        return self._log(key, self.R.render(key, "period")[0])
+        return self._log(key, self.R.render(key, "period", lang=self.lang)[0])
 
     def day(self, key):
-        return self._log(key, self.R.render(key, "date")[0])
+        return self._log(key, self.R.render(key, "date", lang=self.lang)[0])
 
     def stratum(self, key, before="", after=""):
         """A stratum in words, from its stored id and the words of the spec (S3). S13: the words wrap as the rest of the
         text does, with a range of numbers (55–64) kept whole."""
         sid = int(self.v(key))
         self._log(key, str(sid))
-        w = self.R.words[sid]
+        w = self.words[sid]
         self._log("sd.words", w)
         inner = re.sub(r"(\S*\d–\d\S*)", r"<span class='nb'>\1</span>", esc(w))
         return f"<span class='st'>{esc(before)}{inner}{esc(after)}</span>"
@@ -395,6 +443,10 @@ class Sheet:
     def o(self, p):
         return next(o for o in self.spec["outcomes"] if o["alias"] == p)
 
+    def cw(self, p, n="plural"):
+        """The case words of an outcome on the sheet (S17)."""
+        return self.o(p)["case_words"][n]
+
     # ---- figures (page 1) -------------------------------------------------------------------------------------------------
     def xmax_common(self):
         """Common axis end for the panels: the next tenth above the largest upper limit shown (rule of the ESS program
@@ -422,13 +474,14 @@ class Sheet:
         FA, FS, FH = 2.04, 2.53, 2.48                                   # font sizes: areas, strata, headings
         # S9: the label column is widened to the widest label (stratum labels on two lines), up to 45% of the panel
         cap = 0.45 * W
-        need = max([measure(r["area_name"], FA) for r in areas] + [min_width(s["label"], FS, True, 2) for s in order])
+        need = max([measure(self.area_name(r["area_name"]), FA) for r in areas] +
+                   [min_width(self.labels[s["sd"]], FS, True, 2) for s in order])
         LW = min(max(23.0 if W >= 80 else 19.0, need + 0.6), cap)
-        sd_lines = {s["sd"]: wrap(s["label"], FS, True, LW - 0.6) for s in order}
+        sd_lines = {s["sd"]: wrap(self.labels[s["sd"]], FS, True, LW - 0.6) for s in order}
         nl = max(len(x) for x in sd_lines.values())
         sc = Scale(0.0, xmax, LW + 1.2, W - 2.0)
-        head_a = wrap(f"{self.Ap[0].upper()}{self.Ap[1:]}, ordered by share", FH, True, W - 0.5)
-        head_s = wrap(f"{self.dimp[0].upper()}{self.dimp[1:]} stratum, a dot for each {self.A}", FH, True, W - 0.5)
+        head_a = wrap(self.t_head_areas(), FH, True, W - 0.5)
+        head_s = wrap(self.t_head_strata(), FH, True, W - 0.5)
         bm = (p + ".bm.value") in self.S                                       # S10
         off = 3.2 if bm else 0.0                                               # a row for the label of the benchmark
         ROW = 1.76
@@ -448,8 +501,8 @@ class Sheet:
             o.append(text(x, y_end + 3.0, str(t), 2.53, "middle", MUTED, cls="tick"))
         o.append(f'<line x1="{f3(sc(0))}" x2="{f3(sc(xmax))}" y1="{f3(y_end + 0.4)}" y2="{f3(y_end + 0.4)}" '
                  f'stroke="{INK}" stroke-width="0.25"/>')
-        cw = self.o(p)["case_words"]["plural"]
-        o.append(text((sc(0) + sc(xmax)) / 2, y_end + 6.6, esc(f"{cw[0].upper()}{cw[1:]} (%)"), 2.64, "middle", INK))
+        cw = self.cw(p)
+        o.append(text((sc(0) + sc(xmax)) / 2, y_end + 6.6, esc(self.t_axis(cw)), 2.64, "middle", INK))
 
         def top_label(val, y, s_, fill):
             """S9: a label centred on its line, moved inside the panel at either edge."""
@@ -465,14 +518,14 @@ class Sheet:
         if bm:                                                                  # S10
             b = self.v(p + ".bm.value")
             o.append(vline(sc, p + ".bm.value", b, 3.6 + off, y_end, BM_C, 0.35, unit=100.0))
-            o.append(top_label(b, 2.0 + off, f"Benchmark {self.pct(p + '.bm.value')}", BM_C))
+            o.append(top_label(b, 2.0 + off, self.t_bm(self.pct(p + '.bm.value')), BM_C))
         o.append(text_lines(0, 6.2 + off, [esc(x) for x in head_a], FH, "start", MUTED, 600, halo=True))
         gflag = {r["cntry"]: r.get("group") for r in areas}
         for i, r in enumerate(areas):
             y = Y_REG + (i + 0.5) * ROW
             col = GROUP_C if gflag.get(r["cntry"]) else OTHER_C
             sel = {"cntry": r["cntry"]}
-            name = self._log(akey("areas", p, sel, "area_name"), r["area_name"])
+            name = self._log(akey("areas", p, sel, "area_name"), self.area_name(r["area_name"]))
             o.append(text(LW, y, esc(name), FA, "end", INK))
             o.append(seg(sc, akey("areas", p, sel, "p_lo"), r["p_lo"], akey("areas", p, sel, "p_hi"), r["p_hi"], y, col, 0.3, 0.4))
             o.append(seg(sc, akey("areas", p, sel, "p"), r["p"], akey("areas", p, sel, "EAR"), r["EAR"], y, col, 0.35))
@@ -486,7 +539,7 @@ class Sheet:
             y0 = Y_SD + b_ * (BH + GAP)
             if b_:
                 o.append(f'<line x1="0" x2="{W}" y1="{f3(y0 - GAP / 2)}" y2="{f3(y0 - GAP / 2)}" stroke="{RULE}" stroke-width="0.2"/>')
-            self._log("sd.labels", s["label"])
+            self._log("sd.labels", self.labels[s["sd"]])
             o.append(text_lines(LW, y0 + BH / 2, [esc(x) for x in sd_lines[s["sd"]]], FS, "end", INK, 600))
             xs = sorted([c for c in cells if c["sd"] == s["sd"]], key=lambda c: c["p"])
             k = len(xs)
@@ -506,28 +559,30 @@ class Sheet:
         W = 184.0
         # S9: the label column fits the widest outcome label (up to 60 mm, wrapped beyond), and the right column the
         # widest value, band and area text
-        labs = {oc["alias"]: wrap(oc["label"], 2.75, True, 60.0) for oc in self.outcomes}
+        labs = {oc["alias"]: wrap(self.lab(oc), 2.75, True, 60.0) for oc in self.outcomes}
         LW = max(22.0, max(measure(x, 2.75, True) for v in labs.values() for x in v) + 0.6)
         right = 0.0
         for oc in self.outcomes:
             for m_, a_ in (("AUC_s", "AUC_area_s"), ("AUC", "AUC_area")):
-                right = max(right, measure(K.num(self.v(oc["alias"] + "." + m_), 1) + "%", 2.86, True)
-                            + measure(" " + str(self.v(oc["alias"] + ".band." + m_)), 2.86)
-                            + measure(f"  ·  {self.A} alone " + K.num(self.v(oc["alias"] + "." + a_), 1) + "%", 2.53))
+                pc = K.pct_sign(self.lang)
+                right = max(right, measure(K.num(self.v(oc["alias"] + "." + m_), 1, lang=self.lang) + pc, 2.86, True)
+                            + measure(" " + self.band_name(str(self.v(oc["alias"] + ".band." + m_))), 2.86)
+                            + measure("  ·  " + self.t_gauge_area(K.num(self.v(oc["alias"] + "." + a_), 1, lang=self.lang) + pc),
+                                      2.53))
         X0, X1 = LW + 2.0, min(134.0, W - 0.5 - 3.0 - right)
         sc = Scale(50.0, 100.0, X0, X1)
-        groups = [("AUC_s", "AUC_area_s", "General contextual effect", "coAUC*"),
-                  ("AUC", "AUC_area", "Discriminatory accuracy", "coAUC")]
+        gce, da = self.t_gauge_heads()
+        groups = [("AUC_s", "AUC_area_s", gce, "coAUC*"), ("AUC", "AUC_area", da, "coAUC")]
         o = []
         for (a_, b_, name) in BANDS:
-            o.append(text((sc(a_) + sc(b_)) / 2, 1.6, name, 2.25, "middle", MUTED))
+            o.append(text((sc(a_) + sc(b_)) / 2, 1.6, self.band_name(name), 2.25, "middle", MUTED))
         y = 3.6
         for meas, area_key, head, short in groups:
             o.append(text(0, y + 1.6, f'<tspan font-weight="700">{head}</tspan><tspan fill="{MUTED}">, {short}</tspan>',
                           2.6, "start", INK))
             y += 4.0
             for oc in self.outcomes:
-                p, lab = oc["alias"], oc["label"]
+                p = oc["alias"]
                 yc = y + 2.0
                 for (a_, b_, _), fill in zip(BANDS, BAND_FILL):
                     o.append(f'<rect x="{f3(sc(a_) + 0.15)}" y="{f3(y)}" width="{f3(sc(b_) - sc(a_) - 0.3)}" height="4.0" fill="{fill}"/>')
@@ -536,10 +591,10 @@ class Sheet:
                 o.append(f'<line x1="{f3(sc(val))}" x2="{f3(sc(val))}" y1="{f3(yc - 2.5)}" y2="{f3(yc + 2.5)}" stroke="#ffffff" stroke-width="1.3"/>')
                 o.append(vline(sc, p + "." + meas, val, yc - 2.5, yc + 2.5, INK, 0.7))
                 o.append(dot(sc, p + "." + meas, val, yc, 1.05, INK, "#ffffff", 0.35))
-                band = self.txt(p + ".band." + meas)
+                band = self.band(p + ".band." + meas)
                 o.append(f'<text x="{X1 + 3.0}" y="{f3(yc)}" font-size="2.86" fill="{INK}" dominant-baseline="middle">'
                          f'<tspan font-weight="700">{self.pct(p + "." + meas)}</tspan> {esc(band)}'
-                         f'<tspan fill="{MUTED}" font-size="2.53">  ·  {esc(self.A)} alone {self.pct(p + "." + area_key)}</tspan></text>')
+                         f'<tspan fill="{MUTED}" font-size="2.53">  ·  {esc(self.t_gauge_area(self.pct(p + "." + area_key)))}</tspan></text>')
                 y += max(5.0, len(labs[p]) * LH * 2.75 + 0.6)                                   # S9
             y += 0.6
         for lim in sorted({a_ for a_, _, _ in BANDS} | {b_ for _, b_, _ in BANDS}):
@@ -553,21 +608,20 @@ class Sheet:
     def legend(self):
         sw = lambda inner: f'<svg class="sw" viewBox="0 0 6 4" width="6mm" height="4mm">{inner}</svg>'
         items = []
+        L = self.legend_texts()
         if self.group:
-            items += [(sw(f'<circle cx="3" cy="2" r="0.9" fill="{GROUP_C}"/>'), self.group["label"]),
-                      (sw(f'<circle cx="3" cy="2" r="0.9" fill="{OTHER_C}"/>'), f"Other {self.Ap}")]
+            items += [(sw(f'<circle cx="3" cy="2" r="0.9" fill="{GROUP_C}"/>'), L["group"]),
+                      (sw(f'<circle cx="3" cy="2" r="0.9" fill="{OTHER_C}"/>'), L["other"])]
         items += [
             (sw(f'<line x1="0.6" x2="5.4" y1="2" y2="2" stroke="{MUTED}" stroke-width="0.35" stroke-opacity="0.5"/>'
-                f'<circle cx="3" cy="2" r="0.9" fill="{MUTED}"/>'), "Share with its 95% interval"),
-            (sw(f'<circle cx="3" cy="2" r="0.85" fill="#fff" stroke="{MUTED}" stroke-width="0.35"/>'),
-             f"{self.A[0].upper()}{self.A[1:]} standardised for {self.dimp}"),
-            (sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{INK}" stroke-width="0.6"/>'), f"Stratum in all {self.Ap}"),
+                f'<circle cx="3" cy="2" r="0.9" fill="{MUTED}"/>'), L["share"]),
+            (sw(f'<circle cx="3" cy="2" r="0.85" fill="#fff" stroke="{MUTED}" stroke-width="0.35"/>'), L["std"]),
+            (sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{INK}" stroke-width="0.6"/>'), L["stratum"]),
             (sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{INK}" stroke-width="0.3" stroke-dasharray="0.9 0.7"/>'),
-             "Overall share"),
+             L["overall"]),
         ]
         if any(o["alias"] + ".bm.value" in self.S for o in self.outcomes):                       # S10
-            items.append((sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{BM_C}" stroke-width="0.45"/>'),
-                          "Benchmark, met at or below it"))
+            items.append((sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{BM_C}" stroke-width="0.45"/>'), L["bm"]))
         return "<div class='legend'>" + "".join(f"<span class='li'>{s}<span>{esc(t)}</span></span>" for s, t in items) + "</div>"
 
     # ---- pages -------------------------------------------------------------------------------------------------------------
@@ -674,6 +728,219 @@ class Sheet:
                 f"<style>{CSS}</style></head><body>{body}</body></html>")
 
 
+class SheetSV(Sheet):
+    """S17 (v1.1.0, item 6): the report sheet in Swedish. The layout, the figures, the marks and the keys are those of
+    Sheet; every fixed sentence and phrase comes from hub/sv.py PHRASES, every word of the spec from its sv block
+    (hub/sv.py Words), and every number is written in its Swedish form (hub/keys.py, lang sv)."""
+    lang = "sv"
+
+    def __init__(self, R, spec, outcomes):
+        super().__init__(R, spec, outcomes)
+        W = self.W = svmod.Words(spec)
+        self.A, self.Ap, self.P, self.Pp = W.A, W.Ap, W.P, W.Pp
+        self.U = {"singular": W.U, "plural": W.Up}
+        self.dimp, self.adim = W.dimp, W.adim
+        pls = {W.outcome[o["alias"]]["pl"] for o in outcomes}
+        shared = pls.pop() if len(pls) == 1 else None
+        self.cases = shared or svmod.PHRASES["cases_mixed"]                  # after "andel" (M1, cap, method)
+        self.cases_q = shared or svmod.PHRASES["cases_mixed_q"]              # questions and headings (STOP S)
+        self.level = (svmod.phrase("level_shared", cases=self.cases)
+                      if len({W.outcome[o["alias"]]["pl"] for o in outcomes}) == 1 else svmod.PHRASES["level_mixed"])
+        self.AP, self.APp = W.combination(False), W.combination(True)
+        self.labels, self.words = K.stratum_texts(spec, "sv")
+
+    @staticmethod
+    def ph(key, **kw):
+        return svmod.phrase(key, **kw)
+
+    # ---- the words of the figures, the legend and the band scale
+    def t_axis(self, cw):
+        return self.ph("axis", cw_cap=svmod.cap(cw))
+
+    def t_head_areas(self):
+        return self.ph("head_areas", Ap_cap=svmod.cap(self.Ap))
+
+    def t_head_strata(self):
+        return self.ph("head_strata", dimp=self.dimp, A=self.A)
+
+    def t_bm(self, x):
+        return self.ph("bm_label", x=x)
+
+    def t_gauge_heads(self):
+        return svmod.PHRASES["gauge_gce"], svmod.PHRASES["gauge_da"]
+
+    def t_gauge_area(self, x):
+        return self.ph("gauge_area", Ap=self.Ap, x=x)
+
+    def band_name(self, name):
+        return svmod.BANDS[name]
+
+    def area_name(self, label):
+        return self.W.name(label)
+
+    def lab(self, o):
+        return self.W.outcome[o["alias"]]["label"]
+
+    def cw(self, p, n="plural"):
+        return self.W.outcome[p]["pl" if n == "plural" else "sg"]
+
+    def legend_texts(self):
+        return dict(other=self.ph("legend_other", Ap=self.Ap), share=svmod.PHRASES["legend_share"],
+                    std=self.ph("legend_std", dimp=self.dimp), stratum=self.ph("legend_stratum", Ap=self.Ap),
+                    overall=svmod.PHRASES["legend_overall"], bm=svmod.PHRASES["legend_bm"], group=self.W.group)
+
+    def aname(self, key):
+        """The name of an area stored under key, in Swedish, recorded under the key."""
+        return self._log(key, self.area_name(str(self.v(key))))
+
+    def Sw(self, key):
+        return self.pl(key, svmod.PHRASES["stratum_sg"], svmod.PHRASES["stratum_pl"])
+
+    # ---- the answers
+    def q1(self, p):
+        x = self.ph("q1", cw=self.cw(p), x=self.pct(p + ".prevalence"), A=self.A, Ap=self.Ap, y=self.pct(p + ".d.crude_min"),
+                    name1=esc(self.aname(p + ".d.crude_min_area")), z=self.pct(p + ".d.crude_max"),
+                    name2=esc(self.aname(p + ".d.crude_max_area")), dimp=self.dimp, s1x=self.pct(p + ".d.sd_pooled_min"),
+                    s1=self.stratum(p + ".d.sd_pooled_min_sd", "(", ")"), s2x=self.pct(p + ".d.sd_pooled_max"),
+                    s2=self.stratum(p + ".d.sd_pooled_max_sd", "(", ")."))
+        return x + self.q1_benchmark(p)
+
+    def q1_benchmark(self, p):
+        if p + ".bm.value" not in self.S:
+            return ""
+        return self.ph("q1_bm_met" if self.v(p + ".bm.met") else "q1_bm_not", x=self.pct(p + ".bm.value"),
+                       n=self.cnt(p + ".bm.areas_crude_met"), N=self.cnt(p + ".d.n_areas"),
+                       Aw=self.pl(p + ".d.n_areas", self.A, self.Ap))
+
+    def q2(self, p):
+        return self.ph("q2", n=self.cnt(p + ".d.gamma_sig"), K=self.cnt(p + ".d.K_std"), Sw=self.Sw(p + ".d.K_std"),
+                       dimp=self.dimp, Ap=self.Ap, x=self.dec(p + ".d.gamma_sig_chance"),
+                       s1=self.stratum(p + ".d.gamma_msq_top_sd", "", "."))           # STOP S: no parentheses
+
+    def q3(self, p):
+        bs, br = self.band(p + ".band.AUC_s"), self.band(p + ".band.AUC_area_s")
+        return self.ph("q3_same" if bs == br else "q3_diff", bs=bs, br=br, x=self.pct(p + ".AUC_s"),
+                       y=self.pct(p + ".AUC_area_s"), Ap=self.Ap, z=self.pct(p + ".VPC_ASD_c"), Up=self.U["plural"])
+
+    def q4(self, p):
+        phr = {"CCI": self.ph("q4_CCI", Ap=self.Ap), "G": self.ph("q4_G", dimp=self.dimp, Ap=self.Ap),
+               "CMI": self.ph("q4_CMI", dimp=self.dimp, A=self.A)}
+        vals = {k: self.v(p + "." + k) for k in phr}
+        top = max(vals, key=vals.get)                   # comparison of stored values, no new number
+        rest = [k for k in phr if k != top]
+        return self.ph("q4", p1=phr[top], x=self.pct(p + "." + top), p2=phr[rest[0]], y=self.pct(p + "." + rest[0]),
+                       p3=phr[rest[1]], z=self.pct(p + "." + rest[1]))
+
+    def q5(self, p):
+        bs, br = self.band(p + ".band.AUC"), self.band(p + ".band.AUC_area")
+        return self.ph("q5_same" if bs == br else "q5_diff", bs=bs, br=br, x=self.pct(p + ".AUC"), Ap=self.Ap,
+                       y=self.pct(p + ".AUC_area"))
+
+    def q6(self, p):
+        return self.ph("q6", x=self.pct(p + ".d.flag_share_individuals"), Up=self.U["plural"], y=self.pct(p + ".sens"),
+                       cw=self.cw(p), z=self.pct(p + ".d.FN_share"))
+
+    def questions(self):
+        Q = lambda k: self.ph(k, cases=self.cases, cases_q=self.cases_q, dimp=self.dimp, A=self.A, Ap=self.Ap,
+                              Up=self.U["plural"])
+        return [("Q1", Q("Q1"), self.q1, Q("M1")), ("Q2", Q("Q2"), self.q2, Q("M2")), ("Q3", Q("Q3"), self.q3, Q("M3")),
+                ("Q4", Q("Q4"), self.q4, Q("M4")), ("Q5", Q("Q5"), self.q5, Q("M5")), ("Q6", Q("Q6"), self.q6, Q("M6"))]
+
+    # ---- the pages
+    def strata_note(self, p, notes):
+        if int(self.v(p + ".build.empty_strata")) == 0:
+            return ""
+        k = p + ".build.empty_strata"
+        return notes.mark(p + "empty", self.ph("strata_note", lab=self.lab(self.o(p)), n=self.cnt(k), Sw=self.Sw(k),
+                                               Up=self.U["plural"], Pp=self.Pp))
+
+    def panel_head(self, p, lab, notes):
+        k = self.ph("panel_k", N=self.cnt(p + ".N"), Uw=self.pl(p + ".N", self.U["singular"], self.U["plural"]),
+                    x=self.pct(p + ".prevalence"), cw=self.cw(p), K=self.cnt(p + ".K_all") + self.strata_note(p, notes),
+                    Sw=self.Sw(p + ".K_all"))
+        return f"<div class='ph'><span class='ph-t'>{esc(lab)}</span><span class='ph-k'>{k}</span></div>"
+
+    def title(self):
+        if self.spec["report"].get("title"):
+            return self.spectext("report.sv.title")
+        return self.ph("title", labels=svmod.andlist(self.lab(o) for o in self.outcomes), adim=self.adim)
+
+    def page1(self):
+        notes = Notes()
+        al0 = self.outcomes[0]["alias"]
+        cdef = self.spectext("report.sv.case_definition") if self.spec["report"].get("case_definition") else ""
+        single = len(self.spec["period"]["periods"]) == 1
+        when = (self.period("periods.first") if single
+                else self.ph("when", first=self.period("periods.first"), last=self.period("periods.last")))
+        sub = self.ph("sub", Up_cap=svmod.cap(self.U["plural"]), n=self.cnt(al0 + ".d.n_areas"),
+                      Aw=self.pl(al0 + ".d.n_areas", self.A, self.Ap), when=when, cdef=esc(cdef), adim=self.adim)
+        kpi = (f"<section class='kpi'><h2>{esc(self.ph('kpi_h', adim=self.adim, cases_q=self.cases_q))}</h2>{self.gauges_svg()}"
+               f"<p class='note'>{esc(self.ph('note', adim=self.adim, level=self.level, Up=self.U['plural'], cases_q=self.cases_q, Ap=self.Ap))}"
+               f"</p></section>")
+        xmax = self.xmax_common()
+        k = len(self.outcomes)
+        W = {1: 184.0, 2: 89.0, 3: 57.3}[k]
+        panels = "".join(f"<div class='pn' style='width:{W}mm'>{self.panel_head(o['alias'], self.lab(o), notes)}"
+                         f"{self.panel_svg(o['alias'], xmax, W)}</div>" for o in self.outcomes)
+        cap = self.ph("cap", cases=self.cases, A=self.A, dimp=self.dimp, Ap=self.Ap, small=K.n0(self.small, "sv"),
+                      Up=self.U["plural"])
+        return (f"<section class='page p1'><h1>{esc(self.title())}</h1>"
+                f"<p class='sub'>{sub}</p>{kpi}<section class='fig'><h2>{esc(self.ph('fig_h', cases_q=self.cases_q))}</h2>"
+                f"<div class='pns'>{panels}</div>{self.legend()}<p class='cap'>{esc(cap)}</p>{notes.html()}</section></section>")
+
+    def missing(self):
+        parts = []
+        one = specmod.single_period(self.spec)
+        for oc in self.outcomes:
+            p, lab = oc["alias"], self.lab(oc)
+            m = (self.ph("missing_masked", N=self.cnt(p + ".build.masked_n"),
+                         Uw=self.pl(p + ".build.masked_n", self.U["singular"], self.U["plural"]),
+                         x=self.pct(p + ".build.masked_share", 2))
+                 if self.v(p + ".build.masked_n") > 0 else svmod.PHRASES["missing_none"])
+            if one:                                                                     # S15, V9 rule a
+                parts.append(self.ph("missing_outcome_one", lab=lab, m=m))
+                continue
+            k_ = p + ".build.area_periods_nonreported"
+            parts.append(self.ph("missing_outcome", lab=lab, m=m, n=self.cnt(k_), APw=self.pl(k_, self.AP, self.APp)))
+        head = svmod.PHRASES["missing_head_one"] if one else self.ph("missing_head", APp=self.APp)
+        return head + " " + " ".join(parts)
+
+    def page2(self):
+        notes = Notes()
+        k = len(self.outcomes)
+        wq, wm = 21, 19
+        wc = (100 - wq - wm) / k
+        cols = f"<col style='width:{wq}%'>" + "".join(f"<col style='width:{wc:.1f}%'>" for _ in range(k)) + f"<col style='width:{wm}%'>"
+        thead = (f"<tr><th>{svmod.PHRASES['th_q']}</th>" + "".join(f"<th>{esc(self.lab(o))}</th>" for o in self.outcomes)
+                 + f"<th>{svmod.PHRASES['th_m']}</th></tr>")
+        rows = []
+        for qid, question, fn, measure in self.questions():
+            cells = "".join(f"<td>{fn(o['alias'])}</td>" for o in self.outcomes)
+            rows.append(f"<tr><td class='q'><span class='qn'>{qid}</span><span class='qt'>{esc(question)}</span></td>"
+                        f"{cells}<td class='mm'>{esc(measure)}</td></tr>")
+        note = self.spectext("report.sv.data_note") if self.spec["report"].get("data_note") else ""
+        pooled = ("" if len(self.spec["period"]["periods"]) == 1 else
+                  self.ph("pooled", n=self.cnt("periods.n"), Pp=self.pl("periods.n", self.P, self.Pp)))
+        ds = self.spectext("source.sv.dataset") if (self.spec["source"].get("sv") or {}).get("dataset") else \
+            self.spectext("source.dataset")                                    # STOP S: an optional Swedish name
+        data = self.ph("data", dataset=ds, date=self.day("build.extract_date"), pooled=pooled,
+                       lic=self.spectext("source.licence"), note=note, missing=self.missing())
+        method = self.ph("method", ver=self.meta("engine.version"), Up=self.U["plural"], cases=self.cases)
+        prov = self.ph("prov", id=self.meta("id"), ver=self.meta("toolkit.version"),
+                       date=self._log("meta.spec.locked_at", str(self.R.lookup("meta.spec.locked_at")[0])[:10]))
+        return (f"<section class='page p2'><div class='rh'>{esc(self.ph('p2_head', title=self.title()))}</div>"
+                f"<table>{cols}<thead>{thead}</thead><tbody>{''.join(rows)}</tbody></table>"
+                f"<footer>{notes.html()}<p>{esc(data)}</p><p>{esc(method)}</p><p class='prov'>{esc(prov)}</p></footer></section>")
+
+    def document(self):
+        return super().document().replace("<html lang='en'>", "<html lang='sv'>", 1)
+
+
+def sheet_class(lang):
+    """S17: the sheet of a language."""
+    return SheetSV if lang == "sv" else Sheet
+
+
 class Notes:
     """Footnotes of one page, lettered in order of first use."""
 
@@ -744,6 +1011,16 @@ def render_pdf(html_path, pdf_path):
         b.close()
 
 
+def stems(spec):
+    """S17: the sheets of a spec, as (language, stem of the file names): the English sheet as <ID>_report_sheet; with
+    report_language sv the Swedish sheet as <ID>_report_sheet and the English one beside it as <ID>_report_sheet_en
+    (Johan, STOP A of 2026-11-23: co-authors who do not read Swedish can follow the analysis)."""
+    pid = spec["id"]
+    if spec.get("report_language") == "sv":
+        return [("sv", f"{pid}_report_sheet"), ("en", f"{pid}_report_sheet_en")]
+    return [("en", f"{pid}_report_sheet")]
+
+
 def run(spec_path, outdir, pdf=True):
     spec = specmod.load(spec_path)
     specmod.check_lock(spec_path, outdir if os.path.exists(specmod.lock_path(spec_path, outdir)) else None)
@@ -751,30 +1028,35 @@ def run(spec_path, outdir, pdf=True):
     R = K.load(os.path.join(outdir, f"{pid}_results_locked.json"))
     outs = spec["outcomes"]
     groups = [outs[i:i + 3] for i in range(0, len(outs), 3)]
-    files, used = {}, {}
-    for gi, grp in enumerate(groups):
-        suffix = "" if len(groups) == 1 else f"-{gi + 1}"
-        sh = Sheet(R, spec, grp)
-        hp = os.path.join(outdir, f"{pid}_report_sheet{suffix}.html")
-        with open(hp, "w", encoding="utf-8") as f:
-            f.write(sh.document())
-        files[f"html{suffix}"] = hp
-        for k, v in sh.USED.items():
-            used.setdefault(k, set()).update(v)
-        if pdf:
-            pp = hp[:-5] + ".pdf"
-            render_pdf(hp, pp)
-            files[f"pdf{suffix}"] = pp
-            subprocess.run(["pdftoppm", "-png", "-r", "110", pp, pp[:-4] + "_p"], check=True)
-    kp = os.path.join(outdir, f"{pid}_report_sheet_keys.csv")
-    with open(kp, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["key", "written_as", "unit", "source"])
-        for k in sorted(used):
-            sc_ = R.S.get(k, {})
-            w.writerow([k, " | ".join(sorted(used[k])), sc_.get("unit", "meta" if k.startswith("meta.") else "text"),
-                        sc_.get("source", "results meta" if k.startswith("meta.") else "results arrays")])
-    files["keys"] = kp
+    files, sheets = {}, []
+    for lang, stem in stems(spec):
+        used, htmls = {}, []
+        for gi, grp in enumerate(groups):
+            suffix = "" if len(groups) == 1 else f"-{gi + 1}"
+            sh = sheet_class(lang)(R, spec, grp)
+            hp = os.path.join(outdir, f"{stem}{suffix}.html")
+            with open(hp, "w", encoding="utf-8") as f:
+                f.write(sh.document())
+            files[f"html{'' if lang == stems(spec)[0][0] else '_' + lang}{suffix}"] = hp
+            htmls.append(hp)
+            for k, v in sh.USED.items():
+                used.setdefault(k, set()).update(v)
+            if pdf:
+                pp = hp[:-5] + ".pdf"
+                render_pdf(hp, pp)
+                files[f"pdf{'' if lang == stems(spec)[0][0] else '_' + lang}{suffix}"] = pp
+                subprocess.run(["pdftoppm", "-png", "-r", "110", pp, pp[:-4] + "_p"], check=True)
+        kp = os.path.join(outdir, f"{stem}_keys.csv")
+        with open(kp, "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["key", "written_as", "unit", "source"])
+            for k in sorted(used):
+                sc_ = R.S.get(k, {})
+                w.writerow([k, " | ".join(sorted(used[k])), sc_.get("unit", "meta" if k.startswith("meta.") else "text"),
+                            sc_.get("source", "results meta" if k.startswith("meta.") else "results arrays")])
+        files["keys" if lang == stems(spec)[0][0] else f"keys_{lang}"] = kp
+        sheets.append((lang, htmls, kp))
+    files["sheets"] = sheets
     return spec, files
 
 

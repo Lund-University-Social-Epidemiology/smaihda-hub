@@ -1,6 +1,8 @@
+> How the chats, the stops and a release fit together: `docs/maintenance/README.md`.
+
 # Build chat: maintenance of smaihda-hub
 
-Version 3.0 (2026-11-23, Johan). It replaces build prompt 2.3 (`docs/design/build_prompt.md`), which built v1.0.0 and is kept as history. Johan pastes this file from `main` (`docs/maintenance/build_prompt.md`, "Copy raw file") as the first message of a new chat in the hub project, followed by the task: what to build or change. For v1.0.1, which adds this file to the repository, Johan attaches it instead. Everything a build chat needs is in this file, the repository and the hub project. No other chat or project is needed.
+Version 3.1 (2026-11-23, Johan; 3.1 in v1.1.0: the pointer to `docs/maintenance/README.md`). It replaces build prompt 2.3 (`docs/design/build_prompt.md`), which built v1.0.0 and is kept as history. Johan pastes this file from `main` (`docs/maintenance/build_prompt.md`, "Copy raw file") as the first message of a new chat in the hub project, followed by the task: what to build or change. For v1.0.1, which adds this file to the repository, Johan attaches it instead. Everything a build chat needs is in this file, the repository and the hub project. No other chat or project is needed.
 
 ## Permission given with this prompt
 I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda-hub` with push access in this chat. You commit only on a branch `build/v<version>` that you create from `main`, and you may dispatch the workflow `tests` on that branch. A change to the engine `smaihda` is a release of the engine, prepared in a build chat that first asks for push access to `smaihda`. I perform every merge into `main`, every tag, every release, every deletion of a branch and every change of visibility myself in the GitHub web interface. You prepare them and check them afterwards.

@@ -13,35 +13,35 @@ smaihda-hub turns a published table, or open survey microdata, into a Simple-Mea
 
 | Stage | Module | What it does |
 |---|---|---|
-| Read | `hub/ingest.py` with a profile of `profiles/` | Reads the source file into cells: area, period, category of each dimension, measure, value, with the masked and missing cells marked. Microdata are aggregated, with the records left out counted by reason and the weight sums kept when the spec names weights. |
+| Read | `hub/ingest.py` with a source profile (`hub/profile.py`) | The profile is a profile of `profiles/` named in the spec, or a profile file given by its path, validated against the schema of `hub/profile.py`. A long table is read from CSV or from Excel (`read_table()`). Reads the source file into cells: area, period, category of each dimension, measure, value, with the masked and missing cells marked. Microdata are aggregated, with the records left out counted by reason and the weight sums kept when the spec names weights. |
 | Build | `hub/build_strata.py` | Separates the published margins from the stratum rows, builds one stratum table per outcome in the ESS column schema, applies the handling of masked cells, checks the published totals, the additivity of the margins and the series by period, and writes the data report. |
-| Lock | `hub/spec.py` | Validates the specification, records the SHA-256 of the spec, the data, the toolkit commit and the engine commit. |
+| Lock | `hub/spec.py` | Validates the specification, records the SHA-256 of the spec, the data and the source profile, the toolkit commit and the engine commit. A run on a changed spec or a changed profile stops. |
 | Engine | `hub/run_engine.py`, `hub/r_twin/` | Runs the Python engine and the R engine on the same tables. Python and R must agree to 8 decimals on every point estimate. |
 | Derived | `hub/derived.py` | The quantities of SI-B that the engine does not return: the four terms of each stratum (EAR, country or area ARD\*, shared stratum ARD component, modification component), their ranges, the Tjur reading, the floor of the scale, the most evident modifications (rule D5). By the rule of the engine, the quantities that give every stratum the same weight use the strata with at least `settings.minn` individuals, and the others use every stratum (D10). |
 | Sensitivity | `hub/sensitivity.py` | Each handling of masked cells and each weighted version beside the main analysis. |
 | Publication level | `hub/bootstrap_compare.py`, `hub/re_compare.py`, `hub/stata_kit.py` | The three bootstrap intervals, the random-effects comparison (lme4), and the kit for an independent check in Stata. |
 | Results | `hub/build_results.py`, `hub/catalogue.py` | Writes `<ID>_results_locked.json`: every scalar with its unit, interval and source, the arrays (areas, strata, cells, tables), and the provenance. Every key must be in the catalogue (`KEYS.md`). |
-| Reports | `hub/tables.py`, `hub/figures/`, `hub/report_full.py`, `hub/report_sheet.py` | The tables, the figures, the full report (Markdown and Word) and the two-page report sheet, each with its keys file. Descriptive statements that depend on a value (bands, largest, smallest, both) are written by rules in code. |
+| Reports | `hub/tables.py`, `hub/figures/`, `hub/report_full.py`, `hub/report_sheet.py` | The tables, the figures, the full report (Markdown and Word) and the two-page report sheet, each with its keys file. With `report_language: sv`, the report sheet in Swedish (`hub/sv.py`: the fixed phrases, the glossary and the Swedish words of the spec) and the English sheet beside it. Descriptive statements that depend on a value (bands, largest, smallest, both) are written by rules in code. |
 | Check | `hub/check_report.py`, `hub/check_numbers.py` | The three checks described below. |
 | Package | `run_analysis.py`, `hub/manifest.py` | The analysis log, `HANDOFF.md` and `<ID>_package.zip` with its own `MANIFEST.sha256`. Data files whose licence does not allow redistribution are referenced by source, not copied. |
 
 ## Defaults of the specification
 
-`hub/spec.py` applies these defaults where a specification omits a field (`DEFAULT_SETTINGS`, `DEFAULT_MASKING` and `with_defaults()`), and the analysis log gives each the source DEFAULT. The questions are those of the section "Questions of the scope of v1.0.0" of `templates/request_template.md`, which the analysis chats ask before a specification is locked. `tests/unit/test_docs.py` compares this table with the code, so that the two cannot drift apart: a default in backticks must equal the value of the code, and a default in words is checked against the rule it states.
+`hub/spec.py` applies these defaults where a specification omits a field (`DEFAULT_SETTINGS`, `DEFAULT_MASKING` and `with_defaults()`), and the analysis log gives each the source DEFAULT. The request template (`templates/request_template.md`) asks about the defaults marked with its section, and the analysis chat asks about each empty field of sections 2 to 6 of the request before a specification is locked (`docs/claude/analysis_guide.md`, section 4). `tests/unit/test_docs.py` compares this table with the code, so that the two cannot drift apart: a default in backticks must equal the value of the code, and a default in words is checked against the rule it states.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `settings.minn` | `10` | A measure that gives every stratum the same weight (VPC\*, coAUC\*, coAUC\*EAR, the EAR of the areas, the size-standardised decomposition with CCI, G and CMI) uses the strata with at least minn individuals, by the rule of the engine. Every other measure uses every stratum. Question 6 |
-| `settings.small_stratum` | `30` | A stratum below it is not drawn in Figure 3a or in the strip plots of the report sheet, and is left out of the range of stratum shares in the text and of the most evident modification components of Question 2. Question 10 |
-| `settings.B` | `2000` | Bootstrap replicates |
-| `settings.seed` | `2026` | Seed of the bootstrap |
+| `settings.minn` | `10` | A measure that gives every stratum the same weight (VPC\*, coAUC\*, coAUC\*EAR, the EAR of the areas, the size-standardised decomposition with CCI, G and CMI) uses the strata with at least minn individuals, by the rule of the engine. Every other measure uses every stratum. Request, section 6 |
+| `settings.small_stratum` | `30` | A stratum below it is not drawn in Figure 3a or in the strip plots of the report sheet, and is left out of the range of stratum shares in the text and of the most evident modification components of Question 2. Request, section 6 |
+| `settings.B` | `2000` | Bootstrap replicates. Request, section 6 |
+| `settings.seed` | `2026` | Seed of the bootstrap. Request, section 6 |
 | `settings.bootstrap` | `within-context` | Resampling within each cell of an area and a stratum |
 | `settings.interval` | `recentred and truncated percentile` | Intervals of the bootstrap |
-| `settings.threshold` | `crude overall share` | Threshold of the classification of Question 6: a stratum at or above it is high risk |
+| `settings.threshold` | `crude overall share` | Threshold of the classification of Question 6: a stratum at or above it is high risk. The only threshold of the hub; another is refused at locking. Request, section 6 |
 | `settings.anomaly` | `{rule: national_share, low: 0.5, high: 2.0}` | An area-period is flagged when its share of the national total of the same period falls below 50% or above 200% of the area's median share over the included periods. Flags are reported in the data report, never acted on. The alternative rule `own_median` compares the area's own counts with their median. With one period the rule cannot flag and is not reported |
-| `masking.primary` | `complete_case` | The only primary handling of v1.0.x. Question 8 |
-| `masking.sensitivity` | `[H2, H3, H4, H5, H6]` | Run for an outcome with masked cells, not run without them. Question 5 |
-| `period.pooled` | `true` | The only option of v1.0.x. Question 7 |
+| `masking.primary` | `complete_case` | The only primary handling of the hub. Request, section 6 |
+| `masking.sensitivity` | `[H2, H3, H4, H5, H6]` | Run for an outcome with masked cells, not run without them. Request, section 6 |
+| `period.pooled` | `true` | The only option of the hub. Request, section 5 |
 | `period.label` | `period` | The period in running text |
 | `period.plural` | the label with an s | The plural of the period in running text ("censuses" must be given) |
 | `units` | `{singular: individual, plural: individuals}` | The unit of the counts in running text |
@@ -49,7 +49,7 @@ smaihda-hub turns a published table, or open survey microdata, into a Simple-Mea
 | `sociodemographic[].label` | the name of the dimension | The dimension in running text |
 | `twin_dimension` | the first dimension when it has two categories, otherwise none | The pair of the most evident modification components (rule D5 of `hub/derived.py`) |
 
-Required without a default: `id`, `purpose`, `level`, `report_language`, `source`, `outcomes`, `area`, `sociodemographic`, `period`. `report_language` must be `en` (Question 1), every outcome needs `higher_is_worse: true` (Question 2), and the area at least two categories (Question 3).
+Required without a default: `id`, `purpose`, `level`, `report_language`, `source`, `outcomes`, `area`, `sociodemographic`, `period`. `report_language` is `en` or `sv`, the language of the report sheet (request, section 1), every outcome needs `higher_is_worse: true` (section 3), and the area at least two categories (section 4).
 
 ## Keys
 
@@ -58,7 +58,7 @@ A number is written as `{key|spec}`: the key names a value of the locked file, t
 ## Checks
 
 1. **Full report** (`check()`): every number token of the text must come from a key, as a multiset; each key's written string must equal its rendering; numbers written as words, formula spans not generated by the toolkit, the term "contextual AUC" and other style rules are refused; a swapped pair of numbers gives a CONTEXT warning.
-2. **Report sheet** (`check_sheet()`): the keys, every plotted mark against its stored value, the axis labels and band limits, a strict and a general number check, number words and style.
+2. **Report sheet** (`check_sheet()`): the keys, every plotted mark against its stored value, the axis labels and band limits, a strict and a general number check, number words and style. A Swedish sheet is checked in its language: the numbers in their Swedish form (16,5 %, 2 665 119), the Swedish words of the strata, the bands and the areas, no decimal point, and a closed vocabulary, so that an English word left on the sheet is found.
 3. **Figures** (`check_figures()`): every value drawn and every label printed against the locked file, and the treatment of small strata and of strata below `settings.minn` against the rule of each figure, with the sentences of the Methods section that describe them.
 
 Before a run, `run_analysis.py` checks that the engine is at the pinned commit and that every file of the toolkit matches `MANIFEST.sha256`.

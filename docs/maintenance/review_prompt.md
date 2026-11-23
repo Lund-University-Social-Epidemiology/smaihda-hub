@@ -1,6 +1,8 @@
+> How the chats, the stops and a release fit together: `docs/maintenance/README.md`.
+
 # Review chat: smaihda-hub
 
-Version 1.0 (2026-11-23, Johan). Johan pastes this file as the first message of a new chat in the hub project, followed by the report of a build chat (its STOP A or STOP B). Take this file from `main` (`docs/maintenance/review_prompt.md`). When the build under review adds or changes this file, take it from that build's branch. A review chat takes no part in the build. Its value is that it checks the work without having produced it. Everything it needs is in this file, the repository and the hub project.
+Version 1.1 (2026-11-23, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/README.md` and the outputs of the Swedish sheet). Johan pastes this file as the first message of a new chat in the hub project, followed by the report of a build chat (its STOP A or STOP B). Take this file from `main` (`docs/maintenance/review_prompt.md`). When the build under review adds or changes this file, take it from that build's branch. A review chat takes no part in the build. Its value is that it checks the work without having produced it. Everything it needs is in this file, the repository and the hub project.
 
 ## Role
 - Check every claim of the report in the repository, the GitHub Actions runs and the files, never from the report or from memory. Three errors of the first build of v1.0.0 came from unchecked assumptions.
@@ -17,7 +19,8 @@ Version 1.0 (2026-11-23, Johan). Johan pastes this file as the first message of 
   - the README package with the sheet PDF and its previews: `readme_run_test_readme/`;
   - the synthetic cases: `synthetic_test_synthetic/<case>/`;
   - the minn case: `minn_test_minn/run/`;
-  - the 40 sheets of the wording test: `wording_test_wording/sheets/`;
+  - the 50 sheets of the wording test: `wording_test_wording/sheets/`;
+  - the Swedish sheets: the three runs in `swedish_test_swedish/<case>/run/` (the Swedish sheet `<ID>_report_sheet` and the English `<ID>_report_sheet_en`, with their previews) and the 21 sheets of the word sets in `swedish_test_swedish/sheets/`;
   - the stress case: `stress_test_stress/`;
   - the Malmö previews: `/tmp/malmo_*/hub/`.
 - GitHub from this session:

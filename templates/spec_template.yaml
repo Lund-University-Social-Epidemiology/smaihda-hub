@@ -1,22 +1,28 @@
 # <ID>_spec.yaml: the specification of one analysis (hub/spec.py validates it and locks it with its SHA-256).
 # Copy, fill in and remove what does not apply. Fields marked (optional) have defaults; the defaults are those of
-# docs/how_the_hub_works.md, section "Defaults of the specification". The golden VT spec (tests/golden_vt/spec.yaml) is
+# docs/how_the_hub_works.md, section "Defaults of the specification". The golden VT spec (tests/golden/vt/spec.yaml) is
 # a complete example.
 
 id: SOURCE-YYYYMMDD-short-name          # <SOURCE>-<YYYYMMDD>-<short name>, assigned at intake
 purpose: >-
   One or two sentences: what the analysis is for.
 level: standard                        # standard | publication (publication adds SI-5, SI-4b, the full ESS figure set, the Stata kit)
-report_language: en                    # en; v1.0.0 writes English only (sv is refused: a request for a later version)
+report_language: en                    # the report sheet: en, or sv with the Swedish words of the sv blocks below; the
+                                       # full report, the data report and the log are in English; sv also writes the
+                                       # English sheet beside the Swedish one
 
 source:
-  profile: socialstyrelsen_sdb         # a file of profiles/ (how the source is read)
+  profile: socialstyrelsen_sdb         # how the source is read: the name of a profile of profiles/, or the path of a
+                                       # profile file (ending in .yaml) from the folder of this spec, drafted in stage 1
+                                       # and approved with the spec; locked with its SHA-256 (hub/profile.py)
   dataset: "Name of the dataset as the publisher gives it"
   title_startswith: "Title row of the export"      # (optional) checked against the file
   url: https://...
   extract_date: YYYY-MM-DD
   legal_status: Official statistics published in aggregated form by ...
   licence: CC0 1.0                     # the licence of the data file; it decides whether the file may be redistributed
+# sv: {dataset: Datasetets namn}       # (optional, with report_language sv) the dataset in the footer of the Swedish
+                                       # sheet; default the published name above
   files:
     - path: relative/or/absolute/path/to/export.xlsx
       sha256: <SHA-256 of the file>
@@ -26,21 +32,28 @@ source:
   identities: []                       # (optional) identities between measures that hold in every reported cell
 
 units: {singular: individual, plural: individuals}       # (optional) the unit of the published counts
+#  sv: {singular: individ, plural: individer}              # with report_language sv: the Swedish words
 
 outcomes:                              # analysed apart, never pooled
   - alias: ab                          # 2 to 3 lower-case letters, the prefix of its keys; sd and re are reserved
     label: Outcome label
+#   sv: {label: Utfallets namn}        # with report_language sv: the label on the Swedish sheet
     filter: {Column: value}            # (optional) the rows of the outcome
     case: Measure of the numerator
     denominator: Measure of the denominator
     direction: >-
       A case is ... A higher share is worse.
-    higher_is_worse: true              # required, and must be true: v1.0.0 classifies high-risk strata and words its
+    higher_is_worse: true              # required, and must be true: the hub classifies high-risk strata and words its
                                        # reports for a share where a higher share is worse. If a higher published share
                                        # is better, analyse the unfavourable case instead (VT: waits over 90 days
                                        # instead of the share within 90 days); anything else is refused
     checksums: {K: 0, N: 0, cases: 0, share_pct: 0.0}    # (optional) published totals that the build must reproduce
     case_words: {singular: case, plural: cases}         # (optional) the case in running text
+#     sv: {singular: fall, plural: fall}                  # with report_language sv: the Swedish words
+#   microdata:                         # survey microdata only (profile microdata_csv): the column of the outcome, the
+#     variable: poorhealth             # values that make a case, and the values counted in the denominator (optional;
+#     case_values: ["1"]               # otherwise every value that is not missing); a record with another value is left
+#     valid_values: ["0", "1"]         # out and counted in the data report
     benchmark:                         # (optional) a benchmark (target) share for the analysed case, met at or below it
       value: 20                        # percent, 0 to 100, for the analysed case (where a higher share is worse)
       source: Source of the benchmark, in words
@@ -52,31 +65,37 @@ area:
   variable: Region                     # the column of the source
   label: region                        # the area in running text (region, country, municipality)
   plural: regions
+# sv: {label: region, plural: regioner}   # with report_language sv: the Swedish words
   margin: All regions                  # the label of the margin row of the source
   categories:                          # the areas to keep, in the order of the tables
-    - {label: Area name, code: 1, short: AB}
+    - {label: Area name, code: 1, short: AB}   # (optional with sv) sv: {name: Områdets namn}; default the published name
   group:                               # (optional) the colour group of the figures
     name: groupflag
     label: Group label
     members: [Area name]
+#   sv: {label: Gruppens namn}         # with report_language sv
 
 sociodemographic:                      # the order of dimensions and categories defines strata_sociodem_id
   - variable: Sex
     name: sex
     label: sex                         # (optional) the dimension in running text
+#   sv: {label: kön}                   # with report_language sv
     margin: All
     categories:
       - {label: Men, display: Men, text: men, code: 1}   # display: in tables; text: in running text (optional)
       - {label: Women, display: Women, text: women, code: 2}
+#     with report_language sv, each category also: sv: {display: Kvinnor, text: kvinnor}
 
 period:
   variable: year_month
   label: month                         # (optional) the word for a period
   plural: months                       # (optional) its plural; default the label with an s
+# sv: {label: månad, plural: månader}  # with report_language sv
   periods: [YYYY-MM]
-  pooled: true                         # the only option of v1.0.0
+  pooled: true                         # the only option of the hub
 
-settings: {}                           # (optional) minn, B, seed, small_stratum, anomaly {rule, low, high}
+settings: {}                           # (optional) minn, B, seed, small_stratum, anomaly {rule, low, high}; threshold
+                                       #   is the crude overall share, the only threshold (another is refused)
                                        # minn (10): a measure that gives every stratum the same weight (VPC*, coAUC*,
                                        #   coAUC*EAR, EAR, the decomposition, CCI, G, CMI) uses the strata with n >= minn,
                                        #   as in the engine; every other measure uses every stratum. minn: 1 puts every
@@ -85,7 +104,7 @@ settings: {}                           # (optional) minn, B, seed, small_stratum
                                        #   plots of the report sheet, and are left out of the ranges of the text
 
 masking:                               # (optional)
-  primary: complete_case               # the only primary handling of v1.0.0
+  primary: complete_case               # the only primary handling of the hub
   sensitivity: [H2, H3, H4, H5, H6]    # applied to outcomes with masked cells
 
 sensitivity_extra: []                  # (optional) versions stated as a change of numerator and denominator:
@@ -95,7 +114,11 @@ sensitivity_extra: []                  # (optional) versions stated as a change 
 #    case: {plus: [Measure], minus: [Measure], floor: 0}
 #    denominator: {plus: [Measure], minus: [Measure]}
 
-weights: []                            # (optional, microdata) [{prefix: w, label: Post-stratification weights}]
+weights: []                            # (optional, survey data) sensitivity versions with survey weights:
+#  - prefix: w                         #   the prefix of the weight sums (w_sum, w_cases, w_sq_cases, w_sq_noncases),
+#    label: Post-stratification weights   # its label in the reports, and
+#    column: weight                    #   (microdata only) the column of the weight of each record, a positive number;
+                                       #   a stratum table carries the sums itself (columns <prefix>_sum and so on)
 
 twin_dimension:                        # (optional) the dimension of the pair of the most evident modification
                                        # components (rule D5); default the first dimension when it has two categories
@@ -113,5 +136,6 @@ report:                                # (optional) words of the reports
   title: Title of the report sheet and the full report
   case_definition: One sentence that defines a case.
   data_note: Sentences on the unit and the source.
+# sv: {title: ..., case_definition: ..., data_note: ...}   # with report_language sv, each one that is given above
 
 toolkit: {}                            # filled at locking

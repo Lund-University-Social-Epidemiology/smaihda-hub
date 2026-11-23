@@ -28,6 +28,12 @@ New readers (not in VT; build prompt, source profiles):
                        margins.generate, the margins of each area and of the nation are built as exact sums (a
                        stratum table in the ESS schema, profile stratum_table); a category matches the spec by its
                        label or its code; weight sums named in the spec (<prefix>_sum ...) are carried.
+  read_table           (v1.1.0, item 5) the rows of a long table as text, from a CSV file (delimiter, encoding) or from
+                       a sheet of an Excel workbook (layout.format xlsx, or a file ending in .xlsx; layout.sheet, default
+                       the first sheet), with the column names in layout.header_row (default 1), the rows above it left
+                       out and the empty rows below it skipped. A whole number stored by Excel as 12.0 is read as 12, as
+                       in a CSV file. read_long_csv and the command inspect read every long table through it, so that an
+                       Excel file and its CSV twin give the same cells.
   read_microdata_csv   open anonymised survey microdata, one row per respondent (profile microdata_csv). The
                        records are aggregated into the same cells: every area by stratum by period of the spec,
                        with zero where no respondent falls, and the margins of the area and of the nation as exact
@@ -162,6 +168,53 @@ def _label_map(spec):
     return out
 
 
+def table_format(path, lay):
+    """csv or xlsx: layout.format of the profile, else the extension of the file."""
+    return lay.get("format") or ("xlsx" if str(path).lower().endswith((".xlsx", ".xlsm")) else "csv")
+
+
+def _text(v):
+    """A cell of a workbook as the text a CSV file would hold."""
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return str(v)
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def read_table(path, lay):
+    """(header, rows): the column names and the rows of a long table as dictionaries of text (v1.1.0, item 5)."""
+    hr = int(lay.get("header_row", 1))
+    if table_format(path, lay) == "xlsx":
+        wb = openpyxl.load_workbook(path, data_only=True, read_only=True)
+        sheet = lay.get("sheet")
+        if sheet is not None and sheet not in wb.sheetnames:
+            raise IngestError(f"the workbook {os.path.basename(path)} has no sheet {sheet!r} (sheets: {wb.sheetnames})")
+        ws = wb[sheet] if sheet is not None else wb.worksheets[0]
+        all_rows = [[_text(v) for v in r] for r in ws.iter_rows(values_only=True)]
+        wb.close()
+        if len(all_rows) < hr:
+            raise IngestError(f"the sheet has no header row {hr}")
+        header = all_rows[hr - 1]
+        while header and header[-1] == "":
+            header = header[:-1]
+        rows = []
+        for r in all_rows[hr:]:
+            if not any(x.strip() for x in r):
+                continue
+            rows.append({h: (r[i] if i < len(r) else "") for i, h in enumerate(header)})
+        return header, rows
+    with open(path, newline="", encoding=lay.get("encoding", "utf-8-sig")) as f:
+        for _ in range(hr - 1):
+            f.readline()
+        rd = csv.DictReader(f, delimiter=lay.get("delimiter", ","))
+        header = rd.fieldnames or []
+        rows = list(rd)
+    return header, rows
+
+
 def read_long_csv(path, profile, spec):
     lay = profile["layout"]
     rules = profile.get("label_normalisation", {})
@@ -178,13 +231,10 @@ def read_long_csv(path, profile, spec):
     measures = list(spec["source"]["measures"])
     wcols = [f"{w['prefix']}{x}" for w in spec.get("weights") or [] for x in WEIGHT_SUMS]
     lmap = _label_map(spec)
-    with open(path, newline="", encoding=lay.get("encoding", "utf-8-sig")) as f:
-        rd = csv.DictReader(f, delimiter=lay.get("delimiter", ","))
-        header = rd.fieldnames or []
-        missing = [c for c in index_names + ([per_var] if per_var else []) + measures + wcols if c not in header]
-        if missing:
-            raise IngestError(f"columns {missing} of the spec are not in the file {os.path.basename(path)}")
-        rows = list(rd)
+    header, rows = read_table(path, lay)                                                   # v1.1.0: CSV or Excel
+    missing = [c for c in index_names + ([per_var] if per_var else []) + measures + wcols if c not in header]
+    if missing:
+        raise IngestError(f"columns {missing} of the spec are not in the file {os.path.basename(path)}")
     cells, periods = [], []
     for r in rows:
         per = str(r[per_var]).strip() if per_var else periods_spec[0]

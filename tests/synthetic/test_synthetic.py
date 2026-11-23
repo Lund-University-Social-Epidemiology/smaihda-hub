@@ -1,6 +1,6 @@
 """
 Synthetic tests (build prompt, step 3): known structure and second structure, each run end to end with
-run_analysis.py from data made by tests/synthetic/make_synthetic.py (data/synthetic/, SHA-256 in the specs).
+run_analysis.py from data made by tests/synthetic/make_synthetic.py (tests/synthetic/data/, SHA-256 in the specs).
 
 Known structure, 8 areas by 8 strata, 10,000 individuals per cell, cases drawn binomially (seed 2026). The tolerances
 are set here, before the run:
@@ -46,7 +46,7 @@ sys.path.insert(0, ROOT)
 import run_analysis  # noqa: E402
 from hub import spec as specmod  # noqa: E402
 
-DATA = os.path.join(ROOT, "data", "synthetic")
+DATA = os.path.join(ROOT, "tests", "synthetic", "data")
 KNOWN = {"area": {"variable": "area", "label": "area", "plural": "areas", "margin": "All areas",
                   "categories": [{"label": f"A{i}", "code": i, "short": f"A{i}"} for i in range(1, 9)]},
          "sociodemographic": [

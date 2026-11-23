@@ -53,6 +53,8 @@ Adaptations (each change from the VT program):
        reported", "25 of 25 areas" (golden Malmö: "Area-periods | 25, of which 0 not reported by the area ...").
   B14. v1.0.1, request 2: a count of one takes the singular in the stop of B10 ("for 1 region-period") and in the data
        report ("1 data row", "1 of 1 region-period").
+  B15. v1.1.0, item 5: the profile is that of profiles/ named in the spec or a profile file given by its path from the
+       folder of the spec, validated against the schema of hub/profile.py (a refusal names the field).
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -69,7 +71,7 @@ import sys
 
 import yaml
 
-from hub import ingest, spec as specmod
+from hub import ingest, profile as profmod, spec as specmod
 
 HUB_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -78,9 +80,13 @@ class BuildError(Exception):
     pass
 
 
-def load_profile(name):
-    with open(os.path.join(HUB_ROOT, "profiles", f"{name}.yaml"), encoding="utf-8") as f:
-        return yaml.safe_load(f)
+def load_profile(name, base_dir=None):
+    """B15 (v1.1.0, item 5): the profile named in profiles/ or given by its path from base_dir (the folder of the spec),
+    validated against the schema of hub/profile.py."""
+    try:
+        return profmod.load(name, base_dir)
+    except profmod.ProfileError as e:
+        raise BuildError(str(e))
 
 
 def parse_identity(text):
@@ -147,7 +153,7 @@ def build(spec, profile, src):
                 f"{al}: the source publishes no {A} total for {len(no_area)} "                             # B14
                 f"{specmod.area_period(spec, generic=True)[0 if len(no_area) == 1 else 1]} ({', '.join(no_area[:3])}"
                 f"{', ...' if len(no_area) > 3 else ''}) and no national total for {len(no_nat)} "
-                f"{'period' if len(no_nat) == 1 else 'periods'}. v1.0.0 needs the "
+                f"{'period' if len(no_nat) == 1 else 'periods'}. The hub needs the "
                 f"published margins (the {A} totals, the national totals and the one-way margins) to check the stratum "
                 f"table against the published totals and, where cells are masked, to classify them and to run the "
                 f"masking handlings H2 to H6. Question for the user: does the source publish these margins, for example "
@@ -526,8 +532,8 @@ def load_and_build(spec_path):
     """The spec, the source as read with its profile, and the build, in memory (also used by
     hub/sensitivity.py, which needs the stratum-period rows, the margins and every measure)."""
     spec = specmod.load(spec_path)
-    profile = load_profile(spec["source"]["profile"])
     base = os.path.dirname(os.path.abspath(spec_path))
+    profile = load_profile(spec["source"]["profile"], base)
     f0 = spec["source"]["files"][0]["path"]
     src_path = f0 if os.path.isabs(f0) else os.path.join(base, f0)
     src = ingest.read_source(src_path, profile, spec)
