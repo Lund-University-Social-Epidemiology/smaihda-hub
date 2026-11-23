@@ -23,7 +23,9 @@ Asked (USER): requests 1 to 4 of the build log of v1.0.0 and decisions 5 to 7 of
 | Decision 7, records | `docs/maintenance/release_checklist.md`; v1.0.0 notes and checklist moved to `docs/releases/`; the build log of v1.0.0 moved verbatim to `docs/history/`; `RECORDS` and `RECORD_PREFIXES` of `hub/manifest.py` (USER) | `tests/unit/test_docs.py`: `docs/releases/`, `TEST_REPORT.md` and this log outside the manifest |
 | Checks of the new checks | `check_wording()` C19 (CROSS-SECTION, COUNT ONE) runs in the tests only, as the rest of `check_wording()` (USER) | |
 
-The tests of the release, the golden run and the commits of the release are recorded in the records commit.
+**The run of every test.** Tested commit `c936d7bbff80aba3109337453697fecaa5fca8ab` (the last change to the toolkit: `KEYS.md` regenerated and equal to v1.0.0 byte for byte, `MANIFEST.sha256` regenerated, 152 files, 0 problems). `python3 tests/run_tests.py all` with the ESS stratum table and a clean working tree, 20 minutes: **19 passed, 0 failed, 0 skipped of 19**. New or changed: `unit/test_docs` 9 of 9, `golden_malmo/test_malmo` 18 of 18, `wording/test_wording` 71 of 71 (5 bases x 10 word sets, 160 texts with 0 findings; every count 1, 40 texts with 0 findings), `planted_errors/test_planted_errors` 46 of 46 (32 caught, the swapped numbers warned, 13 clean controls). Golden: `golden_vt/test_build` 47, `test_engine` 31, `test_sensitivity` 21, `test_results` 32 of 32 (644 glmer values, 0 differ from VT), `readme_run/test_readme` 5, `stress/test_stress` 6, `engine_version/diff_results` 0 changes, `golden_ess/test_programs` 5 of 5, `test_derived` 115 of 115, `test_weighted` 9 of 9. No golden value changed. The fast job of GitHub Actions on `c936d7b` passed (run 45162994639).
+
+**Text against v1.0.0** (a one-off comparison in this chat, the golden VT case run from the tag `v1.0.0` and from `c936d7b`): the full report of the golden VT case differs in one word, "which carries" for "which carry" in the note of Table 3a (1 of the 250 strata, treatment), and the report sheet only in the version of the hub; the data report is identical. The golden Malmö reports differ only by rules a and b: the sentences "All 25 area-tables were reported" and of the anomaly rule left out, "25 of the 25 areas", "the masked strata", the note of Table A without the area-periods, and the rows of the data report. The review prompt's measurement of the text of the sheet (`docs/maintenance/review_prompt.md`, appendix) on the sheets of Malmö, the long table, the microdata, the long table with one quarter and the 50 sheets of the wording test: 0 text blocks beyond their column by more than 0.75 px.
 
 ## Requests for later versions
 
@@ -39,6 +41,12 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-11-23, build chat 9): v1.0.1 is being built on `build/v1.0.1`.
+State (2026-11-23, build chat 9): v1.0.1 is built and tested on `build/v1.0.1`; the target of the release is the records commit that follows `c936d7b` and adds `TEST_REPORT.md`, `docs/releases/v1.0.1_notes.md` and this log. `docs/releases/v1.0.1_checklist.md`, in the head of the branch, names it with the golden run and the SHA-256 of the attachments.
 
-1. Build chat 9 runs every test, makes the records commit and the checklist commit, and reports at STOP B.
+1. **Johan** reads the report of STOP B, starts a review chat with `docs/maintenance/review_prompt.md` and that report, and, if he approves, merges the pull request with a merge commit and creates the release `v1.0.1` on the target, following `docs/releases/v1.0.1_checklist.md`. He reports "release done" in a build chat.
+2. **The build chat after the release** (`docs/maintenance/release_checklist.md`, "After the release"):
+   1. checks the release with the GitHub API and a fresh clone of the tag, and records the checks in its section of this log;
+   2. deletes `claude/00_START_HERE.md`, `claude/HUB_rules.md` and `claude/HUB_request_template.md` from the hub project with the Projects tool, and keeps `claude/HUB_registry.md`;
+   3. rewrites `claude/HUB_changelog.md` in the form of the build prompt, under about 40 lines: v1.0.1 in force, the known defects (H5 and H6 with one period), v1.0.0 in one line;
+   4. asks Johan to paste `docs/claude/project_instructions.md` of the release into the instructions of the hub project, and checks that the pasted text equals the file. Not before the release, since the text refers to files that v1.0.0 lacks.
+3. **Analysis chats** start with the release in force, from the project instructions and `docs/claude/analysis_guide.md` of the clone.
