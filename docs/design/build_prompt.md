@@ -1,3 +1,5 @@
+> Superseded. This prompt (version 2.3) built v1.0.0 and is kept as history. Build chats follow `docs/maintenance/build_prompt.md` from v1.0.1 on.
+
 # Build chat: SMAIHDA hub v1.0.0 on GitHub
 
 Version 2.3 (2026-11-20): version 2, revised after the first build chat stopped at step 1; 2.1 adds decisions 8 and 9 of the step 1 STOP of the second build chat (the anomaly rule, the expected flags, the item on child and adolescent psychiatry removed); 2.2 makes Johan perform every merge, tag and release on GitHub himself, with Claude preparing them (step 5 and the rules), and has each build chat end by committing the state and writing the next step in the build log; 2.3 records that `smaihda` is public since 2026-11-20 with its releases v1.9.0 and v1.10.0 archived on Zenodo, so that the engine is fetched without a credential and cited with its DOIs, and puts the release notes of the hub in a file of their own. The decisions of that STOP are recorded in `docs/build_log.md` and `docs/design/step1_mapping.md`, section 12. Paste this as the first message of a new chat in the hub project. Attach the files listed under "Inputs" that are not project files.
