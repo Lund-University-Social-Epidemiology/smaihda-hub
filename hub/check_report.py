@@ -85,6 +85,12 @@ Adaptations (each change from the VT program):
   C20. v1.1.0, item 4: check_period_count() finds a sentence of the section Checks that counts the periods of the
       source as those of the analysis ("(4 quarters)" for one analysed quarter of four, the known defect of v1.0.1). It
       runs in the tests only, as check_wording() does.
+  C21. v1.1.0, item 6: check_sheet(lang="sv") checks a Swedish report sheet: the numbers in their Swedish form (a decimal
+      comma, a non-breaking space between the groups of thousands, 16,5 %) against the locked file, as the English sheet;
+      the words of the strata, the bands and the names of the areas against the Swedish words of the spec and of the
+      glossary (hub/sv.py); the Swedish number words; no decimal point in a number of the text; and a closed vocabulary,
+      every word a word of the fixed phrases of hub/sv.py or of the Swedish words of the spec, so that an English word left
+      on the sheet is found. check_wording_sv() checks the grammar rules of the Swedish sheet in the tests (C22).
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -374,21 +380,35 @@ ATTR = re.compile(r'([\w-]+)="([^"]*)"')
 TABLE5_LIMITS = {50, 55, 61, 66, 72, 77, 100}
 
 
-def _forms(x):
+def _forms(x, lang="en"):
     out = {str(x)}
     try:
         f = float(x)
         for d in range(4):
-            out.add(K.num(f, d))
-        out.add(K.n0(f))
+            out.add(K.num(f, d, lang=lang))
+        out.add(K.n0(f, lang))
     except (TypeError, ValueError):
         pass
     return out
 
 
-def check_sheet(R, spec, html_paths, keys_path):
-    """Checks 1 to 6 of the report sheet. Returns (failures, lines)."""
-    from hub import check_numbers
+NUMERIC_SV = re.compile(r"[−\-+]?\d{1,3}(?:\u00a0\d{3})*(?:,\d+)?")
+TOKEN_SV = re.compile(r"(?<![\w.,\u00a0])[−+\-]?\d{1,3}(?:\u00a0\d{3})+(?:,\d+)?(?![\w])"
+                      r"|(?<![\w.,\u00a0])[−+\-]?\d+(?:,\d+)?(?![\w])")
+NUMWORD_SV = re.compile(r"(?<![\w])(?:två|tre|fyra|fem|sju|åtta|nio|tio|elva|tolv|tretton|fjorton|femton|sexton|sjutton|"
+                        r"arton|nitton|tjugo|trettio|fyrtio|femtio|sextio|sjuttio|åttio|nittio|hälften|halva|dubbelt|"
+                        r"fjärdedel(?:ar)?)(?![\w])", re.I)
+
+
+def sv_canon(tok):
+    """C21: a Swedish number as the English form without separators (2 665 119 as 2665119, 16,5 as 16.5)."""
+    return tok.replace("\u00a0", "").replace(",", ".").replace("−", "-").rstrip(".")
+
+
+def check_sheet(R, spec, html_paths, keys_path, lang="en"):
+    """Checks 1 to 6 of the report sheet, and with lang sv the checks of the Swedish sheet (C21). Returns (failures,
+    lines)."""
+    from hub import check_numbers, sv as svmod
     out = []
     p = out.append
     fails = 0
@@ -402,23 +422,29 @@ def check_sheet(R, spec, html_paths, keys_path):
                 v = v[int(part)] if isinstance(v, list) else v[part]
             return v
         return R.lookup(key)[0]
-    NUMERIC = re.compile(r"[−\-]?[\d,]+(\.\d+)?")
+    NUMERIC = re.compile(r"[−\-]?[\d,]+(\.\d+)?") if lang == "en" else NUMERIC_SV
     digits = lambda x: re.findall(r"\d+", str(x))
     with open(keys_path, encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
+    labels, words = (R.labels, R.words) if lang == "en" else K.stratum_texts(spec, "sv")       # C21
+    W = svmod.Words(spec) if lang == "sv" else None
     recorded, spans = set(), set()
     for r in rows:
         key, val = r["key"], stored(r["key"])
         for w in r["written_as"].split(" | "):
             if NUMERIC.fullmatch(w):
-                ok = w in _forms(val)
-                recorded.add(w.replace("−", "-"))
+                ok = w in _forms(val, lang)
+                recorded.add(w.replace("−", "-") if lang == "en" else sv_canon(w))
             elif key == "sd.labels":
-                ok = w in R.labels.values(); spans.add(w)
+                ok = w in labels.values(); spans.add(w)
             elif key == "sd.words":
-                ok = w in R.words.values(); spans.add(w)
+                ok = w in words.values(); spans.add(w)
             elif key.startswith("spec."):
                 ok = w == str(val); spans.add(w)
+            elif lang == "sv" and re.search(r"\.band\.\w+$", key):                             # C21: the band in Swedish
+                ok = w == svmod.BANDS.get(str(val)); spans.add(w)
+            elif lang == "sv" and (key.endswith(".area_name") or key.endswith("_area")):          # C21: the area in Swedish
+                ok = w == W.name(str(val)); spans.add(w)
             else:
                 ok = w == str(val) or set(digits(w)) <= set(digits(val)); spans.add(w)
             if not ok:
@@ -501,23 +527,29 @@ def check_sheet(R, spec, html_paths, keys_path):
           f"lines checked against the spec, {bad} failures")
         h = re.sub(r"<style>.*?</style>", " ", h, flags=re.S)
         h = re.sub(r"<title>.*?</title>", " ", h, flags=re.S)
-        t = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", h)))
+        ws = r"\s+" if lang == "en" else r"[^\S\u00a0]+"           # C21: the non-breaking space of a Swedish number stays
+        if lang == "sv":
+            h = re.sub(r"<sup>[a-h]</sup>", " ", h)                     # C21: the letters of the footnotes are not words
+        t = re.sub(ws, " ", html.unescape(re.sub(r"<[^>]+>", " ", h)))
         probe = t
         for sp in sorted(spans, key=len, reverse=True):                                  # C14: the spans first
             probe = whole(sp).sub(" ", probe)
         probe = re.sub(r"\bQ[1-6]\b|\bTable \d+\b", " ", probe)
         badn = []
-        for m in TOKEN.finditer(probe):
-            tok = m.group(0).replace("−", "-").rstrip(",")
+        TOK = TOKEN if lang == "en" else TOKEN_SV
+        for m in TOK.finditer(probe):
+            tok = m.group(0).replace("−", "-").rstrip(",") if lang == "en" else sv_canon(m.group(0))
             if tok in recorded or tok.lstrip("+") in recorded or tok in ALLOW:
                 continue
             badn.append((tok, probe[max(0, m.start() - 40):m.end() + 15]))
         for tok, cx in badn:
             p(f"   NUMBER {tok!r} ... {cx}")
         fails += len(badn)
-        p(f"3. strict number check, {name}: {len(TOKEN.findall(probe))} tokens, {len(badn)} unmatched")
-        fails += check_numbers.check_text(t, ok_all, allow_all, f"4. number check (hub/check_numbers.py), {name}", p)
-        nw = [(m.group(0), t[max(0, m.start() - 30):m.end() + 20]) for m in NUMWORD.finditer(t)
+        p(f"3. strict number check, {name}: {len(TOK.findall(probe))} tokens, {len(badn)} unmatched")
+        fails += check_numbers.check_text(t, ok_all, allow_all, f"4. number check (hub/check_numbers.py), {name}", p,
+                                          lang=lang)
+        NW = NUMWORD if lang == "en" else NUMWORD_SV
+        nw = [(m.group(0), t[max(0, m.start() - 30):m.end() + 20]) for m in NW.finditer(t)
               if m.group(0).lower() not in spec_words(spec)]
         for w, cx in nw:
             p(f"   NUMBER WORD {w!r} ... {cx}")
@@ -535,8 +567,31 @@ def check_sheet(R, spec, html_paths, keys_path):
             p(f"   STYLE {what}: ...{t[max(0, i - 40):i + 20]}")
         fails += len(st)
         p(f"6. style, {name}: {len(st)}")
+        if lang == "sv":                                                                  # C21
+            fails += check_swedish_text(t, probe, spec, name, p)
     p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
     return fails, out
+
+
+def check_swedish_text(t, probe, spec, name, p):
+    """C21 (v1.1.0, item 6): the checks of a Swedish sheet. 8a. no decimal point in a number of the text (a Swedish number
+    has a decimal comma; version numbers and ISO dates aside); 8b. every word of the text outside the texts written through
+    keys is a word of the fixed phrases of hub/sv.py, of the glossary or of the Swedish words of the spec (a closed
+    vocabulary), so that an English word left on the sheet is found. Returns the failures."""
+    from hub import sv as svmod
+    q = re.sub(r"\bv?\d+\.\d+\.\d+\b", " ", probe)                                 # version numbers (v1.10.0, 1.1.0)
+    q = re.sub(r"\b20\d\d-\d\d(?:-\d\d)?\b", " ", q)                                  # ISO dates
+    dp = [m for m in re.finditer(r"\d\.\d", q)]
+    for m in dp:
+        p(f"   DECIMAL POINT in Swedish text: ...{q[max(0, m.start() - 30):m.end() + 15]}")
+    p(f"8a. decimal points in the Swedish text, {name}: {len(dp)}")
+    voc = svmod.vocabulary(spec) | {"q1", "q2", "q3", "q4", "q5", "q6"}
+    unknown = sorted({w for w in svmod.words_of_text(q) if w.lower() not in voc})
+    for w in unknown[:20]:
+        i = q.find(w)
+        p(f"   WORD NOT IN THE SWEDISH VOCABULARY (an English word left?) {w!r}: ...{q[max(0, i - 30):i + 30]}")
+    p(f"8b. closed vocabulary of the Swedish sheet, {name}: {len(unknown)} words outside it")
+    return len(dp) + len(unknown)
 
 
 LAYOUT_JS = """() => {
@@ -821,6 +876,69 @@ def check_wording(spec, text, strata=(), set_aside=()):
             continue
         hit("COUNT ONE", m, f"'{m.group(2)}' for '{plurals[m.group(2).lower()]}'")
     lines = [f"wording: {len(found)} findings ({len(words)} words of the spec, {len(set(strata))} strata)"]
+    lines += ["  " + x for x in found[:40]]
+    return len(found), lines
+
+
+SV_DETERMINERS = r"(?:en|ett|den|det|denna|detta|någon|något|ingen|inget|sin|sitt|vilken|vilket|annan|annat|min|mitt|varenda|vartenda)"
+SV_DEFINITE = r"(?:en|et|n|t|na|ena|erna|arna|orna|ne)"
+SV_GENDERED_AFTER = r"(?:ensam|ensamt|egen|eget|hel|helt|stor|stort|liten|litet|annan|annat|standardiserad|standardiserat|ordnad|ordnat)"
+SV_PREPOSITIONS = r"(?:i|bland|för|av|med|hos|till|från|på|vid|om|är|var|var)"
+
+
+def check_wording_sv(spec, text, strata=(), set_aside=()):
+    """C22 (v1.1.0, item 6; the grammar rules approved by Johan at STOP A, 2026-11-23): no fixed word of the Swedish sheet
+    assumes what a Swedish word of the spec is. A word of the spec stands only in the forms the spec gives, its base form
+    and its indefinite plural, since en and ett nouns (region, län), plurals equal to the singular (län, besök) and words
+    of more than one word (lång väntetid) differ in the others. Fails on
+      ARTICLE     a determiner that carries a gender (en, ett, den, det, denna, sitt, något, annat ...) directly before a
+                  word of the spec ("ett region", "en län");
+      DEFINITE    a definite ending added to a word of the spec ("regionen", "länet", "kontakterna"), where the result is
+                  not itself a word of the spec;
+      GENDER      an adjective that agrees with gender directly after a singular word of the spec ("region ensam", "län
+                  standardiserat");
+      STRATUM     a preposition or a verb directly before the words of a stratum, which stand in parentheses ("i med låg
+                  inkomst");
+      HYPHEN      a hyphen that joins a word of the spec of more than one word to another word;
+      COUNT ONE   the count 1 before a plural of the spec or before strata ("1 regioner", "1 strata"), where the plural is
+                  not the singular.
+    Run by tests/swedish/test_swedish.py on the Swedish sheets of the test specs and of the Swedish word sets, with planted
+    errors and clean controls. Returns (failures, lines)."""
+    from hub import sv as svmod
+    found = []
+    flat = re.sub(r"\s+", " ", text)
+    for x in sorted({re.sub(r"\s+", " ", str(y)).strip() for y in set_aside if str(y).strip()}, key=len, reverse=True):
+        flat = flat.replace(x, " | ")
+    W = svmod.Words(spec)
+    pairs = [(W.U, W.Up), (W.A, W.Ap), (W.P, W.Pp)] + [(o["sg"], o["pl"]) for o in W.outcome.values()]
+    singulars = {sg for sg, _ in pairs} | set(W.dims)
+    words = singulars | {pl for _, pl in pairs}
+    allw = {w.lower() for w in words}
+
+    def hit(kind, m, what=""):
+        a, b = max(0, m.start() - 40), min(len(flat), m.end() + 40)
+        found.append(f"{kind}{(' (' + what + ')') if what else ''}: ...{flat[a:b]}...")
+    for w in sorted(words, key=len, reverse=True):
+        for m in re.finditer(rf"\b{SV_DETERMINERS}\s+{re.escape(w)}\b", flat, re.I):
+            hit("ARTICLE", m, f"'{w}'")
+        for m in re.finditer(rf"\b{re.escape(w)}{SV_DEFINITE}\b", flat, re.I):
+            if m.group(0).lower() not in allw:
+                hit("DEFINITE", m, f"'{w}'")
+        if " " in w.strip():
+            for m in re.finditer(r"(?:\w-" + re.escape(w) + r"\b|\b" + re.escape(w) + r"-\w)", flat, re.I):
+                hit("HYPHEN", m, f"'{w}'")
+    for w in sorted(singulars, key=len, reverse=True):
+        for m in re.finditer(rf"\b{re.escape(w)}\s+{SV_GENDERED_AFTER}\b", flat):
+            hit("GENDER", m, f"'{w}'")
+    for s in sorted({str(x) for x in strata}, key=len, reverse=True):
+        for m in re.finditer(rf"\b{SV_PREPOSITIONS}\s+" + re.escape(s) + r"(?![\w–-])", flat):
+            hit("STRATUM", m, f"'{s}'")
+    plurals = {pl.lower(): sg for sg, pl in pairs if sg and pl and sg.lower() != pl.lower()}
+    plurals["strata"] = "stratum"
+    alt = "|".join(re.escape(x) for x in sorted(plurals, key=len, reverse=True))
+    for m in re.finditer(r"(?<![\w.,−+-])1\s+(" + alt + r")(?![\w-])", flat, re.I):
+        hit("COUNT ONE", m, f"'{m.group(1)}' for '{plurals[m.group(1).lower()]}'")
+    lines = [f"Swedish wording: {len(found)} findings ({len(words)} Swedish words of the spec, {len(set(strata))} strata)"]
     lines += ["  " + x for x in found[:40]]
     return len(found), lines
 

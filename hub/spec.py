@@ -179,6 +179,37 @@ def scope_warnings(spec):
     return out
 
 
+def sv_problems(spec):
+    """V11 (v1.1.0, item 6): with report_language sv, the Swedish words that the report sheet writes, each a non-empty
+    text in the sv block beside its English word (hub/sv.py). Returns the fields that are missing."""
+    miss = []
+
+    def need(node, keys, where):
+        sv = (node or {}).get("sv") if isinstance(node, dict) else None
+        for k in keys:
+            if not (isinstance(sv, dict) and isinstance(sv.get(k), str) and sv[k].strip()):
+                miss.append(f"{where}.sv.{k}")
+    need(spec.get("units"), ("singular", "plural"), "units")
+    for i, o in enumerate(spec.get("outcomes") or []):
+        need(o, ("label",), f"outcomes[{o.get('alias', i)}]")
+        need(o.get("case_words"), ("singular", "plural"), f"outcomes[{o.get('alias', i)}].case_words")
+    need(spec.get("area"), ("label", "plural"), "area")
+    if (spec.get("area") or {}).get("group"):
+        need(spec["area"]["group"], ("label",), "area.group")
+    for c in (spec.get("area") or {}).get("categories") or []:
+        sv = c.get("sv")
+        if sv is not None and not (isinstance(sv, dict) and isinstance(sv.get("name"), str) and sv["name"].strip()):
+            miss.append(f"area.categories[{c.get('label')}].sv.name")
+    for d in spec.get("sociodemographic") or []:
+        need(d, ("label",), f"sociodemographic[{d.get('name')}]")
+        for c in d.get("categories") or []:
+            need(c, ("display", "text"), f"sociodemographic[{d.get('name')}].categories[{c.get('label')}]")
+    need(spec.get("period"), ("label", "plural"), "period")
+    rep = spec.get("report") or {}
+    need(rep, [k for k in ("title", "case_definition", "data_note") if rep.get(k)], "report")
+    return miss
+
+
 def validate(spec, base_dir="."):
     e = []
     for k in REQUIRED:
@@ -194,6 +225,12 @@ def validate(spec, base_dir="."):
         _err(e, f"report_language {spec['report_language']!r}: the hub writes the full report in English and the report "
                 "sheet in English (en) or Swedish (sv). Question for the user: the language of the report sheet, English or "
                 "Swedish? Reports in another language are a request for a later version")
+    if spec["report_language"] == "sv":                                                      # V11
+        miss = sv_problems(spec)
+        if miss:
+            _err(e, f"report_language sv: the Swedish words of the report sheet are missing: {', '.join(miss)}. Question "
+                    "for the user: the words of the report sheet in Swedish (request, section 4), each in the sv block "
+                    "beside its English word")
     src = spec["source"]
     for k in ("profile", "dataset", "extract_date", "legal_status", "licence", "files"):
         if k not in src:

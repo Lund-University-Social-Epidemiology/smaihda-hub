@@ -41,6 +41,10 @@ Adaptations (each change from the VT programs):
   K7. spec.<path> reads a text of the spec (a category label, the area plural), given to Results(), so that a label
       that holds digits (an age band) is written through a key and the checks set it aside as text. Only the spec t
       is allowed for it.
+  K8. v1.1.0, item 6: the Swedish report sheet. num(), n0() and render() take lang; sv writes a decimal comma, a
+      non-breaking space between the groups of thousands and before the percent sign (16,5 %, 2 665 119), the Unicode
+      minus as in English, the months in lower case (juli 2025, 17 september 2026); stratum_texts() gives the Swedish
+      words of the strata from the spec. English is the default, and every English form is unchanged.
 Unchanged: the scalar and meta keys, the selection syntax, the number formats of num() (thousands separator, Unicode
 minus, negative zero written 0) and fill().
 """
@@ -52,6 +56,9 @@ KEY = re.compile(r"\{([A-Za-z][\w.]*(?:\[[^\]\s]*\])?(?:\.[\w\-]+)*)\|([^{}\s]+)
 PATH = re.compile(r"arrays\.([\w.]+)\[([^\]]*)\]\.([\w.\-]+)$")
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December"]
+MONTHS_SV = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november",
+             "december"]                                                     # K8: the months of a Swedish report sheet
+NBSP = "\u00a0"                                                              # K8: the space of a Swedish number
 FRACTION_FIELDS = {"p", "p_lo", "p_hi", "EAR", "gap", "ARD", "delta", "deltaprime", "gamma", "share", "share_published",
                    "pstar", "expected", "Delta", "d", "crude", "gamma_se", "gammaprime", "tick", "dist_tick", "p_sm", "p_re"}
 MINUS = "−"
@@ -60,20 +67,33 @@ SPECS = ["n", "0", "1", "2", "3", "4", "0%", "1%", "2%", "3%", "4%", "+0", "+1",
          "ci0", "ci1", "ci2", "ci1%", "ci2%", "CI1%", "CI2%", "t", "period", "date", "stratum", "stratumlab", "aplist"]
 
 
-def num(x, d=1, sign=False, minus=True):
-    """Fixed decimals, thousands separator, Unicode minus, optional plus sign; negative zero shown as 0."""
+def num(x, d=1, sign=False, minus=True, lang="en"):
+    """Fixed decimals, thousands separator, Unicode minus, optional plus sign; negative zero shown as 0. K8: lang sv writes
+    the Swedish form, a decimal comma and a non-breaking space between the groups of thousands (2 665 119, 16,5)."""
     if x is None or (isinstance(x, float) and math.isnan(x)):
-        return "n/a"
+        return "n/a" if lang == "en" else "u.u."
     s = f"{x:,.{d}f}"
     if s.lstrip("-").strip("0.,") == "":
         s = s.lstrip("-")
     if sign and not s.startswith("-") and s.strip("0.,") != "":
         s = "+" + s
+    if lang == "sv":
+        s = s.replace(",", NBSP).replace(".", ",")
     return s.replace("-", MINUS) if minus else s
 
 
-def n0(x):
-    return num(x, 0)
+def pct_sign(lang="en"):
+    """K8: the percent sign after a number, with a non-breaking space in Swedish (16,5 %)."""
+    return "%" if lang == "en" else NBSP + "%"
+
+
+def month_name(m, lang="en"):
+    """K8: the name of month m (1 to 12), lower case in Swedish."""
+    return (MONTHS if lang == "en" else MONTHS_SV)[int(m) - 1]
+
+
+def n0(x, lang="en"):
+    return num(x, 0, lang=lang)
 
 
 class Results:
@@ -129,8 +149,9 @@ class Results:
         s = self.S[key]
         return s["value"], s.get("lo"), s.get("hi")
 
-    def render(self, key, spec):
-        """Returns (text, numbers): the text written and the list of number strings it contains."""
+    def render(self, key, spec, lang="en"):
+        """Returns (text, numbers): the text written and the list of number strings it contains. K8: lang sv writes the
+        Swedish forms of the numbers, the months, the periods and the dates (the report sheet in Swedish)."""
         val, lo, hi = self.lookup(key)
         pm = PATH.match(key)
         scale = 100.0 if (pm and pm.group(3).split(".")[-1] in FRACTION_FIELDS) else 1.0
@@ -141,11 +162,11 @@ class Results:
         if spec == "period":
             s = str(val)
             if re.fullmatch(r"\d{4}-\d{2}", s):
-                return f"{MONTHS[int(s[5:7]) - 1]} {s[:4]}", []
+                return f"{month_name(s[5:7], lang)} {s[:4]}", []
             return s, []
         if spec == "date":
             s = str(val)
-            return f"{int(s[8:10])} {MONTHS[int(s[5:7]) - 1]} {s[:4]}", []
+            return f"{int(s[8:10])} {month_name(s[5:7], lang)} {s[:4]}", []
         if spec == "aplist":
             items = []
             for it in str(val).split(", "):
@@ -157,12 +178,12 @@ class Results:
         if spec == "stratum":
             return self.words[int(val)], []
         if spec == "n":
-            s = n0(float(val))
+            s = n0(float(val), lang)
             return s, [s]
         m = re.fullmatch(r"(\+?)([0-4])(%?)", spec)
         if m:
-            s = num(float(val) * scale, int(m.group(2)), sign=bool(m.group(1)))
-            return s + m.group(3), [s]
+            s = num(float(val) * scale, int(m.group(2)), sign=bool(m.group(1)), lang=lang)
+            return s + (pct_sign(lang) if m.group(3) else ""), [s]
         m = re.fullmatch(r"(ci|CI)([0-4])(%?)", spec)
         if m:
             if lo is None or hi is None:
@@ -187,14 +208,19 @@ def load(path):
         return Results(json.load(f))
 
 
-def stratum_texts(spec):
-    """K2: the label and the words of every sociodemographic stratum, from the spec."""
+def stratum_texts(spec, lang="en"):
+    """K2: the label and the words of every sociodemographic stratum, from the spec. K8: lang sv, from the Swedish words
+    of the categories (categories[].sv.display and .text, required with report_language sv)."""
     from hub import spec as specmod
     labels, words = {}, {}
     for labs, v in specmod.sociodem_index(spec).items():
         disp, txt = [], []
         for d, lab in zip(spec["sociodemographic"], labs):
             c = next(c for c in d["categories"] if c["label"] == lab)
+            if lang == "sv":
+                disp.append(str(c["sv"]["display"]))
+                txt.append(str(c["sv"]["text"]))
+                continue
             disp.append(str(c.get("display", c["label"])))
             txt.append(str(c.get("text", str(c.get("display", c["label"])).lower())))
         labels[v["sd"]] = ", ".join(disp)
