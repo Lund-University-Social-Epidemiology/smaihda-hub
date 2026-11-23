@@ -1,7 +1,7 @@
 # hub/re_compare.R: the random-effects comparison of compare_re() (level publication).
 #
 # Starts from SI-4b_run_RE_VT.R (VT package v1.9.1), the waiting-times adaptation of SI-4b_run_RE_ESS.R. Runs
-# compare_re() of SI-4b_compare_re_R.R (ESS S1 File, verbatim, in third_party/ess_si/SI-4_R/) on the stratum table
+# compare_re() of SI-4b_compare_re_R.R (ESS S1 File, verbatim, in hub/third_party/) on the stratum table
 # of each outcome: the A-SD strata as contexts and the areas as contexts (Bryan and Jenkins 2016).
 #
 # Adaptations (each change from the VT program):

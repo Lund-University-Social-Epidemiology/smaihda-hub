@@ -1,6 +1,6 @@
 """
 Hand-computed test of the strata below settings.minn (P7, Johan, 2026-11-21), in the manner of the S8 toy
-(tests/s8_toy/test_toy.py): a small stratum table whose every value is computed here by hand, with exact fractions and
+(tests/golden/s8/test_toy.py): a small stratum table whose every value is computed here by hand, with exact fractions and
 the definitions of SI-B and of the engine's rule, and compared with the locked results of a run of the hub.
 
 The table: 3 areas (A, B, C) by 3 sociodemographic strata (groups 1 to 3), one outcome.

@@ -35,8 +35,8 @@ from hub import build_strata, run_engine, spec as specmod  # noqa: E402
 from hub.r_twin import run as rrun  # noqa: E402
 
 VERSIONS = [("v1.9.0", "6daa022"), ("v1.10.0", "1ec2dc4")]
-CASES = {"vt": os.path.join(ROOT, "tests", "golden_vt", "spec.yaml"),
-         "malmo": os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")}
+CASES = {"vt": os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"),
+         "malmo": os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")}
 TOL = 1e-9
 ENGINE_INFO = {"engine"}                  # the description of the engine in the estimates: version, file, sha256, commit
 VERSION_LINE = re.compile(r"(smaihda (Python|R)|engine) v\d+\.\d+\.\d+|v\d+\.\d+\.\d+ functions")

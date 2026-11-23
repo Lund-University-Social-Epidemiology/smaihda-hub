@@ -1,5 +1,5 @@
 """
-tests/synthetic/make_synthetic.py: the synthetic data of the tests, written to data/synthetic/ (MIT, with the code).
+tests/synthetic/make_synthetic.py: the synthetic data of the tests, written to tests/synthetic/data/ (MIT, with the code).
 
 Every file is drawn with a fixed seed, so that the run gives the same bytes; tests/synthetic/test_synthetic.py
 checks their SHA-256 against the specs before it uses them.
@@ -150,7 +150,7 @@ def second_microdata(out, rng):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=os.path.join(ROOT, "data", "synthetic"))
+    ap.add_argument("--out", default=os.path.join(ROOT, "tests", "synthetic", "data"))
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     rng = np.random.default_rng(SEED)

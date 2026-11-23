@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PY = sys.executable
 
-# id, group, program and arguments ({out} = the test's own work folder, {ref} = the folder of golden_vt/test_results),
+# id, group, program and arguments ({out} = the test's own work folder, {ref} = the folder of golden/vt/test_results),
 # what it checks
 TESTS = [
     ("unit/test_keys", "fast", ["tests/unit/test_keys.py"],
@@ -42,7 +42,7 @@ TESTS = [
      "docs/build_log.md, docs/releases/) stay outside MANIFEST.sha256 and the other documents inside it, and every path "
      "named in the current documents exists, with no project document but claude/HUB_changelog.md and "
      "claude/HUB_registry.md; each with planted errors and a clean control (9 checks)."),
-    ("golden_malmo/test_malmo", "fast", ["tests/golden_malmo/test_malmo.py"],
+    ("golden/malmo/test_malmo", "fast", ["tests/golden/malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
      "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "
      "quantities, and the hub runs end to end with every check passed, the report sheet rendered as PDF with every label "
@@ -69,7 +69,7 @@ TESTS = [
      "Wilson interval for the stratum below minn); the identities of the derived quantities with the engine; the figures "
      "and the full report by the rule; minn = 1 puts every stratum in every measure; example areas below minn stop the "
      "run (R14); a stratum that reaches minn in no area stops the build (B11)."),
-    ("s8_toy/test_toy", "fast", ["tests/s8_toy/test_toy.py", "--out", "{out}"],
+    ("golden/s8/test_toy", "fast", ["tests/golden/s8/test_toy.py", "--out", "{out}"],
      "The toy example of S8 File (3 areas by 2 strata): the hub, run end to end, gives every measure, variance and "
      "cell value that the spreadsheet computes by formula, within 1e-9, and the check cells of the spreadsheet are 0."),
     ("wording/test_wording", "fast", ["tests/wording/test_wording.py", "--out", "{out}"],
@@ -90,17 +90,17 @@ TESTS = [
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "
      "the review of the wording planted in the golden VT reports, and a stratum that cannot wrap, longer than its "
      "column, planted in the golden VT sheet, must be caught; the counts by kind are given below."),
-    ("golden_vt/test_build", "golden", ["tests/golden_vt/test_build.py", "--out", "{out}"],
+    ("golden/vt/test_build", "golden", ["tests/golden/vt/test_build.py", "--out", "{out}"],
      "From the raw extract of 17 September 2026: the stratum tables, margins, masking and data report of the VT "
      "package v1.9.1, with the confirmed record-system changes flagged (Södermanland September 2025 in both phases, "
      "Blekinge treatment February and March 2026)."),
-    ("golden_vt/test_engine", "golden", ["tests/golden_vt/test_engine.py", "--out", "{out}"],
+    ("golden/vt/test_engine", "golden", ["tests/golden/vt/test_engine.py", "--out", "{out}"],
      "The pinned engine, the R twin and the derived quantities reproduce the VT package v1.9.1 exactly (point "
      "estimates and interval limits as floating-point numbers, printed lines); Python and R agree to 8 decimals on "
      "every point estimate."),
-    ("golden_vt/test_sensitivity", "golden", ["tests/golden_vt/test_sensitivity.py", "--out", "{out}"],
+    ("golden/vt/test_sensitivity", "golden", ["tests/golden/vt/test_sensitivity.py", "--out", "{out}"],
      "The masking handlings H2 to H6 reproduce those of the VT package v1.9.1."),
-    ("golden_vt/test_results", "golden", ["tests/golden_vt/test_results.py", "--out", "{ref}"],
+    ("golden/vt/test_results", "golden", ["tests/golden/vt/test_results.py", "--out", "{ref}"],
      "The locked results reproduce every kept scalar of VT_results_locked.json (v1.9.1), value and interval limits, "
      "and its arrays, with ==; the values of the glmer fits of the random-effects comparison, fixed by pattern, pass "
      "when they are identical at the precision at which the reports print them and within a relative difference of "
@@ -109,8 +109,8 @@ TESTS = [
     ("readme_run/test_readme", "golden", ["tests/readme_run/test_readme.py", "--reference", "{ref}", "--out", "{out}"],
      "Without Claude: the command of the README on the golden VT spec ends with every check passed, its package holds "
      "the full report, the report sheet, the keys, the log and the manifest, its locked results equal those of "
-     "golden_vt/test_results with ==, and the precision at which its reports print the glmer values is the one that "
-     "golden_vt/test_results applies."),
+     "golden/vt/test_results with ==, and the precision at which its reports print the glmer values is the one that "
+     "golden/vt/test_results applies."),
     ("stress/test_stress", "golden", ["tests/stress/test_stress.py", "--out", "{out}"],
      "Stress case beyond the tested ranges (60 areas, 24 strata, 3 outcomes, level publication, generated by the test): "
      "the run passes the three checks of the reports, the layout of the report sheet included (every label and every "
@@ -124,14 +124,14 @@ TESTS = [
      "estimate compared with a tolerance of 1e-9 (a larger difference counts as a change) and every printed line word "
      "by word; a change at the printed precision would stop the "
      "release."),
-    ("golden_ess/test_programs", "golden", ["tests/golden_ess/test_programs.py"],
+    ("golden/ess/test_programs", "golden", ["tests/golden/ess/test_programs.py"],
      "The programs of the ESS supplement (SI-2, SI-4, SI-4b, SI-5), run with the pinned engine on the ESS stratum "
      "table, reproduce the published outputs line by line (the line naming the R and lme4 versions of SI-4b aside)."),
-    ("golden_ess/test_derived", "golden", ["tests/golden_ess/test_derived.py"],
+    ("golden/ess/test_derived", "golden", ["tests/golden/ess/test_derived.py"],
      "hub/derived.py reproduces the numbers of the text of the ESS preprint (version 2), starting from the 78 of "
      "SI-2c's validation against v1.23; the numbers that differ between v1.23 and the preprint are listed with "
      "their reasons."),
-    ("golden_ess/test_weighted", "golden", ["tests/golden_ess/test_weighted.py"],
+    ("golden/ess/test_weighted", "golden", ["tests/golden/ess/test_weighted.py"],
      "The weighting path of v1.10.0: the hub's weighted versions reproduce the published ESS SI-3 output (three "
      "outcomes, unweighted and two weights, point estimates and interval limits)."),
 ]
@@ -150,7 +150,7 @@ UNTESTED = [
     "do-file, but it is not run in Stata before the release (Johan, 2026-11-20). The VT results it would check are "
     "identical to those validated in Stata on 2026-10-20.",
     "The weighting path of engine v1.10.0 is tested only where the ESS stratum table is supplied "
-    "(golden_ess/test_weighted), never in GitHub Actions; the synthetic microdata test runs a weighted version end to "
+    "(golden/ess/test_weighted), never in GitHub Actions; the synthetic microdata test runs a weighted version end to "
     "end without a published reference.",
     "SI-3b of the ESS supplement (bootstrap of the individual records) needs the ESS records and is not part of v1.0.0.",
     "The patient-chosen sensitivity analysis of VT is out of scope (withdrawn in VT, rerun pending).",

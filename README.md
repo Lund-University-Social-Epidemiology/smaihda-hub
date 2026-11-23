@@ -38,7 +38,7 @@ python run_analysis.py run     --spec <spec.yaml> --out <folder>    # the analys
 ```
 `stage1` estimates nothing: it reads the data with the source profile, builds the stratum tables and writes the data report and a draft of the specification, for approval. `run` locks the approved specification with its SHA-256 in the output folder (or checks the lock already there), checks the toolkit (the engine commit, every file against `MANIFEST.sha256`), runs the engine in Python and R, the derived quantities and the sensitivity analyses, writes `<ID>_results_locked.json`, renders the full report and the report sheet from it, checks them, and builds `<ID>_package.zip`. A failed check stops the run with exit status 1; nothing is corrected. `--no-pdf` writes the report sheet as HTML only; the layout of the sheet is then checked if Chromium for Playwright is installed, and otherwise reported as not checked. The golden VT case is a complete example:
 ```
-python run_analysis.py run --spec tests/golden_vt/spec.yaml --out <folder>
+python run_analysis.py run --spec tests/golden/vt/spec.yaml --out <folder>
 ```
 
 ## The specification
@@ -57,7 +57,7 @@ The hub serves any binary outcome of an indicator published as counts by area an
 | **Warns, with the question** | More areas, strata or outcomes than the tested ranges: a warning in the analysis log and in the draft specification of stage 1, asking how the report sheet and the figures should present them. |
 | **Untested** | The Stata validation kit is generated but not run in Stata before the release. The weighting path is tested against a published reference only with the ESS stratum table, which the repository does not hold. The random-effects comparison (level publication) has not been tried on sparse designs where glmer may not converge. Expected shares above 100% (a ceiling of the scale) are not treated as the floor is. |
 
-The masking handlings H2 to H6 run by default. For an outcome without masked cells they are not run, and the analysis log and the results say so (`tests/golden_vt/test_sensitivity.py`: first visit has no masked cells). A source with masked cells must publish its margins: without area and national totals the build stops with its question (`tests/synthetic/test_synthetic.py`, the long table without its margins), and without a published one-way margin that a handling needs, the handling stops and names the area-period (`hub/sensitivity.py`, M6).
+The masking handlings H2 to H6 run by default. For an outcome without masked cells they are not run, and the analysis log and the results say so (`tests/golden/vt/test_sensitivity.py`: first visit has no masked cells). A source with masked cells must publish its margins: without area and national totals the build stops with its question (`tests/synthetic/test_synthetic.py`, the long table without its margins), and without a published one-way margin that a handling needs, the handling stops and names the area-period (`hub/sensitivity.py`, M6).
 
 ## After the release: a gap found in an analysis
 1. The gap is recorded in the analysis log of the analysis that found it, and a build chat records it as a request in `docs/build_log.md` (`docs/claude/analysis_guide.md`, section 7).
@@ -73,7 +73,7 @@ python run_analysis.py run --spec <study repository>/<ID>_spec.yaml --out <folde
 ```
 The scalars and arrays of the new `<ID>_results_locked.json` must equal those of the study repository; its `meta` block differs only in the time of creation and the paths.
 
-What a rerun reproduces: on the machines tested (the build and review sessions and the GitHub runner), every simple-means value, interval limit and array of the locked results repeats exactly with the same inputs and the pinned versions. The values of the glmer fits of the random-effects comparison (level publication) repeat at the printed precision but can differ in about the seventh significant digit between processors, since the optimiser stops at a convergence tolerance; the golden test therefore compares them under the rule stated in `tests/golden_vt/re_tolerance.py`. Within one run, Python and R must agree to 8 decimals on every simple-means point estimate.
+What a rerun reproduces: on the machines tested (the build and review sessions and the GitHub runner), every simple-means value, interval limit and array of the locked results repeats exactly with the same inputs and the pinned versions. The values of the glmer fits of the random-effects comparison (level publication) repeat at the printed precision but can differ in about the seventh significant digit between processors, since the optimiser stops at a convergence tolerance; the golden test therefore compares them under the rule stated in `tests/golden/vt/re_tolerance.py`. Within one run, Python and R must agree to 8 decimals on every simple-means point estimate.
 
 ## Tests
 ```
@@ -93,11 +93,12 @@ The hub is built and run with Claude (Anthropic). The design, the decisions and 
 ## Licences
 - Code: MIT, see `LICENSE`. The templates under `templates/` are under the same MIT licence, with the code.
 - Documentation (this README and `docs/`): CC BY 4.0, see `LICENSE-docs`.
-- Data under `data/`: each file carries its own licence, listed in `data/LICENSES.md`.
-- Material under `third_party/`: published by others and used unchanged, each file under its own licence (CC BY 4.0 with attribution), listed in `third_party/LICENSES.md`.
+- The inputs and references of the golden cases under `tests/golden/`: published by others (or, for the waiting-time study, computed from published data), used unchanged, each file under its own licence (CC0 1.0 or CC BY 4.0 with attribution), listed in `tests/golden/LICENSES.md`.
+- `hub/third_party/SI-4b_compare_re_R.R`: published with the ESS preprint, used unchanged, CC BY 4.0 with attribution (`hub/third_party/LICENSES.md`).
+- The synthetic data under `tests/synthetic/data/`: MIT, with the code.
 - The engine under `engine/` (the `smaihda` submodule): CC BY 4.0, see its own `LICENSE`.
 
-The stratum table of the European Social Survey used by the golden ESS test is never part of the repository: it is derived from ESS data licensed under CC BY-NC-SA 4.0, and is rebuilt from the ESS files with the program in `third_party/ess_si/SI-7_Data/` (see `data/README.md`).
+The stratum table of the European Social Survey used by the golden ESS test is never part of the repository: it is derived from ESS data licensed under CC BY-NC-SA 4.0, and is rebuilt from the ESS files with the program in `tests/golden/ess/reference/SI-7_Data/` (see `tests/golden/ess/README.md`).
 
 ## Authors
 Johan Öberg, Unit for Social Epidemiology, Faculty of Medicine, Lund University (ORCID 0000-0002-0701-5155). See `CITATION.cff`.

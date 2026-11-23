@@ -8,7 +8,7 @@ results_out/
 *_results_locked.json
 *_results_long.csv
 *_results_overview.xlsx
-!data/golden_vt/*_results_locked*.json
+!tests/golden/vt/reference/*_results_locked*.json
 *_keys.csv
 *_full_report.*
 *_report_sheet.*
@@ -42,9 +42,9 @@ planted_*.csv
 planted_references.ris
 *.lock.json
 
-# The published files of third_party/ (the ESS supplement, S6 and S8 of the S-MAIHDA preprint) are not analysis
+# The published files of the golden cases (the ESS supplement, S6 and S8 of the S-MAIHDA preprint) are not analysis
 # outputs, although some share their names with the patterns above
-!third_party/ess_si/SI-*/*
+!tests/golden/ess/reference/SI-*/*
 
 # The ESS stratum table (CC BY-NC-SA 4.0) is never committed, in any form
 ESS_tabla_estratos*

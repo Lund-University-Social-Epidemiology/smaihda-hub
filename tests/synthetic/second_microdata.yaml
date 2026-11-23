@@ -1,5 +1,5 @@
 # Second structure, microdata: respondent records of 6 areas by sex and age group, a binary outcome with missing
-# values and a survey weight (data/synthetic/second_microdata.csv, made by tests/synthetic/make_synthetic.py).
+# values and a survey weight (tests/synthetic/data/second_microdata.csv, made by tests/synthetic/make_synthetic.py).
 id: SYN-20261121-second-micro
 purpose: Test of the hub on open survey microdata with a survey weight.
 level: standard
@@ -12,7 +12,7 @@ source:
   legal_status: Synthetic data made by the code of the repository
   licence: MIT
   files:
-    - path: ../../data/synthetic/second_microdata.csv
+    - path: data/second_microdata.csv
       sha256: 6847c65d5e5f13f40fde74298f5d8718083f5f3ce9365de01f9dd6591fdbaa53
 units: {singular: respondent, plural: respondents}
 outcomes:

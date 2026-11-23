@@ -19,7 +19,7 @@ def check(name, ok, detail=""):
     results.append((name, ok, detail))
 
 
-sp = specmod.load(os.path.join(ROOT, "tests", "golden_vt", "spec.yaml"))
+sp = specmod.load(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"))
 labels, words = K.stratum_texts(sp)
 check("stratum label and words from the spec (VT: women aged 18–34)",
       labels[8] == "Women, 18–34" and words[8] == "women aged 18–34" and words[6] == "men aged 80 and over", f"{labels[8]} / {words[8]}")

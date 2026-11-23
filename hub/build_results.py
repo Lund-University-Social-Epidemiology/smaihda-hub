@@ -14,7 +14,7 @@ Adaptations (each change from the VT program):
       the VT package. The run stops if the spec is not locked or was changed after locking.
   R2. Keys: the outcome alias for the phase prefix, and the names of the key catalogue (area for region and
       country, period for month, cases for over90, small and large for lt30 and ge30 of the derived quantities;
-      docs/vt_key_map.md). Every key is checked against the catalogue.
+      tests/golden/vt/key_map.md). Every key is checked against the catalogue.
   R3. SI-7: the build keys come from the data report; the counts of cells by status are mapped to count,
       masked and unreported with the codes of the profile; the extract date comes from the spec (VT: the last
       word of the workbook footer). The patient-chosen keys (pc_*, chosen_*) are removed. Added: strata below

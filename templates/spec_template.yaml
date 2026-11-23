@@ -1,6 +1,6 @@
 # <ID>_spec.yaml: the specification of one analysis (hub/spec.py validates it and locks it with its SHA-256).
 # Copy, fill in and remove what does not apply. Fields marked (optional) have defaults; the defaults are those of
-# docs/how_the_hub_works.md, section "Defaults of the specification". The golden VT spec (tests/golden_vt/spec.yaml) is
+# docs/how_the_hub_works.md, section "Defaults of the specification". The golden VT spec (tests/golden/vt/spec.yaml) is
 # a complete example.
 
 id: SOURCE-YYYYMMDD-short-name          # <SOURCE>-<YYYYMMDD>-<short name>, assigned at intake

@@ -25,7 +25,7 @@ A difference at step 3 or 5 stops the chat. `python run_analysis.py run` checks 
 3. `templates/request_template.md`: the request that starts an analysis, with the questions of the scope.
 4. `CHANGELOG.md`: what each release changed.
 
-Then the request (a filled copy of `templates/request_template.md`) and the data file. The defaults of the specification are in `docs/how_the_hub_works.md`, section "Defaults of the specification", with the pipeline, the keys and the checks. `templates/spec_template.yaml` explains every field of the specification, and the specs under `tests/` are complete examples (`tests/golden_vt/spec.yaml`).
+Then the request (a filled copy of `templates/request_template.md`) and the data file. The defaults of the specification are in `docs/how_the_hub_works.md`, section "Defaults of the specification", with the pipeline, the keys and the checks. `templates/spec_template.yaml` explains every field of the specification, and the specs under `tests/` are complete examples (`tests/golden/vt/spec.yaml`).
 
 The method comes from the files of the hub project, which are read and never computed from:
 - The S-MAIHDA preprint, version 2 (medRxiv, doi:10.64898/2026.08.17.26360592), with its supplementary files: the definitions and formulas.

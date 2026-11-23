@@ -8,7 +8,7 @@ hub/check_report.check_figures() reads every key again from the locked file and 
 colour stored values and choose the axis limits from them. They compute no measure.
 
 Starts from SI-6_Figures/_mapa_comun_VT.py (VT package v1.9.1), itself the waiting-time adaptation of _mapa_comun.py
-of the ESS package (third_party/ess_si/SI-6_Figures). Adaptations (each change from the VT module):
+of the ESS package (SI-6_Figures of S1 File of the ESS preprint). Adaptations (each change from the VT module):
   G1. The values come from the arrays of the locked file (areas, sd, cells, examples, re), not from the stratum
       table: the share, its Wilson interval, the EAR, the stratum ARD, the shared component, the modification
       component and the flags of hub/derived.py are those the engine and SI-2c computed.

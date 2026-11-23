@@ -19,8 +19,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 from hub import spec as specmod  # noqa: E402
 
-VT = os.path.join(ROOT, "tests", "golden_vt", "spec.yaml")
-MALMO = os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")
+VT = os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml")
+MALMO = os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")
 
 
 def base(path):

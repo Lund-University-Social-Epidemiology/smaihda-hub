@@ -42,7 +42,7 @@ v1.0.1 (Johan, STOP A of 2026-11-23):
   (one period with masked cells, which none of the other bases has), so that the sentences on masked cells are
   rendered with one period. check_wording() finds, with one period, any word for the combination of the area or a
   stratum with the period and the anomaly rule (CROSS-SECTION). The planted error of the golden Malmö sheet, with its
-  clean control, is in tests/golden_malmo/test_malmo.py.
+  clean control, is in tests/golden/malmo/test_malmo.py.
 - Request 2, a count of one: every base is rendered again with every count of its locked results (unit count) and of
   its data report set to 1, with its own words and with those of the PERSON set, and check_wording() must find no
   count of one before a plural (COUNT ONE) in the full report with its tables and captions, the report sheet, the data
@@ -108,13 +108,13 @@ def words_of(sp):
 def word_sets(work):
     """The words of every spec of the tests, and the extra sets."""
     out = {}
-    out["golden VT"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "golden_vt", "spec.yaml")))
-    out["golden Malmö"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")))
+    out["golden VT"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml")))
+    out["golden Malmö"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")))
     out["second_long"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")))
     out["second_microdata"] = words_of(yaml_spec(os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")))
     syn = load_module("test_synthetic", os.path.join(ROOT, "tests", "synthetic", "test_synthetic.py"))
     out["known structure"] = words_of(specmod.with_defaults(copy.deepcopy(syn.KNOWN)))
-    toy = load_module("test_toy", os.path.join(ROOT, "tests", "s8_toy", "test_toy.py"))
+    toy = load_module("test_toy", os.path.join(ROOT, "tests", "golden", "s8", "test_toy.py"))
     d = os.path.join(work, "specs", "s8")
     os.makedirs(d, exist_ok=True)
     out["S8 toy"] = words_of(yaml_spec(toy.write_inputs(toy.workbook(), d)))
@@ -244,7 +244,7 @@ def main(argv=None):
     os.makedirs(d, exist_ok=True)
     bases = [("second_long", os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")),
              ("second_microdata", os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")),
-             ("golden Malmö", os.path.join(ROOT, "tests", "golden_malmo", "spec.yaml")),
+             ("golden Malmö", os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")),
              ("minn", minn.write_inputs(d)),
              ("second_long, one period", one_period_spec(os.path.join(out, "specs", "second_long_one")))]   # v1.0.1
     n_one, n_one_texts = 0, 0
