@@ -1,0 +1,50 @@
+# Maintaining the hub
+
+For whoever changes smaihda-hub, and for Johan. A user who wants an analysis reads `README.md` and `docs/user_guide.md` instead.
+
+## Three kinds of chat
+
+Each runs in the hub project (`docs/claude/project_instructions.md` are its instructions). Johan says which kind a new chat is.
+
+| Chat | Does | May not |
+|---|---|---|
+| **Analysis** | Runs one analysis with the release in force and delivers its package (`docs/claude/analysis_guide.md`) | Change the toolkit, commit to either repository, compute a reported measure with code of its own |
+| **Build** | Changes the toolkit on a branch `build/v<version>` and prepares a release (`docs/maintenance/build_prompt.md`) | Merge into `main`, create a tag or a release, delete a branch, change the visibility of a repository |
+| **Review** | Checks a build chat's report against the repository, in a chat that took no part in the build (`docs/maintenance/review_prompt.md`) | Build, push, or attach a repository with write access |
+
+## Starting a build chat
+
+Open `docs/maintenance/build_prompt.md` on `main` in GitHub and use "Copy raw file". In a new chat of the hub project, paste it as the first message, with the task (what to build or change) attached as a file, and this line above the pasted prompt:
+```
+The task is the attached task_v<version>.md.
+```
+The build chat attaches `smaihda-hub` with push access, works on `build/v<version>`, and stops for your approval at STOP A (the plan), at any stop the task names, and at STOP B (the report).
+
+## Starting a review chat
+
+When a build chat reaches STOP B, open `docs/maintenance/review_prompt.md` (on `main`, or on the build's branch when the build changes it) and copy it. In a new chat of the hub project, paste it as the first message, then the build chat's report of STOP B, with this line above them:
+```
+This is a review chat. The review prompt and the report of STOP B of the build chat follow.
+```
+The review chat explains its verdict to you in Swedish and drafts the reply that you paste into the build chat.
+
+## The order of a release
+
+1. **STOP A.** The build chat reports its plan; you approve it or change it.
+2. **The stops of the task.** For example STOP S of v1.1.0, the Swedish report sheet.
+3. **STOP B.** The build chat runs every test, makes the records commit (the target of the release) and the checklist commit, opens a draft pull request, and reports.
+4. **The review.** A review chat checks the report; you bring its verdict back to the build chat.
+5. **The merge and the release.** You merge the pull request with a merge commit and create the release on the target, following `docs/releases/v<version>_checklist.md`, made from `docs/maintenance/release_checklist.md`.
+6. **"Release done".** You say so in the build chat, or in a new build chat that reads the build log first.
+7. **The steps after the release.** The build chat checks the release with the GitHub API and a fresh clone, rewrites `claude/HUB_changelog.md` of the hub project, and, if `docs/claude/project_instructions.md` changed, asks you to paste it into the instructions of the hub project and checks the text.
+
+## Where things are
+
+- The build log: `docs/build_log.md`, one section per build chat, the current "Next step", and the list "Requests for later versions", open requests only.
+- The history: `docs/history/` (the build log of v1.0.0) and `docs/design/` (the design of v1.0.0, kept as it was).
+- The notes and filled checklist of each release: `docs/releases/`.
+- The changes of each version: `CHANGELOG.md`.
+
+## A gap found in an analysis
+
+A gap found in an analysis becomes a request, never a change made in the analysis. The analysis chat records it in its analysis log and describes it to you as the text of a GitHub issue. A build chat adds it to "Requests for later versions" of the build log, and builds it in a later release, with its tests.

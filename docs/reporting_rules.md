@@ -1,6 +1,6 @@
 # Rules for numbers, terms, content and style (binding)
 
-These rules apply to every text written from an analysis package: the full report and the report sheet, which the toolkit generates and checks before delivery, the analyst notes that Claude drafts in stage 3 of an analysis, and any text of a writing project that starts from the package. They were generalised in step 5 of the build of v1.0.0 (2026-11-22) from §1 to §4 of the writing rules of the waiting-time study (`VT_writing_rules.md`, revision 3 of 2026-11-03), kept as a document of the hub project until v1.0.1, and are versioned here from v1.0.1 on, with the rules for a single period and for a count of one (requests 1 and 2 of v1.0.1). What was left out, and why, is listed at the end.
+These rules apply to every text written from an analysis package: the full report and the report sheet, which the toolkit generates and checks before delivery, the analyst notes that Claude drafts in stage 3 of an analysis, and any text of a writing project that starts from the package. They were generalised in step 5 of the build of v1.0.0 (2026-11-22) from §1 to §4 of the writing rules of the waiting-time study (`VT_writing_rules.md`, revision 3 of 2026-11-03), kept as a document of the hub project until v1.0.1, and are versioned here from v1.0.1 on, with the rules for a single period and for a count of one (requests 1 and 2 of v1.0.1) and, from v1.1.0, the rules and the glossary of the report sheet in Swedish (section 5). What was left out, and why, is listed at the end.
 
 `hub/check_report.py` of the release in force fails a text on the rules marked (checked) and lists the rules marked (warned) as warnings. Its usage is in `templates/HANDOFF.md`. A text is delivered only when the check gives 0 failures and every warning has been read in the text. The rules marked (tested) are enforced on the generators of the toolkit by `tests/wording/test_wording.py` and `tests/golden/malmo/test_malmo.py` (`check_wording()` of `hub/check_report.py`), not on each analysis: the generated reports follow them, and a text written by hand (the analyst notes, a writing project) must follow them too.
 
@@ -70,6 +70,59 @@ The akademisk-ton skill, in English. The check enforces these parts of it:
 - No value words and signal phrases: crucial, critical, robust, novel, powerful, comprehensive, groundbreaking, notably, importantly, it should be emphasized, it is worth noting, highlights, underscores, shed light, pave the way, landscape, delve, not only, rather than merely, key. (warned)
 
 Every abbreviation is defined at first use.
+
+## 5. The report sheet in Swedish
+
+With `report_language: sv` the report sheet is written in Swedish; the full report, the data report, the analysis log and the keys files stay in English, and the package holds the English sheet beside the Swedish one. The fixed phrases of the sheet are in `hub/sv.py` (approved by Johan at STOP S of v1.1.0) and the glossary below, which `tests/unit/test_docs.py` compares with the glossary of `hub/sv.py`. A text written by hand in Swedish from a package uses the same terms.
+
+- **Words of the specification.** The Swedish words of the specification (the `sv` blocks) stand only in the forms the specification gives: the base form and the indefinite plural. No fixed word assumes what such a word is: no article (en, ett, den, det), no definite ending (regionen, länet) and no adjective that agrees with its gender (ensamt), since en and ett nouns, plurals equal to the singular (län, besök) and words of more than one word (lång väntetid) differ in these forms. Adjectives stand in the plural (vanliga, ordnade), or agree with the nouns of the sheet itself (andel, strukturering, förmåga). A quantity is written with alla, varje, övriga or a number. The combination of the area and the period is "kombination av &lt;område&gt; och &lt;period&gt;". (tested)
+- **Numbers.** A decimal comma, a non-breaking space between the groups of thousands and before the percent sign, the Unicode minus: 16,5 %, 2 665 119, 1,96, 95 %. Months in lower case: juli 2025, 17 september 2026. A decimal point in a number of the Swedish text fails. (checked)
+- **Closed vocabulary.** Every word of a Swedish sheet is a word of the phrases of `hub/sv.py`, of the glossary or of the Swedish words of the specification, so that an English word left on the sheet fails. (checked)
+- The abbreviations coAUC\*, coAUC, coAUC\*EAR, VPC\*, CCI, G, CMI, EAR, ARD and SE, and the names Simple-Means MAIHDA and smaihda, stay as they are.
+
+| English | Svenska |
+|---|---|
+| How common are &lt;cases&gt;, and where? | Hur vanliga är &lt;fall&gt;, och var? |
+| Is the pattern of &lt;dimensions&gt; the same in every &lt;area&gt;? | Är mönstret efter &lt;dimensioner&gt; detsamma i varje &lt;område&gt;? |
+| How much of the heterogeneity between &lt;units&gt; is structured by the &lt;area&gt; and the strata of &lt;dimensions&gt;? | Hur mycket av variationen mellan &lt;enheter&gt; struktureras av &lt;områden&gt; och av strata efter &lt;dimensioner&gt;? |
+| Where do the differences between strata lie? | Var ligger skillnaderna mellan strata? |
+| How well are &lt;cases&gt; classified by the &lt;area&gt; and the strata of &lt;dimensions&gt;? | Hur väl klassificeras &lt;fall&gt; av &lt;områden&gt; och av strata efter &lt;dimensioner&gt;? |
+| What would be reached, and what would be left out, by a strategy directed at the high-risk strata? | Vad skulle nås, och vad skulle missas, med en strategi riktad mot högriskstrata? |
+| How much do &lt;area and dimensions&gt; matter for &lt;cases&gt;? | Hur mycket betyder &lt;område och dimensioner&gt; för &lt;fall&gt;? |
+| Where are &lt;cases&gt; common? | Var är &lt;fall&gt; vanliga? |
+| Question | Fråga |
+| Measure | Mått |
+| questions and answers | frågor och svar |
+| absent | obefintlig |
+| very small | mycket liten |
+| small | liten |
+| moderate | måttlig |
+| large | stor |
+| very large | mycket stor |
+| share | andel |
+| overall share | total andel |
+| crude | ojusterad |
+| standardised | standardiserad |
+| stratum, strata | stratum, strata |
+| high-risk strata | högriskstrata |
+| false negatives | falskt negativa |
+| sensitivity | sensitivitet |
+| benchmark | målnivå |
+| general contextual effect | generell kontextuell effekt |
+| discriminatory accuracy | diskriminerande förmåga |
+| contextual structuring | kontextuell strukturering |
+| variance between | variansen mellan |
+| stratum ARD modification component (γ) | modifieringskomponent (γ) i stratumets ARD |
+| shares of the variance between strata | andelar av variansen mellan strata |
+| 95% interval | 95 %-intervall |
+| standard errors | standardfel (SE) |
+| &lt;area&gt; alone | endast &lt;områden&gt; |
+| &lt;area&gt; alone, in the answers | med &lt;områden&gt; som enda kontext |
+| masked | maskerade |
+| not reported | inte rapporterade |
+| complete case | fullständiga fall (complete case) |
+| pooled | sammanslagna |
+| an approximate guide | en ungefärlig vägledning |
 
 ## Left out of the VT writing rules, and why
 

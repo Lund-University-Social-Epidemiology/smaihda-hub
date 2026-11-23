@@ -66,7 +66,8 @@ GLOSSARY = [
     ("discriminatory accuracy", "diskriminerande förmåga"), ("contextual structuring", "kontextuell strukturering"),
     ("variance between", "variansen mellan"), ("stratum ARD modification component (γ)", "modifieringskomponent (γ) i stratumets ARD"),
     ("shares of the variance between strata", "andelar av variansen mellan strata"), ("95% interval", "95 %-intervall"),
-    ("standard errors", "standardfel (SE)"), ("<area> alone", "endast <områden>"), ("masked", "maskerade"),
+    ("standard errors", "standardfel (SE)"), ("<area> alone", "endast <områden>"),
+    ("<area> alone, in the answers", "med <områden> som enda kontext"), ("masked", "maskerade"),
     ("not reported", "inte rapporterade"), ("complete case", "fullständiga fall (complete case)"), ("pooled", "sammanslagna"),
     ("an approximate guide", "en ungefärlig vägledning"),
 ]

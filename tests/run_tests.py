@@ -42,8 +42,9 @@ TESTS = [
      "(DEFAULT_SETTINGS, DEFAULT_MASKING, the defaults of the words, the required fields), the records (TEST_REPORT.md, "
      "docs/build_log.md, docs/releases/) stay outside MANIFEST.sha256 and the other documents inside it, and every path "
      "named in the current documents exists, with no project document but claude/HUB_changelog.md and "
-     "claude/HUB_registry.md; v1.1.0: the top level of the repository holds only the hub; each with planted errors and a "
-     "clean control."),
+     "claude/HUB_registry.md; v1.1.0: the top level of the repository holds only the hub, the Swedish glossary of "
+     "docs/reporting_rules.md equals hub/sv.py, and the documents of item 3 name no version of the hub; each with planted "
+     "errors and a clean control."),
     ("profiles/test_profiles", "fast", ["tests/profiles/test_profiles.py", "--out", "{out}"],
      "Source profiles (v1.1.0): the four profiles of profiles/ pass the schema of hub/profile.py; the long table of the "
      "second structure written as an Excel workbook and read with a profile file given by its path gives the same locked "

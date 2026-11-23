@@ -21,6 +21,8 @@ source:
   extract_date: YYYY-MM-DD
   legal_status: Official statistics published in aggregated form by ...
   licence: CC0 1.0                     # the licence of the data file; it decides whether the file may be redistributed
+# sv: {dataset: Datasetets namn}       # (optional, with report_language sv) the dataset in the footer of the Swedish
+                                       # sheet; default the published name above
   files:
     - path: relative/or/absolute/path/to/export.xlsx
       sha256: <SHA-256 of the file>
