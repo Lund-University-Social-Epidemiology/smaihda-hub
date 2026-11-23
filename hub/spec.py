@@ -207,6 +207,8 @@ def sv_problems(spec):
     need(spec.get("period"), ("label", "plural"), "period")
     rep = spec.get("report") or {}
     need(rep, [k for k in ("title", "case_definition", "data_note") if rep.get(k)], "report")
+    if (spec.get("source") or {}).get("sv") is not None:                    # optional: the Swedish name of the dataset
+        need(spec["source"], ("dataset",), "source")
     return miss
 
 

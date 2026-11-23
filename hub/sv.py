@@ -2,7 +2,8 @@
 hub/sv.py: the Swedish report sheet, its glossary, its fixed phrases and the Swedish words of a spec.
 
 New in v1.1.0 (item 6 of the task of 2026-11-23; the design of the sv blocks, the grammar rules and the number format
-approved by Johan at STOP A, 2026-11-23, the glossary with "95 %-intervall"). report_language: sv writes the report sheet
+approved by Johan at STOP A, 2026-11-23, the glossary with "95 %-intervall"; the phrases corrected and approved at STOP S,
+2026-11-23). report_language: sv writes the report sheet
 in Swedish: both pages, the labels of its figures, its notes and its footer. The full report, the data report, the
 analysis log and the keys files stay in English, and the package holds the English sheet beside the Swedish one.
 
@@ -14,6 +15,7 @@ words in an sv block beside each word field (sv_problems() of hub/spec.py requir
   period.sv: label, plural                            area.group.sv: label (where a group is given)
   report.sv: title, case_definition, data_note (each where the English one is given)
   area.categories[].sv: name (optional; default the published name)
+  source.sv: dataset (optional; default the published name of the dataset, in the footer of the sheet)
 
 Grammar (Johan, STOP A): no fixed word assumes what a word of the spec is. A word of the spec stands only in the forms the
 spec gives, its base form and its indefinite plural, never after an article (en, ett, den, det) or with a definite ending
@@ -72,7 +74,9 @@ KEEP = ["coAUC*", "coAUC", "coAUC*EAR", "VPC*", "CCI", "G", "CMI", "EAR", "ARD",
         "smaihda-hub", "γ"]
 
 # ---- the fixed phrases of the Swedish sheet ---------------------------------------------------------------------------
-# Places: {A} {Ap} the area, singular and plural; {Aw} the area after a count; {Up} the units, plural; {Uw} the unit after a
+# Places: {cases_q} the case words shared by the outcomes of the sheet, or "fallen" in the questions and headings where
+# they differ (Johan, STOP S of 2026-11-23); {cases} the same after "andel", where "fall" stands for them;
+# {A} {Ap} the area, singular and plural; {Aw} the area after a count; {Up} the units, plural; {Uw} the unit after a
 # count; {P} {Pp} the period; {cw} the case words of the outcome, plural; {cases} the case words shared by the outcomes of the
 # sheet; {dimp} the dimensions; {adim} the area and the dimensions; {Sw} stratum or strata after a count; {APp} {APw} the
 # combination of the area and the period; {x} {y} {z} {n} {N} {K} numbers; the rest are named.
@@ -81,30 +85,31 @@ PHRASES = {
     "title": "{labels} efter {adim}",
     "sub": "{Up_cap} i {n} {Aw}, {when}. {cdef} Strata är kombinationerna av {adim}.",
     "when": "{first} till {last}",
-    "kpi_h": "Hur mycket betyder {adim} för {cases}?",
+    "kpi_h": "Hur mycket betyder {adim} för {cases_q}?",
     "note": ("coAUC* ger varje stratum samma storlek och visar hur starkt {adim} strukturerar {level}. coAUC räknar {Up} och "
-             "visar hur väl {adim} identifierar {cases}. Båda går från 50" + PC + " (ingen åtskillnad) till 100" + PC +
+             "visar hur väl {adim} identifierar {cases_q}. Båda går från 50" + PC + " (ingen åtskillnad) till 100" + PC +
              " (fullständig åtskillnad). Endast {Ap}: samma mått med {Ap} som enda kontext."),
     "level_shared": "andelen {cases}",
-    "level_mixed": "utfallets nivå",
+    "level_mixed": "utfallens nivå",
     "cases_mixed": "fall",
+    "cases_mixed_q": "fallen",
     "gauge_gce": "Generell kontextuell effekt",
     "gauge_da": "Diskriminerande förmåga",
     "gauge_area": "endast {Ap} {x}",
-    "fig_h": "Var är {cases} vanliga?",
+    "fig_h": "Var är {cases_q} vanliga?",
     "panel_k": "{N} {Uw} · {x} {cw} · {K} {Sw}",
     "strata_note": ("{lab} har {n} {Sw} utan rapporterade {Up}, eftersom deras celler var maskerade eller noll under alla "
                     "{Pp}. De utelämnas."),
     "head_areas": "{Ap_cap}, ordnade efter andel",
-    "head_strata": "Stratum efter {dimp}, en punkt för varje {A}",
+    "head_strata": "Strata efter {dimp}, en punkt för varje {A}",
     "axis": "{cw_cap} (%)",
     "bm_label": "Målnivå {x}",
     "legend_other": "Övriga {Ap}",
     "legend_share": "Andel med 95" + PC + "-intervall",
     "legend_std": "Andel standardiserad för {dimp}",
-    "legend_stratum": "Stratum i alla {Ap}",
+    "legend_stratum": "Stratumets andel i alla {Ap}",
     "legend_overall": "Total andel",
-    "legend_bm": "Målnivå, uppnådd vid eller under den",
+    "legend_bm": "Målnivå, uppnås vid eller under",
     "cap": ("Andel {cases} efter {A} och efter {dimp}. Överst i varje panel: {Ap} ordnade efter sin andel, ojusterad (fylld "
             "punkt) och standardiserad för {dimp} (öppen punkt). Nedanför: andelen i varje stratum efter {dimp}, en punkt "
             "för varje {A} (strata med minst {small} {Up}), och stratumets andel i alla {Ap}."),
@@ -112,36 +117,36 @@ PHRASES = {
     "p2_head": "{title}: frågor och svar",
     "th_q": "Fråga",
     "th_m": "Mått",
-    "Q1": "Hur vanliga är {cases}, och var?",
+    "Q1": "Hur vanliga är {cases_q}, och var?",
     "Q2": "Är mönstret efter {dimp} detsamma i varje {A}?",
     "Q3": "Hur mycket av variationen mellan {Up} struktureras av {Ap} och av strata efter {dimp}?",
     "Q4": "Var ligger skillnaderna mellan strata?",
-    "Q5": "Hur väl klassificeras {cases} av {Ap} och av strata efter {dimp}?",
+    "Q5": "Hur väl klassificeras {cases_q} av {Ap} och av strata efter {dimp}?",
     "Q6": "Vad skulle nås, och vad skulle missas, med en strategi riktad mot högriskstrata?",
     "M1": "Ojusterad andel {cases}",
-    "M2": "Modifieringskomponenter (γ) i stratumens ARD utanför 1,96 SE. Stratum med störst medelkvadrat av γ",
+    "M2": "Modifieringskomponenter (γ) i stratumens ARD som avviker mer än 1,96 SE. Stratum med störst medelkvadrat av γ",
     "M3": "Generell kontextuell effekt: coAUC*, VPC*",
     "M4": "Andelar av variansen mellan strata: CCI, G, CMI",
     "M5": "Diskriminerande förmåga: coAUC",
     "M6": "Klassificering vid den totala andelen: sensitivitet, falskt negativa",
-    "q1": ("Den totala andelen {cw} var {x}. Efter {A} varierade andelen från {y} i {name1} till {z} i {name2}, och efter "
-           "{dimp} från {s1x} {s1} till {s2x} {s2}"),
+    "q1": ("Den totala andelen {cw} var {x}. Mellan {Ap} varierade andelen från {y} i {name1} till {z} i {name2}, och "
+           "mellan strata efter {dimp} från {s1x} {s1} till {s2x} {s2}"),
     "q1_bm_met": " Målnivån, högst {x}, uppnåddes totalt och i {n} av {N} {Aw}.",
     "q1_bm_not": " Målnivån, högst {x}, uppnåddes inte totalt men i {n} av {N} {Aw}.",
-    "q2": ("I {n} av {K} {Sw} avvek skillnaden efter {dimp} från den gemensamma skillnaden i alla {Ap} med mer än 1,96 "
-           "standardfel, mot {x} som kunde väntas av slumpen. Avvikelserna var störst i stratumet {s1}"),
-    "q3_same": ("Den kontextuella struktureringen var {bs}: coAUC* {x} för strata och {y} för endast {Ap}. Strata stod för {z} "
-                "av variansen mellan {Up} (VPC*)."),
-    "q3_diff": ("Den kontextuella struktureringen var {bs} för strata och {br} för endast {Ap}: coAUC* {x} för strata och {y} "
-                "för endast {Ap}. Strata stod för {z} av variansen mellan {Up} (VPC*)."),
+    "q2": ("I {n} av {K} {Sw} avvek den lokala skillnaden efter {dimp} från den gemensamma skillnaden för alla {Ap} med "
+           "mer än 1,96 standardfel, medan {x} kunde väntas av slumpen. Avvikelserna var störst för {s1}"),
+    "q3_same": ("Den kontextuella struktureringen var {bs}: coAUC* {x} för strata och {y} med {Ap} som enda kontext. Strata "
+                "stod för {z} av variansen mellan {Up} (VPC*)."),
+    "q3_diff": ("Den kontextuella struktureringen var {bs} för strata och {br} med {Ap} som enda kontext: coAUC* {x} "
+                "respektive {y}. Strata stod för {z} av variansen mellan {Up} (VPC*)."),
     "q4": "Den största delen av skillnaderna mellan strata låg {p1} ({x}). Övriga delar låg {p2} ({y}) och {p3} ({z}).",
     "q4_CCI": "mellan {Ap}",
     "q4_G": "i ett mönster efter {dimp} som är gemensamt för alla {Ap}",
     "q4_CMI": "i mönster efter {dimp} som är specifika för varje {A}",
-    "q5_same": "Den diskriminerande förmågan var {bs} för strata (coAUC {x}) och för endast {Ap} (coAUC {y}).",
-    "q5_diff": "Den diskriminerande förmågan var {bs} för strata (coAUC {x}) och {br} för endast {Ap} (coAUC {y}).",
-    "q6": ("Högriskstrata, vid eller över den totala andelen, omfattade {x} av alla {Up} och {y} av alla {cw}. Övriga {z} av "
-           "alla {cw} fanns i strata under den totala andelen."),
+    "q5_same": "Den diskriminerande förmågan var {bs} både för strata (coAUC {x}) och med {Ap} som enda kontext (coAUC {y}).",
+    "q5_diff": "Den diskriminerande förmågan var {bs} för strata (coAUC {x}) och {br} med {Ap} som enda kontext (coAUC {y}).",
+    "q6": ("Högriskstrata, med en andel vid eller över den totala andelen, omfattade {x} av alla {Up} och {y} av alla {cw}. "
+           "Övriga {z} av alla {cw} fanns i strata under den totala andelen."),
     "data": "Data: {dataset}, uttag den {date}, {pooled}licens {lic}. {note} {missing}",
     "pooled": "{n} {Pp} sammanslagna, ",
     "missing_head": "Celler som maskerats för små tal och {APp} som inte rapporterats utelämnas (fullständiga fall, complete case).",
@@ -220,6 +225,7 @@ class Words:
         out = [self.A, self.Ap, self.U, self.Up, self.P, self.Pp, self.group or ""] + self.dims
         out += [x for o in self.outcome.values() for x in o.values()] + list(self.names.values())
         out += [str(v) for v in self.report.values()]
+        out += [str(((self.spec.get("source") or {}).get("sv") or {}).get("dataset", ""))]
         for d in self.spec["sociodemographic"]:
             for c in d["categories"]:
                 out += [str(c["sv"].get("display", "")), str(c["sv"].get("text", ""))]

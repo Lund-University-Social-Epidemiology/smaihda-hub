@@ -22,7 +22,7 @@ approved by Johan at STOP A, 2026-11-23).
 4. Planted errors, each with a clean control: an English word left on the Swedish sheet ("Overall share" in the legend of
    the VT sheet) is found by the closed vocabulary; a decimal point in Swedish text (16.5 %) is found; a Swedish word that
    assumes the gender of a word of the spec ("i en region" in Question 2 of the VT sheet, which would read "i en län"
-   with an ett noun) is found, and so is a definite ending ("för området ensamt" on the Malmö sheet).
+   with an ett noun) is found, and so is a definite ending ("med området som enda kontext" on the Malmö sheet).
 5. Refusals: a spec with report_language sv without the Swedish words of the area is refused, naming area.sv.label and
    area.sv.plural with the question.
 Run: python tests/swedish/test_swedish.py [--out <folder>]
@@ -245,9 +245,10 @@ def main(argv=None):
             t0 = visible(re.sub(r"<svg.*?</svg>", " ", f.read(), flags=re.S), False)
         strata = list(K.stratum_texts(sp, "sv")[1].values())
         aside = [sp["report"]["sv"]["title"]]
-        g1, gl1 = C.check_wording_sv(sp, t0.replace("för endast områden", "för området ensamt", 1), strata, aside)
-        chk("PLANTED: 'för området ensamt', a definite ending on the area (ett noun område), is found",
-            "för endast områden" in t0 and any(y.strip().startswith("DEFINITE") for y in gl1), "; ".join(gl1[:3]))
+        g1, gl1 = C.check_wording_sv(sp, t0.replace("med områden som enda kontext", "med området som enda kontext", 1),
+                                     strata, aside)
+        chk("PLANTED: 'med området som enda kontext', a definite ending on the area (ett noun område), is found",
+            "med områden som enda kontext" in t0 and any(y.strip().startswith("DEFINITE") for y in gl1), "; ".join(gl1[:3]))
 
     # 5. refusals
     if runs:

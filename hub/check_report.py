@@ -897,8 +897,9 @@ def check_wording_sv(spec, text, strata=(), set_aside=()):
                   not itself a word of the spec;
       GENDER      an adjective that agrees with gender directly after a singular word of the spec ("region ensam", "län
                   standardiserat");
-      STRATUM     a preposition or a verb directly before the words of a stratum, which stand in parentheses ("i med låg
-                  inkomst");
+      STRATUM     a preposition or a verb directly before the words of a stratum that begin with a preposition ("för med
+                  låg inkomst"); the answer to Question 2 writes "störst för <stratum>" without parentheses (Johan, STOP S
+                  of 2026-11-23), which reads correctly where the words of the stratum begin with a noun (kvinnor, män);
       HYPHEN      a hyphen that joins a word of the spec of more than one word to another word;
       COUNT ONE   the count 1 before a plural of the spec or before strata ("1 regioner", "1 strata"), where the plural is
                   not the singular.
@@ -931,6 +932,8 @@ def check_wording_sv(spec, text, strata=(), set_aside=()):
         for m in re.finditer(rf"\b{re.escape(w)}\s+{SV_GENDERED_AFTER}\b", flat):
             hit("GENDER", m, f"'{w}'")
     for s in sorted({str(x) for x in strata}, key=len, reverse=True):
+        if not re.match(rf"{SV_PREPOSITIONS}\b", s):
+            continue
         for m in re.finditer(rf"\b{SV_PREPOSITIONS}\s+" + re.escape(s) + r"(?![\w–-])", flat):
             hit("STRATUM", m, f"'{s}'")
     plurals = {pl.lower(): sg for sg, pl in pairs if sg and pl and sg.lower() != pl.lower()}

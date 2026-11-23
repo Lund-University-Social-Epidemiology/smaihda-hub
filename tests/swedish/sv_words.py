@@ -2,7 +2,7 @@
 The Swedish words of the specs of the tests (v1.1.0, item 6): the sv blocks that make a test spec a spec of a Swedish
 report sheet (hub/sv.py), for the golden VT and Malmö cases, the long table and the microdata of the second structure,
 and the hand-computed case of minn. Each is added to a copy of the spec by add_sv(); the spec files of the tests are not
-changed. The extra word sets of the wording test of the Swedish sheet are in SETS.
+changed. The Swedish words are those approved by Johan at STOP S (2026-11-23). The extra word sets of the wording test of the Swedish sheet are in SETS.
 """
 import copy
 
@@ -22,7 +22,8 @@ VT = dict(
                            "genomförts inom 90 dagar.")),
 )
 MALMO = dict(
-    units=("individ", "individer"), area=("område", "områden"), period=("tabell", "tabeller"),
+    units=("individ", "individer"), area=("område", "områden"), period=("tvärsnitt", "tvärsnitt"),
+    dataset="S5 File, stratumtabellen i S-MAIHDA-preprinten (Malmö)",
     outcomes={"ps": ("Psykofarmaka", "användare", "användare"),
               "pr": ("Privat husläkarval", "privat val", "privata val")},
     dims={"sex": "kön", "age3": "åldersgrupp", "income": "inkomst"},
@@ -34,6 +35,7 @@ MALMO = dict(
 )
 SECOND_LONG = dict(
     units=("person", "personer"), area=("område", "områden"), period=("kvartal", "kvartal"),
+    dataset="Syntetisk lång tabell i hubbens tester",
     outcomes={"ev": ("Händelse", "händelse", "händelser")},
     dims={"sex": "kön", "age": "åldersgrupp", "edu": "utbildning"},
     cats={"Men": ("Män", "män"), "Women": ("Kvinnor", "kvinnor"), "0-29": ("0–29", "0–29 år"), "30-59": ("30–59", "30–59 år"),
@@ -44,6 +46,7 @@ SECOND_LONG = dict(
 )
 SECOND_MICRODATA = dict(
     units=("svarande", "svarande"), area=("region", "regioner"), period=("år", "år"),
+    dataset="Syntetiska mikrodata i hubbens tester",
     outcomes={"ph": ("Dålig hälsa", "svarande med dålig hälsa", "svarande med dålig hälsa")},
     dims={"sex": "kön", "age4": "åldersgrupp"},
     cats={"Men": ("Män", "män"), "Women": ("Kvinnor", "kvinnor"), "18-34": ("18–34", "18–34 år"),
@@ -91,6 +94,8 @@ def add_sv(spec, case):
         if c["label"] in w.get("names", {}):
             c["sv"] = dict(name=w["names"][c["label"]])
     s["period"]["sv"] = dict(label=w["period"][0], plural=w["period"][1])
+    if w.get("dataset"):
+        s["source"]["sv"] = dict(dataset=w["dataset"])
     for o in s["outcomes"]:
         lab, sg, pl = w["outcomes"][o["alias"]]
         o["sv"] = dict(label=lab)

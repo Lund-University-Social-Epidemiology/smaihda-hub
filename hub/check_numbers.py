@@ -23,7 +23,8 @@ Adaptations (each change from the VT program):
   N6. The day and the year of the extract date of the spec are allowed, since the report sheet writes the date in words
       ("21 November 2026"; found by tests/minn/test_minn.py: VT, Malmö and the synthetic cases passed only because a
       stored value equalled the day).
-  N7. v1.1.0, item 6: check_text(lang="sv") reads the numbers of a Swedish report sheet in their Swedish form.
+  N7. v1.1.0, item 6: check_text(lang="sv") reads the numbers of a Swedish report sheet in their Swedish form, and the
+      numbers inside the Swedish texts of the spec (source.sv.dataset, report.sv) are allowed as those of N5.
 Unchanged: the formats tried for every stored value (0 to 4 and 8 decimals, with and without sign and thousands
 separator), the token pattern and the report of unmatched tokens with their context.
 
@@ -68,6 +69,8 @@ def allow_list(spec):
             out.setdefault(str(int(t)), "period of the spec")
     texts = [spec["source"].get(k) for k in ("dataset", "licence")] + \
             [(spec.get("report") or {}).get(k) for k in ("title", "data_note", "case_definition")]
+    texts += [(spec["source"].get("sv") or {}).get("dataset")] + \
+             [((spec.get("report") or {}).get("sv") or {}).get(k) for k in ("title", "data_note", "case_definition")]   # N7
     for t in texts:                                                                       # N5
         for tok in re.findall(r"\d+(?:\.\d+)?", str(t or "")):
             out.setdefault(tok, "number in a text of the spec")

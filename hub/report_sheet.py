@@ -741,7 +741,9 @@ class SheetSV(Sheet):
         self.U = {"singular": W.U, "plural": W.Up}
         self.dimp, self.adim = W.dimp, W.adim
         pls = {W.outcome[o["alias"]]["pl"] for o in outcomes}
-        self.cases = pls.pop() if len(pls) == 1 else svmod.PHRASES["cases_mixed"]
+        shared = pls.pop() if len(pls) == 1 else None
+        self.cases = shared or svmod.PHRASES["cases_mixed"]                  # after "andel" (M1, cap, method)
+        self.cases_q = shared or svmod.PHRASES["cases_mixed_q"]              # questions and headings (STOP S)
         self.level = (svmod.phrase("level_shared", cases=self.cases)
                       if len({W.outcome[o["alias"]]["pl"] for o in outcomes}) == 1 else svmod.PHRASES["level_mixed"])
         self.AP, self.APp = W.combination(False), W.combination(True)
@@ -796,7 +798,7 @@ class SheetSV(Sheet):
 
     # ---- the answers
     def q1(self, p):
-        x = self.ph("q1", cw=self.cw(p), x=self.pct(p + ".prevalence"), A=self.A, y=self.pct(p + ".d.crude_min"),
+        x = self.ph("q1", cw=self.cw(p), x=self.pct(p + ".prevalence"), A=self.A, Ap=self.Ap, y=self.pct(p + ".d.crude_min"),
                     name1=esc(self.aname(p + ".d.crude_min_area")), z=self.pct(p + ".d.crude_max"),
                     name2=esc(self.aname(p + ".d.crude_max_area")), dimp=self.dimp, s1x=self.pct(p + ".d.sd_pooled_min"),
                     s1=self.stratum(p + ".d.sd_pooled_min_sd", "(", ")"), s2x=self.pct(p + ".d.sd_pooled_max"),
@@ -813,7 +815,7 @@ class SheetSV(Sheet):
     def q2(self, p):
         return self.ph("q2", n=self.cnt(p + ".d.gamma_sig"), K=self.cnt(p + ".d.K_std"), Sw=self.Sw(p + ".d.K_std"),
                        dimp=self.dimp, Ap=self.Ap, x=self.dec(p + ".d.gamma_sig_chance"),
-                       s1=self.stratum(p + ".d.gamma_msq_top_sd", "(", ")."))
+                       s1=self.stratum(p + ".d.gamma_msq_top_sd", "", "."))           # STOP S: no parentheses
 
     def q3(self, p):
         bs, br = self.band(p + ".band.AUC_s"), self.band(p + ".band.AUC_area_s")
@@ -839,7 +841,8 @@ class SheetSV(Sheet):
                        cw=self.cw(p), z=self.pct(p + ".d.FN_share"))
 
     def questions(self):
-        Q = lambda k: self.ph(k, cases=self.cases, dimp=self.dimp, A=self.A, Ap=self.Ap, Up=self.U["plural"])
+        Q = lambda k: self.ph(k, cases=self.cases, cases_q=self.cases_q, dimp=self.dimp, A=self.A, Ap=self.Ap,
+                              Up=self.U["plural"])
         return [("Q1", Q("Q1"), self.q1, Q("M1")), ("Q2", Q("Q2"), self.q2, Q("M2")), ("Q3", Q("Q3"), self.q3, Q("M3")),
                 ("Q4", Q("Q4"), self.q4, Q("M4")), ("Q5", Q("Q5"), self.q5, Q("M5")), ("Q6", Q("Q6"), self.q6, Q("M6"))]
 
@@ -871,8 +874,8 @@ class SheetSV(Sheet):
                 else self.ph("when", first=self.period("periods.first"), last=self.period("periods.last")))
         sub = self.ph("sub", Up_cap=svmod.cap(self.U["plural"]), n=self.cnt(al0 + ".d.n_areas"),
                       Aw=self.pl(al0 + ".d.n_areas", self.A, self.Ap), when=when, cdef=esc(cdef), adim=self.adim)
-        kpi = (f"<section class='kpi'><h2>{esc(self.ph('kpi_h', adim=self.adim, cases=self.cases))}</h2>{self.gauges_svg()}"
-               f"<p class='note'>{esc(self.ph('note', adim=self.adim, level=self.level, Up=self.U['plural'], cases=self.cases, Ap=self.Ap))}"
+        kpi = (f"<section class='kpi'><h2>{esc(self.ph('kpi_h', adim=self.adim, cases_q=self.cases_q))}</h2>{self.gauges_svg()}"
+               f"<p class='note'>{esc(self.ph('note', adim=self.adim, level=self.level, Up=self.U['plural'], cases_q=self.cases_q, Ap=self.Ap))}"
                f"</p></section>")
         xmax = self.xmax_common()
         k = len(self.outcomes)
@@ -882,7 +885,7 @@ class SheetSV(Sheet):
         cap = self.ph("cap", cases=self.cases, A=self.A, dimp=self.dimp, Ap=self.Ap, small=K.n0(self.small, "sv"),
                       Up=self.U["plural"])
         return (f"<section class='page p1'><h1>{esc(self.title())}</h1>"
-                f"<p class='sub'>{sub}</p>{kpi}<section class='fig'><h2>{esc(self.ph('fig_h', cases=self.cases))}</h2>"
+                f"<p class='sub'>{sub}</p>{kpi}<section class='fig'><h2>{esc(self.ph('fig_h', cases_q=self.cases_q))}</h2>"
                 f"<div class='pns'>{panels}</div>{self.legend()}<p class='cap'>{esc(cap)}</p>{notes.html()}</section></section>")
 
     def missing(self):
@@ -918,7 +921,9 @@ class SheetSV(Sheet):
         note = self.spectext("report.sv.data_note") if self.spec["report"].get("data_note") else ""
         pooled = ("" if len(self.spec["period"]["periods"]) == 1 else
                   self.ph("pooled", n=self.cnt("periods.n"), Pp=self.pl("periods.n", self.P, self.Pp)))
-        data = self.ph("data", dataset=self.spectext("source.dataset"), date=self.day("build.extract_date"), pooled=pooled,
+        ds = self.spectext("source.sv.dataset") if (self.spec["source"].get("sv") or {}).get("dataset") else \
+            self.spectext("source.dataset")                                    # STOP S: an optional Swedish name
+        data = self.ph("data", dataset=ds, date=self.day("build.extract_date"), pooled=pooled,
                        lic=self.spectext("source.licence"), note=note, missing=self.missing())
         method = self.ph("method", ver=self.meta("engine.version"), Up=self.U["plural"], cases=self.cases)
         prov = self.ph("prov", id=self.meta("id"), ver=self.meta("toolkit.version"),
