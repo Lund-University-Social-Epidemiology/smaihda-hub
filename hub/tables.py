@@ -53,6 +53,13 @@ Adaptations (each change from the VT program):
   T12. The combinations of the area and the period are named by hub/spec.py combination() (V8): "region-months" where
       the words are single words, "combinations of European country and census" where a word has more than one word,
       "area-sociodemographic (A-SD) strata" where the area label has more than one word (Johan's review of f447220).
+  T13. v1.0.1, request 1 (Johan, STOP A of 2026-11-23): with one period, the note of Table A leaves out the sentence on
+      the area-periods not reported ("-- = the area reported no figures for the table (0 area-tables)", golden Malmö),
+      and the masked cells are counted in strata and areas (rule a and b of hub/spec.py V9), in the note of Table A and
+      in that of Table SI-3 ("the masked strata left out", where "the masked stratum-periods" before).
+  T14. v1.0.1, request 2: every count before a fixed plural takes the singular after a count of one (pl()): the note
+      of Table A ("1 stratum-month in 1 region-month, 1 individual"), the titles and notes that count areas, strata,
+      components and replicates.
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -89,12 +96,17 @@ class Builder:
         self.formulas = set()
         self.A, self.Ap = spec["area"]["label"], spec["area"]["plural"]
         self.U = spec["units"]["plural"]
+        self.U1 = spec["units"]["singular"]
         self.outs = spec["outcomes"]
         self.dims = spec["sociodemographic"]
         self.level = spec.get("level", "standard")
         self.tables = []
 
     # ---- helpers -------------------------------------------------------------------------------------------------
+    def pl(self, key, singular, plural):
+        """T14: the singular after a count of one, else the plural."""
+        return singular if self.R.S[key]["value"] == 1 else plural
+
     def f(self, text):
         """A formula or a constant of the method (T2)."""
         self.formulas.add(text)
@@ -161,7 +173,8 @@ class Builder:
                 cells.append(k(sel + ".pct_cases", "1"))
                 body.append(cells)
         ns = ", ".join(f"{o['label']} N = {k(o['alias'] + '.N', 'n')}" for o in self.outs)                       # T11
-        title = (f"Table 1. Distribution of the variables used in the {k(self.outs[0]['alias'] + '.d.n_areas', 'n')} {self.Ap}, "
+        n_a = self.outs[0]['alias'] + '.d.n_areas'                                                            # T14
+        title = (f"Table 1. Distribution of the variables used in the {k(n_a, 'n')} {self.pl(n_a, self.A, self.Ap)}, "
                  f"{self.period_text()}. Analytical sample ({ns}).")
         dimtxt = self.andlist(d["label"] for d in self.dims)                                              # T11
         note = (f"N is the number of {self.U}. The other columns are percentages of the {self.U} of the {self.A}, by {dimtxt}, "
@@ -242,10 +255,12 @@ class Builder:
                     f"A share cannot fall below zero, so the stratum ARD cannot be lower than minus the EAR of its {A}. When the "
                     f"expected share is negative, the modification component is partly the floor of the scale rather than an "
                     f"effect of the {A}. " + (
-                        f"This happens in {k(al + '.d.floor_cells', 'n')} of the {k(al + '.K_all', 'n')} strata, which carry "
+                        f"This happens in {k(al + '.d.floor_cells', 'n')} of the {k(al + '.K_all', 'n')} "       # T14
+                        f"{self.pl(al + '.K_all', 'stratum', 'strata')}, which {self.pl(al + '.d.floor_cells', 'carries', 'carry')} "
                         f"{k(al + '.d.floor_share_Vcmi', '1')}% of the variance of the modification components (S2 Text, B.3)."
                         if self.R.S[al + '.d.floor_cells']['value'] else
-                        f"No expected share is negative in the {k(al + '.K_all', 'n')} strata, so the floor of the scale "
+                        f"No expected share is negative in the {k(al + '.K_all', 'n')} "                          # T14
+                        f"{self.pl(al + '.K_all', 'stratum', 'strata')}, so the floor of the scale "
                         f"does not enter the modification components (S2 Text, B.3)."))                         # T8
             if not any(c["expected"] < 0 for c in ex):
                 note += (f" No expected share of this stratum is negative in the {self.Ap} of the example, so the table shows "
@@ -335,9 +350,9 @@ class Builder:
                 R6("Q6. False negatives (%)", lambda p: k(p + ".d.FN_share", "1")),
                 R6("Q6. False positives (%)", lambda p: k(p + ".d.FP_share", "1"))]
         title = (f"Table 6. Simple-Means MAIHDA summary measures by question. {self.andlist(o['label'] for o in self.outs)}, "  # T11
-                 f"{k(al0 + '.d.n_areas', 'n')} {self.Ap}, {self.period_text()}.")
+                 f"{k(al0 + '.d.n_areas', 'n')} {self.pl(al0 + '.d.n_areas', self.A, self.Ap)}, {self.period_text()}.")   # T14
         chance = " and ".join(f"about {k(o['alias'] + '.d.gamma_sig_chance', '0')} of the {k(o['alias'] + '.d.K_std', 'n')} "
-                              f"strata ({o['label']})" for o in self.outs)
+                              f"{self.pl(o['alias'] + '.d.K_std', 'stratum', 'strata')} ({o['label']})" for o in self.outs)
         below = any(self.R.S[o["alias"] + ".d.n_below_minn"]["value"] for o in self.outs)             # T9
         kdef = (f"K, the number of A-SD strata with at least {self.spec['settings']['minn']} {self.U}, those of the "
                 f"size-standardised decomposition" if below else "K, the number of occupied A-SD strata")
@@ -363,7 +378,7 @@ class Builder:
         A, P = self.A, self.spec["period"].get("label", "period")
         Pp = self.spec["period"].get("plural", P + "s")                                              # T11
         AP, APp = specmod.area_period(self.spec)                                                     # T12, V8
-        SPp = specmod.stratum_period(self.spec)[1]
+        SP, SPp = specmod.stratum_period(self.spec)
         periods = [str(p) for p in self.spec["period"]["periods"]]
         nsd = len(specmod.sociodem_index(self.spec))
         for n_, o in enumerate(self.outs):
@@ -390,16 +405,20 @@ class Builder:
             letter = "" if len(self.outs) == 1 else str(n_ + 1)
             title = f"Table A{letter} (SI-A). {cap(self.U)} in the analytical sample by {self.A} and {P}. {o['label']}."   # T11
             one = len(self.spec["period"]["periods"]) == 1                                          # T10
-            note = ("" if one else f"The {Pp} are pooled, so that each A-SD stratum combines the {self.U} of the "
-                    f"{k(al + '.build.n_periods_in_analysis', 'n')} {Pp}. ") + (f"-- = the {A} reported no figures for the {P} "
-                    f"({k(al + '.build.area_periods_nonreported', 'n')} "
-                    f"{AP if self.R.S[al + '.build.area_periods_nonreported']['value'] == 1 else APp}")
-            if self.R.S[al + ".build.area_periods_nonreported"]["value"]:
-                note += f": {k(al + '.build.nonreported_list', 'aplist')}"
-            note += (f"). n (k) = k of the {nsd} sociodemographic cells of the {AP} were masked by the publisher and are not "
-                     f"in the analytical sample ({k(al + '.build.stratum_periods_masked', 'n')} {SPp} in "
-                     f"{k(al + '.build.area_periods_masking', 'n')} {APp}, {k(al + '.build.masked_n', 'n')} {self.U} derived "
-                     f"from the published margins of the {A}).")
+            b = al + ".build."
+            note = "" if one else (f"The {Pp} are pooled, so that each A-SD stratum combines the {self.U} of the "
+                                   f"{k(b + 'n_periods_in_analysis', 'n')} {self.pl(b + 'n_periods_in_analysis', P, Pp)}. ")
+            if not one:                                                                             # T13, V9 rule a
+                note += (f"-- = the {A} reported no figures for the {P} ({k(b + 'area_periods_nonreported', 'n')} "
+                         f"{self.pl(b + 'area_periods_nonreported', AP, APp)}")
+                if self.R.S[b + "area_periods_nonreported"]["value"]:
+                    note += f": {k(b + 'nonreported_list', 'aplist')}"
+                note += "). "
+            note += (f"n (k) = k of the {nsd} sociodemographic cells of the {AP} were masked by the publisher and are not "   # T14
+                     f"in the analytical sample ({k(b + 'stratum_periods_masked', 'n')} "
+                     f"{self.pl(b + 'stratum_periods_masked', SP, SPp)} in {k(b + 'area_periods_masking', 'n')} "
+                     f"{self.pl(b + 'area_periods_masking', AP, APp)}, {k(b + 'masked_n', 'n')} "
+                     f"{self.pl(b + 'masked_n', self.U1, self.U)} derived from the published margins of the {A}).")
             if not one:
                 note += (f" The pooled design treats the {Pp} as repeated observations of the same {self.Ap} and does not "
                          f"model change over time.")
@@ -448,7 +467,7 @@ class Builder:
             body.append([lab[r["outcome"]], k(sel + ".version", "t"), k(sel + ".N", "n"), k(sel + ".K", "n")] +
                         [k(f"{sel}.{m}", d) for m, _, d in self.MEAS])
         tags = {r["tag"] for r in rows}
-        parts = ["Main analysis = complete case (H1), the masked stratum-periods left out."]
+        parts = [f"Main analysis = complete case (H1), the masked {specmod.stratum_period(self.spec, generic=True)[1]} left out."]  # T13
         H = {"H2": f"H2 = the masked {self.U} allocated to the cells of the {specmod.area_period(self.spec, generic=True)[0]} by iterative proportional fitting to the published margins.",
              "H3": "H3 and H4 = extreme allocations, low-risk or high-risk strata first.",
              "H5": f"H5 = the {specmod.area_period(self.spec, generic=True)[1]} with masking dropped.",
@@ -484,7 +503,7 @@ class Builder:
         title = ("Table SI-5. The intervals of the summary measures: within-context percentile intervals recentred on the estimate "
                  "and truncated (used throughout), the raw percentile intervals, and the cluster bootstrap that resamples the "
                  f"{self.Ap}.")
-        note = (f"B = {k('meta.settings.B', 'n')} replicates, seed {k('meta.settings.seed', 't')}. Shift = mean of the replicates "
+        note = (f"B = {k('meta.settings.B', 'n')} {'replicate' if self.spec['settings']['B'] == 1 else 'replicates'}, seed {k('meta.settings.seed', 't')}. Shift = mean of the replicates "
                 f"minus the estimate. The cluster bootstrap treats the {self.Ap} as exchangeable draws, the assumption that "
                 f"Simple-Means MAIHDA declines, and is shown for comparison only (S2 Text, B.6). Values in percent, as printed by "
                 f"hub/bootstrap_compare.py.")

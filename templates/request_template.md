@@ -1,6 +1,6 @@
 # SMAIHDA analysis request
 
-Paste into a new chat in the hub project, fill in what you know and attach the data. An empty field means: the hub proposes it in the draft specification at the STOP after stage 1. Defaults are in `claude/HUB_changelog.md`; the fields of the specification are in `templates/spec_template.yaml`.
+Paste into a new chat in the hub project, fill in what you know and attach the data. An empty field means: the hub proposes it in the draft specification at the STOP after stage 1. Defaults are in `docs/how_the_hub_works.md` (section "Defaults of the specification"); the fields of the specification are in `templates/spec_template.yaml`.
 
 ## Purpose and level
 - Purpose (monitoring, manuscript, teaching, a check of a published figure):

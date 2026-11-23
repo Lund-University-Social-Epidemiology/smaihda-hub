@@ -40,6 +40,9 @@ Adaptations of SI-3a (the tables of the masking handlings), each change from the
       and the area-periods named by hub/spec.py combination() (V8; review of f447220).
   M8. The allocation log is part of <ID>_sensitivity.json, without the lines VT wrote for Gävleborg 0-17.
       The tables are written as <ID>_sens_table_<alias>_<tag>.csv, in the columns of the stratum table.
+  M9. v1.0.1, request 1 (Johan, STOP A of 2026-11-23): with one period, the label of H5 names the areas ("H5 incomplete
+      areas dropped"), since an area-period is then an area (rule b of hub/spec.py V9). With more than one period the
+      label is unchanged.
 Unchanged: ipf() with its 500 iterations and its margin error; the seed of the case allocation (allocated
 individuals times the national proportion of the stratum in the period, plus 1e-12) and the cap at the
 allocated individuals; the order of H3 and H4 (stable sort by the complete-case proportion of the stratum in
@@ -275,7 +278,7 @@ def handling_label(spec, h, n_masked_areas):
     A, Ap = spec["area"]["label"], spec["area"]["plural"]
     P = spec["period"].get("label", "period")
     Pp = spec["period"].get("plural", P + "s")                                     # M7, V7
-    APp = specmod.combination(A, P, Pp)[1]                                         # M7, V8
+    APp = specmod.area_period(spec)[1]                                             # M7, V8, M9 (V9)
     return {"H2": "H2 margin allocation",
             "H3": "H3 margins, low-risk strata first",
             "H4": "H4 margins, high-risk strata first",

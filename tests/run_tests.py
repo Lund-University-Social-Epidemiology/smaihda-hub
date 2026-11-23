@@ -36,11 +36,18 @@ TESTS = [
      "with its question; a benchmark is validated at locking (a valid one loads, with and without its statement for the "
      "published direction; a value outside 0 to 100, a missing source, an unknown field, an incomplete statement and a "
      "value not converted from the published direction are refused) (19 checks)."),
+    ("unit/test_docs", "fast", ["tests/unit/test_docs.py"],
+     "The documents against the code (v1.0.1): the defaults table of docs/how_the_hub_works.md equals hub/spec.py "
+     "(DEFAULT_SETTINGS, DEFAULT_MASKING, the defaults of the words, the required fields), the records (TEST_REPORT.md, "
+     "docs/build_log.md, docs/releases/) stay outside MANIFEST.sha256 and the other documents inside it, and every path "
+     "named in the current documents exists, with no project document but claude/HUB_changelog.md and "
+     "claude/HUB_registry.md; each with planted errors and a clean control (9 checks)."),
     ("golden_malmo/test_malmo", "fast", ["tests/golden_malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
      "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "
      "quantities, and the hub runs end to end with every check passed, the report sheet rendered as PDF with every label "
-     "inside its column and the page."),
+     "inside its column and the page. With its single period, no generated text names the combination of the area and the "
+     "period or the anomaly rule, with the sentence of v1.0.0 planted on the report sheet as an error and found (v1.0.1)."),
     ("synthetic/test_synthetic", "fast", ["tests/synthetic/test_synthetic.py", "--out", "{out}"],
      "Known structure, with tolerances set before the run: equal shares give coAUC* and coAUC within 1.5 points of "
      "50 and a corrected VPC* within 0.1 points of 0; additive shares give a CMI of at most 1.0%; modification placed "
@@ -66,15 +73,18 @@ TESTS = [
      "The toy example of S8 File (3 areas by 2 strata): the hub, run end to end, gives every measure, variance and "
      "cell value that the spreadsheet computes by formula, within 1e-9, and the check cells of the spreadsheet are 0."),
     ("wording/test_wording", "fast", ["tests/wording/test_wording.py", "--out", "{out}"],
-     "No article, verb or construction of the generated texts depends on what a word of the spec names: four runs that "
+     "No article, verb or construction of the generated texts depends on what a word of the spec names: five runs that "
      "reach every branch of the wording (second structure long table and microdata, golden Malmö, the hand-computed "
-     "case of minn) render the full report, the report sheet and the data report with the words of every spec of the "
+     "case of minn, and the long table with a single quarter and masked cells) render the full report, the report sheet and the data report with the words of every spec of the "
      "tests and of two more sets (case and dimension words beginning with a vowel, case words naming a person, "
      "irregular plurals, a label with a capital), and hub/check_report.check_wording() finds no article before a word "
      "of the spec, none of the four patterns of the review (the risk of a, in a <dimension> pattern, without a, arose), "
      "no preposition or verb before the words of a stratum, no plural formed with an s, no lower-cased label and no "
      "hyphen that joins a word of more than one word (with a planted error and a clean control); every rendered report "
-     "sheet passes the check of the layout, every label and every word of its text inside its column and the page."),
+     "sheet passes the check of the layout, every label and every word of its text inside its column and the page. "
+     "v1.0.1: with a single period no text names the combination of the area or a stratum with the period or the "
+     "anomaly rule; every base rendered with every count set to 1 (full report with its tables and captions, report "
+     "sheet, data report, Figure 1) holds no count of one before a plural, with a planted error and a clean control."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "

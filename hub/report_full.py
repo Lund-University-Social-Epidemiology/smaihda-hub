@@ -77,6 +77,12 @@ Adaptations (each change from the VT program):
       Found with it: a count of one takes the singular in "raised the level of 1 area" (Question 1, known-equal
       synthetic spec; was "1 areas") and in the checks, "The table of the analysis is that of the specification (1
       table)" (was "The tables ... (1 tables)").
+  F13. v1.0.1, request 1 (Johan, STOP A of 2026-11-23): with one period, the data section leaves out the sentence on
+      the area-periods reported ("All 25 area-tables were reported", golden Malmö) and the paragraph of the anomaly rule,
+      which cannot flag with one period (rule a of hub/spec.py V9); the masked cells and the additivity are counted in
+      areas and strata (rule b).
+  F14. v1.0.1, request 2: every count before a fixed plural takes the singular after a count of one (pl()), in the
+      text, the tables and the captions ("in 1 stratum-month in 1 region-month, 1 individual").
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -182,6 +188,10 @@ class Report:
         """The word that follows a stored count: singular for 1, plural otherwise (a rule on the stored value)."""
         return singular if self.v(key) == 1 else plural
 
+    def c(self, key, singular, plural):
+        """F14: a stored count and the word that follows it, singular for 1 (v1.0.1, request 2)."""
+        return f"{k(key, 'n')} {self.pl(key, singular, plural)}"
+
     def cw(self, al, n="plural"):
         return next(o for o in self.outs if o["alias"] == al)["case_words"][n]
 
@@ -216,37 +226,43 @@ class Report:
         for o in self.outs:
             al = o["alias"]
             b = f"{al}.build."
-            t = (f"**{self.lab(al)}.** The analytical sample holds {k(al + '.N', 'n')} {U} and counts {k(al + '.cases', 'n')} "   # F11
-                 f"{self.cw(al)} ({k(al + '.prevalence', '1%')}) in {k(al + '.K_all', 'n')} occupied strata of the "
-                 f"{k(b + 'table_rows', 'n')} cells of the {A} by stratum grid ({k(al + '.d.n_areas', 'n')} {Ap} by "
-                 f"{k(al + '.d.n_sd', 'n')} sociodemographic strata), "
-                 + (f"from a single {P}. " if one else f"{k(b + 'n_periods_in_analysis', 'n')} {Pp} pooled. "))
+            t = (f"**{self.lab(al)}.** The analytical sample holds {self.c(al + '.N', self.Usg, U)} and counts "   # F11, F14
+                 f"{self.c(al + '.cases', self.cw(al, 'singular'), self.cw(al))} ({k(al + '.prevalence', '1%')}) in "
+                 f"{self.c(al + '.K_all', 'occupied stratum', 'occupied strata')} of the "
+                 f"{self.c(b + 'table_rows', 'cell', 'cells')} of the {A} by stratum grid ({self.c(al + '.d.n_areas', A, Ap)} by "
+                 f"{self.c(al + '.d.n_sd', 'sociodemographic stratum', 'sociodemographic strata')}), "
+                 + (f"from a single {P}. " if one else f"{self.c(b + 'n_periods_in_analysis', P, Pp)} pooled. "))
             if self.has(b + "checksum_pass"):
                 t += ("The checksums of the specification hold. " if self.v(b + "checksum_pass") else
                       "The checksums of the specification do not hold. ")
-            if self.v(b + "area_periods_nonreported"):
-                t += (f"Of the {k(b + 'area_periods', 'n')} {self.APp}, {k(b + 'area_periods_nonreported', 'n')} "
+            if specmod.single_period(self.spec):                                        # F13, V9 rule a
+                pass
+            elif self.v(b + "area_periods_nonreported"):
+                t += (f"Of the {self.c(b + 'area_periods', self.AP, self.APp)}, {k(b + 'area_periods_nonreported', 'n')} "
                       f"{self.pl(b + 'area_periods_nonreported', 'was', 'were')} not reported by the {A} "
                       f"({k(b + 'nonreported_list', 'aplist')}). ")
             else:                                                                                       # F10
-                t += f"All {k(b + 'area_periods', 'n')} {self.APp} were reported. "
+                t += (f"All {self.c(b + 'area_periods', self.AP, self.APp)} were reported. " if self.v(b + 'area_periods') != 1
+                      else f"The {self.c(b + 'area_periods', self.AP, self.APp)} was reported. ")
             if self.v(b + "masked_n") > 0:
-                t += (f"The publisher masked {k(b + 'stratum_periods_masked', 'n')} {self.SPp} in {k(b + 'area_periods_masking', 'n')} "
-                      f"{self.APp}, {k(b + 'masked_n', 'n')} {U} ({k(b + 'masked_share', '2%')} of the published total of "
-                      f"{k(b + 'published_national_total', 'n')}), derived from the published margins of the {A}. They are left "
+                t += (f"The publisher masked {self.c(b + 'stratum_periods_masked', self.SP, self.SPp)} in "      # F14
+                      f"{self.c(b + 'area_periods_masking', self.AP, self.APp)}, {self.c(b + 'masked_n', self.Usg, U)} "
+                      f"({k(b + 'masked_share', '2%')} of the published total of "
+                      f"{k(b + 'published_national_total', 'n')}), derived from the published margins of the {A}. "
+                      f"{self.pl(b + 'masked_n', 'It is', 'They are')} left "
                       f"out of the main analysis (complete case) and allocated or dropped in the sensitivity analyses. ")
             else:
                 t += "No cell was masked. "
-            t += (f"The strata added up to the published margin in {k(b + 'additivity_pass', 'n')} of the "          # F11
-                  f"{k(b + 'additivity_checked', 'n')} {self.APp} where every cell was visible. ")
+            t += (f"The strata added up to the published margin in {k(b + 'additivity_pass', 'n')} of the "          # F11, F14
+                  f"{self.c(b + 'additivity_checked', self.AP, self.APp)} where every cell was visible. ")
             if self.v(b + "empty_strata"):
                 t += (f"{k(b + 'empty_strata', 'n')} {self.pl(b + 'empty_strata', 'stratum holds', 'strata hold')} no {U} once the "
                       f"masked cells are left out. ")
             d = f"{al}.d."
             if self.v(d + "n_below_minn"):                                                              # F7
-                t += (f"{k(d + 'n_below_minn', 'n')} of the {k(al + '.K_all', 'n')} strata {self.pl(d + 'n_below_minn', 'holds', 'hold')} "
+                t += (f"{k(d + 'n_below_minn', 'n')} of the {self.c(al + '.K_all', 'stratum', 'strata')} {self.pl(d + 'n_below_minn', 'holds', 'hold')} "
                       f"fewer {U} than the minimum size of the engine, minn = {k('meta.settings.minn', 'n')} "
-                      f"({k(d + 'N_below_minn', 'n')} {U}). As in the engine, {self.pl(d + 'n_below_minn', 'it is', 'they are')} left out of "
+                      f"({self.c(d + 'N_below_minn', self.Usg, U)}). As in the engine, {self.pl(d + 'n_below_minn', 'it is', 'they are')} left out of "
                       f"the measures that give every stratum the same weight: the size-standardised variance partition (VPC*), "
                       f"the coAUC* and the coAUC*EAR, the EAR of the {Ap} and the {A} ARD*, the shared stratum ARD components "
                       f"and the stratum ARD modification components, and the CCI, G and CMI. {self.pl(d + 'n_below_minn', 'It enters', 'They enter')}, "
@@ -256,7 +272,7 @@ class Report:
             else:
                 t += f"No stratum is below the minimum size of the engine, minn = {k('meta.settings.minn', 'n')}. "
             if self.v(d + "n_small"):
-                t += (f"{k(d + 'n_small', 'n')} of the {k(al + '.K_all', 'n')} strata {self.pl(d + 'n_small', 'holds', 'hold')} fewer than "
+                t += (f"{k(d + 'n_small', 'n')} of the {self.c(al + '.K_all', 'stratum', 'strata')} {self.pl(d + 'n_small', 'holds', 'hold')} fewer than "
                       f"{self.spec['settings']['small_stratum']} {U} (settings.small_stratum). {self.pl(d + 'n_small', 'It is', 'They are')} not "
                       f"drawn in Figure 3a or in the strip plots of the report sheet, and {self.pl(d + 'n_small', 'it is', 'they are')} left out of "
                       f"the range of stratum shares of Question 1 and of the most evident modification components of "
@@ -265,7 +281,7 @@ class Report:
                 t += f"No stratum holds fewer than {self.spec['settings']['small_stratum']} {U} (settings.small_stratum). "
             if self.has(b + "smallest_area"):
                 t += (f"The smallest stratum, {k(b + 'smallest_sd', 'stratum')} in {k(b + 'smallest_area', 't')}, held "
-                      f"{k(b + 'smallest_n', 'n')} {U}. ")
+                      f"{self.c(b + 'smallest_n', self.Usg, U)}. ")
             bm = o.get("benchmark")
             if bm:                                                                                      # F8
                 t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it, "
@@ -274,6 +290,8 @@ class Report:
                     t += (f"It was stated for the published direction as {k(al + '.bm.published', '1%')} and is converted to "
                           f"the analysed case as 100% minus that value. ")
             self.add("p", sec, t.strip())
+            if specmod.single_period(self.spec):                                        # F13, V9 rule a
+                continue
             flags = self.R.A.get("flags", {}).get(al) or []
             ft = (f"The anomaly rule of the data report compares the share of each {self.AP} in the national total of the "
                   f"{P} with the median share of the {A}. It flags {k(b + 'anomaly_flags', 'n')} "
@@ -329,7 +347,7 @@ class Report:
                  f"Uncertainty (ESS preprint, Section 2.4, and S2 Text, B.6). The {Ap} and the strata are the observed set, not a "
                  f"sample of exchangeable contexts. The 95% confidence intervals come from the within-context bootstrap: the "
                  f"{Ap} and the strata are held fixed and the {U} are resampled within each cell, B = {k('meta.settings.B', 'n')} "
-                 f"replicates with seed {k('meta.settings.seed', 't')}, and the percentile intervals are recentred on the "
+                 f"{'replicate' if self.spec['settings']['B'] == 1 else 'replicates'} with seed {k('meta.settings.seed', 't')}, and the percentile intervals are recentred on the "
                  f"estimate and truncated. The minimum stratum size of the engine is minn = {k('meta.settings.minn', 'n')}: "
                  f"a measure that gives every stratum the same weight uses the strata with at least minn {U}, and a measure "
                  f"that counts {U} uses every stratum (smaihda, note of version 1.6.2). "                       # F7
@@ -425,16 +443,16 @@ class Report:
                 t += f" The overall share met the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points below it."
             else:
                 t += f" The overall share did not meet the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points above it."
-            t += (f" Of the {k(d + 'n_areas', 'n')} {Ap}, {k(b + 'areas_crude_met', 'n')} met it by their crude share and "
-                  f"{k(b + 'areas_ear_met', 'n')} by their EAR, and {k(b + 'strata_met', 'n')} of the {k(p + '.K_all', 'n')} A-SD "
-                  f"strata by their share.")
+            t += (f" Of the {self.c(d + 'n_areas', self.A, Ap)}, {k(b + 'areas_crude_met', 'n')} met it by their crude share and "   # F14
+                  f"{k(b + 'areas_ear_met', 'n')} by their EAR, and {k(b + 'strata_met', 'n')} of the "
+                  f"{self.c(p + '.K_all', 'A-SD stratum', 'A-SD strata')} by their share.")
         return t
 
     def q2(self, p):
         A, Ap = self.A, self.Ap
         d = p + ".d."
         t = (f"The stratum ARD modification components (Figure 3c) summarise whether the {Ap} change the sociodemographic "
-             f"differences. Of the {k(d + 'K_std', 'n')} components, {k(d + 'gamma_sig', 'n')} lay more than 1.96 standard errors "
+             f"differences. Of the {self.c(d + 'K_std', 'component', 'components')}, {k(d + 'gamma_sig', 'n')} lay more than 1.96 standard errors "
              f"from zero, against about {k(d + 'gamma_sig_chance', '0')} expected by chance if no {A} modified anything (Table 6). ")
         t += ("The count lies above the count expected by chance, so the {Ap} changed the sociodemographic differences as "
               "well as their level. " if self.v(d + "gamma_sig") > self.v(d + "gamma_sig_chance") else
@@ -502,8 +520,9 @@ class Report:
     def q6(self, p):
         U, cw = self.U, self.cw(p)
         d = p + ".d."
-        return (f"At the overall share of {k(p + '.prevalence', '1%')}, {k(d + 'flag_n', 'n')} of the {k(p + '.K_all', 'n')} strata "
-                f"were classified as high risk. They held {k(d + 'flag_share_individuals', '1%')} of the {U} and "
+        return (f"At the overall share of {k(p + '.prevalence', '1%')}, {k(d + 'flag_n', 'n')} of the "          # F14
+                f"{self.c(p + '.K_all', 'stratum', 'strata')} {self.pl(d + 'flag_n', 'was', 'were')} classified as high risk. "
+                f"{self.pl(d + 'flag_n', 'It', 'They')} held {k(d + 'flag_share_individuals', '1%')} of the {U} and "
                 f"{k(d + 'flag_share_cases', '1%')} of the {cw}, a sensitivity of {k(p + '.sens', '1%')}, with a specificity of "
                 f"{k(p + '.spec', '1%')} and a positive predictive value of {k(p + '.ppv', '1%')}. Of the {cw}, "            # F11
                 f"{k(d + 'FN_share', '1%')} were in strata classified as low risk (false negatives, {k(d + 'FN', 'n')} of "

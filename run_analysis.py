@@ -183,8 +183,9 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
         c = res["checks"][o["alias"]]
         L("Stage 1", f"Stratum table {o['alias']}", "",
           f"K {c['K_n_gt_0']} of {c['K_grid']}, N {c['N']}, cases {c['cases']}; checksums "
-          f"{('passed' if c.get('checksum_pass') else 'FAILED') if 'checksum_pass' in c else 'none given'}; "
-          f"anomaly flags {c['anomaly_flags']} (reported, not acted on)")
+          f"{('passed' if c.get('checksum_pass') else 'FAILED') if 'checksum_pass' in c else 'none given'}"
+          + ("" if specmod.single_period(spec) else       # v1.0.1, request 1: no anomaly rule with one period (V9 rule a)
+             f"; anomaly flags {c['anomaly_flags']} (reported, not acted on)"))
     dim, src = specmod.twin_dimension(spec)
     L("Stage 1", "Twin dimension (rule D5)", f"{dim or 'none, no pair is formed'} ({src})", "")
     for o in spec["outcomes"]:                     # V6: the benchmark, and its conversion from the published direction
@@ -239,8 +240,8 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
     fails_f, lines_f = C.check_figures(R, fig_keys, spec, text)
     htmls = sorted(os.path.join(out, x) for x in os.listdir(out) if x.startswith(f"{pid}_report_sheet") and x.endswith(".html"))
     fails_s, lines_s = C.check_sheet(R, spec, htmls, os.path.join(out, f"{pid}_report_sheet_keys.csv"))
-    # P2, P3: the labels and every word of the text of the sheet inside their column and the page; required with the
-    # PDF, and also run without it where the browser is installed (every run of the tests; Johan's review of f447220)
+    # P2 and P2, text: the labels and every word of the text of the sheet inside their column and the page; required
+    # with the PDF, and also run without it where the browser is installed (every run of the tests; Johan's review of f447220)
     fl_, ln_ = C.check_sheet_layout(htmls, required=pdf)
     fails_s += fl_
     lines_s = [x for x in lines_s if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails_s == 0 else f"FAIL ({fails_s})")]

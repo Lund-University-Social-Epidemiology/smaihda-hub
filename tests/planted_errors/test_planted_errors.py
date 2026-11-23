@@ -2,26 +2,26 @@
 Planted errors: the checks of hub/check_report.py must catch every error planted in a correct report.
 
 Starts from test_check_manuscript_doc_VT.py of the VT tools (13 planted-error tests of the manuscript check).
-Adaptations: P1. the fixture is the full report of the golden VT case and its keys file, built in the test from the
-raw extract (never committed; VT: draft 1 of the manuscript, exported from Claude Docs); P2. the check is called as
-a function (hub/check_report.check()), with the formulas of the toolkit, in place of a subprocess; P3. the sentences
+Adaptations: PE1. the fixture is the full report of the golden VT case and its keys file, built in the test from the
+raw extract (never committed; VT: draft 1 of the manuscript, exported from Claude Docs); PE2. the check is called as
+a function (hub/check_report.check()), with the formulas of the toolkit, in place of a subprocess; PE3. the sentences
 that receive the planted errors are those of the full report; the unknown citation is checked against a RIS file
-written by the test; P4. new tests for the hub: a formula span that the toolkit does not generate, a typed number in a
+written by the test; PE4. new tests for the hub: a formula span that the toolkit does not generate, a typed number in a
 table cell, the references not checked, a typed number and "contextual AUC" on the report sheet, a value of a figure
-that differs from the locked file, and a key outside the catalogue; P5. after Johan's review of part 7c: "contextual
+that differs from the locked file, and a key outside the catalogue; PE5. after Johan's review of part 7c: "contextual
 AUC*" in a text (decision c), and the small strata (item 1): a figure that treats a small stratum against the rule, a
-small stratum drawn without its record, and a sentence of the full report that the rule does not give; P6. the
+small stratum drawn without its record, and a sentence of the full report that the rule does not give; PE6. the
 planted errors of the toolkit (build prompt, step 3, test 8): a spec changed after locking (run_analysis.run stops), a
 file that differs from MANIFEST.sha256, and an engine commit that differs from the pinned one
-(run_analysis.check_toolkit stops), each with a clean control; P7. the benchmark (Johan, 2026-11-21): on a small case of
+(run_analysis.check_toolkit stops), each with a clean control; PE7. the benchmark (Johan, 2026-11-21): on a small case of
 its own with a benchmark (3 areas by 2 strata, written by the test), a benchmark typed in the full report in place of its
 key, and on the report sheet a benchmark line that differs from the spec and a panel without its benchmark line, each
-with a clean control; P8. the constructions on the words of the spec (hub/check_report.check_wording(); Johan's review
+with a clean control; PE8. the constructions on the words of the spec (hub/check_report.check_wording(); Johan's review
 of 65c3feb, 2026-11-22): the four sentences of the review planted in the full report and the report sheet of the golden
 VT case ("the risk of a long wait", "in a sex-age pattern common to all regions", "Of the contacts without a long
 wait", "arose in strata"), each found, with the clean full report and the clean report sheet as controls. The planted
-typed number of the report sheet follows the new wording of Question 1 ("The overall share of long waits was"); P9. the
-layout of the text of the report sheet (hub/check_report.check_sheet_layout(), P3; Johan's review of f447220): a stratum
+typed number of the report sheet follows the new wording of Question 1 ("The overall share of long waits was"); PE9. the
+layout of the text of the report sheet (hub/check_report.check_sheet_layout(), P2, text; Johan's review of f447220): a stratum
 that cannot wrap, longer than its column, planted in Question 1 of the golden VT sheet, found, with the clean sheet as
 control. The planted error of a hyphen that joins a word of more than one word (HYPHEN) is in
 tests/wording/test_wording.py, on a sheet whose dimensions include "age group".
@@ -69,7 +69,7 @@ def chain(out):
 
 
 def benchmark_errors(out):
-    """P7. The planted errors of the benchmark, on a small case with a benchmark: (name, ok, detail, output)."""
+    """PE7. The planted errors of the benchmark, on a small case with a benchmark: (name, ok, detail, output)."""
     d = os.path.join(out, "benchmark_case")
     os.makedirs(d, exist_ok=True)
     table = os.path.join(d, "bm_stratum_table.csv")
@@ -145,7 +145,7 @@ def html_text(h):
 
 
 def wording_errors(R, spec, text, rows, h):
-    """P8. The four sentences of Johan's review of 65c3feb planted in the full report and the report sheet of the golden
+    """PE8. The four sentences of Johan's review of 65c3feb planted in the full report and the report sheet of the golden
     VT case; the clean texts are the controls. The texts that the user wrote in the spec are set aside (in the full
     report the text of every spec key, on the sheet the title, the definition of a case, the note on the data, the
     dataset and the licence)."""
@@ -178,7 +178,7 @@ def wording_errors(R, spec, text, rows, h):
 
 
 def toolkit_errors(out):
-    """P6. The three planted errors of the toolkit, each with its clean control: (name, ok, detail, output)."""
+    """PE6. The three planted errors of the toolkit, each with its clean control: (name, ok, detail, output)."""
     res = []
     tmp = tempfile.mkdtemp(prefix="planted_toolkit_", dir=out)
 
@@ -334,7 +334,7 @@ def main(argv=None):
         results.append((name, (1 if fails else 0) == want and must in outp, f"failures {fails}, '{must}' "
                         f"{'found' if must in outp else 'NOT found'}", outp))
 
-    # P9: the layout of the text of the sheet (Johan's review of f447220): a stratum that cannot wrap, longer than its
+    # PE9: the layout of the text of the sheet (Johan's review of f447220): a stratum that cannot wrap, longer than its
     # column, in Question 1 of the first outcome; the clean sheet is the control
     long_ = ("<span style='white-space:nowrap'>(women aged 60 and over with basic education, planted without a "
              "break)</span> <span class='st'>")

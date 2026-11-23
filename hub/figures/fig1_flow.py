@@ -11,7 +11,10 @@ the patient-chosen sensitivity analysis is replaced by one that names the sensit
 there are any; L5. the output <ID>_fig1_flow.png and .pdf; L6. the outcome labels as the spec gives them, never
 lower-cased ("private gp choice" before), and the plural of the period word from the spec (period.plural, V7 of
 hub/spec.py; Johan's review of 65c3feb, 2026-11-22), and the area-periods and stratum-periods named by hub/spec.py
-combination() (V8; review of f447220). Unchanged: the layout, the boxes and the arrows.
+combination() (V8; review of f447220); L7. v1.0.1, request 1 (Johan, STOP A of 2026-11-23): with one period the box of
+the source leaves out the line of the area-periods reported ("25 of 25 area-tables reported", golden Malmö), and the
+excluded cells are the masked strata (rule a and b of hub/spec.py V9); L8. v1.0.1, request 2: a count of one takes the
+singular ("1 stratum", "1 individual", "1 area"). Unchanged: the layout, the boxes and the arrows.
 """
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
@@ -27,9 +30,11 @@ def draw(R, spec, outdir, log):
     outs = spec["outcomes"]
     P = spec["period"].get("label", "period")
     Pp = spec["period"].get("plural", P + "s")                                     # L6
-    APp, SPp = specmod.area_period(spec)[1], specmod.stratum_period(spec)[1]       # L6, V8
+    (AP, APp), (SP, SPp) = specmod.area_period(spec), specmod.stratum_period(spec)   # L6, V8, V9
     al0 = outs[0]["alias"]
     L = F.lab
+    U1 = spec["units"]["singular"]
+    pl = lambda key, sg, plural: sg if R.S[key]["value"] == 1 else plural                         # L8
     fig = plt.figure(figsize=(7.6, 8.4))
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, 100)
@@ -51,13 +56,13 @@ def draw(R, spec, outdir, log):
     X, W, XR, WR = 34, 54, 81, 34
     dims = " x ".join(d["label"] for d in spec["sociodemographic"])
     src = [L("spec.source.dataset", "t"), f"extracted {L('build.extract_date', 'date')}",
-           (f"{L('periods.first', 'period')} to {L('periods.last', 'period')} ({L('periods.n', 'n')} {Pp})"
+           (f"{L('periods.first', 'period')} to {L('periods.last', 'period')} ({L('periods.n', 'n')} {pl('periods.n', P, Pp)})"
             if len(spec["period"]["periods"]) > 1 else f"{P} {L('periods.first', 'period')}"),
-           f"{L(al0 + '.d.n_areas', 'n')} {F.Ap} x {dims}"]
-    for o in outs:
+           f"{L(al0 + '.d.n_areas', 'n')} {pl(al0 + '.d.n_areas', F.A, F.Ap)} x {dims}"]                          # L8
+    for o in outs if not specmod.single_period(spec) else []:                       # L7, V9 rule a
         al = o["alias"]
         src.append(f"{o['label']}: {L(al + '.build.area_periods_reported', 'n')} of {L(al + '.build.area_periods', 'n')} "
-                   f"{APp} reported")
+                   f"{AP if R.S[al + '.build.area_periods']['value'] == 1 else APp} reported")
     box(X, 89, W, 3.0 + 2.05 * len(src), src, fs=7.4, bold=(0,))
     arrow(X, 89 - (3.0 + 2.05 * len(src)) / 2, X, 76.5)
     tot = ["Published national totals"] + [f"{o['label']} N = {L(o['alias'] + '.build.published_national_total', 'n')}" for o in outs]
@@ -68,14 +73,17 @@ def draw(R, spec, outdir, log):
     for o in outs:
         al = o["alias"]
         if R.S[al + ".build.masked_n"]["value"] > 0:
-            exc.append(f"{o['label']}: {L(al + '.build.stratum_periods_masked', 'n')} {SPp},")
-            exc.append(f"{L(al + '.build.masked_n', 'n')} {F.U} ({L(al + '.build.masked_share', '2%')})")
+            exc.append(f"{o['label']}: {L(al + '.build.stratum_periods_masked', 'n')} "                              # L8
+                       f"{pl(al + '.build.stratum_periods_masked', SP, SPp)},")
+            exc.append(f"{L(al + '.build.masked_n', 'n')} {pl(al + '.build.masked_n', U1, F.U)} "
+                       f"({L(al + '.build.masked_share', '2%')})")
         else:
             exc.append(f"{o['label']}: none")
     box(XR, 63, WR, 2.6 + 2.05 * len(exc), exc, fs=7.4)
     ns = ", ".join(f"{o['label']} N = {L(o['alias'] + '.N', 'n')}" for o in outs)
     box(X, 53, W, 9, ["Analytical sample (complete case)", ns,
-                      f"{L(al0 + '.d.n_areas', 'n')} {F.Ap} x {L(al0 + '.d.n_sd', 'n')} sociodemographic strata"],
+                      f"{L(al0 + '.d.n_areas', 'n')} {pl(al0 + '.d.n_areas', F.A, F.Ap)} x {L(al0 + '.d.n_sd', 'n')} "  # L8
+                      f"sociodemographic {pl(al0 + '.d.n_sd', 'stratum', 'strata')}"],
         lw=1.6, bold=(0, 1), fs=7.4)
     arrow(X, 48.5, X, 44)
     k = len(outs)
@@ -84,8 +92,9 @@ def draw(R, spec, outdir, log):
     for i, (x, o) in enumerate(zip(xs, outs)):
         al = o["alias"]
         arrow(x, 44, x, 39)
-        box(x, 34, W / k - 2, 10, [o["label"], f"N = {L(al + '.N', 'n')}, {L(al + '.K_all', 'n')} strata",
-                                  f"{L(al + '.cases', 'n')} {o['case_words']['plural']}",
+        box(x, 34, W / k - 2, 10, [o["label"], f"N = {L(al + '.N', 'n')}, {L(al + '.K_all', 'n')} "                  # L8
+                                               f"{pl(al + '.K_all', 'stratum', 'strata')}",
+                                  f"{L(al + '.cases', 'n')} {pl(al + '.cases', o['case_words']['singular'], o['case_words']['plural'])}",
                                   f"({L(al + '.prevalence', '1%')})"], fs=7.2, bold=(0,))
     emp = [o for o in outs if R.S[o["alias"] + ".build.empty_strata"]["value"] > 0]
     if emp:
