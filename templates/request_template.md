@@ -37,7 +37,7 @@ Copy the block for each outcome. Outcomes are analysed separately.
 - Areas to include: all | the list:
 - Sociodemographic dimensions in order, each with its categories in order (for example sex: women, men; age: 0–17, 18–64, 65+):
 - What the counts are, in words, singular and plural (for example patient, patients; contact, contacts):
-- For a Swedish report sheet: the same words in Swedish (area, categories, the counts, a case; for example region, regioner; kvinnor, män; lång väntetid, långa väntetider):
+- For a Swedish report sheet, the same words in Swedish: the area (singular, plural), the name and the case of each outcome (singular, plural), each dimension and its categories, the counts (singular, plural), the period (singular, plural), and the title, definition and note of section 7 if given (for example region, regioner; Första besök; lång väntetid, långa väntetider; kön: kvinnor, män; kontakt, kontakter; månad, månader):
 
 ## 5. Period
 - The months or years to include (the data file should hold only these):
@@ -51,7 +51,7 @@ Keep a default unless you have a reason to change it.
 - Strata smaller than 30 are not drawn in the figures and on the report sheet (`small_stratum`): keep 30 | other:
 - Masked cells: the main analysis leaves them out, and the sensitivity analyses H2 to H6 test that choice: keep | other:
 - Bootstrap: 2,000 replicates, seed 2026: keep | other:
-- High-risk strata: a share at or above the overall share: keep | other:
+- High-risk strata: a share at or above the overall share (the only option)
 - More than 25 areas, 12 strata or 2 outcomes: show all | merge categories | separate analyses for groups of areas:
 
 ## 7. Optional details
@@ -64,6 +64,7 @@ Keep a default unless you have a reason to change it.
 - A group of areas to colour in the figures:
 - The dimension of the pair of most evident modifications (default: the first dimension with two categories):
 - Weights (survey microdata only):
+- Further sensitivity analyses, each as a change of the numerator and the denominator:
 - Questions beyond the six of the ESS preprint, each with the measure that answers it:
 - What the hub should know about the source (definitions, exclusions, answers from the publisher):
 

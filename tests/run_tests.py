@@ -30,18 +30,20 @@ TESTS = [
     ("unit/test_keys", "fast", ["tests/unit/test_keys.py"],
      "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file (38 checks)."),
     ("unit/test_scope", "fast", ["tests/unit/test_scope.py"],
-     "The scope of v1.0.0: a spec in another report language than English, with an outcome where a higher share is not "
-     "worse, with fewer than two areas, with unpooled periods or another primary masking handling is refused with a "
-     "message that names the question for the user; areas, strata or outcomes beyond the tested ranges give a warning "
+     "The scope of the hub: a spec with a report sheet in another language than English or Swedish, with an outcome where "
+     "a higher share is not worse, with fewer than two areas, with unpooled periods, another primary masking handling or "
+     "another threshold of the classification is refused with a message that names the question for the user and no "
+     "version of the hub, with a planted error; areas, strata or outcomes beyond the tested ranges give a warning "
      "with its question; a benchmark is validated at locking (a valid one loads, with and without its statement for the "
      "published direction; a value outside 0 to 100, a missing source, an unknown field, an incomplete statement and a "
-     "value not converted from the published direction are refused) (19 checks)."),
+     "value not converted from the published direction are refused) (22 checks)."),
     ("unit/test_docs", "fast", ["tests/unit/test_docs.py"],
-     "The documents against the code (v1.0.1): the defaults table of docs/how_the_hub_works.md equals hub/spec.py "
+     "The documents against the code (from v1.0.1): the defaults table of docs/how_the_hub_works.md equals hub/spec.py "
      "(DEFAULT_SETTINGS, DEFAULT_MASKING, the defaults of the words, the required fields), the records (TEST_REPORT.md, "
      "docs/build_log.md, docs/releases/) stay outside MANIFEST.sha256 and the other documents inside it, and every path "
      "named in the current documents exists, with no project document but claude/HUB_changelog.md and "
-     "claude/HUB_registry.md; each with planted errors and a clean control (9 checks)."),
+     "claude/HUB_registry.md; v1.1.0: the top level of the repository holds only the hub; each with planted errors and a "
+     "clean control."),
     ("profiles/test_profiles", "fast", ["tests/profiles/test_profiles.py", "--out", "{out}"],
      "Source profiles (v1.1.0): the four profiles of profiles/ pass the schema of hub/profile.py; the long table of the "
      "second structure written as an Excel workbook and read with a profile file given by its path gives the same locked "
@@ -91,7 +93,20 @@ TESTS = [
      "sheet passes the check of the layout, every label and every word of its text inside its column and the page. "
      "v1.0.1: with a single period no text names the combination of the area or a stratum with the period or the "
      "anomaly rule; every base rendered with every count set to 1 (full report with its tables and captions, report "
-     "sheet, data report, Figure 1) holds no count of one before a plural, with a planted error and a clean control."),
+     "sheet, data report, Figure 1) holds no count of one before a plural, with a planted error and a clean control. "
+     "v1.1.0: the section Checks counts the periods of the analysis and names those of the source where they differ, "
+     "with the sentence of v1.0.1 planted as an error and found."),
+    ("swedish/test_swedish", "fast", ["tests/swedish/test_swedish.py", "--out", "{out}"],
+     "The report sheet in Swedish (v1.1.0): the golden VT and Malmö cases and the long table of the second structure, "
+     "with their Swedish words, run end to end with every check passed, the Swedish sheet among them (every number in its "
+     "Swedish form against the locked file, the words of the strata, the bands and the areas, no decimal point, a closed "
+     "vocabulary) and the layout of both sheets; the package holds the Swedish sheet and the English one beside it; both "
+     "carry the same numbers, and the English sheet is that of the spec without its Swedish words. The grammar of the "
+     "Swedish sheet (no gendered determiner, definite ending or gendered adjective on a word of the spec, no preposition "
+     "before the words of a stratum, no count of one before a plural) with four Swedish word sets (en and ett nouns, "
+     "words of more than one word, a person and an event) and every count 1, with every label and line inside its "
+     "column. Planted errors, each with a clean control: an English word left, a decimal point, a word that assumes the "
+     "gender of the area and a definite ending on it."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "
