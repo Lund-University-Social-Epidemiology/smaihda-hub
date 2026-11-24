@@ -11,6 +11,13 @@ refusal or warning names a version of the hub (item 3), with a planted error.
 v1.2.0, item 4: outcomes[].outside_grid (V13) loads with meaning, source, n and cases, and without n and cases (stage 1);
 an unknown field, an empty meaning, a missing source, n below 1 and cases above n are refused, each naming the field; the
 locking without n and cases is tested in tests/sdb/test_sdb.py.
+v1.3.0 (task of 2026-11-24, Johan, STOP A): source.breaks (V14), exclude_area_periods (V15), status (V16) and rerun_of
+(V17) load when valid; a break in a period outside the periods or in an unknown area, a left-out area-period with an
+unknown area, an unknown period or without a reason or a source, an unknown status and a rerun_of with an invalid
+SHA-256 are refused, each naming the field. C1: the number word "one" in outcomes[].outside_grid.source stops the
+locking with the path of the field and the word (planted); every specification of the tests locks (clean control,
+the golden and synthetic specs here, the others in their tests). D6: the spec loads without its data file with
+data=False, and is refused without it otherwise.
 Run: python tests/unit/test_scope.py
 """
 import copy
@@ -165,6 +172,85 @@ def main():
     planted = "report_language 'sv': v1.0.0 writes its reports in English only (en)"
     res.append(("item 3, planted error: a refusal that says 'v1.0.0 writes its reports in English only' is found",
                 version_named(planted), planted))
+    # v1.3.0: the records of the specification (V14 to V17)
+    ok_all = dict(status="preliminary",
+                  rerun_of=dict(spec_sha256="0" * 64, release="v1.2.0", delivered="2026-11-24", run=1, changes="The status."))
+    s = copy.deepcopy(vt)
+    s.update(ok_all)
+    s["source"]["breaks"] = [dict(areas="all", first_period=str(vt["period"]["periods"][1]), event="An event.", source="A note."),
+                             dict(areas=[vt["area"]["categories"][0]["label"]], first_period=str(vt["period"]["periods"][0]),
+                                  event="An event.", source="A note.")]
+    s["exclude_area_periods"] = [dict(area=vt["area"]["categories"][0]["label"], period=str(vt["period"]["periods"][2]),
+                                      reason="A reason.", source="A source.")]
+    try:
+        load(s, tmp)
+        good = True
+    except specmod.SpecError as e:
+        good = str(e)
+    res.append(("v1.3.0 status, rerun_of, source.breaks and exclude_area_periods load when valid", good is True,
+                "" if good is True else good[:200]))
+    p0 = str(vt["period"]["periods"][0])
+    a0 = vt["area"]["categories"][0]["label"]
+    refused("V14 a break in a period outside the periods refused",
+            lambda s: s["source"].update(breaks=[dict(areas="all", first_period="2024-01", event="E.", source="S.")]),
+            "source.breaks[0].first_period")
+    refused("V14 a break in an unknown area refused",
+            lambda s: s["source"].update(breaks=[dict(areas=["Region X"], first_period=p0, event="E.", source="S.")]),
+            "source.breaks[0].areas")
+    refused("V15 a left-out area-period with an unknown area refused",
+            lambda s: s.update(exclude_area_periods=[dict(area="Region X", period=p0, reason="R.", source="S.")]),
+            "exclude_area_periods[0].area")
+    refused("V15 a left-out area-period with an unknown period refused",
+            lambda s: s.update(exclude_area_periods=[dict(area=a0, period="2024-01", reason="R.", source="S.")]),
+            "exclude_area_periods[0].period")
+    refused("V15 a left-out area-period without a reason refused",
+            lambda s: s.update(exclude_area_periods=[dict(area=a0, period=p0, source="S.")]),
+            "exclude_area_periods[0].reason")
+    refused("V15 a left-out area-period without a source refused",
+            lambda s: s.update(exclude_area_periods=[dict(area=a0, period=p0, reason="R.")]),
+            "exclude_area_periods[0].source")
+    refused("V16 a status other than preliminary or final refused", lambda s: s.update(status="draft"),
+            "status 'draft' must be preliminary or final")
+    refused("V17 a rerun_of with an invalid SHA-256 refused",
+            lambda s: s.update(rerun_of=dict(ok_all["rerun_of"], spec_sha256="abc")), "rerun_of.spec_sha256")
+    # C1: the texts of the specification checked at locking
+    s = copy.deepcopy(vt)
+    s["outcomes"][0]["outside_grid"] = dict(meaning="Contacts outside the published categories.",
+                                            source="Socialstyrelsen, one answer", n=5, cases=1)
+    p_ = os.path.join(tmp, "c1.yaml")
+    with open(p_, "w", encoding="utf-8") as f:
+        yaml.safe_dump(s, f, sort_keys=False, allow_unicode=True)
+    try:
+        specmod.lock(p_, tmp)
+        msg = ""
+    except specmod.SpecError as e:
+        msg = str(e)
+    res.append(("C1 planted: the number word 'one' in outcomes[].outside_grid.source stops the locking with the path and "
+                "the word", "outside_grid.source: a number word 'one'" in msg, msg[:200]))
+    clean = []
+    for sp_ in (VT, MALMO, os.path.join(ROOT, "tests", "synthetic", "second_long.yaml"),
+                os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")):
+        clean += [f"{os.path.basename(sp_)}: {x}" for x in specmod.text_problems(specmod.load(sp_, data=False))]
+    res.append(("C1 clean control: the texts of the golden and synthetic specs pass the checks of the locking", not clean,
+                "; ".join(clean)[:300]))
+    # D6: validation without the data
+    s = copy.deepcopy(vt)
+    s["source"]["files"][0]["path"] = os.path.join(tmp, "no_such_file.xlsx")
+    p_ = os.path.join(tmp, "d6.yaml")
+    with open(p_, "w", encoding="utf-8") as f:
+        yaml.safe_dump(s, f, sort_keys=False, allow_unicode=True)
+    try:
+        specmod.load(p_, data=False)
+        nodata = True
+    except specmod.SpecError:
+        nodata = False
+    try:
+        specmod.load(p_)
+        withdata = False
+    except specmod.SpecError as e:
+        withdata = "source file not found" in str(e)
+    res.append(("D6: a spec whose data file is missing loads with data=False (the check of a text) and is refused "
+                "otherwise", nodata and withdata, ""))
     n_ok = sum(ok for _, ok, _ in res)
     for name, ok, d in res:
         print(f"{'PASS' if ok else 'FAIL'} {name}{': ' + d if d and not ok else ''}")

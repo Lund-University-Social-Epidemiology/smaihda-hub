@@ -47,6 +47,12 @@ TESTS = [
      "claude/HUB_registry.md; v1.1.0: the top level of the repository holds only the hub, the Swedish glossary of "
      "docs/reporting_rules.md equals hub/sv.py, and the documents of item 3 name no version of the hub; each with planted "
      "errors and a clean control."),
+    ("unit/test_review_tools", "fast", ["tests/unit/test_review_tools.py"],
+     "The tools of a review (v1.3.0): hub/compare_results.py finds equal two locked results files that differ only in the "
+     "times of creation and locking, and reports one scalar changed, a key removed, an array changed and another field of "
+     "meta changed, with exit status 1; hub/measure_sheet.py gives 0 text blocks beyond their column on a clean page and "
+     "finds a cell wider than its column; setup.sh --check installs nothing, writes environment_versions.txt and exits 0 "
+     "with everything present, and exits 1 naming R with Rscript left off PATH."),
     ("profiles/test_profiles", "fast", ["tests/profiles/test_profiles.py", "--out", "{out}"],
      "Source profiles (v1.1.0): every profile of profiles/ passes the schema of hub/profile.py; the long table of the "
      "second structure written as an Excel workbook and read with a profile file given by its path gives the same locked "

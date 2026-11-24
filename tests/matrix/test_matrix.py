@@ -43,6 +43,7 @@ Planted errors, each on the run whose configuration it needs, with the run itsel
   D3  a number moved within the sentence after the source URL, which is longer than the window of the context
       (the clean control: the run gives no CONTEXT warning for the key after the URL);
   D4  a stray 90 outside the outcome label "Wait over 90 days", on the English and the Swedish sheet.
+B5: with one period and masked cells, Table SI-3 shows H5 and H6 once; with several periods both (clean control).
 Run: python tests/matrix/test_matrix.py [--out <folder>]
 """
 import argparse
@@ -331,6 +332,18 @@ def main(argv=None):
         stop = str(e)
     chk("A3: masked cells beside units outside the grid (the known defect B4) stop with the message that the masked units "
         "and the units outside the grid cannot be told apart", "cannot be told apart" in stop, stop[:200])
+
+    # B5: with one period, Table SI-3 shows H5 and H6 once; with several periods both rows (clean control)
+    def si3(i):
+        full = runs[i][4]
+        m = re.search(r"\*\*Table SI-3\..*?(?=\n\n\*\*|\n\n!\[|\Z)", full, re.S)
+        t = m.group(0) if m else ""
+        return (len(re.findall(r"^\| [^|]+ \| H5 ", t, re.M)), len(re.findall(r"^\| [^|]+ \| H6 ", t, re.M)),
+                "the same as H6 with a single" in t)
+    i1, i2 = pick(periods="one", masked="masked"), pick(periods="several", masked="masked")
+    a1, a2 = si3(i1), si3(i2)
+    chk(f"B5: with one period (run {i1}) Table SI-3 shows the row of H5, named as the same as H6, and no row of H6; with "
+        f"several periods (run {i2}) both rows (clean control)", a1 == (1, 0, True) and a2 == (1, 1, False), f"{a1} {a2}")
 
     # V15: with one period, an area-period left out would leave its area without units, and validation refuses it
     sp = M.spec(data, ONE, "socialstyrelsen_sdb", sid="SYN-20261124-matrix-v15", sv=False)
