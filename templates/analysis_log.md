@@ -34,4 +34,5 @@ Toolkit: smaihda-hub <tag>, commit <commit>. Engine: smaihda <tag>, commit <comm
 | Full report | | `check_report.py --text`: 0 failures |
 | Report sheet | | `check_report.py --sheet`: 0 failures |
 | Analyst notes | Written with keys (`hub/write_with_keys.py`) | Included in the check of the full report |
+| Decisions of the chat | The decisions taken in the chat, in a file given with `--decisions`, placed below the table of this log before the package is built (USER) | SHA-256 of the file |
 | Package | | `MANIFEST.sha256` of the package written; row added to `claude/HUB_registry.md` |

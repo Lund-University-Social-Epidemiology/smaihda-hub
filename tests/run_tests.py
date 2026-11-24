@@ -36,7 +36,9 @@ TESTS = [
      "version of the hub, with a planted error; areas, strata or outcomes beyond the tested ranges give a warning "
      "with its question; a benchmark is validated at locking (a valid one loads, with and without its statement for the "
      "published direction; a value outside 0 to 100, a missing source, an unknown field, an incomplete statement and a "
-     "value not converted from the published direction are refused) (22 checks)."),
+     "value not converted from the published direction are refused); v1.2.0: the declaration of units outside the "
+     "stratum grid (outcomes[].outside_grid) loads with and without n and cases and is refused with an unknown field, an "
+     "empty meaning, no source, n below 1 or more cases than n (29 checks)."),
     ("unit/test_docs", "fast", ["tests/unit/test_docs.py"],
      "The documents against the code (from v1.0.1): the defaults table of docs/how_the_hub_works.md equals hub/spec.py "
      "(DEFAULT_SETTINGS, DEFAULT_MASKING, the defaults of the words, the required fields), the records (TEST_REPORT.md, "

@@ -8,6 +8,9 @@ one field at a time; each changed spec must be refused with its question, and th
 v1.1.0: report_language is en or sv (V11), and another language is refused with the question of the language of the
 report sheet; a settings.threshold other than the overall share is refused at locking with its question (V10); no
 refusal or warning names a version of the hub (item 3), with a planted error.
+v1.2.0, item 4: outcomes[].outside_grid (V13) loads with meaning, source, n and cases, and without n and cases (stage 1);
+an unknown field, an empty meaning, a missing source, n below 1 and cases above n are refused, each naming the field; the
+locking without n and cases is tested in tests/sdb/test_sdb.py.
 Run: python tests/unit/test_scope.py
 """
 import copy
@@ -126,6 +129,22 @@ def main():
         dict(variable="edu", name="edu", label="education", categories=[dict(label="Low"), dict(label="High")])), 1, "24 strata")
     warned("V5 3 outcomes give one warning", lambda s: s["outcomes"].append(dict(s["outcomes"][0], alias="xx")), 1, "3 outcomes")
     res.append(("V5 the Malmö spec gives no scope warning", not specmod.scope_warnings(base(MALMO)), ""))
+    # v1.2.0, item 4: the declaration of units outside the stratum grid (V13)
+    og = dict(meaning="Contacts whose sex falls outside the published categories.", source="The publisher, in words")
+    loads("V13 outside_grid with meaning, source, n and cases loads",
+          lambda s: s["outcomes"][0].update(outside_grid=dict(og, n=10, cases=2)))
+    loads("V13 outside_grid without n and cases loads (stage 1; the locking requires them)",
+          lambda s: s["outcomes"][0].update(outside_grid=dict(og)))
+    refused("V13 outside_grid with an unknown field refused", lambda s: s["outcomes"][0].update(
+        outside_grid=dict(og, periods=3)), "unknown field(s) ['periods']")
+    refused("V13 outside_grid with an empty meaning refused", lambda s: s["outcomes"][0].update(
+        outside_grid=dict(og, meaning=" ")), "outside_grid.meaning must say")
+    refused("V13 outside_grid without its source refused", lambda s: s["outcomes"][0].update(
+        outside_grid=dict(meaning=og["meaning"])), "outside_grid.source must say")
+    refused("V13 outside_grid with n below 1 refused", lambda s: s["outcomes"][0].update(
+        outside_grid=dict(og, n=0, cases=0)), "outside_grid.n must be the number")
+    refused("V13 outside_grid with more cases than n refused", lambda s: s["outcomes"][0].update(
+        outside_grid=dict(og, n=3, cases=4)), "outside_grid.cases must be the number")
     # v1.1.0, item 3: no refusal or warning names a version of the hub where it describes what the hub does
     msgs = []
     for change in (lambda s: s.update(report_language="de"), lambda s: s["outcomes"][0].update(higher_is_worse=False),
