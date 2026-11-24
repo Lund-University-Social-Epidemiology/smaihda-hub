@@ -10,7 +10,8 @@ Each runs in the hub project (`docs/claude/project_instructions.md` are its inst
 |---|---|---|
 | **Analysis** | Runs one analysis with the release in force and delivers its package (`docs/claude/analysis_guide.md`) | Change the toolkit, commit to either repository, compute a reported measure with code of its own |
 | **Build** | Changes the toolkit on a branch `build/v<version>` and prepares a release (`docs/maintenance/build_prompt.md`) | Merge into `main`, create a tag or a release, delete a branch, change the visibility of a repository |
-| **Review** | Checks a build chat's report against the repository, in a chat that took no part in the build (`docs/maintenance/review_prompt.md`) | Build, push, or attach a repository with write access |
+| **Review of a build** | Checks a build chat's report against the repository, in a chat that took no part in the build (`docs/maintenance/review_prompt.md`) | Build, push, or attach a repository with write access |
+| **Review of an analysis** | Checks an analysis chat's report at the STOP of stage 1 and after delivery, against the data, the release of the analysis and its files, in a chat that took no part in the analysis (`docs/maintenance/analysis_review_prompt.md`) | Change or lock the specification, deliver, add a row to `claude/HUB_registry.md`, push, or install software without your consent in the chat |
 
 ## Starting a build chat
 
@@ -27,6 +28,14 @@ When a build chat reaches STOP B, open `docs/maintenance/review_prompt.md` (on `
 This is a review chat. The review prompt and the report of STOP B of the build chat follow.
 ```
 The review chat explains its verdict to you in Swedish and drafts the reply that you paste into the build chat.
+
+## Starting a review of an analysis
+
+When an analysis chat reaches the STOP of stage 1, or has delivered its package, open `docs/maintenance/analysis_review_prompt.md` on `main` and copy it. In a new chat of the hub project, paste it as the first message, then the analysis chat's report, with this line above them:
+```
+This is a review chat for an analysis. The analysis review prompt and the report of the analysis chat follow.
+```
+Attach the files that the analysis chat sent and named in its report: at the STOP of stage 1 the request, the data file, the specification given to stage 1, the draft specification, the data report and any profile file; after delivery the request, the data file, the package and the registry row. The review comes before the row is added to `claude/HUB_registry.md`. The review chat explains its verdict to you and drafts the reply that you paste into the analysis chat.
 
 ## The order of a release
 

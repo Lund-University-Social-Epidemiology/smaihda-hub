@@ -2,7 +2,7 @@
 
 # Review chat: smaihda-hub
 
-Version 1.1 (2026-11-23, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/README.md` and the outputs of the Swedish sheet). Johan pastes this file as the first message of a new chat in the hub project, followed by the report of a build chat (its STOP A or STOP B). Take this file from `main` (`docs/maintenance/review_prompt.md`). When the build under review adds or changes this file, take it from that build's branch. A review chat takes no part in the build. Its value is that it checks the work without having produced it. Everything it needs is in this file, the repository and the hub project.
+Version 1.2 (2026-11-24, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/README.md` and the outputs of the Swedish sheet; 1.2 in v1.3.0: `bash setup.sh --check` and an install only with Johan's consent, the measuring of the sheet by `python -m hub.measure_sheet`). A review of an analysis chat uses `docs/maintenance/analysis_review_prompt.md`. Johan pastes this file as the first message of a new chat in the hub project, followed by the report of a build chat (its STOP A or STOP B). Take this file from `main` (`docs/maintenance/review_prompt.md`). When the build under review adds or changes this file, take it from that build's branch. A review chat takes no part in the build. Its value is that it checks the work without having produced it. Everything it needs is in this file, the repository and the hub project.
 
 ## Role
 - Check every claim of the report in the repository, the GitHub Actions runs and the files, never from the report or from memory. Three errors of the first build of v1.0.0 came from unchecked assumptions.
@@ -12,7 +12,7 @@ Version 1.1 (2026-11-23, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/
 
 ## Setup
 - Clone the branch under review with `git clone --depth 1 --branch build/v<version> https://github.com/Lund-University-Social-Epidemiology/smaihda-hub`, then `git fetch --depth=30 origin build/v<version> main tag <tag of the release in force>` (the tag that `claude/HUB_changelog.md` names; without `tag`, the fetch brings its commit but not the tag, and the diff of check 2 fails on the tag's name). Run `git submodule update --init engine` after each checkout.
-- Run `bash setup.sh`. Set `SMAIHDA_ESS_TABLE` to the project file `ESS_tabla_estratos_n_casos.csv`. Without it, the three golden ESS tests skip.
+- Run `bash setup.sh --check`, which reports what is missing and installs nothing. Installing (`bash setup.sh`, which uses `sudo apt-get` for R and lme4) needs Johan's explicit consent in the chat: ask for it, and run it only after he has said yes. Set `SMAIHDA_ESS_TABLE` to the project file `ESS_tabla_estratos_n_casos.csv`. Without it, the three golden ESS tests skip.
 - Run every test: `python3 tests/run_tests.py all --out <work folder> --report <path outside the repository>`. It takes about 30 minutes, so run it in the background while you read the diff.
 - Where the outputs are in the work folder:
   - the golden VT case: `planted_errors_test_planted_errors/`;
@@ -22,6 +22,7 @@ Version 1.1 (2026-11-23, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/
   - the 50 sheets of the wording test: `wording_test_wording/sheets/`;
   - the Swedish sheets: the three runs in `swedish_test_swedish/<case>/run/` (the Swedish sheet `<ID>_report_sheet` and the English `<ID>_report_sheet_en`, with their previews) and the 21 sheets of the word sets in `swedish_test_swedish/sheets/`;
   - the stress case: `stress_test_stress/`;
+  - the eight configurations of the pairwise test: `matrix_test_matrix/run<n>/out/`, with the Swedish sheets in runs 2, 4, 6 and 8;
   - the Malmö previews: `/tmp/malmo_*/hub/`.
 - GitHub from this session:
   - Actions runs: `gh run list -R Lund-University-Social-Epidemiology/smaihda-hub`, then `gh run view <id> --log`, or `--job <job id> --log` with the job ids from `gh api repos/<repo>/actions/runs/<id>/jobs`; `gh api repos/<repo>/actions/runs/<id> --jq .head_sha` gives the commit a run tested.
@@ -44,7 +45,7 @@ Version 1.1 (2026-11-23, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/
    - a hyphen that joins spec words;
    - a count before a fixed plural.
    Read the rendered sentences of every spec side by side. Defects found on 2026-11-22 this way: "a event", "a income pattern", "individuals without a user", "sex-age group-income".
-9. Layout of the report sheet: measure every text block of every sheet against its column with the script below, independent of the build's `check_sheet_layout()`. Look at the page previews of Malmö and second_long, not only VT. Defects inside the tested ranges show first in the sheets with two outcomes and labels of two words (found 2026-11-22: a stratum text 5.5 px into the gutter).
+9. Layout of the report sheet: measure every text block of every sheet against its column with `python -m hub.measure_sheet <html> [...]` of the branch, independent of the build's `check_sheet_layout()`. Look at the page previews of Malmö and second_long, not only VT. Defects inside the tested ranges show first in the sheets with two outcomes and labels of two words (found 2026-11-22: a stratum text 5.5 px into the gutter).
 10. Where a rule of the method is involved (`minn`, noise correction, standardisation, the benchmark), check it against the engine's code and the two preprints, not against the report. A benchmark is met at or below its value, since a higher share is worse.
 11. A spec field that validation accepts changes the output, or is refused.
 12. The documents agree with the code they describe: every hash, default, count, path and command in `README.md`, `docs/`, `templates/` and the documents of the hub project. Repeat the clone-and-check steps of `docs/claude/analysis_guide.md` on the tag or the target.
@@ -74,40 +75,4 @@ Version 1.1 (2026-11-23, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/
 5. Delete the build branch (**Branches**, the bin icon on its row).
 
 ## Appendix: measuring the text of a report sheet
-The script renders the sheet's HTML in print mode; the page is 184 mm wide by its CSS. For every text block outside the SVG figures (cells, headings, paragraphs, notes, footer), it measures the client rects of a range over the block's content against the block's content box (its rectangle less padding and border) and against the page. A positive value is a protrusion in pixels, and the build's tolerance is 0.75 px. Run it as `python3 measure_lines.py <absolute path of *_report_sheet.html> [...]`. On the Malmö sheet of commit `f447220` (before v1.0.0) it found two cells at 5.5 px. On every sheet of v1.0.0 it finds none.
-
-```python
-import sys
-from playwright.sync_api import sync_playwright
-JS = """() => {
-  const out = [];
-  document.querySelectorAll('.page').forEach((pg, pi) => {
-    const P = pg.getBoundingClientRect();
-    pg.querySelectorAll('td, th, p, h1, h2, li, .sub, .cap, .note, footer p').forEach(el => {
-      if (el.closest('svg')) return;
-      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
-      const L = r.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
-      const R = r.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
-      const rg = document.createRange(); rg.selectNodeContents(el);
-      let maxR = -1e9, minL = 1e9, n = 0; const tops = new Set();
-      for (const b of rg.getClientRects()) {
-        if (b.width === 0) continue;
-        maxR = Math.max(maxR, b.right); minL = Math.min(minL, b.left); tops.add(Math.round(b.top)); n++;
-      }
-      if (!n) return;
-      out.push({page: pi+1, tag: el.tagName + (el.className ? '.' + el.className : ''), text: el.textContent.trim().slice(0, 50),
-                over: Math.round(Math.max(maxR - R, L - minL, maxR - P.right) * 10) / 10, lines: tops.size});
-    });
-  });
-  return out;
-}"""
-for f in sys.argv[1:]:
-    with sync_playwright() as p:
-        b = p.chromium.launch(); pg = b.new_page(viewport={"width": 794, "height": 1123})
-        pg.emulate_media(media="print"); pg.goto("file://" + f)
-        res = pg.evaluate(JS); b.close()
-    bad = [r for r in res if r["over"] > 0.75]
-    print(f"{f.split('/')[-1]}: {len(res)} text blocks, {sum(r['lines'] for r in res)} line fragments, {len(bad)} beyond their column by > 0.75 px")
-    for r in bad[:10]:
-        print("   OVER", r)
-```
+From v1.3.0 the script that measured the text of a report sheet is the module `hub/measure_sheet.py` of the toolkit: `python -m hub.measure_sheet <absolute path of *_report_sheet.html> [...]`. It renders the sheet's HTML in print mode, measures every text block outside the SVG figures against its content box and the page, and reports each block beyond its column by more than 0.75 px (exit status 1). On the Malmö sheet of commit `f447220` (before v1.0.0) it found two cells at 5.5 px. On every sheet of v1.0.0 it found none. For a release before v1.3.0, the script is in the appendix of this file at that release.
