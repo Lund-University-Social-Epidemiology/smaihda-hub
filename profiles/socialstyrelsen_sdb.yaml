@@ -1,8 +1,9 @@
 # Source profile: wide export of Socialstyrelsen's statistical database (Statistikdatabasen)
 # States how such an export is read. What one dataset holds (its title, measures, areas, strata,
-# periods) is stated in the analysis specification (<ID>_spec.yaml), not here.
+# periods) is stated in the analysis specification (<ID>_spec.yaml), not here. Version 2 (v1.3.0): the index
+# columns counted from the year row (R1), and one source for the answer on the codes (D5).
 profile: socialstyrelsen_sdb
-profile_version: 1
+profile_version: 2
 description: Wide export (xlsx) of a table of Socialstyrelsen's statistical database, one column block per period
 publisher: Socialstyrelsen (National Board of Health and Welfare)
 licence: CC0 1.0
@@ -17,7 +18,8 @@ layout:
     month: 3
   measure_row: 4                # measure names of each period block; the index column names in the same row
   first_data_row: 5
-  index_columns: 4              # the first four columns name the row (for example Region, Kön, Ålder, Fas)
+  # index_columns left out (v1.3.0, R1): the columns before the first cell of the year row name the row (Region,
+  # Kön, Ålder, or four with Fas), so that one profile reads tables with three or four index columns
   footer:                       # the last row is a source line, every other cell empty
     startswith: Socialstyrelsens statistikdatabas
   period_format: year_month     # ISO YYYY-MM from the year row and the Swedish month name
@@ -28,11 +30,11 @@ codes:                          # non-numeric cell values and their meaning
   "X":
     status: masked
     meaning: Value masked for confidentiality (small cells and cells from which they could be derived)
-    source: Socialstyrelsen, confirmed 2026-11-06
+    source: Socialstyrelsen, answer of 2026-11-05 (follow-up answers of 2026-11-13), on the waiting-time database of specialised care
   "--":
     status: unreported
     meaning: Area-period with missing data
-    source: Socialstyrelsen, confirmed 2026-11-06
+    source: Socialstyrelsen, answer of 2026-11-05 (follow-up answers of 2026-11-13), on the waiting-time database of specialised care
 same_code_in_a_row_period: true # all measures of a row and period carry the same code (checked)
 
 label_normalisation:            # applied to the index columns before any comparison
