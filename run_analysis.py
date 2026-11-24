@@ -189,7 +189,7 @@ def read_decisions(path):
 
 
 def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False, decisions=None):
-    dec = read_decisions(decisions) if decisions else None        # v1.2.0, item 6: checked before the analysis
+    chat_dec = read_decisions(decisions) if decisions else None   # v1.2.0, item 6: checked before the analysis
     from hub import (bootstrap_compare, build_results, build_strata, check_report as C, derived, figures, keys as K,
                      re_compare, report_full, report_sheet, run_engine, sensitivity, stata_kit)
     from hub.r_twin import compare as rcompare, run as rrun
@@ -317,17 +317,18 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         L("Stage 3", name, "", f"hub/check_report.py: {fl} failures. {summ}")
     with open(os.path.join(out, f"{pid}_checks.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(["# Full report", *lines_t, "", "# Figures", *lines_f, "", "# Report sheet", *lines_s]) + "\n")
-    if dec:                                                          # v1.2.0, item 6
-        L("Stage 3", "Decisions of the chat", f"{dec[1]} (USER)", f"SHA-256 {dec[2]}; its text is placed below this table")
+    if chat_dec:                                                     # v1.2.0, item 6
+        L("Stage 3", "Decisions of the chat", f"{chat_dec[1]} (USER)",
+          f"SHA-256 {chat_dec[2]}; its text is placed below this table")
     if fails_t or fails_f or fails_s:
-        write_log(spec, out, log, dec)
+        write_log(spec, out, log, chat_dec)
         raise RunError(f"checks failed: full report {fails_t}, figures {fails_f}, report sheet {fails_s} "
                        f"(see {pid}_checks.txt)")
     handoff(spec, out)
     pkg = None
     if package:
-        pkg = build_package(spec, spec_path, out, log, dec)
-    write_log(spec, out, log, dec)
+        pkg = build_package(spec, spec_path, out, log, chat_dec)
+    write_log(spec, out, log, chat_dec)
     return dict(spec=spec, package=pkg, log=log)
 
 

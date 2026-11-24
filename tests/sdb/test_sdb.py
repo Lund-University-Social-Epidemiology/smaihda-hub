@@ -38,8 +38,9 @@ layout of an export of the statistical database.
    them.
 6. Decisions of the chat (item 6). With --decisions (on the command line), the analysis log of the output folder and that
    of the package hold the text below the table and its SHA-256 in the table, and the package verifies against its
-   MANIFEST.sha256. Clean control: without --decisions the section is that of v1.1.0. Planted errors: a decisions file
-   that is missing or empty stops before the analysis.
+   MANIFEST.sha256. Clean control: without --decisions the section is that of v1.1.0, on a spec with a benchmark (whose
+   decision in the log once took the place of the decisions file in this build). Planted errors: a decisions file that
+   is missing or empty stops before the analysis.
 Run: python tests/sdb/test_sdb.py [--out <folder>]
 """
 import argparse
@@ -502,6 +503,10 @@ def main(argv=None):
                 f"{type(e).__name__}: {str(e)[:300]}")
     # clean control: no units outside the grid
     s_cl = case(d, "clean_month", ANALYSED, pm, sv=True)
+    with open(s_cl, encoding="utf-8") as f:                  # a benchmark: its decision in the log is not a decision file
+        sp = yaml.safe_load(f)
+    sp["outcomes"][0]["benchmark"] = dict(value=30, source="an invented target of the hub tests, not a real target")
+    M.write_spec(sp, s_cl)
     try:
         run_analysis.run(s_cl, os.path.join(out, "run_clean_month"), pdf=False, package=True, skip_manifest=True)
         spec = specmod.load(s_cl)
@@ -522,7 +527,8 @@ def main(argv=None):
         log_clean = ""
 
     # ---- 6. decisions of the chat ---------------------------------------------------------------------------------------
-    chk("6 clean control: without --decisions the section of the analysis log is that of v1.1.0",
+    chk("6 clean control: without --decisions, on a spec with a benchmark, the section of the analysis log is that of "
+        "v1.1.0, with no row of decisions",
         log_clean.endswith("## Decisions taken in the chat\n\n(added by the analysis chat)\n")
         and "| Decisions of the chat |" not in log_clean)
     if "og_month" in runs:
