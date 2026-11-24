@@ -64,6 +64,11 @@ Adaptations (each change from the VT program):
       stratum grid of the outcomes that declare them (outcomes[].outside_grid).
   T15. v1.2.0, item 5: period_text(), in the captions of Tables 1 and 6, names the periods of the analysis
       (periods.analysis_first and periods.analysis_last), not those of the source file.
+  T17. v1.3.0, D2 and A1 (task of 2026-11-24, review of STOP A): at level standard the note of Table 6 names the figure
+      that the report holds (Figure 3a) and the intervals as those of the ESS preprint, since Figures 3b and 3c and
+      Table SI-5 are written at level publication only.
+  T18. v1.3.0, B5 (answer 5 of STOP A): with one period, H5 and H6 leave out the same areas; Table SI-3 shows the row
+      of H5, named as the same as H6, and leaves out that of H6. The locked results keep both rows.
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -372,8 +377,11 @@ class Builder:
                 f"contextual clustering of inequalities. G, additive shared gradient. CMI, contextual modification of "
                 f"inequalities. SE, standard error. {kdef}. 95% confidence intervals in "
                 f"parentheses, from the within-context bootstrap ({self.Ap} and strata fixed, {self.U} resampled within each "
-                f"cell, B = {k('meta.settings.B', 'n')}, recentred and truncated percentile intervals, S2 Text, S1 File, SI-5). "
-                f"The SCE rows are point estimates, shown stratum by stratum in Figures 3a to 3c. By chance alone, {chance} "
+                f"cell, B = {k('meta.settings.B', 'n')}, recentred and truncated percentile intervals, "
+                + ("S2 Text, S1 File, SI-5). The SCE rows are point estimates, shown stratum by stratum in Figures 3a to 3c. "
+                   if self.level == "publication" else                                              # T17 (v1.3.0, D2, A1)
+                   "S2 Text of the ESS preprint). The SCE rows are point estimates, shown stratum by stratum in Figure 3a. ")
+                + f"By chance alone, {chance} "
                 f"would lie more than 1.96 SE from zero. High-risk strata are those at or above the overall share. The "
                 f"classification measures are point estimates of a deterministic rule.")
         self.table("Table6", title, head, body, note)
@@ -471,9 +479,17 @@ class Builder:
         head = [[("Outcome", 1), ("Version", 1), ("N", 1), ("K", 1)] + [(lab.replace("{A}", self.A), 1) for _, lab, _ in self.MEAS]]
         lab = {o["alias"]: o["label"] for o in self.outs}
         body = []
+        one = specmod.single_period(self.spec)                       # T18 (v1.3.0, B5): with one period H6 equals H5
+        both = {r["outcome"] for r in rows if r["tag"] == "H5"} & {r["outcome"] for r in rows if r["tag"] == "H6"}
+        P = self.spec["period"].get("label", "period")
         for r in rows:
+            if one and r["tag"] == "H6" and r["outcome"] in both:
+                continue
             sel = f"arrays.sensitivity[outcome={r['outcome']};tag={r['tag']}]"
-            body.append([lab[r["outcome"]], k(sel + ".version", "t"), k(sel + ".N", "n"), k(sel + ".K", "n")] +
+            ver = k(sel + ".version", "t")
+            if one and r["tag"] == "H5" and r["outcome"] in both:
+                ver += f", the same as H6 with a single {P}"
+            body.append([lab[r["outcome"]], ver, k(sel + ".N", "n"), k(sel + ".K", "n")] +
                         [k(f"{sel}.{m}", d) for m, _, d in self.MEAS])
         tags = {r["tag"] for r in rows}
         parts = [f"Main analysis = complete case (H1), the masked {specmod.stratum_period(self.spec, generic=True)[1]} left out."]  # T13

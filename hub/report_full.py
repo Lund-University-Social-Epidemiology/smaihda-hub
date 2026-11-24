@@ -95,6 +95,16 @@ Adaptations (each change from the VT program):
       <area>-<periods> (with one period, the areas) that hold them, that they are not analysed, and the meaning and
       source that the specification gives; the sentence on the additivity names the <area>-<periods> whose margin also
       counts them. Table B says that the published series counts them, and Figure 1 shows them among the units left out.
+  F17. v1.3.0, D1 and A2 (task of 2026-11-24, review of STOP A): the sentences on masked cells and sensitivity analyses
+      are decided per outcome from the locked rows of the sensitivity analyses: the paragraph "Masked cells" of the
+      Methods says that no cell was masked and that the handlings of the specification were not run, names the outcomes
+      without masked cells apart, and names Table SI-3 only where it is written; "Data and strata" says that the masked
+      units are allocated or dropped in the sensitivity analyses only where a handling of them was run; the section
+      "Sensitivity analyses" says that the specification defines none only where it defines none. With one period, H5 and
+      H6 drop the same areas and are named together (B5, answer 5 of STOP A).
+  F18. v1.3.0, D2 and A1: a table or figure is named only where the report holds it: Figure 3c (level publication) and
+      Table 3 (example areas) in Question 2, Table B (more than one period) in "Data and strata". hub/check_report.py
+      check_references() checks every reference of the full report.
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -207,6 +217,31 @@ class Report:
     def cw(self, al, n="plural"):
         return next(o for o in self.outs if o["alias"] == al)["case_words"][n]
 
+    def sens_tags(self, al):
+        """F17 (v1.3.0, D1): the versions of the sensitivity analyses run for an outcome, the locked rows other than H1."""
+        return [r["tag"] for r in (self.R.A.get("sensitivity") or []) if r["outcome"] == al and r["tag"] != "H1"]
+
+    def masking_run(self, al):
+        """F17: the handlings of the masked cells run for an outcome."""
+        mt = list((self.spec.get("masking") or {}).get("sensitivity") or [])
+        return [t for t in self.sens_tags(al) if t in mt]
+
+    def drawn(self, fid):
+        """F18 (v1.3.0, D2): whether the report holds a figure. With the figures given, from them; else by the rule of
+        hub/figures (Figures 3b, 3c, S1, S2 and S9 at level publication only)."""
+        if self.figures:
+            return any(f[0] == fid for f in self.figures)
+        from hub.figures import PUBLICATION_ONLY
+        return fid not in PUBLICATION_ONLY or self.spec.get("level") == "publication"
+
+    def has_table3(self):
+        """F18: Table 3 is written only with example areas (hub/tables.py table3())."""
+        return bool(self.R.A.get("examples"))
+
+    def outlist(self, outs):
+        labs = [self.lab(o["alias"]) for o in outs]
+        return labs[0] if len(labs) == 1 else ", ".join(labs[:-1]) + " and " + labs[-1]
+
     # ---- analysis summary ----------------------------------------------------------------------------------------
     def summary(self):
         sec = "Analysis summary"
@@ -232,9 +267,10 @@ class Report:
         self.add("h2", sec, sec)
         one = len(self.spec["period"]["periods"]) == 1                                              # F10
         pooled = "" if one else f"The {Pp} are pooled, so that each stratum combines the {U} of all {Pp} of the analysis. "
+        tabs = (f"Table A the {U} by {A} and {P}" if one else                                            # F18, A1
+                f"Table A the {U} by {A} and {P} and Table B the national series by {P}")
         self.add("p", sec, f"The strata are the combinations of {self.adim}. {pooled}Table 1 describes the analytical sample, Figure 1 the flow into "
-                           f"it, Table A the {U} by {A} and {P} and Table B the national series by {P}. The data report of the "
-                           f"package gives every check of the build.")
+                           f"it, {tabs}. The data report of the package gives every check of the build.")
         for o in self.outs:
             al = o["alias"]
             b = f"{al}.build."
@@ -262,7 +298,16 @@ class Report:
                       f"({k(b + 'masked_share', '2%')} of the published total of "
                       f"{k(b + 'published_national_total', 'n')}), derived from the published margins of the {A}. "
                       f"{self.pl(b + 'masked_n', 'It is', 'They are')} left "
-                      f"out of the main analysis (complete case) and allocated or dropped in the sensitivity analyses. ")
+                      f"out of the main analysis (complete case)")
+                mr = self.masking_run(al)                                                           # F17, A2
+                if not mr:
+                    t += ", and no sensitivity analysis of the masked cells was run. "
+                elif set(mr) <= {"H2", "H3", "H4"}:
+                    t += " and allocated in the sensitivity analyses. "
+                elif set(mr) <= {"H5", "H6"}:
+                    t += " and dropped in the sensitivity analyses. "
+                else:
+                    t += " and allocated or dropped in the sensitivity analyses. "
             else:
                 t += "No cell was masked. "
             og = self.has(b + "outside_grid_n")                                                    # F16
@@ -383,11 +428,26 @@ class Report:
                    f"of the most evident modification components of Question 2."
                  + (" " + minn_sentence(self.spec, [f[0] for f in self.figures])
                     if self.figures and any(self.v(o["alias"] + ".d.n_below_minn") for o in self.outs) else ""))
-        m = self.spec.get("masking") or {}
-        sens = list(m.get("sensitivity") or []) + [x["tag"] for x in self.spec.get("sensitivity_extra") or []]
-        t = (f"Masked cells. The main analysis is complete case: the masked {self.SPp} are left out. ")
-        if sens:
-            t += f"The sensitivity analyses ({', '.join(sens)}) are described with Table SI-3."
+        # F17 (v1.3.0, D1): decided per outcome from the locked rows of the sensitivity analyses
+        mt = list((self.spec.get("masking") or {}).get("sensitivity") or [])
+        ex = [x["tag"] for x in self.spec.get("sensitivity_extra") or []]
+        ran = {t_ for o in self.outs for t_ in self.sens_tags(o["alias"])}
+        lst = [t_ for t_ in mt + ex if t_ in ran]                    # the versions of Table SI-3, in the order of the spec
+        masked = [o for o in self.outs if self.v(o["alias"] + ".build.masked_n") > 0]
+        clear = [o for o in self.outs if o not in masked]
+        if masked:
+            t = f"Masked cells. The main analysis is complete case: the masked {self.SPp} are left out. "
+            if lst:
+                t += f"The sensitivity analyses ({', '.join(lst)}) are described with Table SI-3. "
+            if clear and mt:
+                t += (f"{'The outcome' if len(clear) == 1 else 'The outcomes'} {self.outlist(clear)} "
+                      f"{'has' if len(clear) == 1 else 'have'} no masked cell, so the handlings of the masked cells were not "
+                      f"run for {'it' if len(clear) == 1 else 'them'}. ")
+        else:
+            t = (f"Masked cells. No cell was masked, so the main analysis leaves no {self.SP} out"
+                 + (f", and the sensitivity analyses of the masked cells ({', '.join(mt)}) were not run. " if mt else ". "))
+            if lst:
+                t += f"The sensitivity analyses ({', '.join(lst)}) are described with Table SI-3. "
         self.add("p", sec, t.strip())
 
     # ---- results by question -------------------------------------------------------------------------------------------
@@ -478,7 +538,8 @@ class Report:
     def q2(self, p):
         A, Ap = self.A, self.Ap
         d = p + ".d."
-        t = (f"The stratum ARD modification components (Figure 3c) summarise whether the {Ap} change the sociodemographic "
+        fig3c = " (Figure 3c)" if self.drawn("fig3c") else ""                                     # F18, D2
+        t = (f"The stratum ARD modification components{fig3c} summarise whether the {Ap} change the sociodemographic "
              f"differences. Of the {self.c(d + 'K_std', 'component', 'components')}, {k(d + 'gamma_sig', 'n')} lay more than 1.96 standard errors "
              f"from zero, against about {k(d + 'gamma_sig_chance', '0')} expected by chance if no {A} modified anything (Table 6). ")
         t += ("The count lies above the count expected by chance, so the {Ap} changed the sociodemographic differences as "
@@ -487,7 +548,7 @@ class Report:
         if self.v(d + "floor_cells"):
             t += (f"In {k(d + 'floor_cells', 'n')} {self.pl(d + 'floor_cells', 'stratum', 'strata')} the expected share is negative, so the modification component is partly "
                   f"the floor of the scale. {self.pl(d + 'floor_cells', 'It carries', 'They carry')} {k(d + 'floor_share_Vcmi', '1')}% of the variance of the modification "
-                  f"components (Table 3). ")
+                  f"components{' (Table 3)' if self.has_table3() else ''}. ")                       # F18, D2
         else:
             t += "No expected share is negative, so the floor of the scale does not enter the modification components. "
         dim, src = specmod.twin_dimension(self.spec)
@@ -561,26 +622,40 @@ class Report:
         sec = "Sensitivity analyses"
         self.add("h2", sec, sec)
         rows = self.R.A.get("sensitivity") or []
-        if not any(r["tag"] != "H1" for r in rows):
+        sp = self.spec
+        defines = bool((sp.get("masking") or {}).get("sensitivity") or sp.get("sensitivity_extra") or sp.get("weights"))
+        if not defines and not any(r["tag"] != "H1" for r in rows):                                 # F17, D1
             self.add("p", sec, "The specification defines no sensitivity analysis.")
             return
+        one = specmod.single_period(sp)
         for o in self.outs:
             al = o["alias"]
             if not self.has(f"{al}.sens.max_change"):
-                self.add("p", sec, f"**{self.lab(al)}.** No version of the sensitivity analyses applies to this outcome, since "
-                                   f"it has no masked cells and no other version names it.")
+                if self.v(al + ".build.masked_n") > 0:                                              # F17
+                    self.add("p", sec, f"**{self.lab(al)}.** No version of the sensitivity analyses applies to this outcome: "
+                                       f"the specification names no handling of its masked cells and no other version.")
+                else:
+                    self.add("p", sec, f"**{self.lab(al)}.** No version of the sensitivity analyses applies to this outcome, "
+                                       f"since it has no masked cells and no other version names it.")
                 continue
             meas = SENS_NAMES.get(self.v(f"{al}.sens.max_change_measure"), "a measure").replace("{A}", self.A)
             t = (f"**{self.lab(al)}.** Over the versions of Table SI-3, the largest change of a measure of Table 6 from the main "
                  f"analysis was {k(al + '.sens.max_change', '1')} points, in {meas} under {k(al + '.sens.max_change_version', 't')}.")
             tags = [r["tag"] for r in rows if r["outcome"] == al and r["tag"] != "H1"]
+            same56 = one and "H5" in tags and "H6" in tags                                          # F17, B5
             per = []
             for tg in tags:
+                if same56 and tg == "H6":
+                    continue
                 if self.has(f"{al}.sens.{tg}.max_change"):
                     mm = SENS_NAMES.get(self.v(f"{al}.sens.{tg}.max_change_measure"), "a measure").replace("{A}", self.A)
-                    per.append(f"{tg} {k(f'{al}.sens.{tg}.max_change', '1')} points ({mm})")              # F5
+                    nm = "H5 and H6" if same56 and tg == "H5" else tg
+                    per.append(f"{nm} {k(f'{al}.sens.{tg}.max_change', '1')} points ({mm})")              # F5
             if per:
                 t += " By version, the largest change was " + (", ".join(per[:-1]) + " and " + per[-1] if len(per) > 1 else per[0]) + "."
+            if same56:
+                t += (f" With a single {self.P}, H5 and H6 leave out the same {self.Ap}, so that they are one analysis "
+                      f"(Table SI-3).")
             self.add("p", sec, t)
 
     # ---- checks -------------------------------------------------------------------------------------------------------

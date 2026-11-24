@@ -119,11 +119,13 @@ def sha256_file(path):
     return h.hexdigest()
 
 
-def load(path):
+def load(path, data=True):
+    """The spec with its defaults, validated. data=False (v1.3.0, D6 and A5): the data files and a profile file given by
+    its path are not required, for a command that reads no data (the check of a text, hub/check_report.py)."""
     with open(path, encoding="utf-8") as f:
         spec = yaml.safe_load(f)
     spec = with_defaults(spec)
-    validate(spec, os.path.dirname(os.path.abspath(path)))
+    validate(spec, os.path.dirname(os.path.abspath(path)), data=data)
     return spec
 
 
@@ -245,7 +247,7 @@ def outside_grid_problems(o, at_lock=False):
     return e
 
 
-def validate(spec, base_dir="."):
+def validate(spec, base_dir=".", data=True):
     e = []
     for k in REQUIRED:
         if k not in spec:
@@ -270,12 +272,12 @@ def validate(spec, base_dir="."):
     for k in ("profile", "dataset", "extract_date", "legal_status", "licence", "files"):
         if k not in src:
             _err(e, f"source.{k} missing")
-    if "profile" in src:                                                                    # V12
+    if "profile" in src and (data or not profmod.is_path(src["profile"])):                 # V12; D6, A5
         try:
             profmod.load(src["profile"], base_dir)
         except profmod.ProfileError as ex:
             _err(e, str(ex))
-    for f in src.get("files", []):
+    for f in (src.get("files", []) if data else []):                                         # D6
         p = f["path"] if os.path.isabs(f["path"]) else os.path.join(base_dir, f["path"])
         if not os.path.exists(p):
             _err(e, f"source file not found: {f['path']}")

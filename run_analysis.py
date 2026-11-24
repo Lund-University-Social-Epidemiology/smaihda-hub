@@ -271,9 +271,8 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     rrun.run(spec_path, out)
     rcompare.run(spec_path, out)
     derived.run(spec_path, out)
-    sensitivity.run(spec_path, out)
-    L("Stage 2", "Derived quantities and sensitivity analyses",
-      f"Versions: {', '.join((spec['masking'].get('sensitivity') or []) + [x['tag'] for x in spec.get('sensitivity_extra') or []] + [w['prefix'] for w in spec.get('weights') or []]) or 'none'} (USER, DEFAULT)", "")
+    _, sens_out, _ = sensitivity.run(spec_path, out)
+    L("Stage 2", "Derived quantities and sensitivity analyses", *sensitivity_log(spec, spec_path, sens_out))
     if spec["level"] == "publication":
         bootstrap_compare.run(spec_path, out)
         re_compare.run(spec_path, out)
@@ -299,6 +298,9 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     with open(os.path.join(out, f"{pid}_keys.csv"), encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     fails_t, lines_t = C.check(R, spec, text, rows, formulas=report_full.formula_strings(R, spec))
+    for fl_, ln_ in (C.check_references(text), C.check_sensitivity_text(R, spec, text)):     # v1.3.0, D1 and D2
+        fails_t += fl_
+        lines_t = [x for x in lines_t if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails_t == 0 else f"FAIL ({fails_t})")]
     fails_f, lines_f = C.check_figures(R, fig_keys, spec, text)
     # v1.1.0, item 6: each sheet with its keys file and its language (with sv, the Swedish sheet and the English one)
     fails_s, lines_s = 0, []
@@ -330,6 +332,32 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         pkg = build_package(spec, spec_path, out, log, chat_dec)
     write_log(spec, out, log, chat_dec)
     return dict(spec=spec, package=pkg, log=log)
+
+
+def sensitivity_log(spec, spec_path, sens_out):
+    """v1.3.0, D1: the versions of the specification with their source, and for each outcome the versions run and the
+    handlings of the masked cells not run, since the outcome has no masked cell (B5: with one period H6 is H5)."""
+    import yaml
+    with open(spec_path, encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+    mt = list(spec["masking"].get("sensitivity") or [])
+    msrc = "USER" if "sensitivity" in (raw.get("masking") or {}) else "DEFAULT"
+    parts = [f"handlings of masked cells {', '.join(mt) or 'none'} ({msrc})"]
+    ex = [x["tag"] for x in spec.get("sensitivity_extra") or []] + [w["prefix"] for w in spec.get("weights") or []]
+    if ex:
+        parts.append(f"other versions {', '.join(ex)} (USER)")
+    chk = []
+    for o in spec["outcomes"]:
+        rec = sens_out["outcomes"][o["alias"]]
+        tags = [v["tag"] for v in rec["versions"]]
+        c = f"{o['alias']}: run {', '.join(tags) or 'none'}"
+        nr = [x["tag"] for x in rec.get("not_run") or []]
+        if nr:
+            c += f"; {', '.join(nr)} not run: no masked cell"
+        if specmod.single_period(spec) and "H5" in tags and "H6" in tags:
+            c += "; with a single period H6 leaves out the same areas as H5"
+        chk.append(c)
+    return "Versions of the specification: " + "; ".join(parts), "; ".join(chk)
 
 
 def yaml_settings(spec_path):

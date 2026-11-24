@@ -98,11 +98,28 @@ Adaptations (each change from the VT program):
       glossary (hub/sv.py); the Swedish number words; no decimal point in a number of the text; and a closed vocabulary,
       every word a word of the fixed phrases of hub/sv.py or of the Swedish words of the spec, so that an English word left
       on the sheet is found. check_wording_sv() checks the grammar rules of the Swedish sheet in the tests (C22).
+  C23. v1.3.0, D3 (task of 2026-11-24): the context warning drops the first token of a recorded context where it holds a
+      "/", since the window of 60 characters can begin inside a URL, a DOI or a path, which the cleaning removes from the
+      text but cannot recognise in the cut context (a false warning in the Analysis summary, after the source URL).
+  C24. v1.3.0, D2 and A1: check_references() finds a reference to a table or a figure that the full report does not hold:
+      every "Table <n>", "Table <letter>", "Table SI-<n>", "Table S<n>", "Figure <n><letter>" and "Figure S<n>", with
+      lists and ranges ("Tables 2 and 4", "Figures 3a to 3c"), and a bare "SI-<n>", must have its caption in the text
+      ("Table 3" is held by "Table 3a", "Table A" by "Table A1"). A reference followed by "of the" names another document
+      ("Table 1 of the S-MAIHDA preprint") and is set aside. Run on the full report by run_analysis.py and the tests;
+      for another text with --references.
+  C25. v1.3.0, D1 and A2: check_sensitivity_text() checks the sentences on masked cells and sensitivity analyses of the
+      full report against the locked rows of the sensitivity analyses: "defines no sensitivity analysis" only where the
+      specification defines none, "No cell was masked" in the Methods only where no outcome has a masked cell, the
+      handlings "were not run" only where one was not run, the masked units "allocated or dropped in the sensitivity
+      analyses" once for each outcome whose masked cells a handling treated, and every version named in the section
+      "Sensitivity analyses" one that was run. Run on the full report by run_analysis.py and the tests.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
 Usage: python -m hub.check_report --results <ID>_results_locked.json --spec <spec.yaml> --text <text.md>
-       --keys <keys.csv> [--ris <references.ris>] [--write-context <new keys file>]
+       --keys <keys.csv> [--ris <references.ris>] [--write-context <new keys file>] [--references | --full-report]
+The specification is validated without its data files and without a profile file given by its path (v1.3.0, D6): the
+check of a text reads no data, so it runs in an unpacked package as it stands.
 """
 import argparse
 import collections
@@ -194,6 +211,13 @@ def export_text(t):
     t = re.sub(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$", " ", t, flags=re.M)
     t = re.sub(r"(?m)^#{1,6}\s*", "", t)
     return t
+
+
+def context_head(c):
+    """C23 (v1.3.0, D3): a recorded context without its first token where that token holds a "/": the window of 60
+    characters may begin inside a URL, a DOI or a path, which export_text() removes from the text but cannot recognise
+    once it is cut."""
+    return re.sub(r"^\S*/\S*\s*", "", c)
 
 
 def ris_records(path):
@@ -344,7 +368,7 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
     flat = lambda s: re.sub(r"\s+", " ", s.replace("|", " ")).strip()
     ftext, moved = flat(text), []
     for r in rows:
-        w, c = flat(export_text(r["written"])), flat(export_text(r["context"]))[-20:]     # cleaned as the text is
+        w, c = flat(export_text(r["written"])), flat(export_text(context_head(r["context"])))[-20:]   # C10, C23
         if not c or not w:
             continue
         hits = [m.start() for m in re.finditer(re.escape(w), ftext)]
@@ -373,6 +397,106 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
     p(f"   warnings: {len(warns)} words, {len(flags)} open flags" + (f": {', '.join(sorted(set(flags)))}" if flags else ""))
     p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
     return fails, out
+
+
+# ---- references and sensitivity sentences of the full report (v1.3.0) -----------------------------------------------------
+REF_ID = r"(?:SI-\d+|S\d+|[A-Z]\d?(?![a-z\-])|\d+[a-z]?)"
+REF = re.compile(rf"\b(Tables?|Figures?)\s+({REF_ID}(?:\s*(?:,|and|to)\s*{REF_ID})*)")
+CAP_TABLE = re.compile(rf"^\*\*Table ({REF_ID})[.( ]", re.M)
+CAP_FIGURE = re.compile(rf"^Figure ({REF_ID})[.,( ]", re.M)
+BARE_SI = re.compile(r"(?<!Table )(?<!Tables )\bSI-(\d+)(?![\w\-])")
+
+
+def _expand(items):
+    """The identifiers of a list or range of references: "3a to 3c" gives 3a, 3b, 3c and "2 to 6" gives 2 to 6."""
+    toks = re.split(r"\s*(,|and|to)\s*", items.strip())
+    ids, i = [toks[0]], 1
+    while i < len(toks) - 1:
+        sep, nxt = toks[i], toks[i + 1]
+        if sep == "to":
+            a, b = ids[-1], nxt
+            ma, mb = re.fullmatch(r"(\D*)(\d+)([a-z]?)", a), re.fullmatch(r"(\D*)(\d+)([a-z]?)", b)
+            if ma and mb and ma.group(1) == mb.group(1):
+                if ma.group(2) == mb.group(2) and ma.group(3) and mb.group(3):
+                    ids += [ma.group(1) + ma.group(2) + chr(c) for c in range(ord(ma.group(3)) + 1, ord(mb.group(3)) + 1)]
+                elif not ma.group(3) and not mb.group(3):
+                    ids += [ma.group(1) + str(n) for n in range(int(ma.group(2)) + 1, int(mb.group(2)) + 1)]
+                else:
+                    ids.append(b)
+            else:
+                ids.append(b)
+        else:
+            ids.append(nxt)
+        i += 2
+    return ids
+
+
+def check_references(text_raw):
+    """C24 (v1.3.0, D2 and A1): every reference to a table or figure of the text names one whose caption the text holds.
+    Returns (failures, lines)."""
+    tabs = set(CAP_TABLE.findall(text_raw))
+    figs = set(CAP_FIGURE.findall(text_raw))
+    text = export_text(text_raw)
+    held = lambda x, have: x in have or any(h.startswith(x) and re.fullmatch(r"[a-z]|\d", h[len(x):]) for h in have)
+    out, bad, n = [], 0, 0
+    for m in REF.finditer(text):
+        if re.match(r"\s*of the\b", text[m.end():]):
+            continue                                                     # another document
+        kind = "Table" if m.group(1).startswith("Table") else "Figure"
+        for x in _expand(m.group(2)):
+            n += 1
+            if not held(x, tabs if kind == "Table" else figs):
+                out.append(f"   REFERENCE {kind} {x} not in the report: ...{ctx(text, m.start(), m.end(), 50, 20)}")
+                bad += 1
+    for m in BARE_SI.finditer(text):
+        if re.match(r"\s*of the\b", text[m.end():]):
+            continue
+        n += 1
+        if not held("SI-" + m.group(1), tabs):
+            out.append(f"   REFERENCE SI-{m.group(1)} not in the report: ...{ctx(text, m.start(), m.end(), 50, 20)}")
+            bad += 1
+    out.append(f"references: {n} references to {len(tabs)} tables and {len(figs)} figures of the report, {bad} not in it")
+    return bad, out
+
+
+def check_sensitivity_text(R, spec, text_raw):
+    """C25 (v1.3.0, D1 and A2): the sentences on masked cells and sensitivity analyses against the locked rows of the
+    sensitivity analyses. Returns (failures, lines)."""
+    text = re.sub(r"\s+", " ", export_text(text_raw))
+    rows = R.A.get("sensitivity") or []
+    outs = spec["outcomes"]
+    mt = list((spec.get("masking") or {}).get("sensitivity") or [])
+    run = {o["alias"]: [r["tag"] for r in rows if r["outcome"] == o["alias"] and r["tag"] != "H1"] for o in outs}
+    masked = {o["alias"]: (R.S.get(o["alias"] + ".build.masked_n") or {}).get("value", 0) > 0 for o in outs}
+    defines = bool(mt or spec.get("sensitivity_extra") or spec.get("weights"))
+    out, bad = [], 0
+
+    def fail(what):
+        nonlocal bad
+        out.append(f"   SENSITIVITY {what}")
+        bad += 1
+    if "defines no sensitivity analysis" in text and defines:
+        fail("the text says that the specification defines no sensitivity analysis; it defines "
+             + ", ".join(mt + [x["tag"] for x in spec.get("sensitivity_extra") or []] + [w["prefix"] for w in spec.get("weights") or []]))
+    if "No cell was masked, so the main analysis" in text and any(masked.values()):
+        fail("the Methods say that no cell was masked; an outcome has masked cells")
+    not_run = [o["alias"] for o in outs if any(t not in run[o["alias"]] for t in mt)]
+    if ("were not run" in text) != bool(not_run and mt):
+        fail("the text says that handlings of the masked cells were not run" if "were not run" in text else
+             f"handlings of the masked cells were not run for {', '.join(not_run)}, and the text does not say so")
+    treated = sum(1 for o in outs if masked[o["alias"]] and any(t in mt for t in run[o["alias"]]))
+    said = len(re.findall(r"\(complete case\) and (?:allocated or dropped|allocated|dropped) in the sensitivity analyses", text))
+    if said != treated:
+        fail(f"{said} outcomes said to have their masked units allocated or dropped in the sensitivity analyses, "
+             f"{treated} have a handling of masked cells run")
+    m = re.search(r"(?m)^#{1,6}\s*Sensitivity analyses\s*$(.*?)(?=^#{1,6}\s)", text_raw + "\n# end", re.S)
+    if m:
+        ran = {t for v in run.values() for t in v} | {"H1"}
+        for t in sorted(set(re.findall(r"\bH[1-9]\b", m.group(1)))):
+            if t not in ran:
+                fail(f"the section Sensitivity analyses names {t}, which was not run")
+    out.append(f"sensitivity sentences: {bad} findings")
+    return bad, out
 
 
 # ---- the report sheet ----------------------------------------------------------------------------------------------------
@@ -1152,8 +1276,11 @@ def main(argv=None):
                                       "small strata is checked too)")
     ap.add_argument("--ris", default=None)
     ap.add_argument("--write-context", default=None)
+    ap.add_argument("--references", action="store_true", help="also check every reference to a table or figure (C24)")
+    ap.add_argument("--full-report", action="store_true", help="the text is the full report of the package: also check "
+                    "its references (C24) and its sentences on the sensitivity analyses (C25)")
     a = ap.parse_args(argv)
-    spec = specmod.load(a.spec)
+    spec = specmod.load(a.spec, data=False)              # v1.3.0, D6: the check of a text reads no data
     with open(a.results, encoding="utf-8") as f:
         R = K.Results(json.load(f), spec)
     if a.figures:
@@ -1174,6 +1301,14 @@ def main(argv=None):
         rows = list(csv.DictReader(f))
     from hub import report_full
     fails, lines = check(R, spec, text, rows, a.ris, a.write_context, formulas=report_full.formula_strings(R, spec))
+    extra = []
+    if a.references or a.full_report:
+        extra.append(check_references(text))
+    if a.full_report:
+        extra.append(check_sensitivity_text(R, spec, text))
+    for fl_, ln_ in extra:
+        fails += fl_
+        lines = [x for x in lines if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})")]
     print("\n".join(lines))
     return 1 if fails else 0
 
