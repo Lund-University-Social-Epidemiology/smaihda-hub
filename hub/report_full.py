@@ -86,7 +86,10 @@ Adaptations (each change from the VT program):
   F15. v1.1.0, item 4 (the known defect of v1.0.1): the check of the periods in the section Checks counts the periods of
       the analysis (<o>.build.n_periods_in_analysis) and names the periods of the source after them where the source
       holds more: "The quarter of the analysis is that of the specification (1 of the 4 quarters of the source)", where
-      v1.0.1 wrote "(4 quarters)"; "(13 months)" where the source holds exactly the periods of the analysis.
+      v1.0.1 wrote "(4 quarters)"; "(13 months)" where the source holds exactly the periods of the analysis. v1.2.0,
+      item 5: the other period words of the full report, the captions of Tables 1 and 6 (hub/tables.py T15) and Figure 1
+      (L9), name the periods of the analysis, not those of the source; the periods of the source are named only here and
+      in the data report.
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 

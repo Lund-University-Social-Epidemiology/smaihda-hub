@@ -60,6 +60,8 @@ Adaptations (each change from the VT program):
   T14. v1.0.1, request 2: every count before a fixed plural takes the singular after a count of one (pl()): the note
       of Table A ("1 stratum-month in 1 region-month, 1 individual"), the titles and notes that count areas, strata,
       components and replicates.
+  T15. v1.2.0, item 5: period_text(), in the captions of Tables 1 and 6, names the periods of the analysis
+      (periods.analysis_first and periods.analysis_last), not those of the source file.
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -130,9 +132,10 @@ class Builder:
         return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
     def period_text(self):
+        """T15 (v1.2.0, item 5): the periods of the analysis, not those of the source file."""
         if len(self.spec["period"]["periods"]) == 1:                 # a single period is named once
-            return k("periods.first", "period")
-        return f"{k('periods.first', 'period')} to {k('periods.last', 'period')}"
+            return k("periods.analysis_first", "period")
+        return f"{k('periods.analysis_first', 'period')} to {k('periods.analysis_last', 'period')}"
 
     def source_sentence(self):
         return (f"Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}, licence "

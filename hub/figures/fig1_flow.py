@@ -14,7 +14,8 @@ hub/spec.py; Johan's review of 65c3feb, 2026-11-22), and the area-periods and st
 combination() (V8; review of f447220); L7. v1.0.1, request 1 (Johan, STOP A of 2026-11-23): with one period the box of
 the source leaves out the line of the area-periods reported ("25 of 25 area-tables reported", golden Malmö), and the
 excluded cells are the masked strata (rule a and b of hub/spec.py V9); L8. v1.0.1, request 2: a count of one takes the
-singular ("1 stratum", "1 individual", "1 area"). Unchanged: the layout, the boxes and the arrows.
+singular ("1 stratum", "1 individual", "1 area"); L9. v1.2.0, item 5: the box of the source names the periods of the
+analysis (periods.analysis_*), not those of the source file. Unchanged: the layout, the boxes and the arrows.
 """
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
@@ -56,8 +57,9 @@ def draw(R, spec, outdir, log):
     X, W, XR, WR = 34, 54, 81, 34
     dims = " x ".join(d["label"] for d in spec["sociodemographic"])
     src = [L("spec.source.dataset", "t"), f"extracted {L('build.extract_date', 'date')}",
-           (f"{L('periods.first', 'period')} to {L('periods.last', 'period')} ({L('periods.n', 'n')} {pl('periods.n', P, Pp)})"
-            if len(spec["period"]["periods"]) > 1 else f"{P} {L('periods.first', 'period')}"),
+           (f"{L('periods.analysis_first', 'period')} to {L('periods.analysis_last', 'period')} "               # v1.2.0, item 5
+            f"({L('periods.analysis_n', 'n')} {pl('periods.analysis_n', P, Pp)})"
+            if len(spec["period"]["periods"]) > 1 else f"{P} {L('periods.analysis_first', 'period')}"),
            f"{L(al0 + '.d.n_areas', 'n')} {pl(al0 + '.d.n_areas', F.A, F.Ap)} x {dims}"]                          # L8
     for o in outs if not specmod.single_period(spec) else []:                       # L7, V9 rule a
         al = o["alias"]

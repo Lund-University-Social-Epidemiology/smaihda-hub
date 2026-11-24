@@ -59,6 +59,8 @@ Adaptations (each change from the VT program):
        totals, the national totals or both, without a count of zero ("no area total for 0 area-periods ()"), and points
        to margins.generate of the profile, which the readers wide_xlsx and long_csv read, in place of the profile
        stratum_table, which cannot read a wide export.
+  B17. v1.2.0, item 5: where the source holds more periods than the analysis, the data report names the periods of the
+       analysis beside those of the source.
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -470,6 +472,16 @@ def data_report(spec, res):
                 flags=res["flags"], series=res["series"], pattern=res["pattern"])
 
 
+def period_analysis_md(spec, ch):
+    """B17 (v1.2.0, item 5): the periods of the analysis beside those of the source, where they differ."""
+    per = set(str(p) for p in spec["period"]["periods"])
+    pa = [p for p in ch["periods_in_source"] if p in per]
+    if not pa or pa == list(ch["periods_in_source"]):
+        return ""
+    return (f"Periods of the analysis: {len(pa)} ({pa[0]}" + (f" to {pa[-1]}" if len(pa) > 1 else "")
+            + "), those of the specification. ")
+
+
 def fmt_stratum(x):
     return "none" if not x else f"{x['area_label']}, stratum {x['strata_sociodem_id']}, n = {x['n']}"
 
@@ -496,6 +508,7 @@ def data_report_md(spec, rep):
           ("Records left out by the microdata reader: " + (", ".join(f"{k}: {v}" for k, v in ch["records_excluded"].items()) or "none")
            + ".\n\n" if "records_excluded" in ch else "") +
           f"Periods in the source: {len(ch['periods_in_source'])} ({ch['periods_in_source'][0]} to {ch['periods_in_source'][-1]}). "
+          + period_analysis_md(spec, ch) +                                                            # B17
           f"Period count test: {'passed' if ch['period_count_test']['passed'] else 'FAILED'}.", ""]
     for o in spec["outcomes"]:
         c = ch[o["alias"]]

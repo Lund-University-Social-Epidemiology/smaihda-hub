@@ -53,6 +53,9 @@ Adaptations (each change from the VT program):
       area, area_name, period, ratio, direction), so that the report names them through keys.
   R16. v1.1.0, item 5: the provenance records the source profile (meta.profile: the name or path of the spec, its file
       name and its SHA-256, as locked with the spec), a field of meta and not a key; no key or value changes.
+  R17. v1.2.0, item 5: the periods of the analysis, periods.analysis_n, periods.analysis_first and periods.analysis_last,
+      in the order of the source file, beside periods.n, periods.first and periods.last of the source file, so that a
+      report that describes the analysis names its periods and not those of the source.
 Unchanged: put() and its refusal of a duplicate key; the bands of ESS Table 5; the scales (percent for shares,
 the decomposition as printed); the assertions of the engine against SI-2b and SI-2c; the rules of the
 quantities computed here from other scalars (bands, AUC_added_by_SD, AUC_s_minus_AUC, AUC_area_s_minus_EAR,
@@ -156,6 +159,10 @@ def build(spec_path, outdir):
     per = bc["periods_in_source"]
     put("periods.n", len(per), "count", "data report")
     put("periods.first", per[0], "period", "data report"); put("periods.last", per[-1], "period", "data report")
+    pa = [p for p in per if p in set(bc[spec["outcomes"][0]["alias"]]["periods_in_analysis"])]           # R17
+    put("periods.analysis_n", len(pa), "count", "data report, periods of the analysis")
+    put("periods.analysis_first", pa[0], "period", "data report, periods of the analysis")
+    put("periods.analysis_last", pa[-1], "period", "data report, periods of the analysis")
     put("build.period_count_test_pass", 1 if bc["period_count_test"]["passed"] else 0, "flag", "data report, period count test")
     put("build.extract_date", str(spec["source"]["extract_date"]), "date", "spec source.extract_date")
     put("build.source_title", bc["workbook"]["title"], "text", "data report")

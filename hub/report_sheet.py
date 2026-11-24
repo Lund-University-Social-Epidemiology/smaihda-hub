@@ -83,6 +83,10 @@ Adaptations (each change from the VT program):
       its keys file (stems()); both are checked. The words of the figures, the legend and the band scale of Sheet are
       written by small methods (t_axis(), t_head_areas(), legend_texts(), band(), area_name() and the others) that SheetSV
       overrides; every English string is the one written before, and the English sheet is unchanged.
+  S18. v1.2.0, item 5 (task of 2026-11-24): the subtitle and the data line name the periods of the analysis
+      (periods.analysis_first, periods.analysis_last, periods.analysis_n), on the English and the Swedish sheet, where
+      v1.1.0 named those of the source file ("January 2025 to December 2025", "12 months pooled" for an analysis of six
+      of its months).
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -650,8 +654,8 @@ class Sheet:
         al0 = self.outcomes[0]["alias"]
         cdef = self.spectext("report.case_definition") if self.spec["report"].get("case_definition") else ""
         single = len(self.spec["period"]["periods"]) == 1
-        when = (self.period('periods.first') if single
-                else f"{self.period('periods.first')} to {self.period('periods.last')}")         # S8: one period, named once
+        when = (self.period('periods.analysis_first') if single                                  # S18: the analysis
+                else f"{self.period('periods.analysis_first')} to {self.period('periods.analysis_last')}")   # S8
         sub = (f"{self.U['plural'][0].upper()}{self.U['plural'][1:]} in the {self.cnt(al0 + '.d.n_areas')} "        # S16
                f"{self.pl(al0 + '.d.n_areas', self.A, self.Ap)}, "
                f"{when}. {esc(cdef)} "
@@ -708,7 +712,7 @@ class Sheet:
         src = self.spec["source"]
         note = self.spectext("report.data_note") if self.spec["report"].get("data_note") else ""
         pooled = ("" if len(self.spec["period"]["periods"]) == 1 else                                 # S8, V7, S16
-                  f"{self.cnt('periods.n')} {self.pl('periods.n', self.P, self.Pp)} pooled, ")
+                  f"{self.cnt('periods.analysis_n')} {self.pl('periods.analysis_n', self.P, self.Pp)} pooled, ")   # S18
         data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
                 f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}")
         method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "
@@ -870,8 +874,8 @@ class SheetSV(Sheet):
         al0 = self.outcomes[0]["alias"]
         cdef = self.spectext("report.sv.case_definition") if self.spec["report"].get("case_definition") else ""
         single = len(self.spec["period"]["periods"]) == 1
-        when = (self.period("periods.first") if single
-                else self.ph("when", first=self.period("periods.first"), last=self.period("periods.last")))
+        when = (self.period("periods.analysis_first") if single                                     # S18
+                else self.ph("when", first=self.period("periods.analysis_first"), last=self.period("periods.analysis_last")))
         sub = self.ph("sub", Up_cap=svmod.cap(self.U["plural"]), n=self.cnt(al0 + ".d.n_areas"),
                       Aw=self.pl(al0 + ".d.n_areas", self.A, self.Ap), when=when, cdef=esc(cdef), adim=self.adim)
         kpi = (f"<section class='kpi'><h2>{esc(self.ph('kpi_h', adim=self.adim, cases_q=self.cases_q))}</h2>{self.gauges_svg()}"
@@ -920,7 +924,7 @@ class SheetSV(Sheet):
                         f"{cells}<td class='mm'>{esc(measure)}</td></tr>")
         note = self.spectext("report.sv.data_note") if self.spec["report"].get("data_note") else ""
         pooled = ("" if len(self.spec["period"]["periods"]) == 1 else
-                  self.ph("pooled", n=self.cnt("periods.n"), Pp=self.pl("periods.n", self.P, self.Pp)))
+                  self.ph("pooled", n=self.cnt("periods.analysis_n"), Pp=self.pl("periods.analysis_n", self.P, self.Pp)))
         ds = self.spectext("source.sv.dataset") if (self.spec["source"].get("sv") or {}).get("dataset") else \
             self.spectext("source.dataset")                                    # STOP S: an optional Swedish name
         data = self.ph("data", dataset=ds, date=self.day("build.extract_date"), pooled=pooled,
