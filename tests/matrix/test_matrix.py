@@ -44,6 +44,8 @@ Planted errors, each on the run whose configuration it needs, with the run itsel
       (the clean control: the run gives no CONTEXT warning for the key after the URL);
   D4  a stray 90 outside the outcome label "Wait over 90 days", on the English and the Swedish sheet.
 B5: with one period and masked cells, Table SI-3 shows H5 and H6 once; with several periods both (clean control).
+S1 and A6: without status the draft holds a commented line with its question and the log gives DEFAULT; with status
+written the log gives USER.
 Run: python tests/matrix/test_matrix.py [--out <folder>]
 """
 import argparse
@@ -344,6 +346,28 @@ def main(argv=None):
     a1, a2 = si3(i1), si3(i2)
     chk(f"B5: with one period (run {i1}) Table SI-3 shows the row of H5, named as the same as H6, and no row of H6; with "
         f"several periods (run {i2}) both rows (clean control)", a1 == (1, 0, True) and a2 == (1, 1, False), f"{a1} {a2}")
+
+    # S1 and A6 (review of STOP V): the draft writes the status as a commented line, and the log gives USER only where the
+    # specification holds the field
+    i = 2
+    r, sp_path, o, spec, full, R, rows, sheet_en = runs[i]
+    log_user = read(os.path.join(o, f"{spec['id']}_analysis_log.md"))
+    with open(sp_path, encoding="utf-8") as f:
+        raw = yaml.safe_load(f)
+    raw.pop("status")
+    d = os.path.join(out, "status_default")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    shutil.copy(os.path.join(os.path.dirname(sp_path), "export.xlsx"), os.path.join(d, "export.xlsx"))
+    p0 = M.write_spec(raw, os.path.join(d, "spec.yaml"))
+    _, _, files = run_analysis.stage1(p0, os.path.join(d, "stage1"))
+    dr = read(files["spec_draft"])
+    run_analysis.run(p0, os.path.join(d, "out"), pdf=False, package=False, skip_manifest=True)
+    log_def = read(os.path.join(d, "out", f"{spec['id']}_analysis_log.md"))
+    chk("S1 and A6: without status, the draft of stage 1 holds it as a commented line with its question and not as a "
+        "field, and the analysis log records the default as DEFAULT; with status written, the log records USER",
+        "\n# status: final   # QUESTION" in dr and "status" not in (yaml.safe_load(dr) or {})
+        and "| Stage 1 | Status | final (DEFAULT) |" in log_def and f"| Stage 1 | Status | {r['status']} (USER) |" in log_user)
 
     # V15: with one period, an area-period left out would leave its area without units, and validation refuses it
     sp = M.spec(data, ONE, "socialstyrelsen_sdb", sid="SYN-20261124-matrix-v15", sv=False)

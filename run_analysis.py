@@ -123,11 +123,6 @@ def stage1(spec_path, out):
         if isinstance(o.get("outside_grid"), dict) and c.get("outside_grid_declared"):      # v1.2.0, item 4 (V13)
             o["outside_grid"]["n"] = c["outside_grid_n"]
             o["outside_grid"]["cases"] = c["outside_grid_cases"]
-    st_src = "USER" if "status" in draft else "DEFAULT"     # v1.3.0, S1 and A6: the status written, with its question
-    keys_ = list(draft)
-    at = keys_.index("report_language") + 1 if "report_language" in keys_ else len(keys_)
-    draft = dict(list(draft.items())[:at] + [("status", draft.get("status", spec["status"]))] +
-                 [(k_, v_) for k_, v_ in list(draft.items())[at:] if k_ != "status"])
     texts = specmod.text_problems(spec)                    # v1.3.0, C1: refused at locking, warned here
     if texts:
         with open(files["data_report_md"], "a", encoding="utf-8") as f:
@@ -137,17 +132,25 @@ def stage1(spec_path, out):
     with open(p, "w", encoding="utf-8") as f:
         f.write("# Draft specification written by run_analysis.py stage1: the checksums are the totals of this build.\n"
                 "# Check every field against the data report, then approve and lock.\n")
-        q = (f"# QUESTION status: {draft['status']} ({st_src}). Is the analysis preliminary or final? The user decides, "
-             f"and the approved value is locked with the specification.")
-        print(q[2:], file=sys.stderr)
-        f.write(q + "\n")
         for w in specmod.scope_warnings(spec):     # V5: the question is asked before the spec is locked
             print(f"WARNING {w}", file=sys.stderr)
             f.write(f"# WARNING {w}\n")
         for w in texts:
             print(f"WARNING {w}", file=sys.stderr)
             f.write(f"# WARNING {w}\n")
-        yaml.safe_dump(draft, f, sort_keys=False, allow_unicode=True)
+        body = yaml.safe_dump(draft, sort_keys=False, allow_unicode=True)
+        if "status" not in draft:
+            # v1.3.0, S1 and A6 (review of STOP V): the status as a commented line with its question, so that the field
+            # enters the specification only when the user writes it, and the source USER of the log means a decision
+            q = (f"# status: {spec['status']}   # QUESTION: is the analysis preliminary or final? The user decides; write "
+                 f"this line without its first '#' and with the value decided. Left as a comment, the default final "
+                 f"applies and the analysis log records it as DEFAULT.")
+            print("QUESTION status: is the analysis preliminary or final? The user decides (the commented line of the "
+                  "draft).", file=sys.stderr)
+            lines = body.split("\n")
+            at = next((i + 1 for i, x in enumerate(lines) if x.startswith(("report_language:", "level:"))), 0)
+            body = "\n".join(lines[:at] + [q] + lines[at:])
+        f.write(body)
     files["spec_draft"] = p
     return spec, res, files
 

@@ -42,7 +42,7 @@ smaihda-hub turns a published table, or open survey microdata, into a Simple-Mea
 | `masking.primary` | `complete_case` | The only primary handling of the hub. Request, section 6 |
 | `masking.sensitivity` | `[H2, H3, H4, H5, H6]` | Run for an outcome with masked cells, not run without them. Request, section 6 |
 | `period.pooled` | `true` | The only option of the hub. Request, section 5 |
-| `status` | `final` | Preliminary or final. The draft of stage 1 writes it with a question, so that the user decides; a preliminary analysis says so on the report sheet, in the full report, in the analysis log and in the registry row. Request, section 1 |
+| `status` | `final` | Preliminary or final. The draft of stage 1 writes it as a commented line with its question, so that the field enters the specification only by the user's decision (USER in the analysis log; DEFAULT when left out); a preliminary analysis says so on the report sheet, in the full report, in the analysis log and in the registry row. Request, section 1 |
 | `period.label` | `period` | The period in running text |
 | `period.plural` | the label with an s | The plural of the period in running text ("censuses" must be given) |
 | `units` | `{singular: individual, plural: individuals}` | The unit of the counts in running text |

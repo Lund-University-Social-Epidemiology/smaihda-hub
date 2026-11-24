@@ -72,7 +72,8 @@ refuses it with a message that names the question for the user, and run_analysis
       the user's explicit decision, each {area, period, reason, source}, with sv: {reason} for a Swedish sheet; the area
       and the period of the spec, a reason and a source in words, each pair once. The build treats a left-out area-period
       as one that the publisher did not report, and the reports name it apart, with its reason and source.
-  V16. status (v1.3.0, S1 and A6): preliminary or final, default final; the draft of stage 1 writes it with a question.
+  V16. status (v1.3.0, S1 and A6): preliminary or final, default final; the draft of stage 1 writes it as a commented
+      line with its question, so that the field enters the spec only when the user writes it (review of STOP V).
   V17. rerun_of (v1.3.0, S2): the delivery that a rerun replaces, {spec_sha256, release, delivered, run, changes}: the
       SHA-256 of its locked spec, its release (v<x>.<y>.<z>), the date of its delivery, its run number (1 for the first
       delivery) and what changed, in words. The package of the rerun is <ID>_r<run + 1>_package.

@@ -15,7 +15,7 @@ The decisions of the analysis chat that the specification and the run do not rec
 | Known breaks | `source.breaks`: each break with its areas, first period, event and source (USER) | Listed in the data report beside the anomaly flags |
 | Data observations | What the data report shows (masked and missing cells, flags, shares by area and period), in words, without a measure of the analysis | Asked of Johan where an answer is needed |
 | Left-out area-periods | `exclude_area_periods`: only on Johan's explicit decision in the chat, each with its reason and source (USER) | Reconciliation: published = analysed + masked + outside the grid + left out |
-| Status | `status`: preliminary or final, as Johan decided (USER) | Locked with the specification |
+| Status | `status`: preliminary or final, as Johan decided; the commented line of the draft written without its `#` (USER) | Locked with the specification; the analysis log gives USER |
 | Rerun | `rerun_of`: the SHA-256 of the specification, the release, the date and the run number of the delivery replaced, and what changed (USER) | The package is `<ID>_r<n>_package.zip` |
 | Gaps | Each gap of the toolkit, described as the text of a GitHub issue (`docs/claude/analysis_guide.md`, section 7) | Recorded, not worked around |
 | Delivery | The package and the registry row sent for review (USER) | `MANIFEST.sha256` of the package written; the registry row copied after the review |
