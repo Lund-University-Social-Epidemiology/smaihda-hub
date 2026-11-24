@@ -76,6 +76,20 @@ Asked (USER): the task `task_v1.2.0.md`, items 1 to 6, the gaps of the analysis 
 
 **The release prepared.** Target `2e6d9ed1bf9219fe49f4f691b154d3b1650f741a`, the records commit (it differs from `01c528c` only in `TEST_REPORT.md`, `docs/releases/v1.2.0_notes.md` and this log). GitHub Actions run 45366142294, dispatched on `build/v1.2.0` at the target: fast and golden passed, golden 19 passed, 0 failed, 3 skipped (the golden ESS tests, without the ESS stratum table); `golden/vt/test_results` 32 of 32 with 598 of the 644 glmer values differing from VT by a relative 3.2e-6 at most, 0 beyond 1e-5 and 0 at the printed precision, as in every earlier golden run; the runner had Python 3.13.18 and R 4.3.3 with lme4 1.1.35.1. `docs/releases/v1.2.0_checklist.md` (the head) gives the SHA-256 of the attachments and Johan's steps; draft pull request #5.
 
+## 2026-11-24. Build chat 12: v1.3.0
+
+**v1.2.0 released.** Release `v1.2.0` on `2e6d9ed1bf9219fe49f4f691b154d3b1650f741a`, published by Johan on 2026-11-24. Checked here with the GitHub API and a fresh clone: the tag on the target; `main` (`8555551`) the merge commit of pull request #5, parents `a086f50` and `e3db4d2` (the head of `build/v1.2.0`), 2 commits ahead of the target and 0 behind; the submodule `engine/` on `main` at `1ec2dc4`; the release notes equal `docs/releases/v1.2.0_notes.md`, line endings aside; the three attachments byte-equal to the files at the target; the golden job on the tag passed (run 45397112573); the latest release, not a pre-release; the repository private; a fresh clone of the tag with its submodule: 156 files, 0 problems. `claude/HUB_changelog.md` already named v1.2.0 in force; `docs/claude/project_instructions.md` was unchanged in v1.2.0. The review of STOP A checked the release again with the API and agreed. With Johan's approval (STOP A, answer 15), D1, D2 and D3 of the task, with A1 and A2 below, were added to the known defects of v1.2.0 in `claude/HUB_changelog.md`, one line each with no result.
+
+Asked (USER): the task `task_v1.3.0.md` (D1 to D6, C1, R1 to R3, Q1 to Q4, S1 to S6, W1, W2, V1 to V4, T1, T2, B1 to B5, G1 to G5), with build prompt 3.1. **Start.** Clone of `main` (`8555551`), engine `1ec2dc4`; `setup.sh` exit 0 in about 12 minutes (R with the recommended packages, 784), Python 3.13.18 and the pinned packages, R 4.3.3, lme4 1.1.35.1. **STOP A** approved by Johan on 2026-11-24 with the answers and additions of its review: two releases, v1.3.0 with D1 to D6, C1, R1, Q2, Q3, Q4, S1 to S6, V1 to V4, T1, T2 and B5, and v1.4.0 with R2, R3, Q1, W1, W2, B1 and B2 (USER, answer 1). A minor version.
+
+Found by the review of STOP A, in the code of v1.2.0 (USER, additions A1, A2 and A4):
+- A1 (with D2): with one period, "Data and strata" names "Table B the national series by <period>", which `tableB()` does not write with fewer than two periods; at level standard the note of Table 6 names "SI-5" as a table of the report, which exists only at level publication; the check of references also covers the tables named by a letter and lists.
+- A2 (with D1): "Data and strata" says that the masked units are allocated or dropped in the sensitivity analyses whenever an outcome has masked cells, also with `masking.sensitivity: []`.
+- A4 (with R1): with `layout.index_columns` left out, `stata_kit.rebuild_do()` takes the count of index columns from the spec, not from the year row as the reader does, so that its check of the count can never fail.
+
+| Item | Decision (source) | Check and result |
+|---|---|---|
+
 ## Requests for later versions
 
 For a later version, from Johan's first use of the new template (2026-11-23, USER; left out of v1.2.0 at its STOP A):
