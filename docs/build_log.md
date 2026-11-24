@@ -55,13 +55,15 @@ Asked (USER): the task `task_v1.1.0.md` (items 1 to 7) with build prompt 3.0; ST
 
 ## Requests for later versions
 
-For v1.1.1, from Johan's first use of the new template (2026-11-23, USER):
+For a later version, from Johan's first use of the new template (2026-11-23, USER; left out of v1.2.0 at its STOP A):
 - **Singular only.** The template asks for each word in the singular only. The plural is the singular with "s", except where the user gives an irregular plural (strata, analyses); the specification gets the same default, as `period.plural` has (`units`, `outcomes[].case_words`, `area.plural`, and the Swedish words where a rule fits).
 - **Clearer wording of the template.** The area question asks for the area only (Johan also wrote the strata and the age groups there); the period question says in the question itself that several years make several requests; the numerator and the denominator say "by the definition of the source, if it has one"; the note on the unit and the source says that it is about the data, not the authors.
 - **`socialstyrelsen_sdb` documents its codes and the source.** The codes "--" and "X" with Socialstyrelsen's answer of 2026-11-05, and that the regions report to the national waiting-time database from 1 July 2025, so that a request need not state them.
 - **The data file and the files that describe it.** Two fields in section 2 of the template, which Johan added himself: the file name of the attached data file, and other files that describe the data (metadata, the publisher's handbook, missing reporting). The analysis chat reads them in stage 1. The data report and the analysis log list them with their SHA-256, and the package includes them where their licence allows, otherwise it references them by source.
 
 Patch or minor, when Johan decides:
+- **"Published" with generated margins** (build chat 11, review of STOP A of v1.2.0). With `margins.generate` (profile `stratum_table`, and `wide_xlsx` from v1.2.0) the data report still says "Published national total" and "Published total = analysed + masked: yes", which then tests nothing, since the totals are the sums of the strata.
+- **Masked cells beside units outside the grid** (build chat 11, STOP A of v1.2.0). With `outcomes[].outside_grid`, an area-period with a masked cell stops, since the masked units and the units outside the grid cannot be told apart. Where every one-way margin of the area-period is published and the margins of each dimension sum to the area total, no unit falls outside the grid, and the masked units could be derived as without the declaration.
 - **H5 and H6 with one period** (build chat 9). With a single period, H5 (incomplete area-periods dropped) and H6 (areas with masking dropped) drop the same areas, so Table SI-3 shows the same analysis twice. Leaving one out changes the rows of the sensitivity analyses in the locked results, so it is not a patch.
 - **The stratum after "för" in Question 2 of the Swedish sheet** (build chat 10). STOP S writes "Avvikelserna var störst för <stratum>" without parentheses; where the Swedish words of a stratum begin with a preposition ("i grupp 1", "med låg inkomst" as the first dimension) the sentence would read "störst för i grupp 1". No test spec has such a first dimension; `check_wording_sv()` (STRATUM) finds it. A rule for it, or the parentheses for such a stratum, when Johan decides.
 - **A faster `setup.sh`** (build chat 9, USER). Install R and lme4 with `--no-install-recommends`, which here took 50 packages in place of 784.
@@ -74,7 +76,6 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-11-23, build chat 10): v1.1.0 is released and checked (above); `claude/HUB_changelog.md` names it. This log is on the branch `build/v1.1.1`, made from `main` at `a086f50` only to record the checks of the release and the requests for v1.1.1; the branch holds no other change.
+State (2026-11-24, build chat 11): v1.2.0 is being built on `build/v1.2.0`, made from `28aa1b2` (the record of the release of v1.1.0 on `build/v1.1.1`), with the task `task_v1.2.0.md` (items 1 to 6) after STOP A, approved by Johan with the changes of the review. `build/v1.1.1` holds nothing that `build/v1.2.0` lacks, and Johan may delete it.
 
-1. **Johan** pastes `docs/claude/project_instructions.md` of v1.1.0 into the instructions of the hub project; a build chat checks that the text equals the file.
-2. **The build chat of v1.1.1** works on `build/v1.1.1`, reads this log first, and builds the four requests "For v1.1.1" with the task Johan gives it, after STOP A. The changes of the template need Johan's approval of the wording; the default plurals change the specification (`hub/spec.py` with_defaults) and so the version rule of `CHANGELOG.md` is decided at STOP A.
+1. **Build chat 11** builds items 1 to 6 with their tests, runs every test, prepares the release and reports at STOP B.
