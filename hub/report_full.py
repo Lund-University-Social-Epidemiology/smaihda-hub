@@ -90,6 +90,11 @@ Adaptations (each change from the VT program):
       item 5: the other period words of the full report, the captions of Tables 1 and 6 (hub/tables.py T15) and Figure 1
       (L9), name the periods of the analysis, not those of the source; the periods of the source are named only here and
       in the data report.
+  F16. v1.2.0, item 4 (Johan, STOP A of 2026-11-24): for an outcome that declares units outside the stratum grid
+      (outcomes[].outside_grid), the data section states their units, cases and share of the published total, the
+      <area>-<periods> (with one period, the areas) that hold them, that they are not analysed, and the meaning and
+      source that the specification gives; the sentence on the additivity names the <area>-<periods> whose margin also
+      counts them. Table B says that the published series counts them, and Figure 1 shows them among the units left out.
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -260,8 +265,23 @@ class Report:
                       f"out of the main analysis (complete case) and allocated or dropped in the sensitivity analyses. ")
             else:
                 t += "No cell was masked. "
+            og = self.has(b + "outside_grid_n")                                                    # F16
+            if og:
+                i_ = self.oi(al)
+                nk = b + "outside_grid_n"
+                src_ = str(self.outs[i_]["outside_grid"]["source"]).rstrip()
+                t += (f"The published totals also count {self.c(nk, self.Usg, U)} "
+                      f"({k(b + 'outside_grid_share', '2%')} of the published total of {k(b + 'published_national_total', 'n')}) "
+                      f"and {self.c(b + 'outside_grid_cases', self.cw(al, 'singular'), self.cw(al))} "
+                      f"that belong to no stratum, in {self.c(b + 'outside_grid_area_periods', self.AP, self.APp)} "
+                      f"({k(b + 'outside_grid_list', 'aplist')}). {self.pl(nk, 'It is', 'They are')} not analysed. The "
+                      f"specification describes {self.pl(nk, 'it', 'them')} as follows: "
+                      f"{k(f'spec.outcomes.{i_}.outside_grid.meaning', 't')} Source: "
+                      f"{k(f'spec.outcomes.{i_}.outside_grid.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'} ")
             t += (f"The strata added up to the published margin in {k(b + 'additivity_pass', 'n')} of the "          # F11, F14
-                  f"{self.c(b + 'additivity_checked', self.AP, self.APp)} where every cell was visible. ")
+                  f"{self.c(b + 'additivity_checked', self.AP, self.APp)} where every cell was visible"
+                  + (f", and the margin of the other {self.c(b + 'additivity_outside_grid', self.AP, self.APp)} also "
+                     f"counts the {U} outside the stratum grid. " if og and self.v(b + "additivity_outside_grid") else ". "))
             if self.v(b + "empty_strata"):
                 t += (f"{k(b + 'empty_strata', 'n')} {self.pl(b + 'empty_strata', 'stratum holds', 'strata hold')} no {U} once the "
                       f"masked cells are left out. ")

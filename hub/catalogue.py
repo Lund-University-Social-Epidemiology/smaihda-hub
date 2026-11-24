@@ -97,6 +97,12 @@ ENTRIES = [
     ("<o>.build.smallest_sd", "stratum", "Sociodemographic stratum of the smallest occupied stratum", "data report", RES),
     ("<o>.build.additivity_checked", "count", "{A}-periods with every stratum cell visible, where the margins can be added up", "data report", BLD),
     ("<o>.build.additivity_pass", "count", "Of these, {A}-periods whose strata add up to the published {A} margin", "data report", BLD),
+    ("<o>.build.outside_grid_n", "count", "Individuals in the published totals outside the stratum grid, not analysed (spec outcomes[].outside_grid)", "data report", BLD),
+    ("<o>.build.outside_grid_cases", "count", "Cases in the published totals outside the stratum grid, not analysed", "data report", BLD),
+    ("<o>.build.outside_grid_share", "percent", "Individuals outside the stratum grid as a share of the published national total", "data report", BLD),
+    ("<o>.build.outside_grid_area_periods", "count", "{A}-periods whose {A} total holds individuals outside the stratum grid", "data report", BLD),
+    ("<o>.build.outside_grid_list", "periods", "The {A}-periods with individuals outside the stratum grid, as '{A} period, ...' ('{A}, ...' with one period)", "data report", RES),
+    ("<o>.build.additivity_outside_grid", "count", "{A}-periods with every stratum cell visible whose {A} margin also counts individuals outside the stratum grid", "data report", BLD),
     ("<o>.build.anomaly_flags", "count", "{A}-periods flagged by the anomaly rule of the data report (reported, not acted on)", "data report", BLD),
     # ---- engine (SI-2) -------------------------------------------------------------------------------------------
     ("<o>.VPC_A", "percent", "VPC of the {A}, crude, with its interval", "engine 'VPC_A, crude'; B.3", ENG),

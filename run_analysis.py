@@ -8,7 +8,8 @@ run_analysis.py: the command line of the SMAIHDA hub. It needs no Claude.
   python run_analysis.py stage1 --spec <spec.yaml> --out <folder>
       reads the data with the source profile named in the spec, builds the stratum tables, writes the data report
       and a draft of the specification with the published totals as checksums (<ID>_spec_draft.yaml), for
-      approval. No measure is estimated.
+      approval. No measure is estimated. For an outcome that declares units outside the stratum grid
+      (outcomes[].outside_grid, v1.2.0), the draft gives their totals n and cases, which the locking requires.
   python run_analysis.py run --spec <spec.yaml> --out <folder> [--notes <notes.md>] [--decisions <decisions.md>]
                              [--no-pdf] [--no-package]
       checks the toolkit (the engine commit against the pinned commit, every file against MANIFEST.sha256), locks
@@ -118,6 +119,9 @@ def stage1(spec_path, out):
     for o in draft["outcomes"]:
         c = res["checks"][o["alias"]]
         o["checksums"] = dict(K=c["K_n_gt_0"], N=c["N"], cases=c["cases"], share_pct=c["share_pct"])
+        if isinstance(o.get("outside_grid"), dict) and c.get("outside_grid_declared"):      # v1.2.0, item 4 (V13)
+            o["outside_grid"]["n"] = c["outside_grid_n"]
+            o["outside_grid"]["cases"] = c["outside_grid_cases"]
     p = os.path.join(out, f"{spec['id']}_spec_draft.yaml")
     with open(p, "w", encoding="utf-8") as f:
         f.write("# Draft specification written by run_analysis.py stage1: the checksums are the totals of this build.\n"
@@ -241,6 +245,27 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
           f"{nb} of {c['K_n_gt_0']} strata below minn: " + ("left out of the measures that give every stratum the same "
           "weight (VPC*, coAUC*, coAUC*EAR, EAR, the decomposition, CCI, G, CMI) and kept in those that count individuals, "
           "as in the engine" if nb else "every stratum enters every measure"))
+    for o in spec["outcomes"]:                     # v1.2.0, item 4: units outside the stratum grid, by area and period
+        c = res["checks"][o["alias"]]
+        if not c.get("outside_grid_declared"):
+            continue
+        og, Ug = o["outside_grid"], spec["units"]
+        w = lambda n: Ug["singular"] if n == 1 else Ug["plural"]
+        AP = specmod.area_period(spec)
+        k_ = c["outside_grid_area_periods"]
+        L("Stage 1", f"Outside the stratum grid {o['alias']}", f"Declared: {og['meaning']} Source: {og['source']} (USER)",
+          f"{c['outside_grid_n']} {w(c['outside_grid_n'])} and {c['outside_grid_cases']} "
+          f"{'case' if c['outside_grid_cases'] == 1 else 'cases'} in {k_} {AP[0 if k_ == 1 else 1]}, the declared totals; "
+          f"published total = analysed + masked + outside the stratum grid: yes; reported, not analysed")
+        dims = {d["name"]: d["label"] for d in spec["sociodemographic"]}
+        parts = []
+        for r in c["outside_grid"]:
+            bd = [f"{dims[k]} not published {v[0]}" for k, v in (r.get("by_dim") or {}).items() if v and v[0]]
+            parts.append(f"{r['area_label']}" + ("" if specmod.single_period(spec) else f" {r['period']}")
+                         + f": {r['n']} {w(r['n'])}, {r['cases']} {'case' if r['cases'] == 1 else 'cases'}"
+                         + (f" ({', '.join(bd)})" if bd else ""))
+        L("Stage 1", f"Outside the stratum grid {o['alias']}, by {spec['area']['label']}"
+          + ("" if specmod.single_period(spec) else " and period"), "", "; ".join(parts))
     run_engine.run(spec_path, out)
     L("Stage 2", "Engine", "", "Python estimates written")
     rrun.run(spec_path, out)

@@ -15,7 +15,8 @@ combination() (V8; review of f447220); L7. v1.0.1, request 1 (Johan, STOP A of 2
 the source leaves out the line of the area-periods reported ("25 of 25 area-tables reported", golden Malmö), and the
 excluded cells are the masked strata (rule a and b of hub/spec.py V9); L8. v1.0.1, request 2: a count of one takes the
 singular ("1 stratum", "1 individual", "1 area"); L9. v1.2.0, item 5: the box of the source names the periods of the
-analysis (periods.analysis_*), not those of the source file. Unchanged: the layout, the boxes and the arrows.
+analysis (periods.analysis_*), not those of the source file; L10. v1.2.0, item 4: the box of the units left out also
+gives, for an outcome that declares them (outcomes[].outside_grid), the units outside the stratum grid. Unchanged: the layout, the boxes and the arrows.
 """
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
@@ -81,6 +82,13 @@ def draw(R, spec, outdir, log):
                        f"({L(al + '.build.masked_share', '2%')})")
         else:
             exc.append(f"{o['label']}: none")
+    ogs = [o for o in outs if R.S.get(o["alias"] + ".build.outside_grid_n")]                     # L10
+    if ogs:
+        exc.append("Outside the stratum grid:")
+        for o in ogs:
+            al = o["alias"]
+            exc.append(f"{o['label']}: {L(al + '.build.outside_grid_n', 'n')} {pl(al + '.build.outside_grid_n', U1, F.U)}")
+            exc.append(f"({L(al + '.build.outside_grid_share', '2%')})")
     box(XR, 63, WR, 2.6 + 2.05 * len(exc), exc, fs=7.4)
     ns = ", ".join(f"{o['label']} N = {L(o['alias'] + '.N', 'n')}" for o in outs)
     box(X, 53, W, 9, ["Analytical sample (complete case)", ns,

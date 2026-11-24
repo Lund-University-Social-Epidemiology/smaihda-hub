@@ -60,6 +60,8 @@ Adaptations (each change from the VT program):
   T14. v1.0.1, request 2: every count before a fixed plural takes the singular after a count of one (pl()): the note
       of Table A ("1 stratum-month in 1 region-month, 1 individual"), the titles and notes that count areas, strata,
       components and replicates.
+  T16. v1.2.0, item 4: the note of Table B says that the published national margin also counts the units outside the
+      stratum grid of the outcomes that declare them (outcomes[].outside_grid).
   T15. v1.2.0, item 5: period_text(), in the captions of Tables 1 and 6, names the periods of the analysis
       (periods.analysis_first and periods.analysis_last), not those of the source file.
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
@@ -447,7 +449,11 @@ class Builder:
                     row += ["--"] * 4
             body.append(row)
         title = f"Table B (SI-A). The national series by {P}: published and analysed {self.U} and the share of cases."
-        note = (f"Published = the national margin of the source for the {P}, which includes the masked {self.U}. Analysed = the "
+        ogs = [o for o in self.outs if f"{o['alias']}.build.outside_grid_n" in self.R.S]                    # T16
+        incl = f"the masked {self.U}" + ("" if not ogs else f" and the {self.U} outside the stratum grid"
+                                         + ("" if len(ogs) == len(self.outs) else
+                                            f" ({self.andlist(o['label'] for o in ogs)})"))
+        note = (f"Published = the national margin of the source for the {P}, which includes {incl}. Analysed = the "
                 f"complete-case strata of the {P}. The anomaly rule of the data report compares the share of each {self.A} in "
                 f"the national total of the {P} with its median share, so that a change common to all {self.Ap} in this series "
                 f"is not flagged. -- = the {P} is not in the analysis.")

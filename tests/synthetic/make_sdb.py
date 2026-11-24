@@ -177,11 +177,11 @@ def spec(path, periods, profile, sid="SYN-20261124-sdb-month", outside_grid=None
     import hashlib
     with open(path, "rb") as f:
         sha = hashlib.sha256(f.read()).hexdigest()
-    o = dict(alias="wt", label="Wait over 3 days", case=MEASURES[1], denominator=MEASURES[2],
+    o = dict(alias="wt", label="Wait for assessment", case=MEASURES[1], denominator=MEASURES[2],
              direction="A contact is a case when the wait was over 3 days. A higher share is worse.",
              higher_is_worse=True, case_words={"singular": "long wait", "plural": "long waits"})
     if sv:
-        o["sv"] = {"label": "Väntan över 3 dagar"}
+        o["sv"] = {"label": "Väntan på bedömning"}
         o["case_words"]["sv"] = {"singular": "lång väntan", "plural": "långa väntetider"}
     if outside_grid:
         o["outside_grid"] = outside_grid
@@ -204,7 +204,7 @@ def spec(path, periods, profile, sid="SYN-20261124-sdb-month", outside_grid=None
              units={"singular": "contact", "plural": "contacts"}, outcomes=[o], area=area,
              sociodemographic=[sex, age], period=per, settings={"B": 200},
              masking={"primary": "complete_case", "sensitivity": ["H2", "H3", "H4", "H5", "H6"]},
-             figures={"examples": ["B", "E"]}, report={"title": "Long waits by region, sex and age group (synthetic)"})
+             figures={"examples": ["B", "D", "E"]}, report={"title": "Long waits by region, sex and age group (synthetic)"})
     if sv:
         s["units"]["sv"] = {"singular": "kontakt", "plural": "kontakter"}
         area["sv"] = {"label": "region", "plural": "regioner"}
