@@ -5,6 +5,39 @@ reported number or of the format of the locked results file is a major or minor 
 no number is a patch. Each release names the engine it pins. Each version is headed with the date of its tested
 commit, the commit that the tests of its release ran on.
 
+## v1.2.0 (2026-11-24)
+
+A minor version: new capabilities and new keys (`KEYS.md`: `periods.analysis_n`, `periods.analysis_first`,
+`periods.analysis_last`, and `<o>.build.outside_grid_*` with `<o>.build.additivity_outside_grid` for an outcome that
+declares units outside the stratum grid); no key renamed or removed, and no golden value changed. Engine: smaihda
+v1.10.0, as in v1.0.0. From the gaps of the analysis SDB-20261123-wt-primarycare.
+
+- Units outside the stratum grid: an outcome may declare units that the published totals count and no stratum holds,
+  such as a sex or an age group outside the published categories (`outcomes[].outside_grid` with meaning, source, n and
+  cases; n and cases from the draft of stage 1, required at locking). They are derived where every stratum cell of the
+  area-period is visible, with the same rule for each published one-way margin, reconciled (published = analysed +
+  masked + outside the grid) and reported by area and period in the data report and the analysis log, and as units
+  that belong to no stratum and are not analysed in the full report, Table B, Figure 1 and the report sheets. Without
+  the declaration the build stops and names the field, the area-periods and the totals; with it, an area-period with a
+  masked cell stops, and so do other totals than the declared ones.
+- The reports name the periods of the analysis, not those of the source file: the subtitle and the data line of the
+  report sheet (English and Swedish), the captions of Tables 1 and 6 and Figure 1 (the defect of v1.1.0 with a
+  specification that uses some of the periods of its source). The data report names both.
+- An annual export of Socialstyrelsen's statistical database is read as published: `wide_xlsx` takes a year row with no
+  month row (`period_format: year`), and the new profile `socialstyrelsen_sdb_year` reads it; `layout.index_columns` of
+  `wide_xlsx` is optional, counted from the year row.
+- Generated margins in the wide reader: `margins.generate` in `wide_xlsx`, as in `long_csv`. In both readers an
+  area-period with every cell not reported ("--") gets an area total that is not reported (area-wide non-reporting),
+  where `long_csv` refused any code before; an area-period partly not reported, or a masked cell, is refused. The stop
+  for missing totals (B10) names only what is missing and points to `margins.generate`.
+- `run_analysis.py run --decisions <file>` places the decisions taken in the chat below the table of the analysis log,
+  with the SHA-256 of the file, before the package and its manifest are built. Without it the log is as before.
+- `inspect` with a profile of a wide export, and every reading or build error of `inspect`, `stage1` and `run`, end with
+  `STOP: <message>` and exit status 1, not a traceback.
+- Tests: `tests/sdb/test_sdb.py` with the synthetic exports of `tests/synthetic/make_sdb.py`; the wording test with two
+  bases from the statistical database and the check of the periods (`check_period_range()`); the Swedish test with two
+  runs.
+
 ## v1.1.0 (2026-11-23)
 
 A minor version: new capabilities; no key added (`KEYS.md` unchanged) and no golden value changed. The locked results

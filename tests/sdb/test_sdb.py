@@ -1,0 +1,573 @@
+"""
+Exports of Socialstyrelsen's statistical database and the gaps of the analysis SDB-20261123-wt-primarycare (v1.2.0, items
+1 to 4 and 6 of task_v1.2.0.md; Johan, STOP A of 2026-11-24 and its review). Every data file is synthetic, written into
+the work folder by tests/synthetic/make_sdb.py: six regions by sex and age group, the months 2025-01 to 2025-06, the
+layout of an export of the statistical database.
+
+1. An annual export (item 1). The monthly export with its totals (read with a profile file, a copy of socialstyrelsen_sdb
+   without index_columns, so that the three index columns are taken from the year row) and its annual twin, each value
+   the sum of the six months (read with the profile socialstyrelsen_sdb_year): the n and cases of every stratum, and K, N
+   and cases, are exactly equal; periods_reported, periods_masked and periods_unreported differ by construction (6
+   against 1). The year is read from the file: a spec of 2024 stops. The golden VT export read with a copy of
+   socialstyrelsen_sdb without index_columns gives the cells of socialstyrelsen_sdb (four index columns from the year
+   row; clean control of the inference). Planted errors: the annual export read with long_csv (xlsx, header row 3, no
+   period column) takes its footer line as a data row and stops with STOP and exit 1, no traceback; an annual export with
+   a row after its footer line stops at the footer check.
+2. Generated margins (item 2). The monthly and the annual export without totals, read with margins.generate, give the
+   stratum tables and the checks of their twins with totals. A region-month not reported in every cell ("--") is
+   accepted, as area-wide non-reporting, and its twin with totals gives the same stratum table and the same list; a
+   region-month not reported in some cells is refused; a masked cell with margins.generate is refused (planted error).
+   The same in long_csv (a long CSV of the strata), which v1.1.0 refused for any code. The stop B10 names only what is
+   missing: an export with the region totals and no national totals gives no count of zero.
+3. inspect and STOP (item 3). Clean control: inspect on a long table and on microdata lists their columns, exit 0.
+   inspect with a wide profile, and the planted errors stage1 with an unreadable cell and stage1 with no totals, end
+   with STOP and exit 1, no traceback.
+4. Units outside the stratum grid (item 4). A monthly export (an analysis of months 2 to 5 of 6) with units of no
+   published sex (Region B, two months) and of no published age group (Region C, one month), and one more in a month
+   outside the analysis; its annual twin (one period). Planted errors: the units present but not declared (stop, the
+   message names outcomes[].outside_grid and gives the totals); declared with a masked cell in the same region-month
+   (stop); a wrong declared total (stop); a published one-way margin below its strata (stop); a declaration without n
+   and cases refused at locking. With the declaration, stage1 passes and its draft gives n and cases; the monthly and
+   the annual case run end to end with every check passed, the locked keys equal the planted units, the published
+   total equals analysed + masked + outside the grid, and the data report (by region and month, by dimension), the
+   analysis log, the full report, Table B, Figure 1 and the report sheets in English and Swedish state them. Clean
+   control: the same export without them runs with no declaration and no word on them. The changed report sheet is
+   measured with two and with three outcomes, each declaring units outside the grid (build prompt: a change of the sheet
+   is measured on the sheets with two or three outcomes): both runs, with the PDF and in Swedish with the English sheet
+   beside it, pass every check, the layout of every label and every line of text inside its column and the page among
+   them.
+6. Decisions of the chat (item 6). With --decisions (on the command line), the analysis log of the output folder and that
+   of the package hold the text below the table and its SHA-256 in the table, and the package verifies against its
+   MANIFEST.sha256. Clean control: without --decisions the section is that of v1.1.0, on a spec with a benchmark (whose
+   decision in the log once took the place of the decisions file in this build). Planted errors: a decisions file that
+   is missing or empty stops before the analysis.
+Run: python tests/sdb/test_sdb.py [--out <folder>]
+"""
+import argparse
+import copy
+import csv
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+import openpyxl
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
+import make_sdb as M  # noqa: E402
+import run_analysis  # noqa: E402
+from hub import build_strata, ingest, manifest, spec as specmod  # noqa: E402
+
+OG = {"meaning": "Contacts whose sex or age group falls outside the published categories, as a data import may leave them.",
+      "source": "Synthetic units planted by tests/synthetic/make_sdb.py"}
+OUT = {("Region B", "2025-02"): {"sex": {"0–17": (5, 1), "18–64": (7, 2)}},
+       ("Region B", "2025-03"): {"sex": {"65+": (4, 0)}},
+       ("Region C", "2025-04"): {"age": {"Kvinnor": (3, 1)}},
+       ("Region D", "2025-01"): {"sex": {"18–64": (9, 3)}}}          # outside the months 2 to 5 of the monthly analysis
+ANALYSED = M.MONTHS[1:5]
+
+
+def planted(months, yearly=False):
+    """The units outside the grid that OUT plants in the months given: {(region, month): (n, cases)}, or, yearly, the
+    sums by region: {(region, "2025"): (n, cases)}."""
+    out = {}
+    for (r, m), d in OUT.items():
+        if m in months:
+            k = (r, m[:4]) if yearly else (r, m)
+            x = tuple(sum(v[i] for g in d.values() for v in g.values()) for i in (0, 1))
+            out[k] = tuple(a + b for a, b in zip(out.get(k, (0, 0)), x))
+    return out
+
+
+def profile_file(d, base, name, generate=False, drop_index=True, codes=None):
+    """A copy of a profile of profiles/ beside the specs, as an analysis chat drafts it."""
+    with open(os.path.join(ROOT, "profiles", f"{base}.yaml"), encoding="utf-8") as f:
+        p = yaml.safe_load(f)
+    p["profile"] = name
+    if drop_index:
+        p["layout"].pop("index_columns", None)
+    if generate:
+        p["margins"] = {"generate": True}
+    if codes is not None:
+        p["codes"] = codes
+    path = os.path.join(d, f"{name}.yaml")
+    with open(path, "w", encoding="utf-8") as f:
+        yaml.safe_dump(p, f, sort_keys=False, allow_unicode=True)
+    return os.path.basename(path)
+
+
+def case(d, name, periods, profile, og=None, sv=False, writer=None, **kw):
+    """Writes an export (or, with writer, another data file) and its spec in d; returns the path of the spec."""
+    data = os.path.join(d, f"{name}.{'csv' if writer else 'xlsx'}")
+    (writer or M.write_export)(data, **kw)
+    sp = M.spec(data, periods, profile, sid=f"SYN-20261124-{name.replace('_', '-')}", outside_grid=copy.deepcopy(og), sv=sv)
+    return M.write_spec(sp, os.path.join(d, f"{name}.yaml"))
+
+
+def build(spec_path):
+    try:
+        return build_strata.load_and_build(spec_path)
+    except (build_strata.BuildError, ingest.IngestError, specmod.SpecError) as e:
+        return None, None, dict(stop=[f"{type(e).__name__}: {e}"], error=True)
+
+
+def table(res):
+    return {(r["area"], r["strata_sociodem_id"]): (r["n"], r["cases"]) for r in res["tables"]["wt"]}
+
+
+def cli(*args):
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "run_analysis.py"), *args], capture_output=True, text=True,
+                       cwd=ROOT)
+    return r.returncode, r.stdout, r.stderr
+
+
+def text_of_sheet(p):
+    import html
+    with open(p, encoding="utf-8") as f:
+        t = re.sub(r"<[^>]+>", " ", f.read())
+    return re.sub(r"\s+", " ", html.unescape(t)).replace(" ", " ")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    out = a.out or tempfile.mkdtemp(prefix="sdb_")
+    os.makedirs(out, exist_ok=True)
+    res_ = []
+    chk = lambda name, ok, det="": res_.append((name, bool(ok), det))
+    d = os.path.join(out, "data")
+    os.makedirs(d, exist_ok=True)
+    pm = profile_file(d, "socialstyrelsen_sdb", "sdb_month")
+    pmg = profile_file(d, "socialstyrelsen_sdb", "sdb_month_generate", generate=True)
+    pyg = profile_file(d, "socialstyrelsen_sdb_year", "sdb_year_generate", generate=True)
+
+    # ---- 1. the annual export -----------------------------------------------------------------------------------------
+    sm = case(d, "month_all", M.MONTHS, pm)
+    sy = case(d, "year", ["2025"], "socialstyrelsen_sdb_year", monthly=False)
+    _, srcm, rm = build(sm)
+    _, srcy, ry = build(sy)
+    ok = not rm.get("stop") and not ry.get("stop")
+    chk("1 annual export: the monthly export (profile file without index_columns) and its annual twin "
+        "(socialstyrelsen_sdb_year) build with no stop", ok, f"{rm.get('stop')} {ry.get('stop')}")
+    if ok:
+        chk("1 annual export: three index columns taken from the year row in both, and the period of the annual export is "
+            "the year read from the file", srcm["index_names"] == M.INDEX and srcy["index_names"] == M.INDEX
+            and srcy["periods"] == ["2025"], f"{srcm['index_names']} {srcy['index_names']} {srcy['periods']}")
+        chk("1 annual export: the n and cases of every stratum are exactly equal to those of the monthly twin",
+            table(rm) == table(ry) and len(table(rm)) == 36)
+        cm, cy = rm["checks"]["wt"], ry["checks"]["wt"]
+        chk("1 annual export: K, N and cases exactly equal", (cm["K_n_gt_0"], cm["N"], cm["cases"]) ==
+            (cy["K_n_gt_0"], cy["N"], cy["cases"]), f"{(cm['K_n_gt_0'], cm['N'], cm['cases'])} {(cy['K_n_gt_0'], cy['N'], cy['cases'])}")
+        pr = {(r["periods_reported"], r["periods_masked"], r["periods_unreported"]) for r in rm["tables"]["wt"]}
+        py = {(r["periods_reported"], r["periods_masked"], r["periods_unreported"]) for r in ry["tables"]["wt"]}
+        chk("1 annual export: periods_reported, periods_masked and periods_unreported differ by construction (6, 0, 0 "
+            "against 1, 0, 0)", pr == {(6, 0, 0)} and py == {(1, 0, 0)}, f"{pr} {py}")
+    s24 = os.path.join(d, "year_2024.yaml")
+    with open(sy, encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    sp["period"]["periods"] = ["2024"]
+    M.write_spec(sp, s24)
+    _, _, r24 = build(s24)
+    chk("1 annual export: the year is read from the file, and a spec of 2024 stops", any("2024" in x for x in r24["stop"]),
+        str(r24["stop"])[:200])
+    vt = os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml")
+    vtd = os.path.join(out, "vt_inferred")
+    os.makedirs(vtd, exist_ok=True)
+    profile_file(vtd, "socialstyrelsen_sdb", "sdb_vt_inferred")
+    with open(vt, encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    sp["source"]["profile"] = "sdb_vt_inferred.yaml"
+    sp["source"]["files"][0]["path"] = os.path.join(ROOT, "tests", "golden", "vt", sp["source"]["files"][0]["path"])
+    M.write_spec(sp, os.path.join(vtd, "spec.yaml"))
+    _, sv1, rv1 = build(vt)
+    _, sv2, rv2 = build(os.path.join(vtd, "spec.yaml"))
+    chk("1 index columns from the year row (clean control): the golden VT export read with a copy of socialstyrelsen_sdb "
+        "without index_columns gives the four index columns and the cells of socialstyrelsen_sdb",
+        sv2 is not None and sv2["index_names"] == sv1["index_names"] and len(sv1["index_names"]) == 4
+        and sv2["cells"] == sv1["cells"])
+    # planted: the footer line read as data (long_csv, xlsx, header row 3), and a row after the footer line
+    pl = profile_file(d, "long_table", "year_as_long", drop_index=False,
+                      codes={"X": dict(status="masked", meaning="masked", source="the tests"),
+                             "--": dict(status="unreported", meaning="not reported", source="the tests")})
+    with open(os.path.join(d, pl), encoding="utf-8") as f:
+        p = yaml.safe_load(f)
+    p["layout"] = dict(format="xlsx", header_row=3, period_column="none")
+    with open(os.path.join(d, pl), "w", encoding="utf-8") as f:
+        yaml.safe_dump(p, f, sort_keys=False, allow_unicode=True)
+    with open(sy, encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    sp["source"]["profile"] = pl
+    sp["source"]["measures"] = list(M.MEASURES)
+    sp["period"]["variable"] = "period"
+    M.write_spec(sp, os.path.join(d, "year_as_long_spec.yaml"))
+    code, so, se = cli("stage1", "--spec", os.path.join(d, "year_as_long_spec.yaml"), "--out", os.path.join(out, "s1_year_as_long"))
+    chk("1 planted error: the annual export read with long_csv takes its footer line as a data row and stops with STOP "
+        "and exit 1, no traceback", code == 1 and "STOP:" in se and "unexpected cell value" in se and "Traceback" not in se,
+        (se or so)[-300:])
+    after = os.path.join(d, "year_after_footer.xlsx")
+    M.write_export(after, monthly=False)
+    wb = openpyxl.load_workbook(after)
+    ws = wb.active
+    last = ws.max_row
+    for c in range(1, 4):
+        ws.cell(last + 1, c, ws.cell(last - 1, c).value)
+    wb.save(after)
+    with open(sy, encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    sp["source"]["files"] = [dict(path="year_after_footer.xlsx", sha256=specmod.sha256_file(after))]
+    M.write_spec(sp, os.path.join(d, "year_after_footer.yaml"))
+    _, _, raf = build(os.path.join(d, "year_after_footer.yaml"))
+    chk("1 planted error: an annual export with a row after its footer line stops at the footer check",
+        raf.get("error") and "footer" in raf["stop"][0], str(raf["stop"])[:200])
+
+    # ---- 2. generated margins -----------------------------------------------------------------------------------------
+    for name, kw, prof, twin_res in (("month_nomargins", dict(margins=False), pmg, rm),
+                                     ("year_nomargins", dict(margins=False, monthly=False), pyg, ry)):
+        s_ = case(d, name, M.MONTHS if "month" in name else ["2025"], prof, **kw)
+        _, _, rg = build(s_)
+        ok = not rg.get("stop")
+        chk(f"2 {name}: the export without totals, read with margins.generate, builds with no stop", ok, str(rg.get("stop"))[:200])
+        if ok:
+            c1, c2 = rg["checks"]["wt"], twin_res["checks"]["wt"]
+            same = all(c1[k] == c2[k] for k in ("K_n_gt_0", "N", "cases", "published_national_total", "additivity_pass",
+                                                  "additivity_checked", "national_reconciliation_pass"))
+            chk(f"2 {name}: the stratum table and the checks equal those of the twin with totals (n and cases of every "
+                f"stratum, K, N, cases, national total, additivity, reconciliation)", same and table(rg) == table(twin_res))
+    un = {("Region C", "2025-03")}
+    s_un = case(d, "month_unreported_gen", M.MONTHS, pmg, margins=False, unreported=un)
+    s_unt = case(d, "month_unreported", M.MONTHS, pm, unreported=un)
+    _, _, rug = build(s_un)
+    _, _, rut = build(s_unt)
+    ok = not rug.get("stop") and not rut.get("stop")
+    chk("2 a region-month not reported in every cell, with margins.generate: accepted with no stop, as its twin with "
+        "totals", ok, f"{rug.get('stop')} {rut.get('stop')}")
+    if ok:
+        cg, ct = rug["checks"]["wt"], rut["checks"]["wt"]
+        chk("2 the region-month not reported is area-wide non-reporting, as with published totals, and the stratum table, "
+            "the national totals and the reconciliation equal those of the twin",
+            cg["area_periods_nonreported_list"] == [("Region C", "2025-03")] == ct["area_periods_nonreported_list"]
+            and table(rug) == table(rut) and cg["published_national_total"] == ct["published_national_total"]
+            and cg["national_reconciliation_pass"] and ct["national_reconciliation_pass"],
+            f"{cg['area_periods_nonreported_list']} {ct['area_periods_nonreported_list']}")
+    _, _, rpg = build(case(d, "month_partial_gen", M.MONTHS, pmg, margins=False, partial={("Region C", "2025-03", "Män", "0–17")}))
+    chk("2 a region-month not reported in some cells, with margins.generate: refused, naming the question",
+        rpg.get("error") and "some stratum cells not reported" in rpg["stop"][0] and "Question for the user" in rpg["stop"][0],
+        str(rpg["stop"])[:200])
+    _, _, rmg = build(case(d, "month_masked_gen", M.MONTHS, pmg, margins=False, masked={("Region B", "2025-02", "Män", "0–17")}))
+    chk("2 planted error: a masked cell with margins.generate is refused, naming the question",
+        rmg.get("error") and "masked cell" in rmg["stop"][0] and "Question for the user" in rmg["stop"][0], str(rmg["stop"])[:200])
+    codes = {"X": dict(status="masked", meaning="masked", source="the tests"),
+             "--": dict(status="unreported", meaning="not reported", source="the tests")}
+    plg = profile_file(d, "long_table", "long_generate", generate=True, drop_index=False, codes=codes)
+    for name, kw, ok_want in (("long_unreported", dict(unreported=un), True),
+                              ("long_partial", dict(partial={("Region C", "2025-03", "Män", "0–17")}), False),
+                              ("long_masked", dict(masked={("Region B", "2025-02", "Män", "0–17")}), False)):
+        s_ = case(d, name, M.MONTHS, plg, writer=M.write_long_csv, **kw)
+        with open(s_, encoding="utf-8") as f:
+            sp = yaml.safe_load(f)
+        sp["source"].pop("title_startswith", None)
+        M.write_spec(sp, s_)
+        _, _, rl = build(s_)
+        if ok_want:
+            chk("2 long_csv (changed in v1.2.0): a region-month not reported in every cell is accepted with "
+                "margins.generate, and gives the stratum table of the wide export", not rl.get("stop") and
+                table(rl) == table(rug) and rl["checks"]["wt"]["area_periods_nonreported_list"] == [("Region C", "2025-03")],
+                str(rl.get("stop"))[:200])
+        else:
+            chk(f"2 long_csv: {name.split('_')[1]} cells with margins.generate are refused", rl.get("error") and
+                "margins.generate" in rl["stop"][0], str(rl["stop"])[:200])
+    _, _, rnn = build(case(d, "month_no_national", M.MONTHS, pm, national=False))
+    msg = rnn["stop"][0] if rnn.get("stop") else ""
+    chk("2 B10: an export with the region totals and no national totals stops, names the national totals, and has no "
+        "count of zero", "no national total for 6 periods" in msg and "for 0" not in msg and "()" not in msg
+        and "margins.generate" in msg, msg[:300])
+    _, _, rnm = build(case(d, "month_no_totals", M.MONTHS, pm, margins=False))
+    msg = rnm["stop"][0] if rnm.get("stop") else ""
+    chk("2 B10: an export with no totals names both the region totals and the national totals",
+        "no region total for 36 region-periods" in msg and "no national total for 6 periods" in msg, msg[:300])
+
+    # ---- 3. inspect and STOP --------------------------------------------------------------------------------------------
+    for data, prof in (("second_long.csv", "long_table"), ("second_microdata.csv", "microdata_csv")):
+        path = os.path.join(ROOT, "tests", "synthetic", "data", data)
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            rows = list(csv.reader(f))
+        code, so, se = cli("inspect", "--data", path, "--profile", prof)
+        lines = so.splitlines()
+        chk(f"3 clean control: inspect on {data} ({prof}) lists its {len(rows[0])} columns, exit 0",
+            code == 0 and lines[0] == f"{data}: {len(rows) - 1} rows, {len(rows[0])} columns (profile {prof})"
+            and [x.split(":")[0].strip() for x in lines[1:]] == rows[0], (se or so)[:200])
+    code, so, se = cli("inspect", "--data", os.path.join(d, "month_all.xlsx"), "--profile", "socialstyrelsen_sdb")
+    chk("3 inspect with a wide profile: STOP, it lists long tables and microdata only, exit 1, no traceback",
+        code == 1 and "STOP: inspect lists the columns of long tables and microdata only" in se and "Traceback" not in se,
+        se[-300:])
+    bad = os.path.join(d, "month_empty_cell.xlsx")
+    M.write_export(bad)
+    wb = openpyxl.load_workbook(bad)
+    ws = wb.active
+    for r in range(5, ws.max_row):
+        if ws.cell(r, 1).value == "Region B" and ws.cell(r, 2).value == "Män" and ws.cell(r, 3).value == "18–64":
+            ws.cell(r, 4).value = ""
+            break
+    wb.save(bad)
+    with open(sm, encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    sp["source"]["files"] = [dict(path="month_empty_cell.xlsx", sha256=specmod.sha256_file(bad))]
+    M.write_spec(sp, os.path.join(d, "month_empty_cell.yaml"))
+    code, so, se = cli("stage1", "--spec", os.path.join(d, "month_empty_cell.yaml"), "--out", os.path.join(out, "s1_empty"))
+    chk("3 planted error: stage1 with an unreadable cell ends with STOP and exit 1, no traceback",
+        code == 1 and "STOP:" in se and "unexpected cell value" in se and "Traceback" not in se, se[-300:])
+    code, so, se = cli("stage1", "--spec", os.path.join(d, "month_no_totals.yaml"), "--out", os.path.join(out, "s1_no_totals"))
+    chk("3 planted error: stage1 with no totals ends with STOP (the question of B10) and exit 1, no traceback",
+        code == 1 and "STOP:" in se and "Question for the user: does the source publish these margins" in se
+        and "Traceback" not in se, se[-300:])
+
+    # ---- 4. units outside the stratum grid ------------------------------------------------------------------------------
+    want_m, want_y = planted(ANALYSED), planted(M.MONTHS, yearly=True)
+    nm, cm_ = sum(v[0] for v in want_m.values()), sum(v[1] for v in want_m.values())
+    ny, cy_ = sum(v[0] for v in want_y.values()), sum(v[1] for v in want_y.values())
+    s_nd = case(d, "og_month_undeclared", ANALYSED, pm, outside=OUT)
+    _, _, rnd = build(s_nd)
+    msg = " ".join(rnd.get("stop") or [])
+    chk("4 planted error: units outside the grid present but not declared stop; the message names "
+        "outcomes[].outside_grid and gives the totals", "outcomes[].outside_grid" in msg and
+        f"by {nm} contacts and {cm_} cases in all" in msg and "Question for the user: are they?" in msg, msg[:400])
+    code, so, se = cli("stage1", "--spec", s_nd, "--out", os.path.join(out, "s1_undeclared"))
+    chk("4 planted error: the same through stage1 on the command line, STOP and exit 1, no traceback",
+        code == 1 and "STOP:" in se and "outcomes[].outside_grid" in se and "Traceback" not in se, se[-200:])
+    _, _, rmk = build(case(d, "og_month_masked", ANALYSED, pm, og=OG, outside=OUT,
+                           masked={("Region B", "2025-02", "Kvinnor", "65+")}))
+    msg = " ".join(rmk.get("stop") or [])
+    chk("4 planted error: declared, with a masked cell in the same region-month, stops: the two cannot be told apart",
+        "Region B 2025-02" in msg and "masked stratum cells, and the outcome declares units outside the stratum grid" in msg,
+        msg[:300])
+    _, _, rmc = build(case(d, "month_masked", ANALYSED, pm, masked={("Region B", "2025-02", "Kvinnor", "65+")}))
+    chk("4 clean control: the masked cell without units outside the grid and without the declaration builds as before",
+        not rmc.get("stop") and rmc["checks"]["wt"]["masked_n"] > 0, str(rmc.get("stop"))[:200])
+    s_wrong = case(d, "og_month_wrong", ANALYSED, pm, og=dict(OG, n=nm + 1, cases=cm_), outside=OUT)
+    _, _, rw = build(s_wrong)
+    msg = " ".join(rw.get("stop") or [])
+    chk("4 planted error: a wrong declared total stops, naming both totals",
+        f"number {nm} contacts and {cm_} cases" in msg and f"declares {nm + 1} and {cm_}" in msg, msg[:300])
+    s_marg = case(d, "og_month_margin", ANALYSED, pm, og=OG, outside=OUT)
+    xl = os.path.join(d, "og_month_margin.xlsx")
+    wb = openpyxl.load_workbook(xl)
+    ws = wb.active
+    col = 3 + (M.MONTHS.index("2025-02")) * 3 + 3                        # Totalt antal of February
+    for r in range(6, ws.max_row):
+        if (ws.cell(r, 1).value, ws.cell(r, 2).value, ws.cell(r, 3).value) == ("Region B", M.ALL_S, "0–17"):
+            ws.cell(r, col).value = ws.cell(r, col).value - 10
+            ws.cell(r, col - 2).value = ws.cell(r, col - 2).value - 10
+            break
+    wb.save(xl)
+    with open(s_marg, encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    sp["source"]["files"][0]["sha256"] = specmod.sha256_file(xl)
+    M.write_spec(sp, s_marg)
+    _, _, rmg2 = build(s_marg)
+    msg = " ".join(rmg2.get("stop") or [])
+    chk("4 planted error: a published one-way margin below its strata (the age margin of Region B, February) stops by "
+        "the rule for each margin row", "the published margin of age group 0-17 less its strata gives -5" in msg, msg[:300])
+    runs = {}
+    for name, periods, prof, kw, want in (("og_month", ANALYSED, pm, dict(), want_m),
+                                          ("og_year", ["2025"], "socialstyrelsen_sdb_year", dict(monthly=False), want_y)):
+        s_ = case(d, name, periods, prof, og=OG, sv=True, outside=OUT, **kw)
+        try:
+            specmod.lock(s_, os.path.join(out, f"lock_{name}"))
+            chk(f"4 {name}: a declaration without n and cases is refused at locking", False, "locked")
+        except specmod.SpecError as e:
+            os.makedirs(os.path.join(out, f"lock_{name}"), exist_ok=True)
+            chk(f"4 {name}: a declaration without n and cases is refused at locking, naming the draft of stage 1",
+                "n and cases are required when the specification is locked" in str(e), str(e)[:200])
+        except FileNotFoundError:
+            chk(f"4 {name}: a declaration without n and cases is refused at locking", False, "no folder")
+        _, res1, files = run_analysis.stage1(s_, os.path.join(out, f"s1_{name}"))
+        with open(files["spec_draft"], encoding="utf-8") as f:
+            draft = yaml.safe_load(f)
+        n_, c_ = sum(v[0] for v in want.values()), sum(v[1] for v in want.values())
+        chk(f"4 {name}: with the declaration stage1 passes, and its draft gives n and cases equal to the planted units "
+            f"({n_}, {c_})", not res1["stop"] and draft["outcomes"][0]["outside_grid"].get("n") == n_
+            and draft["outcomes"][0]["outside_grid"].get("cases") == c_, f"{res1['stop']} {draft['outcomes'][0]['outside_grid']}")
+        M.write_spec(draft, s_)
+        o = os.path.join(out, f"run_{name}")
+        dec = os.path.join(d, f"decisions_{name}.md")
+        with open(dec, "w", encoding="utf-8") as f:
+            f.write(f"| Step | Decision (source) | Check and result |\n|---|---|---|\n| Units outside the grid | Declared "
+                    f"for {name} (USER) | Test of --decisions |\n")
+        if name == "og_month":                                  # item 6 on the command line
+            code, so, se = cli("run", "--spec", s_, "--out", o, "--no-pdf", "--no-manifest", "--decisions", dec)
+            ok = code == 0
+            err = se[-400:]
+        else:
+            try:
+                run_analysis.run(s_, o, pdf=False, package=True, skip_manifest=True)
+                ok, err = True, ""
+            except Exception as e:                                   # noqa: BLE001
+                ok, err = False, f"{type(e).__name__}: {str(e)[:400]}"
+        chk(f"4 {name}: the run passes every check of the full report, the figures and both report sheets", ok, err)
+        if ok:
+            runs[name] = (s_, o, want, dec)
+    for name, (s_, o, want, dec) in runs.items():
+        spec = specmod.load(s_)
+        pid = spec["id"]
+        with open(os.path.join(o, f"{pid}_results_locked.json"), encoding="utf-8") as f:
+            S = json.load(f)["scalars"]
+        v = lambda k: S[k]["value"]
+        n_, c_ = sum(x[0] for x in want.values()), sum(x[1] for x in want.values())
+        one = name == "og_year"
+        lst = ", ".join(r if one else f"{r} {m}" for (r, m) in sorted(want))
+        chk(f"4 {name}: the locked keys equal the planted units: n, cases, area-periods and their list",
+            (v("wt.build.outside_grid_n"), v("wt.build.outside_grid_cases"), v("wt.build.outside_grid_area_periods"),
+             v("wt.build.outside_grid_list")) == (n_, c_, len(want), lst),
+            f"{v('wt.build.outside_grid_n')} {v('wt.build.outside_grid_cases')} {v('wt.build.outside_grid_list')!r}")
+        chk(f"4 {name}: published national total = analysed + masked + outside the grid",
+            v("wt.build.published_national_total") == v("wt.build.N") + v("wt.build.masked_n") + n_
+            and v("wt.build.published_national_cases") == v("wt.build.cases") + v("wt.build.masked_cases") + c_)
+        chk(f"4 {name}: the additivity keeps the {len(want)} area-periods apart, and none fails for another reason",
+            v("wt.build.additivity_outside_grid") == len(want)
+            and v("wt.build.additivity_pass") + len(want) == v("wt.build.additivity_checked"))
+        with open(os.path.join(o, f"{pid}_data_report.md"), encoding="utf-8") as f:
+            dr = f.read()
+        rows_ok = all(re.search(rf"\| {re.escape(r)} \|{'' if one else ' ' + m + ' |'} {x[0]} \| {x[1]} \|", dr)
+                      for (r, m), x in want.items())
+        sex_row = re.search(rf"\| Region B \|{'' if one else ' 2025-02 |'} \d+ \| \d+ \| [1-9]\d* \| 0 \|", dr)
+        chk(f"4 {name}: the data report lists them by area{'' if one else ' and period'}, with the units of no published "
+            f"sex in the column of sex", rows_ok and bool(sex_row) and "Published total = analysed + masked + outside the "
+            f"stratum grid | yes" in dr)
+        with open(os.path.join(o, f"{pid}_analysis_log.md"), encoding="utf-8") as f:
+            log = f.read()
+        chk(f"4 {name}: the analysis log records the declaration and the units by area{'' if one else ' and period'}",
+            f"| Outside the stratum grid wt | Declared: {OG['meaning']}" in log and
+            all(f"{r}{'' if one else ' ' + m}: {x[0]} contact" in log for (r, m), x in want.items()))
+        with open(os.path.join(o, f"{pid}_full_report.md"), encoding="utf-8") as f:
+            full = f.read()
+        AP = "regions" if one else "region-months"
+        chk(f"4 {name}: the full report states them, that they are not analysed, the meaning and the source",
+            f"The published totals also count {n_} contacts" in full and f"that belong to no stratum, in {len(want)} {AP}"
+            in full and "They are not analysed." in full and OG["meaning"] in full and OG["source"] in full)
+        if not one:
+            chk(f"4 {name}: the note of Table B says that the published series counts them",
+                "which includes the masked contacts and the contacts outside the stratum grid" in full)
+        with open(os.path.join(o, f"{pid}_figures_keys.csv"), encoding="utf-8") as f:
+            fk = [r for r in csv.DictReader(f) if r["figure"].startswith("fig1")]
+        chk(f"4 {name}: Figure 1 shows them among the units left out", any(r["key"] == "wt.build.outside_grid_n" for r in fk))
+        en = text_of_sheet(os.path.join(o, f"{pid}_report_sheet_en.html"))
+        sv = text_of_sheet(os.path.join(o, f"{pid}_report_sheet.html"))
+        sv_ap = "regioner" if one else "kombinationer av region och månad"
+        chk(f"4 {name}: the English report sheet: '<n> contacts (<x>%) in <k> {AP} belonged to no stratum and were not "
+            f"analysed'", re.search(rf"{n_} contacts \([\d.]+%\) in {len(want)} {AP} belonged to no stratum and were not "
+                                    rf"analysed\.", en), en[en.find("Data:"):en.find("Data:") + 400])
+        chk(f"4 {name}: the Swedish report sheet: the same in Swedish", re.search(
+            rf"{n_} kontakter \([\d,]+ %\) i {len(want)} {sv_ap} hörde inte till något stratum och analyserades inte\.", sv),
+            sv[sv.find("Data:"):sv.find("Data:") + 400])
+    # the changed sheet with two and three outcomes, each declaring units outside the grid, with the PDF (layout required)
+    extra = [dict(alias="ws", label="Short wait", case=M.MEASURES[0], denominator=M.MEASURES[2],
+                  direction="A contact is a case when the wait was within the limit. Worded as if a higher share were worse.",
+                  higher_is_worse=True, case_words={"singular": "short wait", "plural": "short waits",
+                                                    "sv": {"singular": "kort väntan", "plural": "korta väntetider"}},
+                  sv={"label": "Kort väntan"}, outside_grid=dict(OG)),
+             dict(alias="wx", label="Wait, repeated", case=M.MEASURES[1], denominator=M.MEASURES[2],
+                  direction="The first outcome again, for the layout of the columns. A higher share is worse.",
+                  higher_is_worse=True, case_words={"singular": "long wait", "plural": "long waits",
+                                                    "sv": {"singular": "lång väntan", "plural": "långa väntetider"}},
+                  sv={"label": "Väntan, upprepad"}, outside_grid=dict(OG))]
+    for k_out in (2, 3):
+        name = f"og_month_{k_out}outcomes"
+        s_ = case(d, name, ANALYSED, pm, og=OG, sv=True, outside=OUT)
+        with open(s_, encoding="utf-8") as f:
+            sp = yaml.safe_load(f)
+        sp["outcomes"] += copy.deepcopy(extra[:k_out - 1])
+        M.write_spec(sp, s_)
+        _, res1, files = run_analysis.stage1(s_, os.path.join(out, f"s1_{name}"))
+        with open(files["spec_draft"], encoding="utf-8") as f:
+            M.write_spec(yaml.safe_load(f), s_)
+        try:
+            run_analysis.run(s_, os.path.join(out, f"run_{name}"), pdf=True, package=True, skip_manifest=True)
+            spec = specmod.load(s_)
+            with open(os.path.join(out, f"run_{name}", f"{spec['id']}_checks.txt"), encoding="utf-8") as f:
+                ct = f.read()
+            lay = [x.strip() for x in ct.splitlines() if x.strip().startswith("7. layout")]
+            chk(f"4 the sheet with {k_out} outcomes, each declaring units outside the grid: the run with the PDF passes every "
+                f"check, and both sheets lie inside their columns: " + "; ".join(x.split(": ", 1)[-1] for x in lay),
+                len(lay) == 2 and all(x.endswith(" 0 outside") for x in lay) and "RESULT: FAIL" not in ct)
+        except Exception as e:                                       # noqa: BLE001
+            chk(f"4 the sheet with {k_out} outcomes: the run with the PDF passes every check", False,
+                f"{type(e).__name__}: {str(e)[:300]}")
+    # clean control: no units outside the grid
+    s_cl = case(d, "clean_month", ANALYSED, pm, sv=True)
+    with open(s_cl, encoding="utf-8") as f:                  # a benchmark: its decision in the log is not a decision file
+        sp = yaml.safe_load(f)
+    sp["outcomes"][0]["benchmark"] = dict(value=30, source="an invented target of the hub tests, not a real target")
+    M.write_spec(sp, s_cl)
+    try:
+        run_analysis.run(s_cl, os.path.join(out, "run_clean_month"), pdf=False, package=True, skip_manifest=True)
+        spec = specmod.load(s_cl)
+        o = os.path.join(out, "run_clean_month")
+        with open(os.path.join(o, f"{spec['id']}_results_locked.json"), encoding="utf-8") as f:
+            S = json.load(f)["scalars"]
+        texts = []
+        for fn in (f"{spec['id']}_full_report.md", f"{spec['id']}_data_report.md", f"{spec['id']}_analysis_log.md"):
+            with open(os.path.join(o, fn), encoding="utf-8") as f:
+                texts.append(f.read())
+        texts += [text_of_sheet(os.path.join(o, f"{spec['id']}_report_sheet{x}.html")) for x in ("", "_en")]
+        chk("4 clean control: the export without units outside the grid runs without the declaration, with no key and no "
+            "word on them", not any(k.startswith("wt.build.outside_grid") for k in S) and not any(
+                re.search(r"outside the stratum grid|belong(ed)? to no stratum|något stratum", t) for t in texts))
+        log_clean = texts[2]
+    except Exception as e:                                           # noqa: BLE001
+        chk("4 clean control: the export without units outside the grid runs", False, f"{type(e).__name__}: {str(e)[:300]}")
+        log_clean = ""
+
+    # ---- 6. decisions of the chat ---------------------------------------------------------------------------------------
+    chk("6 clean control: without --decisions, on a spec with a benchmark, the section of the analysis log is that of "
+        "v1.1.0, with no row of decisions",
+        log_clean.endswith("## Decisions taken in the chat\n\n(added by the analysis chat)\n")
+        and "| Decisions of the chat |" not in log_clean)
+    if "og_month" in runs:
+        s_, o, _, dec = runs["og_month"]
+        spec = specmod.load(s_)
+        pid = spec["id"]
+        with open(dec, encoding="utf-8") as f:
+            dtext = f.read().strip()
+        sha = hashlib.sha256(open(dec, "rb").read()).hexdigest()
+        pk = os.path.join(o, f"{pid}_package")
+        logs = [open(os.path.join(x, f"{pid}_analysis_log.md"), encoding="utf-8").read() for x in (o, pk)]
+        chk("6 --decisions: the analysis log of the output folder and that of the package hold the text below the table",
+            all(x.endswith(f"## Decisions taken in the chat\n\n{dtext}\n") for x in logs))
+        chk("6 --decisions: both logs give the file and its SHA-256 in the table",
+            all(f"| Stage 3 | Decisions of the chat | {os.path.basename(dec)} (USER) | SHA-256 {sha};" in x for x in logs))
+        n, probs = manifest.check(pk, os.path.join(pk, manifest.NAME))
+        with zipfile.ZipFile(os.path.join(o, f"{pid}_package.zip")) as z:
+            zlog = z.read(f"{pid}_package/{pid}_analysis_log.md").decode("utf-8")
+        chk("6 --decisions: the package verifies against its MANIFEST.sha256, and the zip holds the same log",
+            n > 0 and not probs and zlog == logs[1], f"{n} files, {probs[:3]}")
+    for name, content in (("missing", None), ("empty", "  \n")):
+        dp = os.path.join(d, f"decisions_{name}.md")
+        if content is not None:
+            with open(dp, "w", encoding="utf-8") as f:
+                f.write(content)
+        o = os.path.join(out, f"run_decisions_{name}")
+        try:
+            run_analysis.run(s_cl, o, pdf=False, package=True, skip_manifest=True, decisions=dp)
+            chk(f"6 planted error: a decisions file that is {name} stops before the analysis", False, "it ran")
+        except run_analysis.RunError as e:
+            chk(f"6 planted error: a decisions file that is {name} stops before the analysis (no output folder)",
+                ("was not found" if name == "missing" else "is empty") in str(e) and not os.path.exists(o), str(e)[:200])
+
+    n_ok = sum(1 for _, ok, _ in res_ if ok)
+    for name, ok, det in res_:
+        print(f"{'PASS' if ok else 'FAIL'} {name}" + (f": {det}" if det and not ok else ""))
+    print(f"sdb/test_sdb: {n_ok} of {len(res_)} checks passed (output in {out})")
+    return 0 if n_ok == len(res_) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

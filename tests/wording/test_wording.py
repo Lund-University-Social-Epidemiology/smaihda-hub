@@ -56,6 +56,16 @@ Checks of the full report counts the periods of the analysis, and names those of
 controls: "(4 quarters)" for the long table, "(1 table)" for Malmö, "(1 of the 4 quarters of the source)" for the long
 table with one quarter). Planted error: the sentence of v1.0.1 for the base of one quarter, "(4 quarters)", is found.
 
+v1.2.0 (task of 2026-11-24, items 4 and 5; Johan, review of STOP A): two more bases from synthetic exports of the
+statistical database (tests/synthetic/make_sdb.py) with units outside the stratum grid declared (outcomes[].outside_grid):
+the monthly export of six months analysed for four of them (February to May, not from the first), and its annual twin,
+one period. Their words are an eleventh word set. For every base, hub/check_report.check_period_range() finds that the
+report sheet, the full report with its captions and the lines of Figure 1 name the periods of the analysis, not those of
+the source, and that no report writes the keys periods.first and periods.last (clean controls). Planted errors on the
+sheet of the monthly base: the range of the source ("January 2025 to June 2025") and its count ("6 months pooled") are
+found. The sentences on the units outside the grid are checked by check_wording() with every word set and with every
+count 1 (a count of one, and with one period the areas, not a combination of the area and the period).
+
 The planted errors of the four patterns, with a clean control, are in tests/planted_errors/test_planted_errors.py.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
@@ -75,6 +85,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 import run_analysis  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
+import make_sdb  # noqa: E402
 from hub import build_strata, check_report as C, keys as K, report_full, report_sheet, spec as specmod  # noqa: E402
 
 EXTRA = {
@@ -131,8 +143,58 @@ def word_sets(work):
     d = os.path.join(work, "specs", "minn")
     os.makedirs(d, exist_ok=True)
     out["minn"] = words_of(yaml_spec(minn.write_inputs(d)))
+    d = os.path.join(work, "specs", "sdb_words")                            # v1.2.0
+    os.makedirs(d, exist_ok=True)
+    x = make_sdb.write_export(os.path.join(d, "words.xlsx"))
+    out["statistical database"] = words_of(specmod.with_defaults(make_sdb.spec(x, make_sdb.MONTHS[1:5], "socialstyrelsen_sdb",
+                                                                               sv=False)))
     out.update(copy.deepcopy(EXTRA))
     return out, minn
+
+
+SDB_OUT = {("Region B", "2025-02"): {"sex": {"0–17": (5, 1), "18–64": (7, 2)}},
+           ("Region C", "2025-04"): {"age": {"Kvinnor": (3, 1)}}}
+
+
+def sdb_spec(d, yearly):
+    """v1.2.0: a synthetic export of the statistical database with units outside the stratum grid declared, the monthly
+    export analysed for February to May (four of its six months) or its annual twin; the spec is the draft of stage 1,
+    which gives the declared totals."""
+    os.makedirs(d, exist_ok=True)
+    name = "sdb_year" if yearly else "sdb_month"
+    x = make_sdb.write_export(os.path.join(d, f"{name}.xlsx"), monthly=not yearly, outside=SDB_OUT)
+    if yearly:
+        prof, periods = "socialstyrelsen_sdb_year", ["2025"]
+    else:
+        with open(os.path.join(ROOT, "profiles", "socialstyrelsen_sdb.yaml"), encoding="utf-8") as f:
+            p = yaml.safe_load(f)
+        p["profile"] = "sdb_month"
+        p["layout"].pop("index_columns")
+        with open(os.path.join(d, "sdb_month_profile.yaml"), "w", encoding="utf-8") as f:
+            yaml.safe_dump(p, f, sort_keys=False, allow_unicode=True)
+        prof, periods = "sdb_month_profile.yaml", make_sdb.MONTHS[1:5]
+    og = {"meaning": "Contacts whose sex or age group falls outside the published categories.",
+          "source": "Units planted by the tests"}
+    sp = make_sdb.spec(x, periods, prof, sid=f"SYN-20261124-{name.replace('_', '-')}", outside_grid=og, sv=False)
+    path = make_sdb.write_spec(sp, os.path.join(d, f"{name}.yaml"))
+    _, res, files = run_analysis.stage1(path, os.path.join(d, "stage1"))
+    with open(files["spec_draft"], encoding="utf-8") as f:
+        draft = yaml.safe_load(f)
+    return make_sdb.write_spec(draft, path)
+
+
+def key_rows(bo, pid):
+    """v1.2.0: the keys files of a run (full report, report sheets, figures), as (label, rows) for check_period_range()."""
+    import csv
+    out = []
+    for fn in sorted(os.listdir(bo)):
+        if fn.startswith(pid) and fn.endswith("keys.csv"):
+            with open(os.path.join(bo, fn), encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+            for r in rows:
+                r.setdefault("section", r.get("figure", fn))
+            out.append((fn, rows))
+    return out
 
 
 def with_words(base, w):
@@ -244,14 +306,16 @@ def main(argv=None):
     res = []
     chk = lambda name, ok, d="": res.append((name, bool(ok), d))
     sets, minn = word_sets(out)
-    chk(f"word sets: {len(sets)} ({', '.join(sets)})", len(sets) == 10)
+    chk(f"word sets: {len(sets)} ({', '.join(sets)})", len(sets) == 11)
     d = os.path.join(out, "specs", "minn_base")
     os.makedirs(d, exist_ok=True)
     bases = [("second_long", os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")),
              ("second_microdata", os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")),
              ("golden Malmö", os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")),
              ("minn", minn.write_inputs(d)),
-             ("second_long, one period", one_period_spec(os.path.join(out, "specs", "second_long_one")))]   # v1.0.1
+             ("second_long, one period", one_period_spec(os.path.join(out, "specs", "second_long_one"))),   # v1.0.1
+             ("statistical database, months 2 to 5 of 6", sdb_spec(os.path.join(out, "specs", "sdb_month"), False)),  # v1.2.0
+             ("statistical database, one year", sdb_spec(os.path.join(out, "specs", "sdb_year"), True))]
     n_one, n_one_texts = 0, 0
     total, texts = 0, 0
     sheet_files = []
@@ -338,7 +402,24 @@ def main(argv=None):
                 f"captions, the report sheet, the data report and Figure 1 hold no count of one before a plural",
                 not bad, " | ".join(bad))
         # v1.1.0, item 4: the period count of the section Checks, with the words of the base (C20)
-        full0 = render(R0, spec, bo, pid, figs)[0]["full"]
+        tx0 = render(R0, spec, bo, pid, figs)[0]
+        full0 = tx0["full"]
+        # v1.2.0, item 5: the periods named where a report describes the analysis (C20, check_period_range)
+        texts0 = [("report sheet", tx0["sheet"], "en"), ("full report", full0, "en"),
+                  ("Figure 1", ". ".join(figure1_lines(R0, spec)), "en")]
+        npr, lpr = C.check_period_range(R0, spec, texts0, key_rows(bo, pid))
+        chk(f"base {bname}: the report sheet, the full report with its captions and Figure 1 name the periods of the "
+            f"analysis, and no report writes periods.first or periods.last (clean control)", npr == 0, "; ".join(lpr))
+        if bname.startswith("statistical database, months"):         # v1.2.0, item 5: planted errors on the sheet
+            a_, b_ = R0.render("periods.analysis_first", "period")[0], R0.render("periods.analysis_last", "period")[0]
+            sf, sl = R0.render("periods.first", "period")[0], R0.render("periods.last", "period")[0]
+            n_a, n_s = R0.S["periods.analysis_n"]["value"], R0.S["periods.n"]["value"]
+            clean_r, clean_c = f"{a_} to {b_}", f"{n_a} months pooled"
+            for what, old, new in (("range", clean_r, f"{sf} to {sl}"), ("count", clean_c, f"{n_s} months pooled")):
+                t1 = [("report sheet", tx0["sheet"].replace(old, new, 1), "en")] + texts0[1:]
+                nf1, l1 = C.check_period_range(R0, spec, t1)
+                chk(f"PERIOD RANGE planted error: the {what} of the source on the sheet ('{new}') is found; the clean "
+                    f"sheet holds '{old}'", old in tx0["sheet"] and nf1 >= 1, "; ".join(l1[:3]))
         npc, lpc = C.check_period_count(R0, spec, full0)
         chk(f"base {bname}: the section Checks counts the periods of the analysis, and those of the source where they "
             f"differ (clean control)", npc == 0, "; ".join(lpc))

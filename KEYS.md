@@ -13,6 +13,9 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `periods.n` | count | Periods in the source file | data report | `hub/build_strata.py (SI-7)` |
 | `periods.first` | period | First period in the source file | data report | `hub/build_strata.py (SI-7)` |
 | `periods.last` | period | Last period in the source file | data report | `hub/build_strata.py (SI-7)` |
+| `periods.analysis_n` | count | Periods of the analysis (period.periods of the spec, each with a reported stratum) | data report | `hub/build_results.py` |
+| `periods.analysis_first` | period | First period of the analysis, in the order of the source file | data report | `hub/build_results.py` |
+| `periods.analysis_last` | period | Last period of the analysis, in the order of the source file | data report | `hub/build_results.py` |
 | `build.period_count_test_pass` | flag | The periods of the analysis equal those of the spec | data report | `hub/build_strata.py (SI-7)` |
 | `build.extract_date` | date | Extract date of the source (spec source.extract_date) | spec | `hub/build_results.py` |
 | `build.source_title` | text | Title of the source file | data report | `hub/build_strata.py (SI-7)` |
@@ -43,6 +46,12 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `<o>.build.smallest_sd` | stratum | Sociodemographic stratum of the smallest occupied stratum | data report | `hub/build_results.py` |
 | `<o>.build.additivity_checked` | count | Area-periods with every stratum cell visible, where the margins can be added up | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.additivity_pass` | count | Of these, area-periods whose strata add up to the published area margin | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.outside_grid_n` | count | Individuals in the published totals outside the stratum grid, not analysed (spec outcomes[].outside_grid) | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.outside_grid_cases` | count | Cases in the published totals outside the stratum grid, not analysed | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.outside_grid_share` | percent | Individuals outside the stratum grid as a share of the published national total | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.outside_grid_area_periods` | count | Area-periods whose area total holds individuals outside the stratum grid | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.outside_grid_list` | periods | The area-periods with individuals outside the stratum grid, as 'area period, ...' ('area, ...' with one period) | data report | `hub/build_results.py` |
+| `<o>.build.additivity_outside_grid` | count | Area-periods with every stratum cell visible whose area margin also counts individuals outside the stratum grid | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.anomaly_flags` | count | Area-periods flagged by the anomaly rule of the data report (reported, not acted on) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.VPC_A` | percent | VPC of the area, crude, with its interval | engine 'VPC_A, crude'; B.3 | `hub/run_engine.py (SI-2)` |
 | `<o>.VPC_SD` | percent | VPC of the sociodemographic strata within areas, crude | engine 'VPC_SD, crude'; B.3 | `hub/run_engine.py (SI-2)` |

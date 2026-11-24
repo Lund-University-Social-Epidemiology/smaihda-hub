@@ -83,6 +83,14 @@ Adaptations (each change from the VT program):
       its keys file (stems()); both are checked. The words of the figures, the legend and the band scale of Sheet are
       written by small methods (t_axis(), t_head_areas(), legend_texts(), band(), area_name() and the others) that SheetSV
       overrides; every English string is the one written before, and the English sheet is unchanged.
+  S18. v1.2.0, item 5 (task of 2026-11-24): the subtitle and the data line name the periods of the analysis
+      (periods.analysis_first, periods.analysis_last, periods.analysis_n), on the English and the Swedish sheet, where
+      v1.1.0 named those of the source file ("January 2025 to December 2025", "12 months pooled" for an analysis of six
+      of its months).
+  S19. v1.2.0, item 4 (Johan, STOP A of 2026-11-24 and its review): for an outcome that declares units outside the
+      stratum grid (outcomes[].outside_grid), the data line adds "<n> <units> (<x>%) in <k> <area-periods> belonged to no
+      stratum and were not analysed", with one period "in <k> <areas>", a count of one in the singular, and the same in
+      Swedish (hub/sv.py missing_og).
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -650,8 +658,8 @@ class Sheet:
         al0 = self.outcomes[0]["alias"]
         cdef = self.spectext("report.case_definition") if self.spec["report"].get("case_definition") else ""
         single = len(self.spec["period"]["periods"]) == 1
-        when = (self.period('periods.first') if single
-                else f"{self.period('periods.first')} to {self.period('periods.last')}")         # S8: one period, named once
+        when = (self.period('periods.analysis_first') if single                                  # S18: the analysis
+                else f"{self.period('periods.analysis_first')} to {self.period('periods.analysis_last')}")   # S8
         sub = (f"{self.U['plural'][0].upper()}{self.U['plural'][1:]} in the {self.cnt(al0 + '.d.n_areas')} "        # S16
                f"{self.pl(al0 + '.d.n_areas', self.A, self.Ap)}, "
                f"{when}. {esc(cdef)} "
@@ -675,6 +683,18 @@ class Sheet:
                 f"<p class='sub'>{sub}</p>{kpi}<section class='fig'><h2>Where are {self.cases} common?</h2>"
                 f"<div class='pns'>{panels}</div>{self.legend()}<p class='cap'>{esc(cap)}</p>{notes.html()}</section></section>")
 
+    def outside_grid(self, p):
+        """S19 (v1.2.0, item 4; Johan, STOP A of 2026-11-24): the units outside the stratum grid of an outcome that declares
+        them, "<n> contacts (<x>%) in <k> region-months belonged to no stratum and were not analysed", with one period the
+        areas ("in <k> regions"); empty without the declaration."""
+        b = p + ".build."
+        if b + "outside_grid_n" not in self.S:
+            return ""
+        nk, kk = b + "outside_grid_n", b + "outside_grid_area_periods"
+        where = self.pl(kk, self.A, self.Ap) if specmod.single_period(self.spec) else self.pl(kk, self.AP, self.APp)
+        return (f"{self.cnt(nk)} {self.pl(nk, self.U['singular'], self.U['plural'])} ({self.pct(b + 'outside_grid_share', 2)}) "
+                f"in {self.cnt(kk)} {where} belonged to no stratum and {self.pl(nk, 'was', 'were')} not analysed")
+
     def missing(self):
         parts = []
         for oc in self.outcomes:
@@ -682,12 +702,13 @@ class Sheet:
             m = (f"{self.cnt(p + '.build.masked_n')} {self.pl(p + '.build.masked_n', self.U['singular'], self.U['plural'])} "
                  f"({self.pct(p + '.build.masked_share', 2)}) {self.pl(p + '.build.masked_n', 'was', 'were')} masked"
                  if self.v(p + ".build.masked_n") > 0 else "no cells were masked")
+            og = self.outside_grid(p)                                                    # S19
             if specmod.single_period(self.spec):                                       # S15, V9 rule a
-                parts.append(f"{lab}: {m}.")
+                parts.append(f"{lab}: {m}, and {og}." if og else f"{lab}: {m}.")
                 continue
             k_ = p + ".build.area_periods_nonreported"
-            parts.append(f"{lab}: {m} and {self.cnt(k_)} {self.pl(k_, self.AP, self.APp)} "
-                         f"{self.pl(k_, 'was', 'were')} not reported.")
+            nr = f"{self.cnt(k_)} {self.pl(k_, self.AP, self.APp)} {self.pl(k_, 'was', 'were')} not reported"
+            parts.append(f"{lab}: {m}, {nr}, and {og}." if og else f"{lab}: {m} and {nr}.")
         if specmod.single_period(self.spec):                                           # S15
             return "Cells masked for small numbers are left out (complete case). " + " ".join(parts)
         return (f"Cells masked for small numbers and {self.APp} not reported are left out (complete case). " + " ".join(parts))
@@ -708,7 +729,7 @@ class Sheet:
         src = self.spec["source"]
         note = self.spectext("report.data_note") if self.spec["report"].get("data_note") else ""
         pooled = ("" if len(self.spec["period"]["periods"]) == 1 else                                 # S8, V7, S16
-                  f"{self.cnt('periods.n')} {self.pl('periods.n', self.P, self.Pp)} pooled, ")
+                  f"{self.cnt('periods.analysis_n')} {self.pl('periods.analysis_n', self.P, self.Pp)} pooled, ")   # S18
         data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
                 f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}")
         method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "
@@ -870,8 +891,8 @@ class SheetSV(Sheet):
         al0 = self.outcomes[0]["alias"]
         cdef = self.spectext("report.sv.case_definition") if self.spec["report"].get("case_definition") else ""
         single = len(self.spec["period"]["periods"]) == 1
-        when = (self.period("periods.first") if single
-                else self.ph("when", first=self.period("periods.first"), last=self.period("periods.last")))
+        when = (self.period("periods.analysis_first") if single                                     # S18
+                else self.ph("when", first=self.period("periods.analysis_first"), last=self.period("periods.analysis_last")))
         sub = self.ph("sub", Up_cap=svmod.cap(self.U["plural"]), n=self.cnt(al0 + ".d.n_areas"),
                       Aw=self.pl(al0 + ".d.n_areas", self.A, self.Ap), when=when, cdef=esc(cdef), adim=self.adim)
         kpi = (f"<section class='kpi'><h2>{esc(self.ph('kpi_h', adim=self.adim, cases_q=self.cases_q))}</h2>{self.gauges_svg()}"
@@ -897,13 +918,25 @@ class SheetSV(Sheet):
                          Uw=self.pl(p + ".build.masked_n", self.U["singular"], self.U["plural"]),
                          x=self.pct(p + ".build.masked_share", 2))
                  if self.v(p + ".build.masked_n") > 0 else svmod.PHRASES["missing_none"])
+            og = self.outside_grid(p)                                                    # S19
             if one:                                                                     # S15, V9 rule a
-                parts.append(self.ph("missing_outcome_one", lab=lab, m=m))
+                parts.append(self.ph("missing_outcome_one_og" if og else "missing_outcome_one", lab=lab, m=m, og=og))
                 continue
             k_ = p + ".build.area_periods_nonreported"
-            parts.append(self.ph("missing_outcome", lab=lab, m=m, n=self.cnt(k_), APw=self.pl(k_, self.AP, self.APp)))
+            parts.append(self.ph("missing_outcome_og" if og else "missing_outcome", lab=lab, m=m, n=self.cnt(k_),
+                                 APw=self.pl(k_, self.AP, self.APp), og=og))
         head = svmod.PHRASES["missing_head_one"] if one else self.ph("missing_head", APp=self.APp)
         return head + " " + " ".join(parts)
+
+    def outside_grid(self, p):
+        """S19: the units outside the stratum grid in Swedish (hub/sv.py, missing_og)."""
+        b = p + ".build."
+        if b + "outside_grid_n" not in self.S:
+            return ""
+        nk, kk = b + "outside_grid_n", b + "outside_grid_area_periods"
+        where = self.pl(kk, self.A, self.Ap) if specmod.single_period(self.spec) else self.pl(kk, self.AP, self.APp)
+        return self.ph("missing_og", N=self.cnt(nk), Uw=self.pl(nk, self.U["singular"], self.U["plural"]),
+                       x=self.pct(b + "outside_grid_share", 2), k=self.cnt(kk), APw=where)
 
     def page2(self):
         notes = Notes()
@@ -920,7 +953,7 @@ class SheetSV(Sheet):
                         f"{cells}<td class='mm'>{esc(measure)}</td></tr>")
         note = self.spectext("report.sv.data_note") if self.spec["report"].get("data_note") else ""
         pooled = ("" if len(self.spec["period"]["periods"]) == 1 else
-                  self.ph("pooled", n=self.cnt("periods.n"), Pp=self.pl("periods.n", self.P, self.Pp)))
+                  self.ph("pooled", n=self.cnt("periods.analysis_n"), Pp=self.pl("periods.analysis_n", self.P, self.Pp)))
         ds = self.spectext("source.sv.dataset") if (self.spec["source"].get("sv") or {}).get("dataset") else \
             self.spectext("source.dataset")                                    # STOP S: an optional Swedish name
         data = self.ph("data", dataset=ds, date=self.day("build.extract_date"), pooled=pooled,

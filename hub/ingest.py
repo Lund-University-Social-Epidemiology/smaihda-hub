@@ -18,6 +18,11 @@ Adaptations (each change from the VT program):
   A6. The codes for non-numeric cells and their status (masked, unreported) come from the profile.
   A7. A cell is returned as {"index": {column: label}, "period": "YYYY-MM", "values": {measure:
       value}}, in place of the VT dictionary with fixed keys.
+  A8. v1.2.0, item 1: an annual export (layout.period_format year, profile socialstyrelsen_sdb_year): a year row and
+      no month row, and the period is the year ("2025"), checked against the periods of the spec by the build. The
+      number of index columns is layout.index_columns or, left out, the columns before the first cell of the year row.
+  A9. v1.2.0, item 2: with margins.generate, the margins of each area and of the nation are built as sums of the strata,
+      by _margins() as in read_long_csv.
 Unchanged: the carry-forward of the merged year and month cells, the footer check, the use of year
 and month together as the key (Juli occurs in two years), and the rejection of any other value.
 
@@ -27,7 +32,10 @@ New readers (not in VT; build prompt, source profiles):
                        With layout.period_column none, the table is one period, the single period of the spec; with
                        margins.generate, the margins of each area and of the nation are built as exact sums (a
                        stratum table in the ESS schema, profile stratum_table); a category matches the spec by its
-                       label or its code; weight sums named in the spec (<prefix>_sum ...) are carried.
+                       label or its code; weight sums named in the spec (<prefix>_sum ...) are carried. v1.2.0, item 2:
+                       an area-period whose every cell is not reported gets an area total with that code (area-wide
+                       non-reporting), where v1.1.0 refused any code; a masked cell, or an area-period with some cells
+                       not reported, stops.
   read_table           (v1.1.0, item 5) the rows of a long table as text, from a CSV file (delimiter, encoding) or from
                        a sheet of an Excel workbook (layout.format xlsx, or a file ending in .xlsx; layout.sheet, default
                        the first sheet), with the column names in layout.header_row (default 1), the rows above it left
@@ -47,6 +55,7 @@ New readers (not in VT; build prompt, source profiles):
 import csv
 import os
 import collections
+import re
 import warnings
 
 import openpyxl
@@ -86,6 +95,18 @@ def cell_status(v, codes):
     raise IngestError(f"unexpected cell value {v!r}")
 
 
+def wide_index_columns(ws, lay):
+    """v1.2.0, item 1: the number of index columns, layout.index_columns of the profile or, left out, the columns before
+    the first cell of the year row (the year is merged over the measure columns of its period)."""
+    if lay.get("index_columns") is not None:
+        return int(lay["index_columns"])
+    yr_row = lay["period_rows"]["year"]
+    first = next((c for c in range(1, ws.max_column + 1) if ws.cell(yr_row, c).value is not None), None)
+    if first is None or first < 2:
+        raise IngestError(f"row {yr_row}, the year row of the profile, holds no year after the index columns")
+    return first - 1
+
+
 def read_wide_xlsx(path, profile, spec):
     lay = profile["layout"]
     wb = openpyxl.load_workbook(path, data_only=True)
@@ -94,19 +115,24 @@ def read_wide_xlsx(path, profile, spec):
     want = spec["source"].get("title_startswith")
     if want and not str(title).startswith(want):
         raise IngestError(f"title {title!r} does not start with {want!r}")
-    nidx = lay["index_columns"]
+    nidx = wide_index_columns(ws, lay)                                                     # v1.2.0, item 1
+    yearly = lay.get("period_format", "year_month") == "year"                              # v1.2.0, item 1
     first_val_col = nidx + 1
     ncol = ws.max_column
-    yr_row, mo_row = lay["period_rows"]["year"], lay["period_rows"]["month"]
+    yr_row = lay["period_rows"]["year"]
+    mo_row = None if yearly else lay["period_rows"]["month"]
     year, month, cur_y, cur_m = {}, {}, None, None
     for c in range(first_val_col, ncol + 1):
         if ws.cell(yr_row, c).value is not None:
             cur_y = str(ws.cell(yr_row, c).value)
-        if ws.cell(mo_row, c).value is not None:
+        if mo_row is not None and ws.cell(mo_row, c).value is not None:
             cur_m = str(ws.cell(mo_row, c).value)
         year[c], month[c] = cur_y, cur_m
     mrow = lay["measure_row"]
     index_names = [ws.cell(mrow, c).value for c in range(1, nidx + 1)]
+    if any(v is None for v in index_names):
+        raise IngestError(f"row {mrow}, the measure row, names no index column in column(s) "
+                          f"{[c + 1 for c, v in enumerate(index_names) if v is None]}")
     meas = {c: ws.cell(mrow, c).value for c in range(first_val_col, ncol + 1)}
     last = ws.max_row
     footer = ws.cell(last, 1).value
@@ -114,7 +140,14 @@ def read_wide_xlsx(path, profile, spec):
         raise IngestError(f"footer {footer!r}")
     if any(ws.cell(last, c).value is not None for c in range(2, ncol + 1)):
         raise IngestError("footer row has values beyond its first cell")
-    month_names = lay["month_names"]
+    month_names = lay.get("month_names")
+
+    def period(y, m):
+        if yearly:                                                                          # v1.2.0, item 1
+            if y is None or not re.fullmatch(r"\d{4}", y):
+                raise IngestError(f"row {yr_row}, the year row, holds {y!r}, not a year")
+            return y
+        return period_iso(y, m, month_names)
     blocks = collections.OrderedDict()
     for c in range(first_val_col, ncol + 1):
         blocks.setdefault((year[c], month[c]), []).append(meas[c])
@@ -122,8 +155,8 @@ def read_wide_xlsx(path, profile, spec):
     if lay.get("same_measures_in_every_period", True):
         for k, v in blocks.items():
             if v != expected:
-                raise IngestError(f"period {k}: measures {v} differ from source.measures {expected}")
-    periods = [period_iso(y, m, month_names) for (y, m) in blocks]
+                raise IngestError(f"period {k[0] if yearly else k}: measures {v} differ from source.measures {expected}")
+    periods = [period(y, m) for (y, m) in blocks]
     rules = profile.get("label_normalisation", {})
     cells = []
     for r in range(lay["first_data_row"], last):
@@ -132,7 +165,11 @@ def read_wide_xlsx(path, profile, spec):
         for c in range(first_val_col, ncol + 1):
             rec.setdefault((year[c], month[c]), {})[meas[c]] = ws.cell(r, c).value
         for (y, m), vals in rec.items():
-            cells.append(dict(index=idx, period=period_iso(y, m, month_names), values=vals))
+            cells.append(dict(index=idx, period=period(y, m), values=vals))
+    if profile.get("margins", {}).get("generate"):                                          # v1.2.0, item 2
+        dims = [d["variable"] for d in spec["sociodemographic"]]
+        filt_vars = [c for c in index_names if c != spec["area"]["variable"] and c not in dims]
+        cells += _margins(spec, cells, filt_vars, expected, [], profile.get("codes", {}))
     return dict(title=str(title), footer=str(footer), index_names=index_names, measures=expected,
                 periods=periods, cells=cells, n_data_rows=last - lay["first_data_row"], n_cols=ncol)
 
@@ -251,36 +288,84 @@ def read_long_csv(path, profile, spec):
                                if all(idx.get(k) == v for k, v in (o.get("filter") or {}).items())}
         cells.append(cell)
     if profile.get("margins", {}).get("generate"):
-        cells += _margins(spec, cells, filt_vars, measures, wcols)
+        cells += _margins(spec, cells, filt_vars, measures, wcols, codes)                  # v1.2.0, item 2: codes
     return dict(title=os.path.basename(path), footer="", index_names=index_names, measures=measures, periods=periods,
                 cells=cells, n_data_rows=len(rows), n_cols=len(header))
 
 
-def _margins(spec, cells, filt_vars, measures, wcols):
-    """The margins of each area and of the nation as exact sums of the stratum cells (profile margins.generate)."""
+def _margins(spec, cells, filt_vars, measures, wcols, codes=None):
+    """The margins of each area and of the nation as exact sums of the stratum cells (profile margins.generate), for the
+    readers long_csv and wide_xlsx (v1.2.0, item 2). A masked cell stops: the margins cannot then be formed. An
+    area-period whose every cell is not reported (a code of status unreported, as "--") gets an area total with that code,
+    so that the build classifies it as area-wide non-reporting, as with published margins, and the national total of the
+    period is the sum of the areas that report (Johan, STOP A of v1.2.0, question 4); an area-period with some cells not
+    reported and others counted stops, since its total cannot be formed."""
+    codes = codes or {}
     area_var, am = spec["area"]["variable"], spec["area"]["margin"]
     dmarg = {d["variable"]: d["margin"] for d in spec["sociodemographic"]}
-    acc = collections.OrderedDict()
+    groups = collections.OrderedDict()
     for c in cells:
-        if any(not isinstance(v, int) for v in c["values"].values()):
-            raise IngestError("margins are built only from tables of counts")
+        if c["index"][area_var] == am or any(c["index"][v] == m for v, m in dmarg.items()):
+            raise IngestError(f"margins.generate: the file holds published margins ({c['index']} {c['period']}), which "
+                              f"the profile would add to the margins it builds. Read the file with a profile without "
+                              f"margins.generate, or the strata only with it")
         f = tuple(c["index"][k] for k in filt_vars)
-        for a in (c["index"][area_var], am):
-            key = (a, c["period"], f)
-            t = acc.setdefault(key, dict(values={m: 0 for m in measures}, w={x: 0.0 for x in wcols}, outs=c.get("weights", {})))
+        groups.setdefault((c["index"][area_var], c["period"], f), []).append(c)
+
+    def status(v):
+        return "count" if cell_status(v, codes) == "int" else codes[v]["status"]
+    q = ("Question for the user: does the source publish the margins (the area totals, the national totals and the "
+         "one-way margins), for example in an export with the totals? Then read it with a profile without "
+         "margins.generate")
+    order = collections.OrderedDict()                       # the order of v1.1.0: each area, then the nation, as first met
+    for c in cells:
+        f = tuple(c["index"][k] for k in filt_vars)
+        order.setdefault((c["index"][area_var], c["period"], f))
+        order.setdefault((am, c["period"], f))
+    built, nat = {}, collections.OrderedDict()
+    for (a, per, f), cs in groups.items():
+        st = [status(v) for c in cs for v in c["values"].values()]
+        where = f"{a} {per}" + (f" {' '.join(map(str, f))}" if f else "")
+        if "masked" in st:
+            raise IngestError(f"margins.generate: {where} holds a masked cell, so its margins cannot be formed as sums of "
+                              f"the strata. {q}")
+        n = nat.setdefault((per, f), dict(values={m: 0 for m in measures}, w={x: 0.0 for x in wcols}, outs={},
+                                          reporting=0, code=None))
+        idx = {area_var: a, **dmarg, **dict(zip(filt_vars, f))}
+        if all(x == "unreported" for x in st):
+            code = next(v for c in cs for v in c["values"].values())
+            built[(a, per, f)] = dict(index=idx, period=per, values={m: code for m in measures})
+            n["code"] = n["code"] or code
+            continue
+        if "unreported" in st:
+            raise IngestError(f"margins.generate: {where} has some stratum cells not reported and others counted, so its "
+                              f"area total cannot be formed. {q}")
+        t = dict(values={m: 0 for m in measures}, w={x: 0.0 for x in wcols}, outs={})
+        for c in cs:
             for m in measures:
-                t["values"][m] += c["values"][m]
+                v = int(c["values"][m])
+                t["values"][m] += v
+                n["values"][m] += v
             for al, ws in (c.get("weights") or {}).items():
+                t["outs"][al] = n["outs"][al] = True
                 for x in wcols:
                     t["w"][x] += ws[x]
-    out = []
-    for (a, per, f), t in acc.items():
-        idx = {area_var: a, **dmarg, **dict(zip(filt_vars, f))}
+                    n["w"][x] += ws[x]
+        n["reporting"] += 1
         cell = dict(index=idx, period=per, values=t["values"])
         if wcols:
             cell["weights"] = {al: dict(t["w"]) for al in t["outs"]}
-        out.append(cell)
-    return out
+        built[(a, per, f)] = cell
+    for (per, f), n in nat.items():
+        idx = {area_var: am, **dmarg, **dict(zip(filt_vars, f))}
+        if not n["reporting"]:                                       # no area reports the period
+            built[(am, per, f)] = dict(index=idx, period=per, values={m: n["code"] for m in measures})
+            continue
+        cell = dict(index=idx, period=per, values=n["values"])
+        if wcols:
+            cell["weights"] = {al: dict(n["w"]) for al in n["outs"]}
+        built[(am, per, f)] = cell
+    return [built[k] for k in order]
 
 
 WEIGHT_SUMS = ["_sum", "_cases", "_noncases", "_sq_cases", "_sq_noncases"]

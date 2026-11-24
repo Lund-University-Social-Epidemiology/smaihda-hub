@@ -63,6 +63,8 @@ refuses it with a message that names the question for the user, and run_analysis
       the analysis log and the keys files are in English. With sv, the Swedish words of the sheet are required (sv_problems()).
   V12. source.profile (v1.1.0, item 5): the name of a profile of profiles/ or the path of a profile file, validated against
       the schema of hub/profile.py; its SHA-256 is locked with the spec and checked by check_lock().
+  V13. outcomes[].outside_grid (v1.2.0, item 4): the declaration of units in the published totals outside the stratum
+      grid, with meaning, source, n and cases; validated by outside_grid_problems(), and n and cases required at locking.
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -212,6 +214,37 @@ def sv_problems(spec):
     return miss
 
 
+def outside_grid_problems(o, at_lock=False):
+    """V13 (v1.2.0, item 4; Johan, STOP A of 2026-11-24): outcomes[].outside_grid, optional, declares units in the
+    published totals that belong to no stratum (a category of a sociodemographic dimension outside the published ones):
+    meaning and source, each in words, and n and cases, the totals of the analysed periods, which the draft of stage 1
+    gives and the locking requires. The build derives them where no cell of the area-period is masked and checks them
+    (hub/build_strata.py B18). Returns the problems, each naming the field."""
+    og = o.get("outside_grid")
+    if og is None:
+        return []
+    pre = f"outcome {o.get('alias')}: outside_grid"
+    if not isinstance(og, dict):
+        return [f"{pre} must be a mapping with meaning, source, n and cases"]
+    e = []
+    extra = sorted(set(og) - {"meaning", "source", "n", "cases"})
+    if extra:
+        e.append(f"{pre}: unknown field(s) {extra}; the fields are meaning, source, n and cases")
+    for k, what in (("meaning", "what the units outside the stratum grid are, in a sentence"),
+                    ("source", "where that comes from, in words")):
+        if not (isinstance(og.get(k), str) and og[k].strip()):
+            e.append(f"{pre}.{k} must say {what}")
+    isint = lambda x: isinstance(x, int) and not isinstance(x, bool)
+    if "n" in og and not (isint(og["n"]) and og["n"] >= 1):
+        e.append(f"{pre}.n must be the number of units outside the stratum grid, from 1")
+    if "cases" in og and not (isint(og["cases"]) and 0 <= og["cases"] <= (og["n"] if isint(og.get("n")) else og["cases"])):
+        e.append(f"{pre}.cases must be the number of cases among them, from 0 to n")
+    if at_lock and not ("n" in og and "cases" in og):
+        e.append(f"{pre}: n and cases are required when the specification is locked. Question for the user: take them "
+                 f"from the draft of stage 1 (<ID>_spec_draft.yaml), as the checksums, and check them against the data report")
+    return e
+
+
 def validate(spec, base_dir="."):
     e = []
     for k in REQUIRED:
@@ -286,6 +319,7 @@ def validate(spec, base_dir="."):
                                 "stated for the published direction is converted to the analysed case, where a higher share "
                                 "is worse (at least 80% completed within 90 days is at most 20% long waits). Question for "
                                 "the user: which value applies to the analysed case?")
+        e.extend(outside_grid_problems(o))                                                   # V13
         if not ALIAS_RE.match(str(o.get("alias", ""))):
             _err(e, f"outcome alias {o.get('alias')!r} is not 2 to 3 lower-case letters")
         elif o["alias"] in RESERVED_ALIASES:
@@ -494,8 +528,12 @@ def git_commit(path):
 
 
 def lock(spec_path, lock_dir=None):
-    """Validates the spec and writes its lock. An invalid spec is refused (SpecError) and not locked."""
+    """Validates the spec and writes its lock. An invalid spec is refused (SpecError) and not locked. V13: a declaration
+    of units outside the stratum grid needs its totals n and cases at locking."""
     spec = load(spec_path)
+    miss = [x for o in spec["outcomes"] for x in outside_grid_problems(o, at_lock=True)]
+    if miss:
+        raise SpecError("; ".join(miss))
     sha = sha256_file(spec_path)
     rec = dict(spec=os.path.basename(spec_path), spec_sha256=sha,
                locked_at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

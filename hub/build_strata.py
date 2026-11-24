@@ -55,6 +55,12 @@ Adaptations (each change from the VT program):
        report ("1 data row", "1 of 1 region-period").
   B15. v1.1.0, item 5: the profile is that of profiles/ named in the spec or a profile file given by its path from the
        folder of the spec, validated against the schema of hub/profile.py (a refusal names the field).
+  B16. v1.2.0, item 2 (Johan, review of STOP A of 2026-11-24): the stop of B10 names only what is missing, the area
+       totals, the national totals or both, without a count of zero ("no area total for 0 area-periods ()"), and points
+       to margins.generate of the profile, which the readers wide_xlsx and long_csv read, in place of the profile
+       stratum_table, which cannot read a wide export.
+  B17. v1.2.0, item 5: where the source holds more periods than the analysis, the data report names the periods of the
+       analysis beside those of the source.
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -149,16 +155,22 @@ def build(spec, profile, src):
         no_nat = [per for per in periods_spec if per not in nat_tot]
         if no_area or no_nat:                                                                   # B10
             A = spec["area"]["label"]
+            ap = specmod.area_period(spec, generic=True)
+            miss = []                                                                           # B16: no count of zero
+            if no_area:
+                miss.append(f"no {A} total for {len(no_area)} {ap[0 if len(no_area) == 1 else 1]} "         # B14
+                            f"({', '.join(no_area[:3])}{', ...' if len(no_area) > 3 else ''})")
+            if no_nat:
+                miss.append(f"no national total for {len(no_nat)} {'period' if len(no_nat) == 1 else 'periods'} "
+                            f"({', '.join(no_nat[:3])}{', ...' if len(no_nat) > 3 else ''})")
             raise BuildError(
-                f"{al}: the source publishes no {A} total for {len(no_area)} "                             # B14
-                f"{specmod.area_period(spec, generic=True)[0 if len(no_area) == 1 else 1]} ({', '.join(no_area[:3])}"
-                f"{', ...' if len(no_area) > 3 else ''}) and no national total for {len(no_nat)} "
-                f"{'period' if len(no_nat) == 1 else 'periods'}. The hub needs the "
+                f"{al}: the source publishes {' and '.join(miss)}. The hub needs the "
                 f"published margins (the {A} totals, the national totals and the one-way margins) to check the stratum "
                 f"table against the published totals and, where cells are masked, to classify them and to run the "
                 f"masking handlings H2 to H6. Question for the user: does the source publish these margins, for example "
-                f"in a separate table? A table of strata only, with no masked cell, can be read with the profile "
-                f"stratum_table, which builds the margins from the strata.")
+                f"in a separate table or an export with the totals? A table of strata only, with no masked cell, can be "
+                f"read with margins.generate: true in its source profile (the readers wide_xlsx and long_csv, as the "
+                f"profile stratum_table does), which builds the margins from the strata.")
         # ---- stratum-period long rows
         sp = []
         for c in strat:
@@ -289,6 +301,52 @@ def build(spec, profile, src):
             if not ok:
                 stop.append(f"{al}: checksum failed: K={K} N={N} cases={C} share={share} expected {exp}")
 
+        # ---- B18 (v1.2.0, item 4): the additivity of the area margins where every stratum cell of the area-period is
+        # visible, and, for an outcome that declares them (outcomes[].outside_grid), the units outside the stratum grid
+        og = o.get("outside_grid")
+        add_ok, add_bad, add_out, og_masked = 0, [], [], []
+        one_way = {}
+        if og:
+            for c in oc:
+                off = [v for v in dim_vars if c["index"][v] != dim_margin[v]]
+                if c["index"][area_var] != area_margin and len(off) == 1:
+                    one_way[(c["index"][area_var], c["period"], off[0], c["index"][off[0]])] = c
+        for a in areas:
+            for per in periods_spec:
+                rs = [r for r in sp if r["area_label"] == a["label"] and r["period"] == per]
+                at = area_tot[(a["label"], per)]
+                if og and any(r["status"] == "masked" for r in rs):
+                    og_masked.append(f"{a['label']} {per}")
+                    continue
+                if not (all(r["status"] == "reported" for r in rs) and at["row_status"] == "int"):
+                    continue
+                sn, sc = sum(r["n"] for r in rs), sum(r["cases"] for r in rs)
+                un, uc = int(at["values"][den_m]) - sn, int(at["values"][case_m]) - sc
+                rec = None
+                if un == 0 and uc == 0:
+                    add_ok += 1
+                elif og and un > 0 and 0 <= uc <= un:
+                    rec = dict(outcome=al, area=a["code"], area_label=a["label"], period=per, n=un, cases=uc)
+                    add_out.append(rec)
+                else:
+                    add_bad.append(dict(area_label=a["label"], period=per, strata_n=sn,
+                                        margin_n=at["values"][den_m], strata_cases=sc, margin_cases=at["values"][case_m]))
+                    continue
+                if og:                              # the same rule for each published one-way margin of the area-period
+                    by_dim = outside_by_dimension(spec, al, a["label"], per, rs, at, den_m, case_m, un, uc, one_way, stop)
+                    if rec is not None:
+                        rec["by_dim"] = by_dim
+        if og_masked:
+            stop.append(f"{al}: {len(og_masked)} {specmod.area_period(spec, generic=True)[0 if len(og_masked) == 1 else 1]} "
+                        f"({', '.join(og_masked[:3])}{', ...' if len(og_masked) > 3 else ''}) "
+                        f"{'holds' if len(og_masked) == 1 else 'hold'} masked stratum cells, and the outcome declares "
+                        f"units outside the stratum grid (outcomes[].outside_grid). Where a cell is masked, the masked units "
+                        f"and the units outside the grid cannot be told apart, since both are the {spec['area']['label']} "
+                        f"total less the strata that are visible. Question for the user: can the source give the table "
+                        f"without masked cells, for example over a longer period or with fewer categories? Otherwise the "
+                        f"analysis needs a later version of the hub")
+        out_n, out_c = sum(r["n"] for r in add_out), sum(r["cases"] for r in add_out)
+
         # ---- published national totals, reconciliation, series by period
         nat_rows = [nat_tot[p] for p in src["periods"] if p in nat_tot]
         if len(nat_rows) != len(src["periods"]):
@@ -309,34 +367,53 @@ def build(spec, profile, src):
                   stratum_periods_unreported=sum(p["n_unreported"] for p in pat),
                   masked_n=masked_n, masked_cases=masked_c,
                   masked_share_pct=100 * masked_n / pub_N if pub_N else None)
-        ck["national_reconciliation_pass"] = (pub_N == N + masked_n and pub_C == C + masked_c)
+        if og:                                                                                  # B18
+            ck.update(outside_grid_declared=True, outside_grid_n=out_n, outside_grid_cases=out_c,
+                      outside_grid_area_periods=len(add_out), outside_grid=add_out,
+                      outside_grid_share_pct=100 * out_n / pub_N if pub_N else None)
+        ck["national_reconciliation_pass"] = (pub_N == N + masked_n + out_n and pub_C == C + masked_c + out_c)
         if not ck["national_reconciliation_pass"]:
-            stop.append(f"{al}: published national total {pub_N} differs from analysed {N} plus masked {masked_n}")
+            msg = (f"{al}: published national total {pub_N} differs from analysed {N} plus masked {masked_n}"
+                   + (f" plus outside the stratum grid {out_n}" if og else ""))
+            more = [b for b in add_bad if int(b["margin_n"]) > b["strata_n"] and 0 <= int(b["margin_cases"]) - b["strata_cases"]
+                    <= int(b["margin_n"]) - b["strata_n"]]
+            if more and not og:                                                                 # B18: the question
+                Up, A = spec["units"]["plural"], spec["area"]["label"]
+                aps = specmod.area_period(spec, generic=True)
+                where = ", ".join(f"{b['area_label']} {b['period']}" for b in more[:3])
+                msg += (f". In {len(more)} {aps[0 if len(more) == 1 else 1]} where every stratum cell is visible, the {A} "
+                        f"total exceeds the sum of its strata ({where}"
+                        f"{', ...' if len(more) > 3 else ''}), by "
+                        f"{sum(int(b['margin_n']) - b['strata_n'] for b in more)} {Up} and "
+                        f"{sum(int(b['margin_cases']) - b['strata_cases'] for b in more)} cases in all: {Up} counted in the "
+                        f"published totals that belong to no stratum, such as {Up} whose category of a sociodemographic "
+                        f"dimension falls outside the published categories. Question for the user: are they? Then declare "
+                        f"them for the outcome in outcomes[].outside_grid, with meaning and source in words and with n and "
+                        f"cases, the totals that the draft of stage 1 then gives; they are reported and not analysed")
+            stop.append(msg)
+        if og and "n" in og and "cases" in og and (og["n"], og["cases"]) != (out_n, out_c) and not og_masked:
+            stop.append(f"{al}: the units outside the stratum grid number {out_n} {spec['units']['plural']} and {out_c} "
+                        f"cases in {len(add_out)} {specmod.area_period(spec, generic=True)[0 if len(add_out) == 1 else 1]}, "
+                        f"and the specification declares {og['n']} and {og['cases']} (outcomes[].outside_grid n and cases). "
+                        f"Question for the user: has the source or the specification changed? The draft of stage 1 gives "
+                        f"the totals of this build")
         # periods per area: periods with at least one reported stratum
         ck["periods_per_area"] = {a["label"]: len({r["period"] for r in sp if r["area_label"] == a["label"]
                                                    and r["status"] == "reported"}) for a in areas}
-        # additivity of the area margins where every stratum cell of the area-period is visible
-        add_ok, add_bad = 0, []
-        for a in areas:
-            for per in periods_spec:
-                rs = [r for r in sp if r["area_label"] == a["label"] and r["period"] == per]
-                at = area_tot[(a["label"], per)]
-                if all(r["status"] == "reported" for r in rs) and at["row_status"] == "int":
-                    sn, sc = sum(r["n"] for r in rs), sum(r["cases"] for r in rs)
-                    if sn == int(at["values"][den_m]) and sc == int(at["values"][case_m]):
-                        add_ok += 1
-                    else:
-                        add_bad.append(dict(area_label=a["label"], period=per, strata_n=sn,
-                                            margin_n=at["values"][den_m], strata_cases=sc, margin_cases=at["values"][case_m]))
-        ck.update(additivity_checked=add_ok + len(add_bad), additivity_pass=add_ok, additivity_fail=add_bad)
+        ck.update(additivity_checked=add_ok + len(add_bad) + len(add_out), additivity_pass=add_ok, additivity_fail=add_bad)
+        if og:
+            ck["additivity_outside_grid"] = len(add_out)                                        # B18
         # national series by period
         for per in periods_spec:
             nt = nat_tot[per]
             an = sum(r["n"] for r in sp if r["period"] == per and r["status"] == "reported")
             ac = sum(r["cases"] for r in sp if r["period"] == per and r["status"] == "reported")
-            out["series"].append(dict(outcome=al, period=per,
-                                      published_n=nt["values"][den_m], published_cases=nt["values"][case_m],
-                                      analysed_n=an, analysed_cases=ac))
+            row = dict(outcome=al, period=per, published_n=nt["values"][den_m], published_cases=nt["values"][case_m],
+                       analysed_n=an, analysed_cases=ac)
+            if og:                                                                              # B18
+                row.update(outside_n=sum(r["n"] for r in add_out if r["period"] == per),
+                           outside_cases=sum(r["cases"] for r in add_out if r["period"] == per))
+            out["series"].append(row)
         # anomaly flags
         out["flags"].extend(anomaly_flags(spec, al, areas, periods_spec, area_tot, nat_tot, den_m))
         ck["anomaly_flags"] = sum(1 for f in out["flags"] if f["outcome"] == al)
@@ -374,6 +451,56 @@ def build(spec, profile, src):
     out["checks"] = checks
     out["stop"] = stop
     return out
+
+
+def outside_by_dimension(spec, al, area, per, rs, at, den_m, case_m, un, uc, one_way, stop):
+    """B18 (v1.2.0, item 4): the rule of the area total for each published one-way margin of an area-period of an outcome
+    that declares units outside the stratum grid (outcomes[].outside_grid), whose stratum cells are all visible. A margin
+    (a category of one dimension, the others at their margin label) less the sum of its strata gives the units of that
+    category that fall outside the grid in another dimension: from 0 to the units outside the grid of the area-period,
+    with no more cases than units. Where every category of a dimension has its margin, the area total less their sum
+    gives the units whose category of that dimension is not published, again from 0 to those of the area-period; where
+    every dimension has its margins, these together account for every unit outside the grid, since such a unit falls
+    outside at least one dimension. A margin that breaks the rule stops the build. Returns, per dimension name, [units,
+    cases] whose category of the dimension is not published, or None where its margins are not all published."""
+    A = spec["area"]["label"]
+    Up = spec["units"]["plural"]
+    by_dim, complete = {}, True
+    T_n, T_c = int(at["values"][den_m]), int(at["values"][case_m])
+
+    def bad(what, n, c):
+        stop.append(f"{al}: {area} {per}: {what} gives {n} {Up} and {c} cases outside the stratum grid, which must lie from "
+                    f"0 to the {un} {Up} and {uc} cases outside the grid of the {A} total, with no more cases than {Up}. "
+                    f"Question for the user: do the published margins of the source hold units that the declaration "
+                    f"outcomes[].outside_grid does not describe?")
+    for d in spec["sociodemographic"]:
+        sum_n = sum_c = 0
+        have = True
+        for cat in d["categories"]:
+            m = one_way.get((area, per, d["variable"], cat["label"]))
+            if m is None or m["row_status"] != "int":
+                have = False
+                continue
+            Mn, Mc = int(m["values"][den_m]), int(m["values"][case_m])
+            sn = sum(r["n"] for r in rs if r[d["name"]] == cat["label"])
+            sc = sum(r["cases"] for r in rs if r[d["name"]] == cat["label"])
+            if not (0 <= Mc - sc <= Mn - sn <= un and Mc - sc <= uc):
+                bad(f"the published margin of {d['label']} {cat['label']} less its strata", Mn - sn, Mc - sc)
+            sum_n, sum_c = sum_n + Mn, sum_c + Mc
+        if have:
+            on, oc_ = T_n - sum_n, T_c - sum_c
+            if not (0 <= oc_ <= on <= un and oc_ <= uc):
+                bad(f"the {A} total less the published margins of {d['label']}", on, oc_)
+            by_dim[d["name"]] = [on, oc_]
+        else:
+            by_dim[d["name"]] = None
+            complete = False
+    if complete and (un > sum(v[0] for v in by_dim.values()) or uc > sum(v[1] for v in by_dim.values())):
+        stop.append(f"{al}: {area} {per}: the published one-way margins account for {sum(v[0] for v in by_dim.values())} "
+                    f"of the {un} {Up} outside the stratum grid, and every such unit falls outside at least one "
+                    f"sociodemographic dimension. Question for the user: do the published margins of the source hold units "
+                    f"that the declaration outcomes[].outside_grid does not describe?")
+    return by_dim
 
 
 def anomaly_flags(spec, al, areas, periods, area_tot, nat_tot, den_m):
@@ -460,6 +587,40 @@ def data_report(spec, res):
                 flags=res["flags"], series=res["series"], pattern=res["pattern"])
 
 
+def outside_grid_md(spec, o, c, one):
+    """B18 (v1.2.0, item 4): the units outside the stratum grid of an outcome that declares them, by area and period,
+    with the units whose category of each dimension is not published, from the one-way margins."""
+    A = spec["area"]["label"]
+    cap = lambda x: x[:1].upper() + x[1:]
+    og = o["outside_grid"]
+    dims = spec["sociodemographic"]
+    src = str(og["source"]).rstrip()
+    L = [f"Units outside the stratum grid (outcomes[].outside_grid), counted in the published totals, in no stratum, and "
+         f"not analysed. Meaning: {og['meaning']} Source: {src}{'' if src.endswith(('.', '!', '?')) else '.'} The units whose category of a dimension is not "
+         f"published are the {A} total less the published margins of that dimension (not published: the margins are not "
+         f"all published).", "",
+         f"| {cap(A)} |" + ("" if one else " Period |") + " n | Cases |" + "".join(f" {cap(d['label'])} not published, n |" for d in dims),
+         "|---|" + ("" if one else "---|") + "---|---|" + "---|" * len(dims)]
+    for r in c["outside_grid"]:
+        bd = r.get("by_dim") or {}
+        L.append(f"| {r['area_label']} |" + ("" if one else f" {r['period']} |") + f" {r['n']} | {r['cases']} |"
+                 + "".join(f" {bd[d['name']][0] if bd.get(d['name']) else 'not published'} |" for d in dims))
+    if c["additivity_fail"]:
+        L += ["", f"{cap(A)} margins that do not add up for another reason (the strata exceed the {A} total, or more cases "
+                  f"than units remain): " + ", ".join(f"{b['area_label']} {b['period']}" for b in c["additivity_fail"]) + "."]
+    return L + [""]
+
+
+def period_analysis_md(spec, ch):
+    """B17 (v1.2.0, item 5): the periods of the analysis beside those of the source, where they differ."""
+    per = set(str(p) for p in spec["period"]["periods"])
+    pa = [p for p in ch["periods_in_source"] if p in per]
+    if not pa or pa == list(ch["periods_in_source"]):
+        return ""
+    return (f"Periods of the analysis: {len(pa)} ({pa[0]}" + (f" to {pa[-1]}" if len(pa) > 1 else "")
+            + "), those of the specification. ")
+
+
 def fmt_stratum(x):
     return "none" if not x else f"{x['area_label']}, stratum {x['strata_sociodem_id']}, n = {x['n']}"
 
@@ -486,9 +647,12 @@ def data_report_md(spec, rep):
           ("Records left out by the microdata reader: " + (", ".join(f"{k}: {v}" for k, v in ch["records_excluded"].items()) or "none")
            + ".\n\n" if "records_excluded" in ch else "") +
           f"Periods in the source: {len(ch['periods_in_source'])} ({ch['periods_in_source'][0]} to {ch['periods_in_source'][-1]}). "
+          + period_analysis_md(spec, ch) +                                                            # B17
           f"Period count test: {'passed' if ch['period_count_test']['passed'] else 'FAILED'}.", ""]
+    APs = specmod.area_period(spec, generic=True)[0]
     for o in spec["outcomes"]:
         c = ch[o["alias"]]
+        og = c.get("outside_grid_declared")                                             # B18
         L += [f"## Outcome {o['alias']}: {o['label']}", "",
               f"Case: {o['case']}. Denominator: {o['denominator']}. Direction: {o['direction'].strip()}", "",
               "| Item | Value |", "|---|---|",
@@ -498,13 +662,21 @@ def data_report_md(spec, rep):
               f"| Strata occupied (n > 0) of the {A} by stratum grid | {c['K_n_gt_0']} of {c['K_grid']} |",
               f"| Published national total, included periods | {c['published_national_total']} |",
               f"| Masked {Up}, derived from the {A} margins | {c['masked_n']} ({c['masked_share_pct']:.2f}% of the published total) |",
-              f"| Published total = analysed + masked | {'yes' if c['national_reconciliation_pass'] else 'NO'} |",
+              (f"| {cap(Up)} outside the stratum grid, not analysed (declared) | {c['outside_grid_n']} "                 # B18
+               f"({c['outside_grid_share_pct']:.2f}% of the published total), {c['outside_grid_cases']} "
+               f"{'case' if c['outside_grid_cases'] == 1 else 'cases'}, in "
+               f"{c['outside_grid_area_periods']} {APs if c['outside_grid_area_periods'] == 1 else APp} |\n"
+               f"| Published total = analysed + masked + outside the stratum grid | "
+               f"{'yes' if c['national_reconciliation_pass'] else 'NO'} |" if og else
+               f"| Published total = analysed + masked | {'yes' if c['national_reconciliation_pass'] else 'NO'} |"),
               f"| Checksums of the spec | {('passed' if c.get('checksum_pass') else 'FAILED') if 'checksum_pass' in c else 'none given'} |",
               (f"| {cap(APp)} with masked cells | {c['area_periods_masking']} |" if one else                  # B13
                f"| {cap(APp)} | {c['area_periods']}, of which {c['area_periods_nonreported']} not reported by the {A} and {c['area_periods_masking']} with masked cells |"),
               f"| {cap(SPp)} masked / not reported | {c['stratum_periods_masked']} / {c['stratum_periods_unreported']} |",
               f"| {cap(A)} margins additive where every cell is visible | {c['additivity_pass']} of {c['additivity_checked']} "
-              f"{specmod.area_period(spec, generic=True)[0] if c['additivity_checked'] == 1 else APp} |",                     # B14
+              f"{specmod.area_period(spec, generic=True)[0] if c['additivity_checked'] == 1 else APp}"                     # B14
+              + (f"; {c['additivity_outside_grid']} with {Up} outside the stratum grid, {len(c['additivity_fail'])} "     # B18
+                 f"not adding up for another reason" if og else "") + " |",
               f"| Empty strata after masking | {len(c['empty_strata'])} |",
               f"| Strata below minn ({spec['settings']['minn']}) | {len(c['strata_below_minn'])} |",
               f"| Smallest stratum | {fmt_stratum(c['smallest_stratum'])} |"]
@@ -513,6 +685,8 @@ def data_report_md(spec, rep):
             L += [f"{cap(APp)} not reported: " + ", ".join(f"{a} {p}" for a, p in c["area_periods_nonreported_list"]) + ".", ""]
         if c["empty_strata"]:
             L += ["Empty strata: " + ", ".join(f"{e['area_label']} stratum {e['strata_sociodem_id']}" for e in c["empty_strata"]) + ".", ""]
+        if og:                                                                                          # B18
+            L += outside_grid_md(spec, o, c, one)
         fl = [f for f in rep["flags"] if f["outcome"] == o["alias"]]
         an = spec["settings"]["anomaly"]
         L += [] if one else [f"Anomaly flags (rule {an['rule']}: the {A}'s share of the national total of the period, against its median share; "
@@ -521,8 +695,11 @@ def data_report_md(spec, rep):
             L += [f"| {cap(A)} | Period | Ratio to median |", "|---|---|---|"]
             L += [f"| {f['area_label']} | {f['period']} | {f['ratio']:.2f} |" for f in fl]
             L.append("")
-        L += ["National series by period", "", "| Period | Published n | Published cases | Analysed n | Analysed cases |", "|---|---|---|---|---|"]
+        L += ["National series by period", "", "| Period | Published n | Published cases | Analysed n | Analysed cases |"
+              + (" Outside the stratum grid n | Outside the stratum grid cases |" if og else ""),
+              "|---|---|---|---|---|" + ("---|---|" if og else "")]
         L += [f"| {s['period']} | {s['published_n']} | {s['published_cases']} | {s['analysed_n']} | {s['analysed_cases']} |"
+              + (f" {s['outside_n']} | {s['outside_cases']} |" if og else "")
               for s in rep["series"] if s["outcome"] == o["alias"]]
         L.append("")
     return "\n".join(L) + "\n"

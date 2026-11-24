@@ -156,6 +156,9 @@ PHRASES = {
     "missing_none": "inga celler maskerades",
     "missing_outcome": "{lab}: {m} och {n} {APw} rapporterades inte.",
     "missing_outcome_one": "{lab}: {m}.",
+    "missing_outcome_og": "{lab}: {m}, {n} {APw} rapporterades inte och {og}.",          # v1.2.0, item 4
+    "missing_outcome_one_og": "{lab}: {m} och {og}.",
+    "missing_og": "{N} {Uw} ({x}) i {k} {APw} hörde inte till något stratum och analyserades inte",
     "combination": "kombination av {A} och {P}",
     "combinations": "kombinationer av {A} och {P}",
     "method": ("Metod: Simple-Means MAIHDA, smaihda v{ver}. coAUC* ger varje stratum samma storlek och anger den generella "

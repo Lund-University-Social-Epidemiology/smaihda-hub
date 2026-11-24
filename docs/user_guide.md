@@ -27,12 +27,13 @@ For a Swedish report sheet, give the Swedish words of section 4: the area, the n
 ## 3. The data file
 
 **Tables that work as published.** The profiles of `profiles/` read:
-- `socialstyrelsen_sdb`: a wide Excel export of Socialstyrelsen's statistical database, one column block per period;
+- `socialstyrelsen_sdb`: a wide Excel export of Socialstyrelsen's statistical database, one column block per month;
+- `socialstyrelsen_sdb_year`: the same export with the year as the period, one column block per year;
 - `long_table`: a long table, CSV or Excel, one row per area, stratum or published total, and period, one column per measure;
 - `stratum_table`: a stratum table in the ESS column schema, one row per area, stratum and outcome, with `n` and `cases`;
 - `microdata_csv`: survey records, one row per respondent, with optional survey weights.
 
-A table of counts must publish its totals (the area totals and the national totals, and the one-way margins where cells are masked), so that the build can check the strata against them; a stratum table without masked cells builds its totals from the strata.
+A table of counts must publish its totals (the area totals and the national totals, and the one-way margins where cells are masked), so that the build can check the strata against them; a table of strata only without masked cells builds its totals from the strata (`margins.generate: true` in a copy of its profile). When the published totals count units that belong to no stratum (a sex or an age group outside the published categories), the build stops and asks; you then declare them in the specification (`outcomes[].outside_grid`, with what they are and where that comes from), and they are reported and not analysed.
 
 **What a source profile is.** A short YAML file that says how a file is read: which reader of the hub, the layout (for an Excel file the sheet and the row of the column names; for a CSV file the delimiter and the encoding), the codes of masked or missing cells with their meaning and source, and the published totals. It holds no code. Which columns are the area, the dimensions, the period and the measures is stated in the specification, not in the profile.
 

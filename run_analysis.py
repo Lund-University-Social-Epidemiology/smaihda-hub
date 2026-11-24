@@ -3,24 +3,33 @@ run_analysis.py: the command line of the SMAIHDA hub. It needs no Claude.
 
   python run_analysis.py inspect --data <file> --profile <name or path>
       lists the columns of a long table (CSV or Excel) or of microdata with their values, to draft a specification; the
-      profile is a name of profiles/ or the path of a profile file (v1.1.0).
+      profile is a name of profiles/ or the path of a profile file (v1.1.0). A profile of a wide export (reader
+      wide_xlsx) stops with a message that says so (v1.2.0).
   python run_analysis.py stage1 --spec <spec.yaml> --out <folder>
       reads the data with the source profile named in the spec, builds the stratum tables, writes the data report
       and a draft of the specification with the published totals as checksums (<ID>_spec_draft.yaml), for
-      approval. No measure is estimated.
-  python run_analysis.py run --spec <spec.yaml> --out <folder> [--notes <notes.md>] [--no-pdf] [--no-package]
+      approval. No measure is estimated. For an outcome that declares units outside the stratum grid
+      (outcomes[].outside_grid, v1.2.0), the draft gives their totals n and cases, which the locking requires.
+  python run_analysis.py run --spec <spec.yaml> --out <folder> [--notes <notes.md>] [--decisions <decisions.md>]
+                             [--no-pdf] [--no-package]
       checks the toolkit (the engine commit against the pinned commit, every file against MANIFEST.sha256), locks
       the spec in the output folder or checks its lock there, runs the pipeline (stratum tables, Python engine,
       R engine and the comparison to 8 decimals, derived quantities, sensitivity analyses, at level publication the
       bootstrap and random-effects comparisons and the Stata kit, locked results, figures, full report, report
       sheet), runs the three checks of hub/check_report.py (full report, report sheet, figures), writes the
       analysis log and HANDOFF.md, and builds <ID>_package.zip with its MANIFEST.sha256. A failed check stops the
-      run with exit status 1; nothing is corrected.
+      run with exit status 1; nothing is corrected. --decisions (v1.2.0, item 6) gives a file with the decisions taken
+      in the chat; its text is placed below the table of the analysis log, with its SHA-256 in the table, before the
+      package and its manifest are built, so that the packaged log holds them. A file that is missing or empty stops
+      the run before the analysis.
 
 To reproduce a published study: clone the toolkit release that the study repository pins, with its submodule, run
 bash setup.sh, and run the spec of the study repository against its data:
   python run_analysis.py run --spec <study>/<ID>_spec.yaml --out <folder>
 The locked results must equal those of the study repository (they carry the SHA-256 of the data and the spec).
+
+Every command ends a refusal, a reading error of the source (hub/ingest.py IngestError) and a stop of the build
+(hub/build_strata.py BuildError) with "STOP: <message>" and exit status 1, never with a traceback (v1.2.0, item 3).
 """
 import argparse
 import csv
@@ -35,7 +44,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from hub import manifest, profile as profmod, spec as specmod  # noqa: E402
+from hub import build_strata, ingest, manifest, profile as profmod, spec as specmod  # noqa: E402
 
 
 class RunError(Exception):
@@ -110,6 +119,9 @@ def stage1(spec_path, out):
     for o in draft["outcomes"]:
         c = res["checks"][o["alias"]]
         o["checksums"] = dict(K=c["K_n_gt_0"], N=c["N"], cases=c["cases"], share_pct=c["share_pct"])
+        if isinstance(o.get("outside_grid"), dict) and c.get("outside_grid_declared"):      # v1.2.0, item 4 (V13)
+            o["outside_grid"]["n"] = c["outside_grid_n"]
+            o["outside_grid"]["cases"] = c["outside_grid_cases"]
     p = os.path.join(out, f"{spec['id']}_spec_draft.yaml")
     with open(p, "w", encoding="utf-8") as f:
         f.write("# Draft specification written by run_analysis.py stage1: the checksums are the totals of this build.\n"
@@ -130,6 +142,10 @@ def inspect(data, profile_name, limit=30):
         prof = build_strata.load_profile(profile_name, os.getcwd())
     except build_strata.BuildError as e:
         raise RunError(str(e))
+    if prof["reader"] not in ("long_csv", "microdata_csv"):          # v1.2.0, item 3: no traceback for a wide export
+        raise RunError(f"inspect lists the columns of long tables and microdata only, and the profile {profile_name} has "
+                       f"the reader {prof['reader']}. A wide export is read with its profile by stage1, which writes the "
+                       f"data report with the areas, categories, periods and measures that it found")
     lay = dict(prof.get("layout", {}))
     if prof["reader"] == "microdata_csv":
         lay.setdefault("encoding", "utf-8")
@@ -158,7 +174,22 @@ def redistributable(licence):
             or (s.startswith("CC BY") and not any(x in s.split() for x in ("NC", "ND", "SA"))))
 
 
-def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False):
+def read_decisions(path):
+    """v1.2.0, item 6: the decisions taken in the chat, (text, file name, SHA-256); a file that is missing or holds no
+    text stops the run before the analysis."""
+    if not os.path.isfile(path):
+        raise RunError(f"the decisions file {path} was not found. Give the file of the decisions taken in the chat, or run "
+                       f"without --decisions")
+    with open(path, encoding="utf-8") as f:
+        text = f.read().strip()
+    if not text:
+        raise RunError(f"the decisions file {path} is empty. Give the decisions taken in the chat, or run without "
+                       f"--decisions")
+    return text, os.path.basename(path), manifest.sha256(path)
+
+
+def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False, decisions=None):
+    chat_dec = read_decisions(decisions) if decisions else None   # v1.2.0, item 6: checked before the analysis
     from hub import (bootstrap_compare, build_results, build_strata, check_report as C, derived, figures, keys as K,
                      re_compare, report_full, report_sheet, run_engine, sensitivity, stata_kit)
     from hub.r_twin import compare as rcompare, run as rrun
@@ -214,6 +245,27 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
           f"{nb} of {c['K_n_gt_0']} strata below minn: " + ("left out of the measures that give every stratum the same "
           "weight (VPC*, coAUC*, coAUC*EAR, EAR, the decomposition, CCI, G, CMI) and kept in those that count individuals, "
           "as in the engine" if nb else "every stratum enters every measure"))
+    for o in spec["outcomes"]:                     # v1.2.0, item 4: units outside the stratum grid, by area and period
+        c = res["checks"][o["alias"]]
+        if not c.get("outside_grid_declared"):
+            continue
+        og, Ug = o["outside_grid"], spec["units"]
+        w = lambda n: Ug["singular"] if n == 1 else Ug["plural"]
+        AP = specmod.area_period(spec)
+        k_ = c["outside_grid_area_periods"]
+        L("Stage 1", f"Outside the stratum grid {o['alias']}", f"Declared: {og['meaning']} Source: {og['source']} (USER)",
+          f"{c['outside_grid_n']} {w(c['outside_grid_n'])} and {c['outside_grid_cases']} "
+          f"{'case' if c['outside_grid_cases'] == 1 else 'cases'} in {k_} {AP[0 if k_ == 1 else 1]}, the declared totals; "
+          f"published total = analysed + masked + outside the stratum grid: yes; reported, not analysed")
+        dims = {d["name"]: d["label"] for d in spec["sociodemographic"]}
+        parts = []
+        for r in c["outside_grid"]:
+            bd = [f"{dims[k]} not published {v[0]}" for k, v in (r.get("by_dim") or {}).items() if v and v[0]]
+            parts.append(f"{r['area_label']}" + ("" if specmod.single_period(spec) else f" {r['period']}")
+                         + f": {r['n']} {w(r['n'])}, {r['cases']} {'case' if r['cases'] == 1 else 'cases'}"
+                         + (f" ({', '.join(bd)})" if bd else ""))
+        L("Stage 1", f"Outside the stratum grid {o['alias']}, by {spec['area']['label']}"
+          + ("" if specmod.single_period(spec) else " and period"), "", "; ".join(parts))
     run_engine.run(spec_path, out)
     L("Stage 2", "Engine", "", "Python estimates written")
     rrun.run(spec_path, out)
@@ -265,15 +317,18 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False)
         L("Stage 3", name, "", f"hub/check_report.py: {fl} failures. {summ}")
     with open(os.path.join(out, f"{pid}_checks.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(["# Full report", *lines_t, "", "# Figures", *lines_f, "", "# Report sheet", *lines_s]) + "\n")
+    if chat_dec:                                                     # v1.2.0, item 6
+        L("Stage 3", "Decisions of the chat", f"{chat_dec[1]} (USER)",
+          f"SHA-256 {chat_dec[2]}; its text is placed below this table")
     if fails_t or fails_f or fails_s:
-        write_log(spec, out, log)
+        write_log(spec, out, log, chat_dec)
         raise RunError(f"checks failed: full report {fails_t}, figures {fails_f}, report sheet {fails_s} "
                        f"(see {pid}_checks.txt)")
     handoff(spec, out)
     pkg = None
     if package:
-        pkg = build_package(spec, spec_path, out, log)
-    write_log(spec, out, log)
+        pkg = build_package(spec, spec_path, out, log, chat_dec)
+    write_log(spec, out, log, chat_dec)
     return dict(spec=spec, package=pkg, log=log)
 
 
@@ -284,14 +339,16 @@ def yaml_settings(spec_path):
         return (yaml.safe_load(f) or {}).get("settings") or {}
 
 
-def write_log(spec, out, log):
+def write_log(spec, out, log, decisions=None):
+    """The analysis log. decisions (v1.2.0, item 6): (text, file name, SHA-256) of --decisions, placed below the table;
+    without it the log is that of v1.1.0, which leaves the section to the analysis chat."""
     pid = spec["id"]
     L = [f"# Analysis log: {pid}", "",
          "Every step, decision and check of the run, written by run_analysis.py. Sources of decisions: USER, ESS, METHOD, "
          "PROFILE, DEFAULT. Decisions taken in the chat are added below the table.", "",
          "| Stage | Step | Decision (source) | Check and result |", "|---|---|---|---|"]
     L += [f"| {a} | {b} | {c} | {d} |" for a, b, c, d in log]
-    L += ["", "## Decisions taken in the chat", "", "(added by the analysis chat)", ""]
+    L += ["", "## Decisions taken in the chat", "", decisions[0] if decisions else "(added by the analysis chat)", ""]
     p = os.path.join(out, f"{pid}_analysis_log.md")
     with open(p, "w", encoding="utf-8") as f:
         f.write("\n".join(L))
@@ -308,7 +365,7 @@ def handoff(spec, out):
     return p
 
 
-def build_package(spec, spec_path, out, log):
+def build_package(spec, spec_path, out, log, decisions=None):
     pid = spec["id"]
     pk = os.path.join(out, f"{pid}_package")
     if os.path.exists(pk):
@@ -358,7 +415,8 @@ def build_package(spec, spec_path, out, log):
     else:
         log.append(("Stage 3", "Package", f"Data files and stratum tables referenced, not copied: licence {lic} (DEFAULT)",
                     f"Source: {spec['source']['dataset']}, {spec['source'].get('url', '')}"))
-    write_log(spec, pk, log + [("Stage 3", "Package", "", f"{len(files) + 2} files with MANIFEST.sha256 and the log")])
+    write_log(spec, pk, log + [("Stage 3", "Package", "", f"{len(files) + 2} files with MANIFEST.sha256 and the log")],
+              decisions)
     files.append(f"{pid}_analysis_log.md")
     manifest.write_package(pk, files)
     z = os.path.join(out, f"{pid}_package.zip")
@@ -382,6 +440,8 @@ def main(argv=None):
     a3.add_argument("--spec", required=True)
     a3.add_argument("--out", required=True)
     a3.add_argument("--notes", default=None, help="the analyst notes, a passage written with keys")
+    a3.add_argument("--decisions", default=None, help="the decisions taken in the chat, placed below the table of the "
+                                                      "analysis log before the package is built")
     a3.add_argument("--no-pdf", action="store_true", help="the report sheet as HTML only (no Chromium)")
     a3.add_argument("--no-package", action="store_true")
     a3.add_argument("--no-manifest", action="store_true", help="development only: skip MANIFEST.sha256")
@@ -397,13 +457,14 @@ def main(argv=None):
                 print("STOP: " + "; ".join(res["stop"]), file=sys.stderr)
                 return 1
         else:
-            r = run(a.spec, a.out, a.notes, pdf=not a.no_pdf, package=not a.no_package, skip_manifest=a.no_manifest)
+            r = run(a.spec, a.out, a.notes, pdf=not a.no_pdf, package=not a.no_package, skip_manifest=a.no_manifest,
+                    decisions=a.decisions)
             for st, step, dec, chk in r["log"]:
                 print(f"{st} | {step} | {dec} | {chk}")
             if r["package"]:
                 print(f"package: {r['package']}")
-    except (RunError, specmod.SpecError, profmod.ProfileError) as e:
-        print(f"STOP: {e}", file=sys.stderr)
+    except (RunError, specmod.SpecError, profmod.ProfileError, ingest.IngestError, build_strata.BuildError) as e:
+        print(f"STOP: {e}", file=sys.stderr)                        # v1.2.0, item 3: a reading or build error, no traceback
         return 1
     return 0
 

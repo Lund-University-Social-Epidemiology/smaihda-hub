@@ -53,6 +53,13 @@ Adaptations (each change from the VT program):
       area, area_name, period, ratio, direction), so that the report names them through keys.
   R16. v1.1.0, item 5: the provenance records the source profile (meta.profile: the name or path of the spec, its file
       name and its SHA-256, as locked with the spec), a field of meta and not a key; no key or value changes.
+  R17. v1.2.0, item 5: the periods of the analysis, periods.analysis_n, periods.analysis_first and periods.analysis_last,
+      in the order of the source file, beside periods.n, periods.first and periods.last of the source file, so that a
+      report that describes the analysis names its periods and not those of the source.
+  R18. v1.2.0, item 4: for an outcome that declares units outside the stratum grid (spec outcomes[].outside_grid), their
+      units, cases, share of the published national total, number of area-periods and list, and the area-periods whose
+      margin counts them (<o>.build.outside_grid_*, <o>.build.additivity_outside_grid), from the data report; absent
+      for an outcome without the declaration.
 Unchanged: put() and its refusal of a duplicate key; the bands of ESS Table 5; the scales (percent for shares,
 the decomposition as printed); the assertions of the engine against SI-2b and SI-2c; the rules of the
 quantities computed here from other scalars (bands, AUC_added_by_SD, AUC_s_minus_AUC, AUC_area_s_minus_EAR,
@@ -156,6 +163,10 @@ def build(spec_path, outdir):
     per = bc["periods_in_source"]
     put("periods.n", len(per), "count", "data report")
     put("periods.first", per[0], "period", "data report"); put("periods.last", per[-1], "period", "data report")
+    pa = [p for p in per if p in set(bc[spec["outcomes"][0]["alias"]]["periods_in_analysis"])]           # R17
+    put("periods.analysis_n", len(pa), "count", "data report, periods of the analysis")
+    put("periods.analysis_first", pa[0], "period", "data report, periods of the analysis")
+    put("periods.analysis_last", pa[-1], "period", "data report, periods of the analysis")
     put("build.period_count_test_pass", 1 if bc["period_count_test"]["passed"] else 0, "flag", "data report, period count test")
     put("build.extract_date", str(spec["source"]["extract_date"]), "date", "spec source.extract_date")
     put("build.source_title", bc["workbook"]["title"], "text", "data report")
@@ -186,6 +197,16 @@ def build(spec_path, outdir):
             put(f"{al}.build.smallest_area", c["smallest_stratum"]["area_label"], "text", "data report")
             put(f"{al}.build.smallest_sd", int(c["smallest_stratum"]["strata_sociodem_id"]), "stratum", "data report")
         put(f"{al}.build.table_rows", len(rcsv(f"stratum_table_{al}.csv")), "count", "stratum table")
+        if c.get("outside_grid_declared"):                                                              # R18
+            src_og = "data report, units outside the stratum grid (spec outcomes[].outside_grid)"
+            one = specmod.single_period(spec)
+            put(f"{al}.build.outside_grid_n", c["outside_grid_n"], "count", src_og)
+            put(f"{al}.build.outside_grid_cases", c["outside_grid_cases"], "count", src_og)
+            put(f"{al}.build.outside_grid_share", c["outside_grid_share_pct"], "percent", src_og)
+            put(f"{al}.build.outside_grid_area_periods", c["outside_grid_area_periods"], "count", src_og)
+            put(f"{al}.build.outside_grid_list", ", ".join(r["area_label"] if one else f"{r['area_label']} {r['period']}"
+                                                          for r in c["outside_grid"]), "periods", src_og)
+            put(f"{al}.build.additivity_outside_grid", c["additivity_outside_grid"], "count", src_og)
 
     # ---- SI-2: the engine estimates with their intervals ----------------------------------------------------------------
     est = J("engine_estimates.json")

@@ -1,0 +1,50 @@
+# Source profile: annual wide export of Socialstyrelsen's statistical database (Statistikdatabasen)
+# The export of a table with one year, or several, chosen as the period: a year row and no month row. States how such
+# an export is read; what one dataset holds (its title, measures, areas, strata, periods) is stated in the analysis
+# specification (<ID>_spec.yaml), not here. New in v1.2.0 (item 1; Johan, review of STOP A of 2026-11-24). The monthly
+# export is read with socialstyrelsen_sdb.
+profile: socialstyrelsen_sdb_year
+profile_version: 1
+description: Annual wide export (xlsx) of a table of Socialstyrelsen's statistical database, one column block per year
+publisher: Socialstyrelsen (National Board of Health and Welfare)
+licence: CC0 1.0
+licence_note: The statistical database is published under CC0 1.0.
+
+reader: wide_xlsx
+layout:
+  sheet: active                 # the only sheet of the export
+  title_row: 1                  # dataset title, checked against source.title_startswith of the spec
+  period_rows:                  # merged over the measure columns of a year; carried forward
+    year: 2
+  period_format: year           # the period is the year (2025), checked against period.periods of the spec
+  measure_row: 3                # measure names of each year block; the index column names in the same row
+  first_data_row: 4
+  # index_columns left out: the columns before the first cell of the year row name the row (Region, Kön, Ålder, or
+  # four with Fas), so that one profile reads tables with three or four index columns
+  footer:                       # the last row is a source line, every other cell empty
+    startswith: Socialstyrelsens statistikdatabas
+  same_measures_in_every_period: true   # every year block holds the measures of source.measures, in that order
+
+codes:                          # non-numeric cell values and their meaning
+  "X":
+    status: masked
+    meaning: Value masked for confidentiality (small cells and cells from which they could be derived)
+    source: Socialstyrelsen, confirmed 2026-11-06
+  "--":
+    status: unreported
+    meaning: Area-period with missing data
+    source: Socialstyrelsen, confirmed 2026-11-06
+same_code_in_a_row_period: true # all measures of a row and period carry the same code (checked)
+
+label_normalisation:            # applied to the index columns before any comparison
+  dash_to_hyphen: true          # en dash and em dash in labels (age bands) become a hyphen
+  strip: true
+
+margins:
+  # Rows whose label in an index column is the margin label of that column (spec: area.margin,
+  # sociodemographic[].margin) are published aggregates: export the table with the totals (Alla regioner, Alla kön,
+  # Alla åldrar). They are kept apart from the stratum rows and used for checks, the data report, the units outside the
+  # stratum grid (outcomes[].outside_grid) and the masking handlings. An export without the totals is read with a copy
+  # of this profile that sets margins: {generate: true}, which builds them from the strata where no cell is masked.
+  area_total_row: "all sociodemographic columns at their margin label"
+  national_total_row: "every index column at its margin label, except the outcome filter column"

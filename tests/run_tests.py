@@ -36,7 +36,9 @@ TESTS = [
      "version of the hub, with a planted error; areas, strata or outcomes beyond the tested ranges give a warning "
      "with its question; a benchmark is validated at locking (a valid one loads, with and without its statement for the "
      "published direction; a value outside 0 to 100, a missing source, an unknown field, an incomplete statement and a "
-     "value not converted from the published direction are refused) (22 checks)."),
+     "value not converted from the published direction are refused); v1.2.0: the declaration of units outside the "
+     "stratum grid (outcomes[].outside_grid) loads with and without n and cases and is refused with an unknown field, an "
+     "empty meaning, no source, n below 1 or more cases than n (29 checks)."),
     ("unit/test_docs", "fast", ["tests/unit/test_docs.py"],
      "The documents against the code (from v1.0.1): the defaults table of docs/how_the_hub_works.md equals hub/spec.py "
      "(DEFAULT_SETTINGS, DEFAULT_MASKING, the defaults of the words, the required fields), the records (TEST_REPORT.md, "
@@ -46,12 +48,26 @@ TESTS = [
      "docs/reporting_rules.md equals hub/sv.py, and the documents of item 3 name no version of the hub; each with planted "
      "errors and a clean control."),
     ("profiles/test_profiles", "fast", ["tests/profiles/test_profiles.py", "--out", "{out}"],
-     "Source profiles (v1.1.0): the four profiles of profiles/ pass the schema of hub/profile.py; the long table of the "
+     "Source profiles (v1.1.0): every profile of profiles/ passes the schema of hub/profile.py; the long table of the "
      "second structure written as an Excel workbook and read with a profile file given by its path gives the same locked "
      "results as its CSV twin, every scalar but the name of the source file and every array; the lock and meta.profile "
      "hold the SHA-256 of the profile file, and the package holds the file; inspect reads the workbook. Planted errors, "
      "each with a clean control: a profile file changed after locking stops the run, and a profile file without codes, "
      "with a field outside the schema or with a delimiter for an Excel file is refused, naming the field."),
+    ("sdb/test_sdb", "fast", ["tests/sdb/test_sdb.py", "--out", "{out}"],
+     "Exports of Socialstyrelsen's statistical database (v1.2.0, items 1 to 4 and 6), synthetic, written by "
+     "tests/synthetic/make_sdb.py: an annual export read with socialstyrelsen_sdb_year gives exactly the n and cases of "
+     "every stratum, and K, N and cases, of its monthly twin (periods_reported, _masked and _unreported differ by "
+     "construction), the index columns taken from the year row; generated margins in the wide reader and in long_csv, "
+     "with a region-month not reported in every cell accepted and one partly not reported refused, against twins with "
+     "totals; the stop B10 without a count of zero; inspect, stage1 and run end with STOP and exit 1, no traceback; units "
+     "outside the stratum grid declared (outcomes[].outside_grid), monthly (four of six months) and annual (one period), "
+     "run end to end with every check passed and stated in the data report, the analysis log, the full report, Table B, "
+     "Figure 1 and both report sheets, with a clean control; run --decisions places the decisions in both analysis logs "
+     "before the package and its manifest. Planted errors, each with a clean control: the footer line read as data, a row "
+     "after the footer, a masked cell with margins.generate, units outside the grid not declared, declared beside a "
+     "masked cell, a wrong declared total, a one-way margin below its strata, a declaration without n and cases at "
+     "locking, a decisions file missing or empty."),
     ("golden/malmo/test_malmo", "fast", ["tests/golden/malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
      "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "
@@ -96,7 +112,10 @@ TESTS = [
      "anomaly rule; every base rendered with every count set to 1 (full report with its tables and captions, report "
      "sheet, data report, Figure 1) holds no count of one before a plural, with a planted error and a clean control. "
      "v1.1.0: the section Checks counts the periods of the analysis and names those of the source where they differ, "
-     "with the sentence of v1.0.1 planted as an error and found."),
+     "with the sentence of v1.0.1 planted as an error and found. v1.2.0: two more bases, synthetic exports of the "
+     "statistical database with units outside the stratum grid (four of six months, and one year), and their words as an "
+     "eleventh set; on every base the report sheet, the full report with its captions and Figure 1 name the periods of "
+     "the analysis, with the range and the count of the source planted on the sheet and found."),
     ("swedish/test_swedish", "fast", ["tests/swedish/test_swedish.py", "--out", "{out}"],
      "The report sheet in Swedish (v1.1.0): the golden VT and Malmö cases and the long table of the second structure, "
      "with their Swedish words, run end to end with every check passed, the Swedish sheet among them (every number in its "
@@ -107,7 +126,10 @@ TESTS = [
      "before the words of a stratum, no count of one before a plural) with four Swedish word sets (en and ett nouns, "
      "words of more than one word, a person and an event) and every count 1, with every label and line inside its "
      "column. Planted errors, each with a clean control: an English word left, a decimal point, a word that assumes the "
-     "gender of the area and a definite ending on it."),
+     "gender of the area and a definite ending on it. v1.2.0: two more runs, synthetic exports of the statistical "
+     "database with units outside the stratum grid (four of six months, and one year), whose Swedish sentence on them "
+     "passes the grammar and the vocabulary; every Swedish sheet names the periods of the analysis, with the range and "
+     "the count of the source planted and found."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "

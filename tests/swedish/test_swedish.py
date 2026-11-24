@@ -25,6 +25,14 @@ approved by Johan at STOP A, 2026-11-23).
    with an ett noun) is found, and so is a definite ending ("med området som enda kontext" on the Malmö sheet).
 5. Refusals: a spec with report_language sv without the Swedish words of the area is refused, naming area.sv.label and
    area.sv.plural with the question.
+6. v1.2.0 (task of 2026-11-24, items 4 and 5; Johan, review of STOP A): two more runs, synthetic exports of the statistical
+   database (tests/synthetic/make_sdb.py) with their Swedish words and units outside the stratum grid declared: the
+   monthly export analysed for four of its six months, and its annual twin (one period). The Swedish sentence of the data
+   line on them ("<n> kontakter (<x> %) i <k> kombinationer av region och månad hörde inte till något stratum och
+   analyserades inte", with one period "i <k> regioner") passes the grammar with every word set and every count 1, and the
+   closed vocabulary. On every run the Swedish sheet names the periods of the analysis (check_period_range(), lang sv,
+   clean control); planted errors on the monthly sheet: the range of the source ("januari 2025 till juni 2025") and its
+   count ("6 månader sammanslagna") are found.
 Run: python tests/swedish/test_swedish.py [--out <folder>]
 """
 import argparse
@@ -47,11 +55,43 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 import run_analysis  # noqa: E402
 import sv_words  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
+import make_sdb  # noqa: E402
 from hub import check_report as C, keys as K, report_sheet as RS, spec as specmod  # noqa: E402
 
 CASES = [("golden VT", os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml")),
          ("golden Malmö", os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")),
-         ("second_long", os.path.join(ROOT, "tests", "synthetic", "second_long.yaml"))]
+         ("second_long", os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")),
+         ("statistical database, months 2 to 5 of 6", None),                               # v1.2.0, made by sdb_spec()
+         ("statistical database, one year", None)]
+SDB_OUT = {("Region B", "2025-02"): {"sex": {"0–17": (5, 1), "18–64": (7, 2)}},
+           ("Region C", "2025-04"): {"age": {"Kvinnor": (3, 1)}}}
+
+
+def sdb_spec(name, d):
+    """v1.2.0: a synthetic export of the statistical database with its Swedish words and units outside the stratum grid
+    declared; the spec is the draft of stage 1, which gives the declared totals."""
+    os.makedirs(d, exist_ok=True)
+    yearly = name.endswith("one year")
+    x = make_sdb.write_export(os.path.join(d, "export.xlsx"), monthly=not yearly, outside=SDB_OUT)
+    if yearly:
+        prof, periods = "socialstyrelsen_sdb_year", ["2025"]
+    else:
+        with open(os.path.join(ROOT, "profiles", "socialstyrelsen_sdb.yaml"), encoding="utf-8") as f:
+            p = yaml.safe_load(f)
+        p["profile"] = "sdb_month"
+        p["layout"].pop("index_columns")
+        with open(os.path.join(d, "sdb_month_profile.yaml"), "w", encoding="utf-8") as f:
+            yaml.safe_dump(p, f, sort_keys=False, allow_unicode=True)
+        prof, periods = "sdb_month_profile.yaml", make_sdb.MONTHS[1:5]
+    og = {"meaning": "Contacts whose sex or age group falls outside the published categories.",
+          "source": "Units planted by the tests"}
+    sp = make_sdb.spec(x, periods, prof, sid=f"SYN-20261124-sdb-{'year' if yearly else 'month'}-sv", outside_grid=og, sv=True)
+    path = make_sdb.write_spec(sp, os.path.join(d, "spec_sv.yaml"))
+    _, res, files = run_analysis.stage1(path, os.path.join(d, "stage1"))
+    with open(files["spec_draft"], encoding="utf-8") as f:
+        draft = yaml.safe_load(f)
+    return make_sdb.write_spec(draft, path)
 VERSION = re.compile(r"\bv?\d+\.\d+\.\d+\b|\b20\d\d-\d\d(?:-\d\d)?\b")
 
 
@@ -124,7 +164,7 @@ def main(argv=None):
     # 1. the runs
     for name, path in CASES:
         d = os.path.join(out, re.sub(r"\W+", "_", name))
-        sp_path = sv_spec(name, path, os.path.join(d, "spec"))
+        sp_path = sdb_spec(name, os.path.join(d, "spec")) if path is None else sv_spec(name, path, os.path.join(d, "spec"))
         o = os.path.join(d, "run")
         try:
             run_analysis.run(sp_path, o, pdf=True, package=True, skip_manifest=True)
@@ -167,6 +207,27 @@ def main(argv=None):
         same = all(RS.Sheet(R, sp, sp["outcomes"][i:i + 3]).document() == RS.Sheet(K.Results(rj, en_spec), en_spec,
                    en_spec["outcomes"][i:i + 3]).document() for i in range(0, len(sp["outcomes"]), 3))
         chk(f"{name}: the English sheet of the Swedish spec equals that of the spec without its Swedish words", same)
+        # 6. v1.2.0, item 5: the Swedish sheet names the periods of the analysis (C20, check_period_range, lang sv)
+        tsv = visible(hsv, False)
+        npr, lpr = C.check_period_range(R, sp, [("Swedish sheet", tsv, "sv")])
+        chk(f"{name}: the Swedish sheet names the periods of the analysis (clean control)", npr == 0, "; ".join(lpr))
+        if name.startswith("statistical database, months"):
+            a_, b_ = R.render("periods.analysis_first", "period", "sv")[0], R.render("periods.analysis_last", "period", "sv")[0]
+            sf, sl = R.render("periods.first", "period", "sv")[0], R.render("periods.last", "period", "sv")[0]
+            na, ns = R.S["periods.analysis_n"]["value"], R.S["periods.n"]["value"]
+            for what, old, new in (("range", f"{a_} till {b_}", f"{sf} till {sl}"),
+                                   ("count", f"{na} månader sammanslagna", f"{ns} månader sammanslagna")):
+                n1, l1 = C.check_period_range(R, sp, [("Swedish sheet", tsv.replace(old, new, 1), "sv")])
+                chk(f"PERIOD RANGE planted error: the {what} of the source on the Swedish sheet ('{new}') is found; the "
+                    f"clean sheet holds '{old}'", old in tsv and n1 >= 1, "; ".join(l1[:3]))
+            og_sv = re.search(r"\d+ kontakter \([\d,]+ %\) i \d+ kombinationer av region och månad hörde inte till något "
+                              r"stratum och analyserades inte\.", tsv)
+            chk(f"{name}: the Swedish sheet states the units outside the stratum grid", og_sv, tsv[tsv.find("Data:"):][:300])
+        if name.endswith("one year"):
+            chk(f"{name}: with one period the Swedish sheet names the regions, not a combination of region and period",
+                re.search(r"\d+ kontakter \([\d,]+ %\) i \d+ regioner hörde inte till något stratum", tsv)
+                and "kombination av region och år" not in tsv and "kombinationer av region och år" not in tsv,
+                tsv[tsv.find("Data:"):][:300])
 
     # 3. grammar: own words, the word sets, every count 1
     sheets, n_texts, n_find = [], 0, 0
@@ -202,7 +263,7 @@ def main(argv=None):
                 + ("" if "every count 1" in wn else " and check_sheet(lang sv)"), not bad, " | ".join(bad)[:500])
     nfl, lay = C.check_sheet_layout(sheets)
     nlines = sum(int(m.group(1)) for x in lay for m in [re.search(r"labels and (\d+) lines of text", x)] if m)
-    chk(f"layout: {len(sheets)} Swedish sheets (3 runs x 7 word sets), every label and every word of the text inside its "
+    chk(f"layout: {len(sheets)} Swedish sheets ({len(runs)} runs x 7 word sets), every label and every word of the text inside its "
         f"column and the page ({nlines} lines of text)", nfl == 0 and len(lay) == len(sheets),
         "; ".join(x.strip() for x in lay if not x.endswith(" 0 outside"))[:600])
 

@@ -84,7 +84,14 @@ Adaptations (each change from the VT program):
       region-months, 1 individuals"). Both run in the tests only, as the rest of check_wording() does.
   C20. v1.1.0, item 4: check_period_count() finds a sentence of the section Checks that counts the periods of the
       source as those of the analysis ("(4 quarters)" for one analysed quarter of four, the known defect of v1.0.1). It
-      runs in the tests only, as check_wording() does.
+      runs in the tests only, as check_wording() does. v1.2.0, item 5: check_period_range() finds a report that names
+      the periods of the source file where it describes the analysis: on the report sheet (English and Swedish), in the
+      full report with the captions of its tables and in the lines of Figure 1, every range of periods ("X to Y", "X
+      till Y") is the first and last period of the analysis, every count of pooled periods ("n months pooled", "n
+      månader sammanslagna") is that of the analysis, no period of the source outside the analysis is named, and the
+      keys periods.first and periods.last, which describe the source, are written in no report (periods.n only in the
+      sentence of the section Checks, F15). Run by tests/wording/test_wording.py, with a planted error and a clean
+      control.
   C21. v1.1.0, item 6: check_sheet(lang="sv") checks a Swedish report sheet: the numbers in their Swedish form (a decimal
       comma, a non-breaking space between the groups of thousands, 16,5 %) against the locked file, as the English sheet;
       the words of the strata, the bands and the names of the areas against the Swedish words of the spec and of the
@@ -967,6 +974,62 @@ def check_period_count(R, spec, text):
     if not found:
         lines.append("  PERIOD COUNT: no sentence on the periods of the analysis")
     return len(bad) + (0 if found else 1), lines
+
+
+def check_period_range(R, spec, texts, key_rows=()):
+    """C20, v1.2.0, item 5: the periods named where a report describes the analysis are those of the analysis. texts:
+    (label, text, lang) of the report sheets (their text, without tags), the full report and the lines of Figure 1;
+    key_rows: (label, rows) of their keys files (key, section). Fails on a range of periods ("X to Y", "X till Y") other
+    than the first and last period of the analysis, on a count of pooled periods other than theirs, on a period of the
+    source outside the analysis named in the text, and on a key periods.first or periods.last written in a report, or
+    periods.n outside the section Checks. Returns (failures, lines)."""
+    per = spec.get("period") or {}
+    words = {per.get("label", "period"), per.get("plural", per.get("label", "period") + "s")}
+    for x in ((per.get("sv") or {}).get("label"), (per.get("sv") or {}).get("plural")):
+        if x:
+            words.add(x)
+
+    def rend(key, lang):
+        return R.render(key, "period", lang)[0]
+    n = int(R.S["periods.analysis_n"]["value"])
+    found, n_ranges, n_counts = [], 0, 0
+    for label, text, lang in texts:
+        flat = re.sub(r"\s+", " ", html.unescape(text)).replace("\u00a0", " ")
+        a, b = rend("periods.analysis_first", lang), rend("periods.analysis_last", lang)
+        sf, sl = rend("periods.first", lang), rend("periods.last", lang)
+        names = sorted({a, b, sf, sl}, key=len, reverse=True)
+        alt = "|".join(re.escape(x) for x in names)
+        conj = "till" if lang == "sv" else "to"
+        for m in re.finditer(rf"({alt}) {conj} ({alt})", flat):
+            n_ranges += 1
+            if (m.group(1), m.group(2)) != (a, b):
+                found.append(f"PERIOD RANGE ({label}): {m.group(0)!r} for {a} {conj} {b}")
+        pw = "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
+        pooled = "sammanslagna" if lang == "sv" else "pooled"
+        for m in re.finditer(rf"(?<![\w.,])(\d[\d  ]*) (?:{pw}) {pooled}\b", flat):
+            n_counts += 1
+            if int(re.sub(r"\D", "", m.group(1))) != n:
+                found.append(f"PERIOD COUNT ({label}): {m.group(0)!r} for {n} of the analysis")
+        inside = {_rend_period(p, lang) for p in (spec.get("period") or {}).get("periods") or []}
+        for x in sorted({sf, sl} - inside):
+            if re.search(rf"(?<![\w-]){re.escape(x)}(?![\w-])", flat):
+                found.append(f"SOURCE PERIOD ({label}): {x!r}, a period of the source outside the analysis")
+    for label, rows in key_rows:
+        for r in rows:
+            k = r.get("key", "")
+            if k in ("periods.first", "periods.last") or (k == "periods.n" and r.get("section") != "Checks"):
+                found.append(f"SOURCE KEY ({label}): {k} written in the section {r.get('section', '')!r}")
+    lines = [f"period range: {len(texts)} texts, {n_ranges} ranges and {n_counts} counts of pooled periods, "
+             f"{len(found)} findings"] + ["  " + x for x in found[:20]]
+    return len(found), lines
+
+
+def _rend_period(p, lang):
+    """A period of the spec as the reports write it (hub/keys.py, spec period)."""
+    s = str(p)
+    if re.fullmatch(r"\d{4}-\d{2}", s):
+        return f"{K.month_name(s[5:7], lang)} {s[:4]}"
+    return s
 
 
 # ---- the figures --------------------------------------------------------------------------------------------------------
