@@ -276,9 +276,9 @@ def _text(x):
 
 
 def area_of(spec, a):
-    """The area category of the spec named by its label or its code, or None."""
+    """The area category of the spec named by its label, its code or its short name, or None."""
     for c in spec["area"].get("categories", []):
-        if str(a) in (str(c.get("label")), str(c.get("code"))):
+        if str(a) in (str(c.get("label")), str(c.get("code")), str(c.get("short"))):
             return c
     return None
 
@@ -303,7 +303,7 @@ def record_problems(spec):
             else:
                 bad = [a for a in ar if area_of(spec, a) is None]
                 if bad:
-                    e.append(f"{pre}.areas: {bad} not areas of the specification (area.categories, label or code)")
+                    e.append(f"{pre}.areas: {bad} not areas of the specification (area.categories, label, code or short)")
         if str(b.get("first_period")) not in periods:
             e.append(f"{pre}.first_period {b.get('first_period')!r} is not a period of the specification "
                      f"(period.periods). Question for the user: does the break fall within the periods of the analysis?")
@@ -322,7 +322,7 @@ def record_problems(spec):
             e.append(f"{pre}: unknown field(s) {extra}; the fields are area, period, reason, source and sv")
         c = area_of(spec, x.get("area"))
         if c is None:
-            e.append(f"{pre}.area {x.get('area')!r} is not an area of the specification (area.categories, label or code)")
+            e.append(f"{pre}.area {x.get('area')!r} is not an area of the specification (area.categories, label, code or short)")
         if str(x.get("period")) not in periods:
             e.append(f"{pre}.period {x.get('period')!r} is not a period of the specification (period.periods)")
         for k_, what in (("reason", "why the area-period is left out, in a sentence"),
@@ -360,6 +360,23 @@ def record_problems(spec):
             if not _text(r.get("changes")):
                 e.append(f"{pre}.changes must say what changed since that delivery, in words")
     return e
+
+
+def left_out(spec):
+    """V15 (Q4, A8): the left-out area-periods, {(area label, period): (index, entry)}."""
+    out = {}
+    for i, x in enumerate(spec.get("exclude_area_periods") or []):
+        c = area_of(spec, x.get("area"))
+        if c is not None:
+            out[(c["label"], str(x["period"]))] = (i, x)
+    return out
+
+
+def break_areas(spec, b):
+    """V14: the area labels of a break (every area for all)."""
+    if b.get("areas", "all") == "all":
+        return [c["label"] for c in spec["area"]["categories"]]
+    return [area_of(spec, a)["label"] for a in b["areas"]]
 
 
 def run_number(spec):

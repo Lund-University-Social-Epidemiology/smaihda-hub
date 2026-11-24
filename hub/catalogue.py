@@ -103,6 +103,11 @@ ENTRIES = [
     ("<o>.build.outside_grid_area_periods", "count", "{A}-periods whose {A} total holds individuals outside the stratum grid", "data report", BLD),
     ("<o>.build.outside_grid_list", "periods", "The {A}-periods with individuals outside the stratum grid, as '{A} period, ...' ('{A}, ...' with one period)", "data report", RES),
     ("<o>.build.additivity_outside_grid", "count", "{A}-periods with every stratum cell visible whose {A} margin also counts individuals outside the stratum grid", "data report", BLD),
+    ("<o>.build.left_out_n", "count", "Individuals of the {A}-periods left out on the user's decision, from the published {A} totals (spec exclude_area_periods)", "data report", BLD),
+    ("<o>.build.left_out_cases", "count", "Cases of the {A}-periods left out on the user's decision", "data report", BLD),
+    ("<o>.build.left_out_share", "percent", "Individuals left out on the user's decision as a share of the published national total", "data report", BLD),
+    ("<o>.build.left_out_area_periods", "count", "{A}-periods left out on the user's decision", "data report", BLD),
+    ("<o>.build.left_out_list", "periods", "The {A}-periods left out on the user's decision, as '{A} period, ...' ('{A}, ...' with one period)", "data report", RES),
     ("<o>.build.anomaly_flags", "count", "{A}-periods flagged by the anomaly rule of the data report (reported, not acted on)", "data report", BLD),
     # ---- engine (SI-2) -------------------------------------------------------------------------------------------
     ("<o>.VPC_A", "percent", "VPC of the {A}, crude, with its interval", "engine 'VPC_A, crude'; B.3", ENG),
@@ -361,8 +366,17 @@ ARRAYS = [
      "The example {Ap} of Table 3 in the stratum with the lowest shared component (examples.<o>.table3.sd)", RES),
     ("table1.<o>", "area (0 for all {Ap})", "cntry, area_name, group, N, cases, pct.<dim>.<k>, pct_cases",
      "Table 1: individuals, the percentage in each category of each dimension (<k> its position, from 1) and the share of cases", RES),
-    ("tableA.<o>", "area", "area_name, periods.<period>.n, periods.<period>.unreported, periods.<period>.masked, total",
-     "Table A: individuals analysed by {A} and period, whether the {A}-period was reported and the number of masked cells", RES),
+    ("tableA.<o>", "area", "area_name, periods.<period>.n, periods.<period>.cases, periods.<period>.share, "
+     "periods.<period>.unreported, periods.<period>.masked, periods.<period>.left_out (with exclude_area_periods), total, "
+     "total_cases, total_share",
+     "Table A: individuals, cases and the share of cases analysed by {A} and period, whether the {A}-period was reported "
+     "or left out on the user's decision, and the number of masked cells", RES),
+    ("left_out", "area;period", "area_name, index",
+     "The {A}-periods left out on the user's decision, with the index of their entry in exclude_area_periods of the spec "
+     "(present only with exclude_area_periods)", RES),
+    ("breaks", "index", "period, areas",
+     "The known breaks in the reporting (source.breaks of the spec): the first period and the areas, all or a list of "
+     "labels; the event and its source are texts of the spec (present only with source.breaks)", RES),
     ("series.<o>", "period", "n, cases, share, n_published, share_published",
      "The series by period: individuals and cases analysed and published, with their shares", RES),
     ("flags.<o>", "area;period", "area_name, ratio, direction",

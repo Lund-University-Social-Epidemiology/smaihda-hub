@@ -91,6 +91,10 @@ Adaptations (each change from the VT program):
       stratum grid (outcomes[].outside_grid), the data line adds "<n> <units> (<x>%) in <k> <area-periods> belonged to no
       stratum and were not analysed", with one period "in <k> <areas>", a count of one in the singular, and the same in
       Swedish (hub/sv.py missing_og).
+  S20. v1.3.0, S1, Q3 and Q4 (Johan, STOP A of 2026-11-24): a preliminary analysis (status: preliminary) begins the
+      subtitle with "Preliminary analysis." ("Preliminär analys."); the data line names, after the missing cells, each
+      area-period left out on the user's decision with its reason, and each known break of the source (its first period,
+      its areas and its event), in English and in Swedish from the sv words of the spec.
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -660,7 +664,8 @@ class Sheet:
         single = len(self.spec["period"]["periods"]) == 1
         when = (self.period('periods.analysis_first') if single                                  # S18: the analysis
                 else f"{self.period('periods.analysis_first')} to {self.period('periods.analysis_last')}")   # S8
-        sub = (f"{self.U['plural'][0].upper()}{self.U['plural'][1:]} in the {self.cnt(al0 + '.d.n_areas')} "        # S16
+        sub = (("Preliminary analysis. " if self.spec.get("status") == "preliminary" else "")           # S20 (v1.3.0, S1)
+               + f"{self.U['plural'][0].upper()}{self.U['plural'][1:]} in the {self.cnt(al0 + '.d.n_areas')} "        # S16
                f"{self.pl(al0 + '.d.n_areas', self.A, self.Ap)}, "
                f"{when}. {esc(cdef)} "
                f"Strata are the combinations of {self.adim}.")
@@ -694,6 +699,57 @@ class Sheet:
         where = self.pl(kk, self.A, self.Ap) if specmod.single_period(self.spec) else self.pl(kk, self.AP, self.APp)
         return (f"{self.cnt(nk)} {self.pl(nk, self.U['singular'], self.U['plural'])} ({self.pct(b + 'outside_grid_share', 2)}) "
                 f"in {self.cnt(kk)} {where} belonged to no stratum and {self.pl(nk, 'was', 'were')} not analysed")
+
+    def records(self):
+        """S20 (v1.3.0, Q3 and Q4): the area-periods left out on the user's decision, with their reason, and the known
+        breaks in the reporting, in short, after the missing cells of the data line."""
+        out = ""
+        one = specmod.single_period(self.spec)
+        items = []
+        for r in self.R.A.get("left_out") or []:
+            sel = f"arrays.left_out[area={r['area']};period={r['period']}]"
+            nm = self.area_word(r["area_name"]) + ("" if one else " " + self.period(sel + ".period"))
+            items.append(f"{nm}. {self.dot(self.lo_reason(r['index']))}")
+        if items:
+            out += f" {self.lo_head()} " + " ".join(items)
+        bitems = []
+        for b in self.R.A.get("breaks") or []:
+            where = (self.every_area() if b["areas"] == "all" else
+                     self.andl([self.area_word(a) for a in b["areas"]]))
+            bitems.append(self.break_item(self.period(f"arrays.breaks[index={b['index']}].period"), where,
+                                          self.dot(self.break_event(b["index"]))))
+        if bitems:
+            out += f" {self.breaks_head()} " + " ".join(bitems)
+        return out
+
+    @staticmethod
+    def dot(t):
+        t = t.rstrip()
+        return t if t.endswith((".", "!", "?")) else t + "."
+
+    def area_word(self, label):
+        return label
+
+    def andl(self, xs):
+        return andlist(xs)
+
+    def every_area(self):
+        return f"every {self.A}"
+
+    def lo_head(self):
+        return "Left out on the decision of the user:"
+
+    def lo_reason(self, i):
+        return self.spectext(f"exclude_area_periods.{i}.reason")
+
+    def breaks_head(self):
+        return "Known breaks in the reporting:"
+
+    def break_event(self, i):
+        return self.spectext(f"source.breaks.{i}.event")
+
+    def break_item(self, period, where, event):
+        return f"From {period}, in {where}: {event}"
 
     def missing(self):
         parts = []
@@ -731,7 +787,7 @@ class Sheet:
         pooled = ("" if len(self.spec["period"]["periods"]) == 1 else                                 # S8, V7, S16
                   f"{self.cnt('periods.analysis_n')} {self.pl('periods.analysis_n', self.P, self.Pp)} pooled, ")   # S18
         data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
-                f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}")
+                f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}{self.records()}")
         method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "
                   f"stratum the same size and rates the general contextual effect. coAUC counts {self.U['plural']} "
                   f"and rates the discriminatory accuracy. Both are rated by the bands absent, very small, small, moderate, "
@@ -895,6 +951,8 @@ class SheetSV(Sheet):
                 else self.ph("when", first=self.period("periods.analysis_first"), last=self.period("periods.analysis_last")))
         sub = self.ph("sub", Up_cap=svmod.cap(self.U["plural"]), n=self.cnt(al0 + ".d.n_areas"),
                       Aw=self.pl(al0 + ".d.n_areas", self.A, self.Ap), when=when, cdef=esc(cdef), adim=self.adim)
+        if self.spec.get("status") == "preliminary":                                     # S20 (v1.3.0, S1)
+            sub = svmod.PHRASES["prelim"] + " " + sub
         kpi = (f"<section class='kpi'><h2>{esc(self.ph('kpi_h', adim=self.adim, cases_q=self.cases_q))}</h2>{self.gauges_svg()}"
                f"<p class='note'>{esc(self.ph('note', adim=self.adim, level=self.level, Up=self.U['plural'], cases_q=self.cases_q, Ap=self.Ap))}"
                f"</p></section>")
@@ -928,6 +986,30 @@ class SheetSV(Sheet):
         head = svmod.PHRASES["missing_head_one"] if one else self.ph("missing_head", APp=self.APp)
         return head + " " + " ".join(parts)
 
+    def area_word(self, label):                                                          # S20, in Swedish
+        return self.W.name(label)
+
+    def andl(self, xs):
+        return svmod.andlist(xs)
+
+    def every_area(self):
+        return self.ph("every_area", Ap=self.Ap)
+
+    def lo_head(self):
+        return svmod.PHRASES["left_out_head"]
+
+    def lo_reason(self, i):
+        return self.spectext(f"exclude_area_periods.{i}.sv.reason")
+
+    def breaks_head(self):
+        return svmod.PHRASES["breaks_head"]
+
+    def break_event(self, i):
+        return self.spectext(f"source.breaks.{i}.sv.event")
+
+    def break_item(self, period, where, event):
+        return self.ph("break_item", period=period, where=where, event=event)
+
     def outside_grid(self, p):
         """S19: the units outside the stratum grid in Swedish (hub/sv.py, missing_og)."""
         b = p + ".build."
@@ -957,7 +1039,7 @@ class SheetSV(Sheet):
         ds = self.spectext("source.sv.dataset") if (self.spec["source"].get("sv") or {}).get("dataset") else \
             self.spectext("source.dataset")                                    # STOP S: an optional Swedish name
         data = self.ph("data", dataset=ds, date=self.day("build.extract_date"), pooled=pooled,
-                       lic=self.spectext("source.licence"), note=note, missing=self.missing())
+                       lic=self.spectext("source.licence"), note=note, missing=self.missing()) + self.records()   # S20
         method = self.ph("method", ver=self.meta("engine.version"), Up=self.U["plural"], cases=self.cases)
         prov = self.ph("prov", id=self.meta("id"), ver=self.meta("toolkit.version"),
                        date=self._log("meta.spec.locked_at", str(self.R.lookup("meta.spec.locked_at")[0])[:10]))

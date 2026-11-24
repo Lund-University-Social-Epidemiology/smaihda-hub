@@ -105,6 +105,12 @@ Adaptations (each change from the VT program):
   F18. v1.3.0, D2 and A1: a table or figure is named only where the report holds it: Figure 3c (level publication) and
       Table 3 (example areas) in Question 2, Table B (more than one period) in "Data and strata". hub/check_report.py
       check_references() checks every reference of the full report.
+  F19. v1.3.0, S1, S2, Q3 and Q4 (Johan, STOP A of 2026-11-24): the Analysis summary states the status of the analysis,
+      the delivery that a rerun replaces with what changed, and each area-period left out on the user's decision with its
+      reason and source; "Data and strata" states the known breaks of the source (each event with its source, its areas
+      and its first period, reported and not acted on) and the area-periods left out, with their reason and source and,
+      for each outcome, their units and cases; the Provenance names the delivery replaced. Every text comes from the
+      specification through a key.
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -254,11 +260,51 @@ class Report:
                  f"{k('spec.source.licence', 't')}."]
         for i, o in enumerate(self.outs):
             items.append(f"Outcome {self.lab(o['alias'])}: {k(f'spec.outcomes.{i}.direction', 't')}")
+        items.append(f"Status: {k('spec.status', 't')}.")                                            # F19, S1
+        if sp.get("rerun_of"):                                                                       # F19, S2
+            items.append(f"Rerun {k('meta.rerun_of.this_run', 't')} of this analysis. It replaces run "
+                         f"{k('meta.rerun_of.run', 't')}, delivered {k('meta.rerun_of.delivered', 'date')} with smaihda-hub "
+                         f"{k('meta.rerun_of.release', 't')} from the specification of SHA-256 "
+                         f"{k('meta.rerun_of.spec_sha256', 't')}. What changed: {k('spec.rerun_of.changes', 't')}")
+        items += self.left_out_items()                                                               # F19, Q4
         items += [f"Toolkit: smaihda-hub {k('meta.toolkit.version', 't')}, commit {k('meta.toolkit.commit', 't')}. Engine: smaihda "
                   f"{k('meta.engine.version', 't')}, commit {k('meta.engine.commit', 't')}.",
                   f"Specification locked {k('meta.spec.locked_at', 'date')}, SHA-256 {k('meta.spec.sha256', 't')}."]
         for it in items:
             self.add("li", sec, it)
+
+    def left_out_items(self):
+        """F19 (Q4): each area-period left out on the user's decision, with its reason and source."""
+        out = []
+        one = specmod.single_period(self.spec)
+        for r in self.R.A.get("left_out") or []:
+            sel = f"arrays.left_out[area={r['area']};period={r['period']}]"
+            i = r["index"]
+            src_ = str(self.spec["exclude_area_periods"][i]["source"]).rstrip()
+            out.append(f"Left out on the decision of the user: {k(sel + '.area_name', 't')}"
+                       + ("" if one else f" {k(sel + '.period', 'period')}")
+                       + f". Reason: {k(f'spec.exclude_area_periods.{i}.reason', 't')} Source: "
+                       f"{k(f'spec.exclude_area_periods.{i}.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'}")
+        return out
+
+    def breaks_text(self):
+        """F19 (Q3): the known breaks in the reporting of the source."""
+        parts = []
+        for b in self.R.A.get("breaks") or []:
+            i = b["index"]
+            if b["areas"] == "all":
+                where = f"every {self.A}"
+            else:
+                nm = list(b["areas"])
+                where = nm[0] if len(nm) == 1 else ", ".join(nm[:-1]) + " and " + nm[-1]
+            src_ = str(self.spec["source"]["breaks"][i]["source"]).rstrip()
+            parts.append(f"From {k(f'arrays.breaks[index={i}].period', 'period')}, in {where}: "
+                         f"{k(f'spec.source.breaks.{i}.event', 't')} Source: {k(f'spec.source.breaks.{i}.source', 't')}"
+                         f"{'' if src_.endswith(('.', '!', '?')) else '.'}")
+        if not parts:
+            return ""
+        return ("Known breaks in the reporting of the source, from the specification. " + " ".join(parts)
+                + " The breaks are reported, not acted on.")
 
     # ---- data and strata -------------------------------------------------------------------------------------------
     def data(self):
@@ -271,6 +317,12 @@ class Report:
                 f"Table A the {U} by {A} and {P} and Table B the national series by {P}")
         self.add("p", sec, f"The strata are the combinations of {self.adim}. {pooled}Table 1 describes the analytical sample, Figure 1 the flow into "
                            f"it, {tabs}. The data report of the package gives every check of the build.")
+        bt = self.breaks_text()                                                                     # F19, Q3
+        if bt:
+            self.add("p", sec, bt)
+        lo = self.left_out_items()                                                                  # F19, Q4
+        if lo:
+            self.add("p", sec, " ".join(lo) + f" The analysis treats {'it' if len(lo) == 1 else 'them'} as not reported.")
         for o in self.outs:
             al = o["alias"]
             b = f"{al}.build."
@@ -323,6 +375,13 @@ class Report:
                       f"specification describes {self.pl(nk, 'it', 'them')} as follows: "
                       f"{k(f'spec.outcomes.{i_}.outside_grid.meaning', 't')} Source: "
                       f"{k(f'spec.outcomes.{i_}.outside_grid.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'} ")
+            if self.has(b + "left_out_n"):                                                         # F19, Q4
+                nk = b + "left_out_n"
+                t += (f"The {self.c(b + 'left_out_area_periods', self.AP, self.APp)} left out "
+                      f"({k(b + 'left_out_list', 'aplist')}) held {self.c(nk, self.Usg, U)} "
+                      f"({k(b + 'left_out_share', '2%')} of the published total) and "
+                      f"{self.c(b + 'left_out_cases', self.cw(al, 'singular'), self.cw(al))} by the published "
+                      f"{A} {self.pl(b + 'left_out_area_periods', 'total', 'totals')}, which are not analysed. ")
             t += (f"The strata added up to the published margin in {k(b + 'additivity_pass', 'n')} of the "          # F11, F14
                   f"{self.c(b + 'additivity_checked', self.AP, self.APp)} where every cell was visible"
                   + (f", and the margin of the other {self.c(b + 'additivity_outside_grid', self.AP, self.APp)} also "
@@ -805,6 +864,10 @@ class Report:
                   f"{k('meta.engine.python_sha256', 't')}, R file SHA-256 {k('meta.engine.r_sha256', 't')}.",
                   f"Environment: Python {k('meta.python', 't')}, numpy {k('meta.numpy', 't')}, R {k('meta.R', 't')}.",
                   f"Results locked {k('meta.created', 'date')}."]
+        if self.spec.get("rerun_of"):                                                               # F19, S2
+            items.append(f"Rerun {k('meta.rerun_of.this_run', 't')}: it replaces run {k('meta.rerun_of.run', 't')}, delivered "
+                         f"{k('meta.rerun_of.delivered', 'date')} with smaihda-hub {k('meta.rerun_of.release', 't')}, "
+                         f"specification SHA-256 {k('meta.rerun_of.spec_sha256', 't')}.")
         for it in items:
             self.add("li", sec, it)
         self.add("h2", "References", "References")

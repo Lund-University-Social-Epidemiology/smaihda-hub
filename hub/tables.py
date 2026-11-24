@@ -69,6 +69,9 @@ Adaptations (each change from the VT program):
       Table SI-5 are written at level publication only.
   T18. v1.3.0, B5 (answer 5 of STOP A): with one period, H5 and H6 leave out the same areas; Table SI-3 shows the row
       of H5, named as the same as H6, and leaves out that of H6. The locked results keep both rows.
+  T19. v1.3.0, Q2 and Q4: Table A has two panels, the individuals and the share of cases by area and period (tableA.<o>
+      share and total_share, the analysed share), and marks an area-period left out on the user's decision ("left out"),
+      named in its note.
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -399,24 +402,37 @@ class Builder:
             have = {s["period"] for s in self.R.A["series"][al]}
             pers = [p for p in periods if p in have]
             head = [[(cap(self.A), 1)] + [(k(f"arrays.series.{al}[period={p}].period", "period"), 1) for p in pers] + [("Total", 1)]]
-            body = []
+            cw = o["case_words"]["plural"]
+            body = [{"section": cap(self.U)}]                                                     # T19 (v1.3.0, Q2)
+            share = [{"section": f"Share of {cw} (%)"}]
+            lo_any = False
             for r in self.R.A["tableA"][al]:
                 sel = f"arrays.tableA.{al}[area={r['area']}]"
                 cells = [k(sel + ".area_name", "t")]
+                sh = [k(sel + ".area_name", "t")]
                 for p in pers:
                     c = r["periods"][p]
-                    if c["unreported"]:
-                        cells.append("--")
+                    if c.get("left_out"):                                                         # T19 (Q4)
+                        cells.append("left out"); sh.append("left out"); lo_any = True
+                    elif c["unreported"]:
+                        cells.append("--"); sh.append("--")
                     else:
                         x = k(f"{sel}.periods.{p}.n", "n")
                         if c["masked"]:
                             x += f" ({k(f'{sel}.periods.{p}.masked', 'n')})"
                         cells.append(x)
+                        sh.append(k(f"{sel}.periods.{p}.share", "1") if c.get("share") is not None else "--")
                 cells.append(k(sel + ".total", "n"))
+                sh.append(k(sel + ".total_share", "1") if r.get("total_share") is not None else "--")
                 body.append(cells)
+                share.append(sh)
             body.append([f"All {self.Ap}"] + [k(f"arrays.series.{al}[period={p}].n", "n") for p in pers] + [k(al + ".tA.total", "n")])
+            share.append([f"All {self.Ap}"] + [k(f"arrays.series.{al}[period={p}].share", "1") for p in pers]
+                         + [k(al + ".prevalence", "1")])
+            body += share
             letter = "" if len(self.outs) == 1 else str(n_ + 1)
-            title = f"Table A{letter} (SI-A). {cap(self.U)} in the analytical sample by {self.A} and {P}. {o['label']}."   # T11
+            title = (f"Table A{letter} (SI-A). {cap(self.U)} in the analytical sample and the share of {cw} by {self.A} "   # T11, T19
+                     f"and {P}. {o['label']}.")
             one = len(self.spec["period"]["periods"]) == 1                                          # T10
             b = al + ".build."
             note = "" if one else (f"The {Pp} are pooled, so that each A-SD stratum combines the {self.U} of the "
@@ -427,6 +443,9 @@ class Builder:
                 if self.R.S[b + "area_periods_nonreported"]["value"]:
                     note += f": {k(b + 'nonreported_list', 'aplist')}"
                 note += "). "
+            if lo_any:                                                                              # T19 (Q4)
+                note += (f"left out = the {AP} was left out on the decision of the user, with its reason and source in "
+                         f"the Analysis summary ({k(b + 'left_out_list', 'aplist')}). ")
             note += (f"n (k) = k of the {nsd} sociodemographic cells of the {AP} were masked by the publisher and are not "   # T14
                      f"in the analytical sample ({k(b + 'stratum_periods_masked', 'n')} "
                      f"{self.pl(b + 'stratum_periods_masked', SP, SPp)} in {k(b + 'area_periods_masking', 'n')} "

@@ -60,6 +60,7 @@ MONTHS_SV = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "aug
              "december"]                                                     # K8: the months of a Swedish report sheet
 NBSP = "\u00a0"                                                              # K8: the space of a Swedish number
 FRACTION_FIELDS = {"p", "p_lo", "p_hi", "EAR", "gap", "ARD", "delta", "deltaprime", "gamma", "share", "share_published",
+                   "total_share",
                    "pstar", "expected", "Delta", "d", "crude", "gamma_se", "gammaprime", "tick", "dist_tick", "p_sm", "p_re"}
 MINUS = "−"
 EN = "–"

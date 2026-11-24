@@ -40,6 +40,9 @@ Adaptations of SI-3a (the tables of the masking handlings), each change from the
       and the area-periods named by hub/spec.py combination() (V8; review of f447220).
   M8. The allocation log is part of <ID>_sensitivity.json, without the lines VT wrote for Gävleborg 0-17.
       The tables are written as <ID>_sens_table_<alias>_<tag>.csv, in the columns of the stratum table.
+  M10. v1.3.0, Q4 and A8: an area-period left out on the user's decision (exclude_area_periods) has the status "left
+      out" in the stratum-period rows, so that H5 drops it with the area-periods not reported and H6 does not count it
+      as masked; the versions of sensitivity_extra, which read the source cells, leave it out too.
   M9. v1.0.1, request 1 (Johan, STOP A of 2026-11-23): with one period, the label of H5 names the areas ("H5 incomplete
       areas dropped"), since an area-period is then an area (rule b of hub/spec.py V9). With more than one period the
       label is unchanged.
@@ -310,12 +313,15 @@ def extra_table(spec, src, res, al, x):
             v = t["floor"]
         return v
     agg = collections.defaultdict(lambda: [0, 0])
+    left = specmod.left_out(spec)
     for c in src["cells"]:
         if not all(c["index"].get(k) == v for k, v in (o.get("filter") or {}).items()):
             continue
         if c["index"][area_var] == amarg or any(c["index"][v] == m for v, m in dmarg.items()):
             continue
         if c["period"] not in periods or c["row_status"] != "int":
+            continue
+        if (c["index"][area_var], c["period"]) in left:                                     # M10 (v1.3.0, Q4, A8)
             continue
         cs, dn = value(c, "case"), value(c, "denominator")
         if dn < 0 or cs < 0 or cs > dn:

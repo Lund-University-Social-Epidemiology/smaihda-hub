@@ -169,6 +169,11 @@ PHRASES = {
     "prov": "Analys {id}, smaihda-hub {ver}, resultaten låsta {date}.",
     "stratum_sg": "stratum",
     "stratum_pl": "strata",
+    "prelim": "Preliminär analys.",                                                  # v1.3.0, S1
+    "left_out_head": "Utelämnat efter beslut av användaren:",                         # v1.3.0, Q4
+    "breaks_head": "Kända brott i rapporteringen:",                                   # v1.3.0, Q3
+    "break_item": "Från {period}, i {where}: {event}",
+    "every_area": "alla {Ap}",
 }
 MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november",
           "december"]
@@ -230,6 +235,8 @@ class Words:
         out += [x for o in self.outcome.values() for x in o.values()] + list(self.names.values())
         out += [str(v) for v in self.report.values()]
         out += [str(((self.spec.get("source") or {}).get("sv") or {}).get("dataset", ""))]
+        out += [str((b.get("sv") or {}).get("event", "")) for b in (self.spec.get("source") or {}).get("breaks") or []]   # v1.3.0
+        out += [str((x.get("sv") or {}).get("reason", "")) for x in self.spec.get("exclude_area_periods") or []]
         for d in self.spec["sociodemographic"]:
             for c in d["categories"]:
                 out += [str(c["sv"].get("display", "")), str(c["sv"].get("text", ""))]

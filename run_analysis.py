@@ -36,6 +36,7 @@ import csv
 import datetime
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -122,11 +123,28 @@ def stage1(spec_path, out):
         if isinstance(o.get("outside_grid"), dict) and c.get("outside_grid_declared"):      # v1.2.0, item 4 (V13)
             o["outside_grid"]["n"] = c["outside_grid_n"]
             o["outside_grid"]["cases"] = c["outside_grid_cases"]
+    st_src = "USER" if "status" in draft else "DEFAULT"     # v1.3.0, S1 and A6: the status written, with its question
+    keys_ = list(draft)
+    at = keys_.index("report_language") + 1 if "report_language" in keys_ else len(keys_)
+    draft = dict(list(draft.items())[:at] + [("status", draft.get("status", spec["status"]))] +
+                 [(k_, v_) for k_, v_ in list(draft.items())[at:] if k_ != "status"])
+    texts = specmod.text_problems(spec)                    # v1.3.0, C1: refused at locking, warned here
+    if texts:
+        with open(files["data_report_md"], "a", encoding="utf-8") as f:
+            f.write("\n## Texts of the specification\n\nThe reports quote these texts word for word, and the locking "
+                    "refuses them (docs/reporting_rules.md):\n\n" + "".join(f"- {x}\n" for x in texts))
     p = os.path.join(out, f"{spec['id']}_spec_draft.yaml")
     with open(p, "w", encoding="utf-8") as f:
         f.write("# Draft specification written by run_analysis.py stage1: the checksums are the totals of this build.\n"
                 "# Check every field against the data report, then approve and lock.\n")
+        q = (f"# QUESTION status: {draft['status']} ({st_src}). Is the analysis preliminary or final? The user decides, "
+             f"and the approved value is locked with the specification.")
+        print(q[2:], file=sys.stderr)
+        f.write(q + "\n")
         for w in specmod.scope_warnings(spec):     # V5: the question is asked before the spec is locked
+            print(f"WARNING {w}", file=sys.stderr)
+            f.write(f"# WARNING {w}\n")
+        for w in texts:
             print(f"WARNING {w}", file=sys.stderr)
             f.write(f"# WARNING {w}\n")
         yaml.safe_dump(draft, f, sort_keys=False, allow_unicode=True)
@@ -214,9 +232,36 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         rec = specmod.lock(spec_path, out)
         L("Stage 1", "Lock", "The approved specification is locked before any measure is estimated (USER)",
           f"SHA-256 {rec['spec_sha256']}, {rec['locked_at']}")
+    import yaml as _yaml
+    with open(spec_path, encoding="utf-8") as f:
+        raw = _yaml.safe_load(f) or {}
+    L("Stage 1", "Status", f"{spec['status']} ({'USER' if 'status' in raw else 'DEFAULT'})", "")       # v1.3.0, S1, A6
+    if spec.get("rerun_of"):                                                                         # v1.3.0, S2
+        r_ = spec["rerun_of"]
+        L("Stage 1", "Rerun", f"Run {specmod.run_number(spec)} of {pid}. It replaces run {r_['run']}, delivered "
+          f"{r_['delivered']} with smaihda-hub {r_['release']} from the specification of SHA-256 {r_['spec_sha256']}. "
+          f"What changed: {r_['changes']} (USER)", f"The package is {specmod.package_stem(spec)}.zip")
     _, res, _ = build_strata.run(spec_path, out)
     if res["stop"]:
         raise RunError("build: " + "; ".join(res["stop"]))
+    for b in res["checks"].get("breaks") or []:                                                      # v1.3.0, Q3
+        at = [f"{f['area_label']} {f['period']}" for f in res["flags"] if f.get("at_break")
+              and f["period"] == b["first_period"] and (b["areas"] == "all" or f["area_label"] in b["areas"])]
+        L("Stage 1", "Known break", f"From {b['first_period']}, {'every ' + spec['area']['label'] if b['areas'] == 'all' else ', '.join(b['areas'])}: "
+          f"{b['event'].strip()} Source: {b['source'].strip()} (USER)",
+          "Reported, not acted on; anomaly flags at its first period: " + (", ".join(at) if at else "none"))
+    for o in spec["outcomes"]:                                                                       # v1.3.0, Q4, A8
+        c = res["checks"][o["alias"]]
+        for r_ in c.get("left_out") or []:
+            L("Stage 1", f"Left out {o['alias']}", f"{r_['area_label']} {r_['period']}, on the decision of the user. Reason: "
+              f"{r_['reason'].strip()} Source: {r_['source'].strip()} (USER)",
+              (f"{r_['n']} {spec['units']['plural'] if r_['n'] != 1 else spec['units']['singular']} and {r_['cases']} "
+               f"{'case' if r_['cases'] == 1 else 'cases'} of the published total, not analysed" if r_["published"] else
+               "no published total") + "; treated as not reported, so that H5, H6 and minn treat it the same way")
+        if c.get("left_out"):
+            L("Stage 1", f"Reconciliation {o['alias']}", "", "published total = analysed + masked"
+              + (" + outside the stratum grid" if c.get("outside_grid_declared") else "") + " + left out: "
+              + ("yes" if c["national_reconciliation_pass"] else "NO"))
     for o in spec["outcomes"]:
         c = res["checks"][o["alias"]]
         L("Stage 1", f"Stratum table {o['alias']}", "",
@@ -393,16 +438,45 @@ def handoff(spec, out):
     return p
 
 
+def registry_row(spec, out):
+    """v1.3.0, S3 (answer 8 of STOP A): the row of claude/HUB_registry.md in its eleven columns, with the status and no
+    result, written as <ID>_registry_row.md (<ID>_r<n>_registry_row.md for a rerun) beside the package and in it."""
+    pid = spec["id"]
+    with open(os.path.join(out, f"{pid}_results_locked.json"), encoding="utf-8") as f:
+        meta = json.load(f)["meta"]
+    from hub import keys as K
+    per = [str(p) for p in spec["period"]["periods"]]
+    fmt = lambda x: f"{K.month_name(x[5:7])} {x[:4]}" if re.fullmatch(r"\d{4}-\d{2}", x) else x
+    when = fmt(per[0]) if len(per) == 1 else f"{fmt(per[0])} to {fmt(per[-1])}"
+    data_sha = ", ".join((meta.get("data") or {}).values())
+    status = spec["status"].capitalize()
+    if spec.get("rerun_of"):
+        r_ = spec["rerun_of"]
+        status += (f", run {specmod.run_number(spec)}, replaces run {r_['run']} delivered {r_['delivered']} "
+                   f"(smaihda-hub {r_['release']})")
+    cells = [pid, datetime.date.today().isoformat(), f"{spec['source']['dataset']} ({when})", str(spec["source"]["extract_date"]),
+             spec["source"]["licence"], data_sha, meta["spec"]["sha256"], f"v{meta['toolkit']['version']}",
+             f"v{meta['engine']['version']}", spec["level"], status]
+    stem = specmod.package_stem(spec)[:-len("_package")]
+    p = os.path.join(out, f"{stem}_registry_row.md")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write("| ID | Date | Source | Extract date | Licence | SHA-256 of data | SHA-256 of spec | Hub tag | Engine tag | Level "
+                "| Status |\n|---|---|---|---|---|---|---|---|---|---|---|\n")
+        f.write("| " + " | ".join(str(c).replace("|", "/") for c in cells) + " |\n")
+    return p
+
+
 def build_package(spec, spec_path, out, log, decisions=None):
     pid = spec["id"]
-    pk = os.path.join(out, f"{pid}_package")
+    pk = os.path.join(out, specmod.package_stem(spec))                     # v1.3.0, S2: <ID>_r<n>_package for a rerun
     if os.path.exists(pk):
         shutil.rmtree(pk)
     os.makedirs(pk)
     names = [f"{pid}_results_locked.json", f"{pid}_results_long.csv", f"{pid}_results_overview.xlsx",
              f"{pid}_full_report.md", f"{pid}_full_report.docx", f"{pid}_keys.csv", f"{pid}_figures_keys.csv",
              f"{pid}_report_sheet_keys.csv", f"{pid}_data_report.md", f"{pid}_data_report.json", f"{pid}_checks.txt",
-             f"{pid}_report_sheet_en_keys.csv", "HANDOFF.md", os.path.basename(specmod.lock_path(spec_path, out))]
+             f"{pid}_report_sheet_en_keys.csv", "HANDOFF.md", os.path.basename(specmod.lock_path(spec_path, out)),
+             os.path.basename(registry_row(spec, out))]                                    # v1.3.0, S3
     names += sorted(x for x in os.listdir(out) if x.startswith(f"{pid}_report_sheet") and x.endswith((".pdf", ".html")))
     names += sorted(x for x in os.listdir(out) if x.startswith(f"{pid}_fig") and x.endswith(".png"))
     if spec["level"] == "publication":
@@ -447,10 +521,11 @@ def build_package(spec, spec_path, out, log, decisions=None):
               decisions)
     files.append(f"{pid}_analysis_log.md")
     manifest.write_package(pk, files)
-    z = os.path.join(out, f"{pid}_package.zip")
+    stem = specmod.package_stem(spec)                                                  # v1.3.0, S2
+    z = os.path.join(out, f"{stem}.zip")
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
         for f in files + [manifest.NAME]:
-            zf.write(os.path.join(pk, f), os.path.join(f"{pid}_package", f))
+            zf.write(os.path.join(pk, f), os.path.join(stem, f))
     log.append(("Stage 3", "Package", "", f"{os.path.basename(z)}: {len(files)} files and MANIFEST.sha256"))
     return z
 
