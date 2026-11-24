@@ -5,7 +5,8 @@ New in v1.1.0 (item 5 of the task of 2026-11-23; Johan, STOP A of 2026-11-23). A
 is read: the reader of hub/ingest.py, the layout of the file, the codes of its non-numeric cells with their meaning and
 source, the normalisation of its labels and its margins. It is declarative: it names a reader of the hub and states
 values, and no code travels with an analysis. source.profile of a spec gives either
-  - the name of a profile of profiles/ (socialstyrelsen_sdb, long_table, stratum_table, microdata_csv), as in v1.0.x, or
+  - the name of a profile of profiles/ (socialstyrelsen_sdb, socialstyrelsen_sdb_year from v1.2.0, long_table,
+    stratum_table, microdata_csv), as in v1.0.x, or
   - the path of a profile file (ending in .yaml or .yml), absolute or from the folder of the spec, for a source that no
     profile of profiles/ reads. The analysis chat drafts it with the user in stage 1, and it is approved at the STOP of
     stage 1 with the spec. A profile that proves general is added to profiles/ by a build chat in a later release.
@@ -13,6 +14,12 @@ Every profile, by name or by path, is validated against SCHEMA when the spec is 
 missing or unknown field. Its SHA-256 is locked with the spec (hub/spec.py lock() and check_lock(), V12) and recorded in
 the provenance of the locked results (meta.profile, hub/build_results.py), and a profile from a path is copied into the
 package beside the spec (run_analysis.py), so that the analysis can be rerun from the release and its package.
+
+v1.2.0 (item 1 of the task of 2026-11-24; Johan, STOP A and its review): the reader wide_xlsx reads an annual export,
+layout.period_format year with period_rows {year: <row>} and no month row (profiles/socialstyrelsen_sdb_year.yaml), as
+well as a monthly one (year_month, the default, with month_names). layout.index_columns is optional: left out, the index
+columns are those before the first cell of the year row, so that one profile reads tables with three or four index
+columns.
 
 Run: python -m hub.profile <name or path> [...]   (validates each profile and prints its SHA-256)
 """
@@ -34,12 +41,13 @@ OPTIONAL = ("publisher", "licence", "licence_note", "same_code_in_a_row_period",
 READERS = ("wide_xlsx", "long_csv", "microdata_csv")
 # per reader: (required layout fields, optional layout fields)
 LAYOUT = {
-    "wide_xlsx": (("title_row", "period_rows", "measure_row", "first_data_row", "index_columns", "footer", "month_names"),
-                  ("sheet", "period_format", "same_measures_in_every_period")),
+    "wide_xlsx": (("title_row", "period_rows", "measure_row", "first_data_row", "footer"),
+                  ("sheet", "period_format", "same_measures_in_every_period", "index_columns", "month_names")),
     "long_csv": ((), ("format", "sheet", "header_row", "delimiter", "encoding", "period_column")),
     "microdata_csv": ((), ("delimiter", "encoding", "missing")),
 }
 FORMATS = ("csv", "xlsx")
+PERIOD_FORMATS = ("year_month", "year")       # v1.2.0, item 1: the periods of a wide export
 STATUSES = ("masked", "unreported")
 NORMALISATION = ("dash_to_hyphen", "strip")
 MARGINS = ("generate", "area_total_row", "national_total_row")
@@ -116,13 +124,30 @@ def validate(p, where="the profile"):
             if lay.get("format") == "xlsx" and any(k in lay for k in ("delimiter", "encoding")):
                 e.append(f"{where}: layout.delimiter and layout.encoding apply to CSV only, not to layout.format xlsx")
             if reader == "wide_xlsx":
+                pf = lay.get("period_format", "year_month")                                     # v1.2.0, item 1
+                if pf not in PERIOD_FORMATS:
+                    e.append(f"{where}: layout.period_format must be year_month (a year row and a month row) or year (a "
+                             f"year row only, an annual export)")
                 pr = lay.get("period_rows")
-                if "period_rows" in lay and not (isinstance(pr, dict) and "year" in pr and "month" in pr):
-                    e.append(f"{where}: the field layout.period_rows needs year and month")
+                if pf == "year_month":
+                    if "period_rows" in lay and not (isinstance(pr, dict) and set(pr) == {"year", "month"}):
+                        e.append(f"{where}: the field layout.period_rows needs year and month")
+                    if "month_names" not in lay:
+                        e.append(f"{where}: the field layout.month_names is missing (reader wide_xlsx, period_format "
+                                 f"year_month)")
+                elif pf == "year":
+                    if "period_rows" in lay and not (isinstance(pr, dict) and set(pr) == {"year"}):
+                        e.append(f"{where}: the field layout.period_rows of period_format year holds year only")
+                    if "month_names" in lay:
+                        e.append(f"{where}: layout.month_names applies to period_format year_month, not to year")
                 if "footer" in lay and not (isinstance(lay["footer"], dict) and "startswith" in lay["footer"]):
                     e.append(f"{where}: the field layout.footer.startswith is missing")
                 if "month_names" in lay and not (isinstance(lay["month_names"], list) and len(lay["month_names"]) == 12):
                     e.append(f"{where}: layout.month_names must list the twelve month names")
+                ic = lay.get("index_columns")
+                if "index_columns" in lay and not (isinstance(ic, int) and not isinstance(ic, bool) and ic >= 1):
+                    e.append(f"{where}: layout.index_columns must be a number of columns from 1, or left out (the "
+                             f"columns before the first cell of the year row)")
     codes = p.get("codes")
     if "codes" in p:
         if not isinstance(codes, dict):

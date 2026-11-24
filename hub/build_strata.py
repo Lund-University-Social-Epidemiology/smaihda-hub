@@ -55,6 +55,10 @@ Adaptations (each change from the VT program):
        report ("1 data row", "1 of 1 region-period").
   B15. v1.1.0, item 5: the profile is that of profiles/ named in the spec or a profile file given by its path from the
        folder of the spec, validated against the schema of hub/profile.py (a refusal names the field).
+  B16. v1.2.0, item 2 (Johan, review of STOP A of 2026-11-24): the stop of B10 names only what is missing, the area
+       totals, the national totals or both, without a count of zero ("no area total for 0 area-periods ()"), and points
+       to margins.generate of the profile, which the readers wide_xlsx and long_csv read, in place of the profile
+       stratum_table, which cannot read a wide export.
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -149,16 +153,22 @@ def build(spec, profile, src):
         no_nat = [per for per in periods_spec if per not in nat_tot]
         if no_area or no_nat:                                                                   # B10
             A = spec["area"]["label"]
+            ap = specmod.area_period(spec, generic=True)
+            miss = []                                                                           # B16: no count of zero
+            if no_area:
+                miss.append(f"no {A} total for {len(no_area)} {ap[0 if len(no_area) == 1 else 1]} "         # B14
+                            f"({', '.join(no_area[:3])}{', ...' if len(no_area) > 3 else ''})")
+            if no_nat:
+                miss.append(f"no national total for {len(no_nat)} {'period' if len(no_nat) == 1 else 'periods'} "
+                            f"({', '.join(no_nat[:3])}{', ...' if len(no_nat) > 3 else ''})")
             raise BuildError(
-                f"{al}: the source publishes no {A} total for {len(no_area)} "                             # B14
-                f"{specmod.area_period(spec, generic=True)[0 if len(no_area) == 1 else 1]} ({', '.join(no_area[:3])}"
-                f"{', ...' if len(no_area) > 3 else ''}) and no national total for {len(no_nat)} "
-                f"{'period' if len(no_nat) == 1 else 'periods'}. The hub needs the "
+                f"{al}: the source publishes {' and '.join(miss)}. The hub needs the "
                 f"published margins (the {A} totals, the national totals and the one-way margins) to check the stratum "
                 f"table against the published totals and, where cells are masked, to classify them and to run the "
                 f"masking handlings H2 to H6. Question for the user: does the source publish these margins, for example "
-                f"in a separate table? A table of strata only, with no masked cell, can be read with the profile "
-                f"stratum_table, which builds the margins from the strata.")
+                f"in a separate table or an export with the totals? A table of strata only, with no masked cell, can be "
+                f"read with margins.generate: true in its source profile (the readers wide_xlsx and long_csv, as the "
+                f"profile stratum_table does), which builds the margins from the strata.")
         # ---- stratum-period long rows
         sp = []
         for c in strat:

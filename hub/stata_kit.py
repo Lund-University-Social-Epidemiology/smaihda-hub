@@ -142,7 +142,6 @@ def rebuild_do(spec, profile, periods_in_source):
     """T3: the rebuild of the stratum tables from a wide export, after RPV's rebuild check."""
     pid = spec["id"]
     lay = profile["layout"]
-    nidx = lay["index_columns"]
     measures = list(spec["source"]["measures"])
     nmeas, nper = len(measures), len(periods_in_source)
     # index column names, in the order of the measure row: the area, the dimensions and the outcome filters
@@ -151,6 +150,7 @@ def rebuild_do(spec, profile, periods_in_source):
         for k in (o.get("filter") or {}):
             if k not in idx_names:
                 idx_names.append(k)
+    nidx = lay.get("index_columns") or len(idx_names)     # v1.2.0, item 1: left out, the index columns of the spec
     if len(idx_names) != nidx:
         return None, f"the spec names {len(idx_names)} index columns, the profile {nidx}"
     v = {n: ascii_name(n) for n in idx_names}

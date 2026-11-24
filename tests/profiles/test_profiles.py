@@ -2,7 +2,7 @@
 Source profiles that travel with an analysis, and Excel as well as CSV for long tables (v1.1.0, item 5 of the task of
 2026-11-23; hub/profile.py, hub/ingest.py read_table(), hub/spec.py V12).
 
-1. Schema: the four profiles of profiles/ pass the schema of hub/profile.py (clean control).
+1. Schema: every profile of profiles/ passes the schema of hub/profile.py (clean control; five from v1.2.0).
 2. Excel twin: the long table of the second structure (tests/synthetic/data/second_long.csv) is written as an Excel
    workbook, on a sheet "Tabell 1" with a title row above the column names (header_row 2), and read with a profile file
    given by its path from the folder of the spec (a copy of profiles/long_table.yaml with format xlsx, sheet and
@@ -117,8 +117,8 @@ def main(argv=None):
 
     # 1. the schema
     bad = {n: profmod.validate(yaml.safe_load(open(os.path.join(ROOT, "profiles", f"{n}.yaml"), encoding="utf-8")), n)
-           for n in ("socialstyrelsen_sdb", "long_table", "stratum_table", "microdata_csv")}
-    chk("schema: the four profiles of profiles/ pass the schema of hub/profile.py (clean control)",
+           for n in sorted(f[:-5] for f in os.listdir(os.path.join(ROOT, "profiles")) if f.endswith(".yaml"))}
+    chk(f"schema: the {len(bad)} profiles of profiles/ pass the schema of hub/profile.py (clean control)",
         not any(bad.values()), str({k: v for k, v in bad.items() if v}))
 
     # 2. the Excel twin
