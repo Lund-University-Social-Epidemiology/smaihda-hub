@@ -113,6 +113,12 @@ Adaptations (each change from the VT program):
       handlings "were not run" only where one was not run, the masked units "allocated or dropped in the sensitivity
       analyses" once for each outcome whose masked cells a handling treated, and every version named in the section
       "Sensitivity analyses" one that was run. Run on the full report by run_analysis.py and the tests.
+  C26. v1.3.0, C1 and D4: text_style() applies the style checks of steps 3 and 4 to one text of the specification, so
+      that hub/spec.py refuses at locking a text that the reports quote and this check would refuse after every estimate
+      (the number word "one" in outcomes[].outside_grid.source). The texts of the specification that a report may
+      write (hub/spec.py quoted_texts()) are set aside as whole spans before the numbers are counted, in check() and in
+      both number checks of check_sheet(), so that their numbers are accepted inside them only (D4: "Wait over 90 days"
+      as an outcome label without a design constant).
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -213,6 +219,35 @@ def export_text(t):
     return t
 
 
+def text_style(t, spec, lang="en"):
+    """C26 (v1.3.0, C1): the style checks of steps 3 and 4 of check() (and of the Swedish sheet) on one text of the
+    specification, before any estimate (hub/spec.py text_problems(), at locking): number words, semicolon, em dash, en
+    dash outside a range of digits, exclamation mark, AUC other than coAUC, "contextual AUC", and the superseded terms.
+    Returns [(what, word)]."""
+    x = export_text(t)
+    out = []
+    if lang == "sv":
+        out += [("a number word", m.group(0)) for m in NUMWORD_SV.finditer(x)]
+    else:
+        sw = spec_words(spec)
+        out += [("a number word", m.group(0)) for m in NUMWORD.finditer(x) if m.group(0).lower() not in sw]
+    out += [("a semicolon", ";") for _ in re.finditer(";", x)]
+    out += [("an em dash", "—") for _ in re.finditer("—", x)]
+    out += [("an exclamation mark", "!") for _ in re.finditer("!", x)]
+    out += [("an en dash outside a range of digits", "–") for m in re.finditer("–", x)
+            if not (x[m.start() - 1:m.start()].isdigit() and x[m.start() + 1:m.start() + 2].isdigit())]
+    if lang != "sv":
+        out += [("AUC other than coAUC, coAUC* or coAUC*EAR", "AUC") for m in re.finditer(r"AUC", x)
+                if x[max(0, m.start() - 2):m.start()] != "co"]
+        out += [("'contextual AUC'", m.group(0)) for m in re.finditer(r"contextual\s+AUC", x, re.I)]
+        ok_spans = [m.span() for pt in SUPERSEDED_OK for m in re.finditer(pt, x, re.I)]
+        for pat, what in superseded(spec):
+            for m in re.finditer(pat, x, re.I):
+                if not any(a <= m.start() < b for a, b in ok_spans):
+                    out.append((f"a superseded term, {what}:", m.group(0)))
+    return out
+
+
 def context_head(c):
     """C23 (v1.3.0, D3): a recorded context without its first token where that token holds a "/": the window of 60
     characters may begin inside a URL, a DOI or a path, which export_text() removes from the text but cannot recognise
@@ -290,7 +325,7 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
 
     # 2. numbers, both ways
     probe = text
-    for sp in sorted(spans, key=len, reverse=True):
+    for sp in sorted(spans | set(specmod.quoted_spans(spec)), key=len, reverse=True):       # C26, D4
         probe = whole(sp).sub(" ", probe)
     for pat in remove_patterns(spec):
         probe = re.sub(pat, " ", probe)
@@ -663,7 +698,8 @@ def check_sheet(R, spec, html_paths, keys_path, lang="en"):
             h = re.sub(r"<sup>[a-h]</sup>", " ", h)                     # C21: the letters of the footnotes are not words
         t = re.sub(ws, " ", html.unescape(re.sub(r"<[^>]+>", " ", h)))
         probe = t
-        for sp in sorted(spans, key=len, reverse=True):                                  # C14: the spans first
+        quoted = specmod.quoted_spans(spec)                                                # C26, D4
+        for sp in sorted(spans | set(quoted), key=len, reverse=True):                    # C14: the spans first
             probe = whole(sp).sub(" ", probe)
         probe = re.sub(r"\bQ[1-6]\b|\bTable \d+\b", " ", probe)
         badn = []
@@ -678,7 +714,7 @@ def check_sheet(R, spec, html_paths, keys_path, lang="en"):
         fails += len(badn)
         p(f"3. strict number check, {name}: {len(TOK.findall(probe))} tokens, {len(badn)} unmatched")
         fails += check_numbers.check_text(t, ok_all, allow_all, f"4. number check (hub/check_numbers.py), {name}", p,
-                                          lang=lang)
+                                          lang=lang, spans=quoted)
         NW = NUMWORD if lang == "en" else NUMWORD_SV
         nw = [(m.group(0), t[max(0, m.start() - 30):m.end() + 20]) for m in NW.finditer(t)
               if m.group(0).lower() not in spec_words(spec)]

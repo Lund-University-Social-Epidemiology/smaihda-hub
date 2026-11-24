@@ -25,6 +25,12 @@ Adaptations (each change from the VT program):
       stored value equalled the day).
   N7. v1.1.0, item 6: check_text(lang="sv") reads the numbers of a Swedish report sheet in their Swedish form, and the
       numbers inside the Swedish texts of the spec (source.sv.dataset, report.sv) are allowed as those of N5.
+  N8. v1.3.0, D4 (task of 2026-11-24): N5 and N7 are replaced by spans. Every text of the spec that a report may write
+      (hub/spec.py quoted_texts(): the purpose, the source texts, the outcome label, direction and case words, the texts
+      of outside_grid, of the benchmark, of report, of the breaks and of the left-out area-periods, in English and
+      Swedish) is removed as a whole span before the numbers are read (check_text(spans=...)), so that a number inside it
+      is accepted there only and the same number elsewhere is still checked. The labels of the areas and categories stay
+      on the allow-list (N2).
 Unchanged: the formats tried for every stored value (0 to 4 and 8 decimals, with and without sign and thousands
 separator), the token pattern and the report of unmatched tokens with their context.
 
@@ -67,13 +73,6 @@ def allow_list(spec):
         for t in re.findall(r"\d+", str(p)):
             out.setdefault(t, "period of the spec")
             out.setdefault(str(int(t)), "period of the spec")
-    texts = [spec["source"].get(k) for k in ("dataset", "licence")] + \
-            [(spec.get("report") or {}).get(k) for k in ("title", "data_note", "case_definition")]
-    texts += [(spec["source"].get("sv") or {}).get("dataset")] + \
-             [((spec.get("report") or {}).get("sv") or {}).get(k) for k in ("title", "data_note", "case_definition")]   # N7
-    for t in texts:                                                                       # N5
-        for tok in re.findall(r"\d+(?:\.\d+)?", str(t or "")):
-            out.setdefault(tok, "number in a text of the spec")
     m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(spec["source"].get("extract_date", "")))       # N6
     if m:
         out.setdefault(str(int(m.group(3))), "day of the extract date of the spec, written as a date")
@@ -138,11 +137,19 @@ TOKEN_SV = re.compile(r"(?<![\w.,\u00a0])[−+\-]?\d{1,3}(?:\u00a0\d{3})+(?:,\d+
                       r"|(?<![\w.,\u00a0])[−+\-]?\d+(?:,\d+)?(?![\w])")
 
 
-def check_text(txt, ok, allow, label, out=print, lang="en"):
+def remove_spans(txt, spans):
+    """N8: the texts of the spec removed as whole spans, longest first, with the whitespace of the text collapsed."""
+    txt = re.sub(r"[^\S\u00a0]+", " ", txt)
+    for sp in sorted(spans, key=len, reverse=True):
+        txt = re.sub(r"(?<![\w])" + re.escape(sp) + r"(?![\w])", " ", txt)
+    return txt
+
+
+def check_text(txt, ok, allow, label, out=print, lang="en", spans=()):
     """Unmatched number tokens of a text: prints each with its context and returns their number. N7 (v1.1.0, item 6): lang
     sv reads the Swedish form of a number (a decimal comma, a non-breaking space between the groups of thousands) and
-    compares it as the English form."""
-    txt = strip(txt)
+    compares it as the English form. N8 (v1.3.0, D4): spans, the texts of the spec, are removed first."""
+    txt = strip(remove_spans(txt, spans))
     bad = []
     for m in (TOKEN if lang == "en" else TOKEN_SV).finditer(txt):
         t = m.group(0).replace("−", "-").rstrip(",")
@@ -170,7 +177,8 @@ def visible_text(path):
 
 def check_files(res, spec, paths, out=print):
     ok, allow = acceptable(res, spec), allow_list(spec)
-    return sum(check_text(visible_text(p), ok, allow, p, out) for p in paths)
+    spans = specmod.quoted_spans(spec)                                                    # N8
+    return sum(check_text(visible_text(p), ok, allow, p, out, spans=spans) for p in paths)
 
 
 def main(argv=None):
@@ -181,7 +189,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     with open(a.results, encoding="utf-8") as f:
         res = json.load(f)
-    n = check_files(res, specmod.load(a.spec), a.files)
+    n = check_files(res, specmod.load(a.spec, data=False), a.files)
     print("RESULT:", "PASS" if n == 0 else f"FAIL ({n})")
     return 1 if n else 0
 
