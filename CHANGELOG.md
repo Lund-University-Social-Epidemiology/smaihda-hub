@@ -5,6 +5,49 @@ reported number or of the format of the locked results file is a major or minor 
 no number is a patch. Each release names the engine it pins. Each version is headed with the date of its tested
 commit, the commit that the tests of its release ran on.
 
+## v1.3.0 (2026-11-24)
+
+A minor version: new options of the specification, new fields of the arrays and new keys (`KEYS.md`: `tableA.<o>` with
+the cases and the share of each area-period and of the total, the arrays `left_out` and `breaks`, and
+`<o>.build.left_out_*`), and new commands; no key renamed or removed, and no golden value changed. Engine: smaihda
+v1.10.0, as in v1.0.0. From the analysis and the review of SDB-20261123-wt-primarycare and Johan's request "A review
+prompt for analysis chats" (task of 2026-11-24).
+
+- Corrected: the full report of an outcome without masked cells no longer promises the sensitivity analyses H2 to H6 and
+  a Table SI-3 that does not exist, nor says that the specification defines none; "Data and strata" says that masked
+  units are allocated or dropped only where a handling of them ran; the analysis log names the versions run and those
+  not run. The checks `check_references()` (every reference to a table or a figure must have its caption) and
+  `check_sensitivity_text()` run on every full report.
+- Corrected: references to Figure 3c, Table 3 and Table B where the report does not hold them (level standard, no
+  example areas, one period), and the note of Table 6 at level standard.
+- Corrected: a false CONTEXT warning for a key whose recorded context begins inside a URL.
+- Corrected: a digit in an outcome label, or in any other text of the specification that a report writes, is accepted
+  inside that text only (`spec.quoted_texts()`), on the full report and both report sheets; the known defect of
+  v1.0.0 to v1.2.0 removed.
+- The texts of the specification that the reports quote are checked by the style rules of the reports at locking, and
+  warned about by `stage1`, before any estimate.
+- `socialstyrelsen_sdb` counts its index columns from the year row (three or four), and both SDB profiles name one
+  source for Socialstyrelsen's answer on "X" and "--" (`profile_version: 2`, so that a specification locked with the
+  profiles of v1.2.0 stops on a rerun with this release). The stop of the measures names the index columns used and
+  counted; the Stata rebuild takes the count of the reader.
+- New fields of the specification: `status` (preliminary or final, default final, written by the draft of stage 1 as
+  a commented line with its question), `rerun_of` (the delivery a rerun replaces; the package is
+  `<ID>_r<n>_package.zip`), `source.breaks` (known breaks in the reporting, reported and never acted on) and
+  `exclude_area_periods` (area-periods left out on the user's decision, with reason and source, treated as not
+  reported and counted as left out in the reconciliation). Each is stated in the data report, the analysis log, the
+  full report and the report sheets in English and Swedish.
+- Table A has a second panel, the share of cases by area and period, and the data report a table of the share of cases
+  by area and period from the published area totals. With one period, H5 and H6 are shown once.
+- The run writes the row of the registry, `<ID>_registry_row.md`, in the package and beside it. `HANDOFF.md` gives the
+  placement of the data and a profile file for a rerun, and `python -m hub.check_report` reads no data.
+- Review: `docs/maintenance/analysis_review_prompt.md` (version 1.0) for a review of an analysis chat at the STOP of
+  stage 1 and after delivery; `python -m hub.compare_results` and `python -m hub.measure_sheet`; `bash setup.sh
+  --check`, which installs nothing, and R installed without the recommended packages; review prompt 1.2. The analysis
+  guide gives the date of the ID, the files sent for review, reruns, and the template `templates/decisions_template.md`.
+- Tests: `tests/matrix/test_matrix.py`, eight runs that cover every pair of values of eight configurations of a
+  specification on exports with three index columns, with planted errors; `tests/unit/test_review_tools.py`; new
+  checks in the scope, sdb and README tests.
+
 ## v1.2.0 (2026-11-24)
 
 A minor version: new capabilities and new keys (`KEYS.md`: `periods.analysis_n`, `periods.analysis_first`,
