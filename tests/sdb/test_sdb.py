@@ -31,7 +31,11 @@ layout of an export of the statistical database.
    the annual case run end to end with every check passed, the locked keys equal the planted units, the published
    total equals analysed + masked + outside the grid, and the data report (by region and month, by dimension), the
    analysis log, the full report, Table B, Figure 1 and the report sheets in English and Swedish state them. Clean
-   control: the same export without them runs with no declaration and no word on them.
+   control: the same export without them runs with no declaration and no word on them. The changed report sheet is
+   measured with two and with three outcomes, each declaring units outside the grid (build prompt: a change of the sheet
+   is measured on the sheets with two or three outcomes): both runs, with the PDF and in Swedish with the English sheet
+   beside it, pass every check, the layout of every label and every line of text inside its column and the page among
+   them.
 6. Decisions of the chat (item 6). With --decisions (on the command line), the analysis log of the output folder and that
    of the package hold the text below the table and its SHA-256 in the table, and the package verifies against its
    MANIFEST.sha256. Clean control: without --decisions the section is that of v1.1.0. Planted errors: a decisions file
@@ -463,6 +467,39 @@ def main(argv=None):
         chk(f"4 {name}: the Swedish report sheet: the same in Swedish", re.search(
             rf"{n_} kontakter \([\d,]+ %\) i {len(want)} {sv_ap} hörde inte till något stratum och analyserades inte\.", sv),
             sv[sv.find("Data:"):sv.find("Data:") + 400])
+    # the changed sheet with two and three outcomes, each declaring units outside the grid, with the PDF (layout required)
+    extra = [dict(alias="ws", label="Short wait", case=M.MEASURES[0], denominator=M.MEASURES[2],
+                  direction="A contact is a case when the wait was within the limit. Worded as if a higher share were worse.",
+                  higher_is_worse=True, case_words={"singular": "short wait", "plural": "short waits",
+                                                    "sv": {"singular": "kort väntan", "plural": "korta väntetider"}},
+                  sv={"label": "Kort väntan"}, outside_grid=dict(OG)),
+             dict(alias="wx", label="Wait, repeated", case=M.MEASURES[1], denominator=M.MEASURES[2],
+                  direction="The first outcome again, for the layout of the columns. A higher share is worse.",
+                  higher_is_worse=True, case_words={"singular": "long wait", "plural": "long waits",
+                                                    "sv": {"singular": "lång väntan", "plural": "långa väntetider"}},
+                  sv={"label": "Väntan, upprepad"}, outside_grid=dict(OG))]
+    for k_out in (2, 3):
+        name = f"og_month_{k_out}outcomes"
+        s_ = case(d, name, ANALYSED, pm, og=OG, sv=True, outside=OUT)
+        with open(s_, encoding="utf-8") as f:
+            sp = yaml.safe_load(f)
+        sp["outcomes"] += copy.deepcopy(extra[:k_out - 1])
+        M.write_spec(sp, s_)
+        _, res1, files = run_analysis.stage1(s_, os.path.join(out, f"s1_{name}"))
+        with open(files["spec_draft"], encoding="utf-8") as f:
+            M.write_spec(yaml.safe_load(f), s_)
+        try:
+            run_analysis.run(s_, os.path.join(out, f"run_{name}"), pdf=True, package=True, skip_manifest=True)
+            spec = specmod.load(s_)
+            with open(os.path.join(out, f"run_{name}", f"{spec['id']}_checks.txt"), encoding="utf-8") as f:
+                ct = f.read()
+            lay = [x.strip() for x in ct.splitlines() if x.strip().startswith("7. layout")]
+            chk(f"4 the sheet with {k_out} outcomes, each declaring units outside the grid: the run with the PDF passes every "
+                f"check, and both sheets lie inside their columns: " + "; ".join(x.split(": ", 1)[-1] for x in lay),
+                len(lay) == 2 and all(x.endswith(" 0 outside") for x in lay) and "RESULT: FAIL" not in ct)
+        except Exception as e:                                       # noqa: BLE001
+            chk(f"4 the sheet with {k_out} outcomes: the run with the PDF passes every check", False,
+                f"{type(e).__name__}: {str(e)[:300]}")
     # clean control: no units outside the grid
     s_cl = case(d, "clean_month", ANALYSED, pm, sv=True)
     try:
