@@ -18,7 +18,10 @@ Options of write_export():
              primary-care table (task v1.2.0, item 4);
   masked     stratum cells written "X": {(region, month, sex, age)}, their units kept in the published margins;
   unreported region-months written "--" in every row of the region: {(region, month)}, left out of the national rows;
-  partial    stratum cells written "--" alone: {(region, month, sex, age)} (a region-month partly not reported).
+  partial    stratum cells written "--" alone: {(region, month, sex, age)} (a region-month partly not reported);
+  national   with margins, the national rows (Alla regioner) as well (True) or the region margins only (False).
+write_long_csv() writes the strata of the months as a long table (one row per region, sex, age group and month), for the
+reader long_csv with margins.generate.
 spec() writes the specification of an export for the tests, with its Swedish words.
 
 Run: python tests/synthetic/make_sdb.py <folder>   (writes the clean monthly and annual exports, for a look)
@@ -62,7 +65,7 @@ def _vals(n, c):
     return [n - c, c, n]
 
 
-def rows_of(month, S, outside, masked, unreported, partial, margins):
+def rows_of(month, S, outside, masked, unreported, partial, margins, national=True):
     """The rows of one month: (Region, Kön, Ålder) and the list of the three values (counts or codes)."""
     out = collections.OrderedDict()
     zero = (0, 0)
@@ -99,7 +102,7 @@ def rows_of(month, S, outside, masked, unreported, partial, margins):
                 else:
                     out[(r, s, a)] = _vals(*v)
                 nat[(s, a)] = add(nat[(s, a)], v)
-    if margins:
+    if margins and national:
         nrows = collections.OrderedDict(((ALL_R, s, a), _vals(*nat[(s, a)])) for s in [ALL_S] + SEXES
                                         for a in [ALL_A] + AGES)
         nrows.update(out)
@@ -116,11 +119,11 @@ def sum_(xs):
 
 
 def write_export(path, monthly=True, margins=True, outside=None, masked=(), unreported=(), partial=(), seed=11,
-                 title=TITLE, months=MONTHS):
+                 title=TITLE, months=MONTHS, national=True):
     """Writes the export; returns the path."""
     S = strata_counts(seed)
     outside, masked, unreported, partial = outside or {}, set(masked), set(unreported), set(partial)
-    per_month = {m: rows_of(m, S, outside, masked, unreported, partial, margins) for m in months}
+    per_month = {m: rows_of(m, S, outside, masked, unreported, partial, margins, national) for m in months}
     keys = list(per_month[months[0]])
     if monthly:
         blocks = [(m[:4], MONTH_NAMES[int(m[5:]) - 1], per_month[m]) for m in months]
@@ -168,6 +171,28 @@ def write_export(path, monthly=True, margins=True, outside=None, masked=(), unre
         r += 1
     ws.cell(r, 1, FOOTER)
     wb.save(path)
+    return path
+
+
+def write_long_csv(path, unreported=(), partial=(), masked=(), seed=11, months=MONTHS):
+    """The strata of the months as a long CSV table: Region, Kön, Ålder, period and the three measures; the codes "--"
+    (not reported) and "X" (masked) as write_export() places them."""
+    import csv
+    S = strata_counts(seed)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(INDEX + ["period"] + MEASURES)
+        for m in months:
+            for r in REGIONS:
+                for s in SEXES:
+                    for a in AGES:
+                        if (r, m) in set(unreported) or (r, m, s, a) in set(partial):
+                            v = ["--"] * 3
+                        elif (r, m, s, a) in set(masked):
+                            v = ["X"] * 3
+                        else:
+                            v = _vals(*S[(r, m, s, a)])
+                        w.writerow([r, s, a, m] + v)
     return path
 
 

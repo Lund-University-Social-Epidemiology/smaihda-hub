@@ -663,7 +663,8 @@ def data_report_md(spec, rep):
               f"| Published national total, included periods | {c['published_national_total']} |",
               f"| Masked {Up}, derived from the {A} margins | {c['masked_n']} ({c['masked_share_pct']:.2f}% of the published total) |",
               (f"| {cap(Up)} outside the stratum grid, not analysed (declared) | {c['outside_grid_n']} "                 # B18
-               f"({c['outside_grid_share_pct']:.2f}% of the published total), {c['outside_grid_cases']} cases, in "
+               f"({c['outside_grid_share_pct']:.2f}% of the published total), {c['outside_grid_cases']} "
+               f"{'case' if c['outside_grid_cases'] == 1 else 'cases'}, in "
                f"{c['outside_grid_area_periods']} {APs if c['outside_grid_area_periods'] == 1 else APp} |\n"
                f"| Published total = analysed + masked + outside the stratum grid | "
                f"{'yes' if c['national_reconciliation_pass'] else 'NO'} |" if og else
