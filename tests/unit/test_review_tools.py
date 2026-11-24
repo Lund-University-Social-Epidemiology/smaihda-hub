@@ -8,7 +8,8 @@ The tools of a review (v1.3.0, V2, V3 and V4 of the task of 2026-11-24; A7 of th
    beyond their column (clean control); a cell with an unbreakable word wider than its column is found (planted). Needs
    Playwright with Chromium, as the check of the layout of the run.
 3. setup.sh --check: in the environment of the tests it reports everything present, installs nothing and writes
-   environment_versions.txt, exit 0 (clean control); with Rscript left off PATH it exits 1 and names R (planted, A7).
+   environment_versions.txt with the versions of R and lme4, exit 0 (clean control); with Rscript left off PATH it
+   exits 1 and names R (planted, A7). The file of the clone, which TEST_REPORT.md reads, is put back afterwards.
 Run: python tests/unit/test_review_tools.py
 """
 import copy
@@ -81,31 +82,40 @@ def main():
     except Exception as e:                                                             # noqa: BLE001
         chk("measure_sheet: Playwright with Chromium", False, f"{type(e).__name__}: {e}")
 
-    # 3. setup.sh --check
+    # 3. setup.sh --check. The file environment_versions.txt of the clone, which TEST_REPORT.md reads, is kept: the planted
+    # run (without R) is made first, the clean control after it, and the file of before is put back at the end.
     env_file = os.path.join(ROOT, "environment_versions.txt")
-    if os.path.exists(env_file):
-        os.remove(env_file)
-    r = subprocess.run(["bash", "setup.sh", "--check"], cwd=ROOT, capture_output=True, text=True)
-    chk("setup.sh --check, clean control: everything present, nothing installed, environment_versions.txt written, exit 0",
-        r.returncode == 0 and "nothing was installed" in r.stdout and os.path.exists(env_file), (r.stdout + r.stderr)[-300:])
-    nor = os.path.join(tmp, "path_without_R")
-    os.makedirs(nor)
-    seen = set()
-    for dr in os.environ.get("PATH", "").split(os.pathsep):
-        if not os.path.isdir(dr):
-            continue
-        for f in os.listdir(dr):
-            if f in ("Rscript", "R") or f in seen:
+    before = open(env_file, "rb").read() if os.path.exists(env_file) else None
+    try:
+        nor = os.path.join(tmp, "path_without_R")
+        os.makedirs(nor)
+        seen = set()
+        for dr in os.environ.get("PATH", "").split(os.pathsep):
+            if not os.path.isdir(dr):
                 continue
-            seen.add(f)
-            try:
-                os.symlink(os.path.join(dr, f), os.path.join(nor, f))
-            except OSError:
-                pass
-    r = subprocess.run(["/bin/bash", "setup.sh", "--check"], cwd=ROOT, capture_output=True, text=True,
-                       env=dict(os.environ, PATH=nor))
-    chk("setup.sh --check, planted: with Rscript left off PATH it exits 1, names R and installs nothing (A7)",
-        r.returncode == 1 and "R (Rscript)" in r.stderr and "nothing was installed" in r.stderr, (r.stdout + r.stderr)[-300:])
+            for f in os.listdir(dr):
+                if f in ("Rscript", "R") or f in seen:
+                    continue
+                seen.add(f)
+                try:
+                    os.symlink(os.path.join(dr, f), os.path.join(nor, f))
+                except OSError:
+                    pass
+        r = subprocess.run(["/bin/bash", "setup.sh", "--check"], cwd=ROOT, capture_output=True, text=True,
+                           env=dict(os.environ, PATH=nor))
+        chk("setup.sh --check, planted: with Rscript left off PATH it exits 1, names R and installs nothing (A7)",
+            r.returncode == 1 and "R (Rscript)" in r.stderr and "nothing was installed" in r.stderr,
+            (r.stdout + r.stderr)[-300:])
+        os.remove(env_file)
+        r = subprocess.run(["bash", "setup.sh", "--check"], cwd=ROOT, capture_output=True, text=True)
+        txt = open(env_file, encoding="utf-8").read() if os.path.exists(env_file) else ""
+        chk("setup.sh --check, clean control: everything present, nothing installed, environment_versions.txt written with "
+            "the versions of R and lme4, exit 0", r.returncode == 0 and "nothing was installed" in r.stdout
+            and "R: not installed" not in txt and "lme4: " in txt, (r.stdout + r.stderr)[-300:])
+    finally:
+        if before is not None:
+            with open(env_file, "wb") as f:
+                f.write(before)
 
     n_ok = sum(ok for _, ok, _ in res)
     for name, ok, d in res:
