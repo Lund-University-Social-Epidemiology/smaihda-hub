@@ -336,6 +336,15 @@ def record_problems(spec):
         if key in seen:
             e.append(f"{pre}: the area-period {key[0]} {key[1]} is left out twice")
         seen.add(key)
+    by_area = {}
+    for a_, p_ in seen:
+        by_area.setdefault(a_, set()).add(p_)
+    for a_, ps in by_area.items():
+        if periods and set(periods) <= ps:
+            e.append(f"exclude_area_periods: every period of the analysis of {a_} is left out"
+                     + (", the only period" if len(periods) == 1 else "") + ", so that the area would hold no units. "
+                     f"Question for the user: should {a_} be left out of the analysis as an area? Leaving out an area-period "
+                     f"keeps the area in its other periods; leaving out an area is a request for a later version")
     if spec.get("status") not in STATUSES:
         e.append(f"status {spec.get('status')!r} must be preliminary or final. Question for the user: is the analysis "
                  f"preliminary or final?")

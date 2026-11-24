@@ -3,13 +3,22 @@
 # docs/how_the_hub_works.md, section "Defaults of the specification". The golden VT spec (tests/golden/vt/spec.yaml) is
 # a complete example.
 
-id: SOURCE-YYYYMMDD-short-name          # <SOURCE>-<YYYYMMDD>-<short name>, assigned at intake
+id: SOURCE-YYYYMMDD-short-name          # <SOURCE>-<YYYYMMDD>-<short name>, assigned at intake; the date of the intake
 purpose: >-
   One or two sentences: what the analysis is for.
 level: standard                        # standard | publication (publication adds SI-5, SI-4b, the full ESS figure set, the Stata kit)
 report_language: en                    # the report sheet: en, or sv with the Swedish words of the sv blocks below; the
                                        # full report, the data report and the log are in English; sv also writes the
                                        # English sheet beside the Swedish one
+status: preliminary                    # preliminary | final (default final): the draft of stage 1 writes it with a
+                                       # question, and the user decides; a preliminary analysis says so on the report
+                                       # sheet, in the full report, in the analysis log and in the registry row
+# rerun_of:                            # (only for a rerun, docs/claude/analysis_guide.md section 8) the delivery replaced
+#   spec_sha256: <SHA-256 of its locked specification>
+#   release: v1.2.0                    # the toolkit release of that delivery
+#   delivered: YYYY-MM-DD              # the date of that delivery
+#   run: 1                             # its run number, 1 for the first delivery; this package is <ID>_r2_package.zip
+#   changes: What changed since that delivery, in words.
 
 source:
   profile: socialstyrelsen_sdb         # how the source is read: the name of a profile of profiles/, or the path of a
@@ -33,6 +42,12 @@ source:
     - Measure 1
     - Measure 2
   identities: []                       # (optional) identities between measures that hold in every reported cell
+  breaks: []                           # (optional) known breaks in the reporting, reported and never acted on:
+#   - areas: all                       # all, or a list of areas (label, code or short)
+#     first_period: 2025-07            # a period of the analysis
+#     event: The regions report to the national waiting-time database from this month.
+#     source: The publisher's documentation, in words.
+#     sv: {event: Regionerna rapporterar till den nationella väntetidsdatabasen från denna månad.}   # with sv
 
 units: {singular: individual, plural: individuals}       # (optional) the unit of the published counts
 #  sv: {singular: individ, plural: individer}              # with report_language sv: the Swedish words
@@ -112,6 +127,13 @@ settings: {}                           # (optional) minn, B, seed, small_stratum
                                        # small_stratum (30): strata below it are not drawn in Figure 3a or the strip
                                        #   plots of the report sheet, and are left out of the ranges of the text
 
+exclude_area_periods: []               # (optional) area-periods left out on the user's explicit decision only, each with
+#   - area: Region Halland             # an area of the spec (label, code or short)
+#     period: 2025-12                  # a period of the spec
+#     reason: Why it is left out, in a sentence.
+#     source: Where the decision and its ground come from, in words.
+#     sv: {reason: Varför den utelämnas.}   # with report_language sv
+                                       # treated as not reported; reported with its reason and source everywhere
 masking:                               # (optional)
   primary: complete_case               # the only primary handling of the hub
   sensitivity: [H2, H3, H4, H5, H6]    # applied to outcomes with masked cells

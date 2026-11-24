@@ -3,7 +3,9 @@
 Fill in what you know, then attach this file and the data file to a new analysis chat in the hub project. Leave a field empty if you are unsure: the analysis chat proposes a value, or asks you, before it locks the specification. The defaults are listed in `docs/how_the_hub_works.md` ("Defaults of the specification").
 
 ## 1. The analysis
-- Short name (a few words, used in the analysis ID):
+- Short name (a few words, used in the analysis ID with the date of this request):
+- Preliminary or final (a preliminary analysis waits for an answer of the publisher, or will be run again):
+- A rerun of an earlier analysis? Its ID and the delivery it replaces:
 - Purpose (monitoring, manuscript, teaching, other):
 - Level: standard | publication (publication adds the random-effects and bootstrap comparisons, the full set of figures and the Stata validation kit)
 - Language of the report sheet: English | Swedish (the full report and the data report are always in English)
@@ -15,9 +17,10 @@ Fill in what you know, then attach this file and the data file to a new analysis
 - Type: published aggregated statistics | open survey microdata
 - The data file: CSV or Excel, as published. A table of counts has one row per area, stratum (and period), or the publisher's own layout. Survey microdata have one row per person. The analysis chat reads the file with an existing source profile, or drafts a new one with you.
 - Licence (for example CC0), and whether it allows the file to be shared:
-- Codes for masked or missing cells, and what they mean (for example "X" masked, "--" not reported):
+- Codes for masked or missing cells, and what they mean (for example "X" masked, "--" not reported). Not needed for an export of Socialstyrelsen's statistical database: its profile states the codes with their source:
 - Does the source also publish totals (all areas, all ages, both sexes)? yes | no | do not know
-- Known breaks in the reporting (a new record system, changed definitions):
+- Known breaks in the reporting (a new record system, changed definitions), each with the areas, the first month or year and a source; the analysis chat records them in `source.breaks`:
+- Area-periods that should be left out, each with the reason and a source (left out only on your decision in the analysis chat):
 
 ## 3. Outcomes
 Copy the block for each outcome. Outcomes are analysed separately.

@@ -130,6 +130,19 @@ TESTS = [
      "database with units outside the stratum grid (four of six months, and one year), whose Swedish sentence on them "
      "passes the grammar and the vocabulary; every Swedish sheet names the periods of the analysis, with the range and "
      "the count of the source planted and found."),
+    ("matrix/test_matrix", "fast", ["tests/matrix/test_matrix.py", "--out", "{out}"],
+     "The configurations of a specification in a pairwise design (v1.3.0, T1 and T2): eight runs cover every pair of "
+     "values of level, example areas, masked cells (none, masked, masked with no handling), units outside the stratum "
+     "grid, one or several periods, status, known breaks and left-out area-periods, on synthetic exports of the "
+     "statistical database with three index columns read by socialstyrelsen_sdb and an outcome label with a digit and no "
+     "design constant, four of them with a Swedish sheet; each runs end to end with every check passed, among them the "
+     "references to tables and figures and the sentences on the sensitivity analyses of the full report, and passes "
+     "check_wording(), check_wording_sv() and the statements of its configuration (status, breaks, left-out area-periods, "
+     "the panel of shares of Table A, the rebuild do-file at level publication). The pair masked cells x units outside "
+     "the grid stops with its message (the known defect B4), and one period x left-out area-periods is refused at "
+     "validation. Planted errors, each with its run as the clean control: the sentences of D1 of v1.2.0, the references "
+     "of D2 and A1, the sentence of A2, a number moved after a long URL (D3), and a stray 90 outside the label on an "
+     "English and a Swedish sheet (D4)."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "

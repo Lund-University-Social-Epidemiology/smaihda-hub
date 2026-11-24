@@ -15,7 +15,20 @@ What a writing project needs from this package, and how to use the keys there.
 2. Render the passage: `python -m hub.write_with_keys --results <ID>_results_locked.json --passage draft.md --section <name> --keys <text>_keys.csv --out passage.md`.
 3. Check the whole text: `python -m hub.check_report --results <ID>_results_locked.json --spec <ID>_spec.yaml --text <text>.md --keys <text>_keys.csv [--ris references.ris]`. It must give 0 failures.
 
-No number is typed by hand or taken from an earlier analysis, a document or memory. A number the toolkit does not give is a new release of the toolkit, not a calculation in the writing project.
+The check reads no data file and no profile file, so it runs in the unpacked package as it stands. Add `--full-report` to check `<ID>_full_report.md` itself, with its references to tables and figures and its sentences on the sensitivity analyses.
+
+No number is typed by hand or taken from an earlier analysis, a document or memory.
+
+## Running the analysis again
+The specification names its data files at `source.files[].path` and a profile file at `source.profile`, each relative to the specification. The package holds the data files whose licence allows it in its folder data, and a profile file beside the specification. Place each file at the path the specification names, then run from a clone of the toolkit release of the analysis log, with its submodule and `bash setup.sh`:
+```
+mkdir -p rerun && cp <ID>_spec.yaml rerun/
+mkdir -p rerun/<the folder of source.files[].path> && cp data/<data file> rerun/<source.files[].path>
+cp <profile file, if any> rerun/<source.profile>
+python run_analysis.py run --spec rerun/<ID>_spec.yaml --out <folder>
+python -m hub.compare_results <ID>_results_locked.json <folder>/<ID>_results_locked.json
+```
+Data that may not be redistributed are fetched from the source named in the analysis log, and their SHA-256 must equal that of the specification. The locked results of the rerun must equal those of the package; only the times of creation and locking differ. A number the toolkit does not give is a new release of the toolkit, not a calculation in the writing project.
 
 ## Terms
 The terms of the ESS preprint: coAUC, coAUC*, coAUC*EAR, <area> ARD*, shared stratum ARD component (δ), stratum ARD modification component (γ), CCI, G, CMI, VPC*. `docs/reporting_rules.md` of the toolkit release holds the rules for numbers, terms, content and style that the check enforces.

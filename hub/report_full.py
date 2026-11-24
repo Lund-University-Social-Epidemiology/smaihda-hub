@@ -713,7 +713,7 @@ class Report:
             if per:
                 t += " By version, the largest change was " + (", ".join(per[:-1]) + " and " + per[-1] if len(per) > 1 else per[0]) + "."
             if same56:
-                t += (f" With a single {self.P}, H5 and H6 leave out the same {self.Ap}, so that they are one analysis "
+                t += (f" With a single {self.P}, H5 and H6 leave out the same {self.Ap}, so that they are the same analysis "
                       f"(Table SI-3).")
             self.add("p", sec, t)
 
