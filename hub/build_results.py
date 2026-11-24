@@ -60,6 +60,15 @@ Adaptations (each change from the VT program):
       units, cases, share of the published national total, number of area-periods and list, and the area-periods whose
       margin counts them (<o>.build.outside_grid_*, <o>.build.additivity_outside_grid), from the data report; absent
       for an outcome without the declaration.
+  R19. v1.3.0, Q2 (task of 2026-11-24): Table A holds, beside the individuals of each area-period, their cases and share
+      (tableA.<o>: periods.<period>.cases and .share, total_cases and total_share), from the stratum-period file, so that
+      a statement on an area-period is written from a key.
+  R20. v1.3.0, Q4 and A8: the area-periods left out on the user's decision (spec exclude_area_periods): their units,
+      cases, share of the published national total, number and list (<o>.build.left_out_*), the array left_out (area,
+      area_name, period, index of the entry of the spec), and in Table A periods.<period>.left_out; absent without them.
+      Q3: the array breaks (index of the entry of the spec, period, areas: all or the area labels). S1 and S2: the
+      provenance records the status (meta.status) and the delivery that a rerun replaces (meta.rerun_of), fields of
+      meta, not keys.
 Unchanged: put() and its refusal of a duplicate key; the bands of ESS Table 5; the scales (percent for shares,
 the decomposition as printed); the assertions of the engine against SI-2b and SI-2c; the rules of the
 quantities computed here from other scalars (bands, AUC_added_by_SD, AUC_s_minus_AUC, AUC_area_s_minus_EAR,
@@ -207,6 +216,15 @@ def build(spec_path, outdir):
             put(f"{al}.build.outside_grid_list", ", ".join(r["area_label"] if one else f"{r['area_label']} {r['period']}"
                                                           for r in c["outside_grid"]), "periods", src_og)
             put(f"{al}.build.additivity_outside_grid", c["additivity_outside_grid"], "count", src_og)
+        if c.get("left_out"):                                                                           # R20
+            src_lo = "data report, area-periods left out on the user's decision (spec exclude_area_periods)"
+            one = specmod.single_period(spec)
+            put(f"{al}.build.left_out_n", c["left_out_n"], "count", src_lo)
+            put(f"{al}.build.left_out_cases", c["left_out_cases"], "count", src_lo)
+            put(f"{al}.build.left_out_share", c["left_out_share_pct"], "percent", src_lo)
+            put(f"{al}.build.left_out_area_periods", c["left_out_area_periods"], "count", src_lo)
+            put(f"{al}.build.left_out_list", ", ".join(r["area_label"] if one else f"{r['area_label']} {r['period']}"
+                                                       for r in c["left_out"]), "periods", src_lo)
 
     # ---- SI-2: the engine estimates with their intervals ----------------------------------------------------------------
     est = J("engine_estimates.json")
@@ -249,6 +267,15 @@ def build(spec_path, outdir):
     # ---- SI-2c: the derived quantities --------------------------------------------------------------------------------
     dv = J("derived.json")
     ARR.update(areas={}, sd={}, cells={}, top_modifications={}, examples={}, table1={}, tableA={}, series={})
+    lo_ = specmod.left_out(spec)                                                                        # R20
+    if lo_:
+        codes_ = {a["label"]: a["code"] for a in specmod.area_codes(spec)}
+        ARR["left_out"] = [dict(index=i_, area=codes_[a_], area_name=a_, period=p_)
+                           for (a_, p_), (i_, _) in sorted(lo_.items(), key=lambda kv: kv[1][0])]
+    if spec["source"].get("breaks"):                                                                   # R20 (Q3)
+        ARR["breaks"] = [dict(index=i_, period=str(b["first_period"]),
+                              areas="all" if b.get("areas", "all") == "all" else specmod.break_areas(spec, b))
+                         for i_, b in enumerate(spec["source"]["breaks"])]
     ARR["flags"] = {al: [dict(area=int(f["area"]), area_name=f["area_label"], period=str(f["period"]), ratio=float(f["ratio"]),
                               direction=f["direction"]) for f in dr["flags"] if f["outcome"] == al] for al in aliases}   # R11
     for al in aliases:
@@ -356,8 +383,14 @@ def build(spec_path, outdir):
                 cells = [r for r in rows if int(r["area"]) == a and r["period"] == pe]
                 st = {r["status"] for r in cells}
                 tot_ = sum(int(r["n"]) for r in cells if r["status"] == "reported")
-                line["periods"][pe] = dict(n=tot_, unreported=st == {"unreported"}, masked=sum(r["status"] == "masked" for r in cells))
+                cas_ = sum(int(r["cases"]) for r in cells if r["status"] == "reported")                 # R19
+                line["periods"][pe] = dict(n=tot_, unreported=st == {"unreported"}, masked=sum(r["status"] == "masked" for r in cells),
+                                           cases=cas_, share=cas_ / tot_ if tot_ else None)
+                if lo_:
+                    line["periods"][pe]["left_out"] = st == {"left out"}                               # R20
             line["total"] = sum(v["n"] for v in line["periods"].values())
+            line["total_cases"] = sum(v["cases"] for v in line["periods"].values())                     # R19
+            line["total_share"] = line["total_cases"] / line["total"] if line["total"] else None
             tab.append(line)
         ARR["tableA"][al] = tab
         put(f"{al}.tA.total", sum(l["total"] for l in tab), "count", "stratum-period file")
@@ -523,7 +556,10 @@ def build(spec_path, outdir):
                 settings=dict(minn=est["minn"], B=est["B"], seed=est["seed"], small_stratum=spec["settings"]["small_stratum"],
                               bootstrap=spec["settings"]["bootstrap"], interval=spec["settings"]["interval"],
                               threshold=spec["settings"]["threshold"]),
-                python=est["python"], numpy=est["numpy"], R=_r_version(outdir, pid))
+                python=est["python"], numpy=est["numpy"], R=_r_version(outdir, pid),
+                status=spec["status"])                                                                  # R20 (S1)
+    if spec.get("rerun_of"):                                                                            # R20 (S2)
+        meta["rerun_of"] = dict(spec["rerun_of"], run=spec["rerun_of"]["run"], this_run=specmod.run_number(spec))
     return spec, dict(meta=meta, scalars=S, arrays=ARR)
 
 

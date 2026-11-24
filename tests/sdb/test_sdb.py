@@ -41,6 +41,12 @@ layout of an export of the statistical database.
    MANIFEST.sha256. Clean control: without --decisions the section is that of v1.1.0, on a spec with a benchmark (whose
    decision in the log once took the place of the decisions file in this build). Planted errors: a decisions file that
    is missing or empty stops before the analysis.
+7. v1.3.0, R1: the monthly export with three index columns is read by the profile socialstyrelsen_sdb itself, which
+   counts its index columns from the year row, with the same cells as the copy of the profile used above (clean
+   control); a profile file with index_columns: 4 against three columns stops with the message that names the four
+   index columns used, from the profile, and the three of the year row (planted). Q2: Table A of the locked results
+   holds, for every region-month, the cases and the share of the stratum-period table of stage 1, and for every region
+   its total cases and share (a run of the monthly export).
 Run: python tests/sdb/test_sdb.py [--out <folder>]
 """
 import argparse
@@ -561,6 +567,51 @@ def main(argv=None):
         except run_analysis.RunError as e:
             chk(f"6 planted error: a decisions file that is {name} stops before the analysis (no output folder)",
                 ("was not found" if name == "missing" else "is empty") in str(e) and not os.path.exists(o), str(e)[:200])
+
+    # ---- 7. v1.3.0: R1 and Q2 --------------------------------------------------------------------------------------
+    d7 = os.path.join(out, "r1")
+    os.makedirs(d7, exist_ok=True)
+    s_named = case(d7, "named", ANALYSED, "socialstyrelsen_sdb", unreported={("Region C", "2025-05")})
+    _, _, b_named = build(s_named)
+    s_copy = case(d7, "copy", ANALYSED, profile_file(d7, "socialstyrelsen_sdb", "sdb_copy"), unreported={("Region C", "2025-05")})
+    _, _, b_copy = build(s_copy)
+    chk("7 R1 clean control: the monthly export with three index columns is read by socialstyrelsen_sdb itself, with the "
+        "cells of the copy of the profile", not b_named.get("error") and not b_named["stop"]
+        and table(b_named) == table(b_copy), "; ".join(b_named.get("stop", []))[:200])
+    pf4 = profile_file(d7, "socialstyrelsen_sdb", "sdb_four", drop_index=False)
+    with open(os.path.join(d7, pf4), encoding="utf-8") as f:
+        p4 = yaml.safe_load(f)
+    p4["layout"]["index_columns"] = 4
+    with open(os.path.join(d7, pf4), "w", encoding="utf-8") as f:
+        yaml.safe_dump(p4, f, sort_keys=False, allow_unicode=True)
+    s_four = case(d7, "four", ANALYSED, pf4)
+    _, _, b_four = build(s_four)
+    msg = "; ".join(b_four.get("stop", []))
+    chk("7 R1 planted: index_columns 4 against three columns stops with the counts of the profile and of the year row",
+        "The reader used 4 index columns, from layout.index_columns of the profile, and the year row counts 3" in msg, msg[:300])
+    o7 = os.path.join(out, "run_q2")
+    try:
+        run_analysis.run(s_named, o7, pdf=False, package=False, skip_manifest=True)
+        sid = specmod.load(s_named)["id"]
+        with open(os.path.join(o7, f"{sid}_results_locked.json"), encoding="utf-8") as f:
+            tA = json.load(f)["arrays"]["tableA"]["wt"]
+        with open(os.path.join(o7, f"{sid}_stratum_period.csv"), encoding="utf-8") as f:
+            spr = [r for r in csv.DictReader(f) if r["status"] == "reported"]
+        bad = []
+        for r in tA:
+            tn = tc = 0
+            for pe, c in r["periods"].items():
+                rows = [x for x in spr if x["area_label"] == r["area_name"] and x["period"] == pe]
+                n_, c_ = sum(int(x["n"]) for x in rows), sum(int(x["cases"]) for x in rows)
+                tn, tc = tn + n_, tc + c_
+                if (c["n"], c["cases"]) != (n_, c_) or (n_ and abs(c["share"] - c_ / n_) > 1e-12) or (not n_ and c["share"] is not None):
+                    bad.append(f"{r['area_name']} {pe}")
+            if (r["total"], r["total_cases"]) != (tn, tc) or abs(r["total_share"] - tc / tn) > 1e-12:
+                bad.append(f"{r['area_name']} total")
+        chk("7 Q2: Table A holds the cases and the share of every region-month and the totals of every region, equal to "
+            "the stratum-period table of stage 1", not bad and len(tA) == len(M.REGIONS), "; ".join(bad[:5]))
+    except Exception as e:                                                             # noqa: BLE001
+        chk("7 Q2: the run of the monthly export", False, f"{type(e).__name__}: {e}")
 
     n_ok = sum(1 for _, ok, _ in res_ if ok)
     for name, ok, det in res_:

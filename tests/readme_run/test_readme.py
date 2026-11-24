@@ -10,14 +10,27 @@ this run: every glmer key written in the full report with the spec of PRINTED, e
 glmer key on the report sheet. In GitHub Actions the same command runs
 after the README's setup commands, with no Claude taking part, which is the standing proof.
 
+v1.3.0 (task of 2026-11-24; D6, S2, V1 and V2, and A5 of the review of STOP A):
+- D6: the check command of HANDOFF.md (python -m hub.check_report ... --full-report) runs in the unpacked README
+  package as it stands, without its data at the path of the specification.
+- A5, V1 and V2: the long table of the second structure, with its profile file given by a path in a subfolder, is run
+  with stage1 and run, its package unpacked, the data file and the profile file placed at the paths of the
+  specification as HANDOFF.md says, and run again from the locked specification of the package without --decisions;
+  hub.compare_results finds the two locked results equal (the steps of the analysis review prompt, and the clean
+  control of the comparison of a package with its own rerun).
+- S2: the same specification with rerun_of gives the package <ID>_r2_package.zip and the registry row
+  <ID>_r2_registry_row.md, and its analysis log holds the row of the rerun; the first run gives <ID>_package.zip.
 Run: python tests/readme_run/test_readme.py --reference <folder of the golden VT results test> [--out <folder>]
      [--no-pdf] [--no-manifest]
 Without --reference, the results are checked for the package only.
 """
 import argparse
 import csv
+import glob
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -86,11 +99,95 @@ def main(argv=None):
             f"{len(ref['scalars'])} scalars" + (f"; differ: {sorted(ds)[:8]}" if ds else ""))
         chk("the locked results equal those of the golden VT test (arrays)", not da,
             f"{len(ref['arrays'])} arrays" + (f"; differ: {sorted(da)}" if da else ""))
+    # D6: the check of HANDOFF.md in the unpacked README package, the data not placed
+    if p.returncode == 0 and os.path.exists(pkg):
+        up = os.path.join(out, "unpacked")
+        shutil.rmtree(up, ignore_errors=True)
+        zipfile.ZipFile(pkg).extractall(up)
+        pk = os.path.join(up, f"{PID}_package")
+        q = subprocess.run([sys.executable, "-m", "hub.check_report", "--results", os.path.join(pk, f"{PID}_results_locked.json"),
+                            "--spec", os.path.join(pk, "spec.yaml"), "--text", os.path.join(pk, f"{PID}_full_report.md"),
+                            "--keys", os.path.join(pk, f"{PID}_keys.csv"), "--full-report"], cwd=ROOT, capture_output=True,
+                           text=True)
+        chk("D6: the check command of HANDOFF.md runs in the unpacked package, without its data at the path of the "
+            "specification", q.returncode == 0 and "RESULT: PASS" in q.stdout, (q.stdout + q.stderr).strip()[-300:])
+    rerun_checks(out, chk, ["--no-manifest"] if a.no_manifest else [])
     n_ok = sum(ok for _, ok, _ in res)
     for name, ok, d in res:
         print(f"{'PASS' if ok else 'FAIL'} {name}{': ' + d if d else ''}")
     print(f"readme_run/test_readme: {n_ok} of {len(res)} checks passed (output in {out})")
     return 0 if n_ok == len(res) else 1
+
+
+def cli(*args, cwd=ROOT):
+    return subprocess.run([sys.executable, *args], cwd=cwd, capture_output=True, text=True)
+
+
+def rerun_checks(out, chk, extra=()):
+    """A5, V1, V2 and S2 on the long table of the second structure, with a profile file in a subfolder."""
+    import yaml
+    d = os.path.join(out, "second")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(os.path.join(d, "data"))
+    os.makedirs(os.path.join(d, "prof"))
+    syn = os.path.join(ROOT, "tests", "synthetic")
+    shutil.copy(os.path.join(syn, "data", "second_long.csv"), os.path.join(d, "data", "second_long.csv"))
+    with open(os.path.join(ROOT, "profiles", "long_table.yaml"), encoding="utf-8") as f:
+        prof = yaml.safe_load(f)
+    prof["profile"] = "long_copy"
+    with open(os.path.join(d, "prof", "long_copy.yaml"), "w", encoding="utf-8") as f:
+        yaml.safe_dump(prof, f, sort_keys=False, allow_unicode=True)
+    with open(os.path.join(syn, "second_long.yaml"), encoding="utf-8") as f:
+        sp = yaml.safe_load(f)
+    sp["source"]["profile"] = "prof/long_copy.yaml"
+    sp["status"] = "preliminary"
+    spec = os.path.join(d, "second.yaml")
+    with open(spec, "w", encoding="utf-8") as f:
+        yaml.safe_dump(sp, f, sort_keys=False, allow_unicode=True)
+    pid = sp["id"]
+    s1 = cli("run_analysis.py", "stage1", "--spec", spec, "--out", os.path.join(d, "stage1"))
+    r1 = cli("run_analysis.py", "run", "--spec", spec, "--out", os.path.join(d, "run1"), "--no-pdf", *extra)
+    pkg = os.path.join(d, "run1", f"{pid}_package.zip")
+    ok1 = s1.returncode == 0 and r1.returncode == 0 and os.path.exists(pkg)
+    chk("V1: stage 1 and the run of the second structure, its profile file given by a path in a subfolder, end with a "
+        "package named <ID>_package.zip", ok1, (s1.stderr + r1.stderr).strip()[-300:])
+    if not ok1:
+        return
+    up = os.path.join(d, "unpacked")
+    zipfile.ZipFile(pkg).extractall(up)
+    pk = os.path.join(up, f"{pid}_package")
+    rr = os.path.join(d, "rerun")                                    # the placement that HANDOFF.md gives
+    os.makedirs(os.path.join(rr, "data"))
+    os.makedirs(os.path.join(rr, "prof"))
+    shutil.copy(os.path.join(pk, "second.yaml"), rr)
+    shutil.copy(os.path.join(pk, "data", "second_long.csv"), os.path.join(rr, "data", "second_long.csv"))
+    shutil.copy(os.path.join(pk, "long_copy.yaml"), os.path.join(rr, "prof", "long_copy.yaml"))
+    r2 = cli("run_analysis.py", "run", "--spec", os.path.join(rr, "second.yaml"), "--out", os.path.join(d, "run2"),
+             "--no-pdf", "--no-package", *extra)
+    c = cli("-m", "hub.compare_results", os.path.join(pk, f"{pid}_results_locked.json"),
+            os.path.join(d, "run2", f"{pid}_results_locked.json"))
+    chk("A5, V1, V2: the locked specification of the package, run again with the data and the profile file placed as "
+        "HANDOFF.md says and without --decisions, gives locked results equal to the package's (hub.compare_results, "
+        "clean control)", r2.returncode == 0 and c.returncode == 0 and "RESULT: EQUAL" in c.stdout,
+        (r2.stderr + c.stdout).strip()[-400:])
+    with open(os.path.join(pk, "second.yaml"), "rb") as f:
+        sha = hashlib.sha256(f.read()).hexdigest()
+    with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as f:
+        ver = f.read().strip()
+    sp["rerun_of"] = dict(spec_sha256=sha, release=f"v{ver}", delivered="2026-11-24", run=1,
+                          changes="The status, final after the answer of the publisher.")
+    sp["status"] = "final"
+    spec2 = os.path.join(d, "second_rerun.yaml")
+    with open(spec2, "w", encoding="utf-8") as f:
+        yaml.safe_dump(sp, f, sort_keys=False, allow_unicode=True)
+    r3 = cli("run_analysis.py", "run", "--spec", spec2, "--out", os.path.join(d, "run3"), "--no-pdf", *extra)
+    o3 = os.path.join(d, "run3")
+    log = open(os.path.join(o3, f"{pid}_analysis_log.md"), encoding="utf-8").read() if r3.returncode == 0 else ""
+    names = sorted(os.path.basename(x) for x in glob.glob(os.path.join(o3, f"{pid}_*package.zip")) +
+                   glob.glob(os.path.join(o3, f"{pid}_*registry_row.md")))
+    chk("S2: the specification with rerun_of gives <ID>_r2_package.zip and <ID>_r2_registry_row.md, and its analysis log "
+        "holds the row of the rerun", r3.returncode == 0 and names == [f"{pid}_r2_package.zip", f"{pid}_r2_registry_row.md"]
+        and "| Stage 1 | Rerun | Run 2 of" in log, f"{names}; {r3.stderr.strip()[-200:]}")
 
 
 if __name__ == "__main__":

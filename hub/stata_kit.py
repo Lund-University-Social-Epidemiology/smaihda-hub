@@ -29,6 +29,10 @@ Adaptations (each change from the VT programs):
       patient-chosen columns, version history of 1.8.x) are left out.
   T5. The comment of the do-file names the rows "<area>-by-sociodemographic" where the area label is a single word,
       else "area-by-sociodemographic" (V8 of hub/spec.py; Johan's review of f447220, 2026-11-22).
+  T6. v1.3.0, A4 (review of STOP A of 2026-11-24): the rebuild do-file takes the number of index columns that the reader
+      found (layout.index_columns of the profile, or the columns before the year row), where v1.2.0 took the count of
+      the spec, so that its check against the index columns of the spec can fail.
+  T7. v1.3.0, Q4: the rebuild do-file drops the area-periods left out on the user's decision.
 Unchanged: the import of the stratum table, `drop if n == 0` before the call (the Python engine skips those cells),
 the optional `compare` call, and what to report back.
 
@@ -138,8 +142,11 @@ log close
 """
 
 
-def rebuild_do(spec, profile, periods_in_source):
-    """T3: the rebuild of the stratum tables from a wide export, after RPV's rebuild check."""
+def rebuild_do(spec, profile, periods_in_source, index_columns_found=None):
+    """T3: the rebuild of the stratum tables from a wide export, after RPV's rebuild check. T6 (v1.3.0, A4): the number
+    of index columns is the one the reader found (the data report, checks.index_columns_found), which the profile gives or
+    the year row counts, and the index columns that the spec names must equal it. T7 (v1.3.0, Q4): the area-periods left
+    out on the user's decision are dropped, as the build drops them."""
     pid = spec["id"]
     lay = profile["layout"]
     measures = list(spec["source"]["measures"])
@@ -150,9 +157,12 @@ def rebuild_do(spec, profile, periods_in_source):
         for k in (o.get("filter") or {}):
             if k not in idx_names:
                 idx_names.append(k)
-    nidx = lay.get("index_columns") or len(idx_names)     # v1.2.0, item 1: left out, the index columns of the spec
+    nidx = lay.get("index_columns") or index_columns_found                                # T6 (A4)
+    if nidx is None:
+        return None, "the number of index columns of the source is not known (no layout.index_columns, no count of the reader)"
     if len(idx_names) != nidx:
-        return None, f"the spec names {len(idx_names)} index columns, the profile {nidx}"
+        return None, (f"the spec names {len(idx_names)} index columns, and the source has {nidx} "
+                      f"({'the profile' if lay.get('index_columns') else 'counted from the year row'})")
     v = {n: ascii_name(n) for n in idx_names}
     first, last = col_letter(nidx + 1), col_letter(nidx + nmeas * nper)
     src = os.path.basename(spec["source"]["files"][0]["path"])
@@ -169,7 +179,11 @@ def rebuild_do(spec, profile, periods_in_source):
          f"    local k = mod(`i'-1, {nmeas}) + 1          // " + ", ".join(f"{j + 1} {mm}" for j, mm in enumerate(measures)),
          "    rename `x' x`k'_`m'", "}",
          f"reshape long {' '.join(f'x{j + 1}_' for j in range(nmeas))}, i({' '.join(v[n] for n in idx_names)}) j(period)",
-         f"keep if inlist(period, {', '.join(str(k) for k in keep)})   // the periods of the spec, by position in the source", ""]
+         f"keep if inlist(period, {', '.join(str(k) for k in keep)})   // the periods of the spec, by position in the source"]
+    for (alab, per), (i_, x_) in sorted(specmod.left_out(spec).items(), key=lambda kv: kv[1][0]):    # T7 (Q4)
+        L.append(f"drop if {v[spec['area']['variable']]} == {q(alab)} & period == {periods_in_source.index(per) + 1}"
+                 f"   // left out on the user's decision (exclude_area_periods)")
+    L.append("")
     marg = [f'{v[spec["area"]["variable"]]} == {q(spec["area"]["margin"])}'] + \
            [f'{v[d["variable"]]} == {q(d["margin"])}' for d in spec["sociodemographic"]]
     L.append("drop if " + " | ".join(marg) + "   // the published margins")
@@ -295,8 +309,8 @@ def run(spec_path, outdir):
     note = None
     if profile["reader"] == "wide_xlsx":
         with open(os.path.join(outdir, f"{pid}_data_report.json"), encoding="utf-8") as f:
-            per = __import__("json").load(f)["checks"]["periods_in_source"]
-        txt, note = rebuild_do(spec, profile, per)
+            ch_ = __import__("json").load(f)["checks"]
+        txt, note = rebuild_do(spec, profile, ch_["periods_in_source"], ch_.get("index_columns_found"))   # T6 (A4)
         if txt:
             files["rebuild_do"] = os.path.join(kit, f"{pid}_rebuild_check.do")
             with open(files["rebuild_do"], "w", encoding="utf-8") as f:

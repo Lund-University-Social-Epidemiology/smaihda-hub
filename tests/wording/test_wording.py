@@ -169,7 +169,7 @@ def sdb_spec(d, yearly):
         with open(os.path.join(ROOT, "profiles", "socialstyrelsen_sdb.yaml"), encoding="utf-8") as f:
             p = yaml.safe_load(f)
         p["profile"] = "sdb_month"
-        p["layout"].pop("index_columns")
+        p["layout"].pop("index_columns", None)                   # v1.3.0: the profile leaves it out itself
         with open(os.path.join(d, "sdb_month_profile.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(p, f, sort_keys=False, allow_unicode=True)
         prof, periods = "sdb_month_profile.yaml", make_sdb.MONTHS[1:5]

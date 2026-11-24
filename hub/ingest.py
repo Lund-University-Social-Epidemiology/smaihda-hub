@@ -21,6 +21,8 @@ Adaptations (each change from the VT program):
   A8. v1.2.0, item 1: an annual export (layout.period_format year, profile socialstyrelsen_sdb_year): a year row and
       no month row, and the period is the year ("2025"), checked against the periods of the spec by the build. The
       number of index columns is layout.index_columns or, left out, the columns before the first cell of the year row.
+  A9. v1.3.0, R1: when the measures of a period block differ from source.measures, the stop names the number of index
+      columns used, whether it came from the profile or the year row, and the number that the year row counts.
   A9. v1.2.0, item 2: with margins.generate, the margins of each area and of the nation are built as sums of the strata,
       by _margins() as in read_long_csv.
 Unchanged: the carry-forward of the merged year and month cells, the footer check, the use of year
@@ -155,7 +157,15 @@ def read_wide_xlsx(path, profile, spec):
     if lay.get("same_measures_in_every_period", True):
         for k, v in blocks.items():
             if v != expected:
-                raise IngestError(f"period {k[0] if yearly else k}: measures {v} differ from source.measures {expected}")
+                # A9 (v1.3.0, R1): the stop names the index columns used, where the count came from, and the count of the
+                # year row, since a wrong count shifts every measure block
+                yr = wide_index_columns(ws, {"period_rows": lay["period_rows"]})
+                src_ = "layout.index_columns of the profile" if lay.get("index_columns") is not None else "the year row"
+                raise IngestError(f"period {k[0] if yearly else k}: measures {v} differ from source.measures {expected}. "
+                                  f"The reader used {nidx} index columns, from {src_}, and the year row counts {yr}"
+                                  + (f": the profile's layout.index_columns does not fit this file; leave it out, so that "
+                                     f"the index columns are counted from the year row" if yr != nidx else
+                                     ": check source.measures against the measure row of the file"))
     periods = [period(y, m) for (y, m) in blocks]
     rules = profile.get("label_normalisation", {})
     cells = []

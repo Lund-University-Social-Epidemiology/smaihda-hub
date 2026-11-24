@@ -8,7 +8,7 @@ Everything about the method, the code, the rules of the reports and how each kin
 Johan says which kind a new chat is.
 - **Analysis chat:** one analysis with the release in force. Clone the tag that `claude/HUB_changelog.md` names, with its submodule: `git clone --branch <tag> --depth 1 --recurse-submodules --shallow-submodules https://github.com/Lund-University-Social-Epidemiology/smaihda-hub`. Check that the commit of the tag equals the changelog's, and run `python -m hub.manifest --check` from the clone's root. A difference stops the chat. Then follow `docs/claude/analysis_guide.md` of the clone.
 - **Build chat:** changes the toolkit and prepares a new release. Johan pastes `docs/maintenance/build_prompt.md` from `main` as the first message, with the task.
-- **Review chat:** checks a build chat's report against the repository, in a new chat that took no part in the build. Johan pastes `docs/maintenance/review_prompt.md` with the report.
+- **Review chat:** checks the report of a build chat or of an analysis chat, in a new chat that took no part in the work. For a build, Johan pastes `docs/maintenance/review_prompt.md` with the report; for an analysis, at the STOP of stage 1 or after delivery, `docs/maintenance/analysis_review_prompt.md` with the report and the files that the analysis chat sent.
 
 ## Rules in every chat
 - Data gate: only statistics already published in aggregated form by a public source, and openly available anonymised survey microdata used under their licence. Stop if the data are register microdata, pseudonymised data, unpublished tables from the systems of a region or an agency, data covered by secrecy, or data whose status is unclear. Microdata that are personal data are never aggregated in this project.

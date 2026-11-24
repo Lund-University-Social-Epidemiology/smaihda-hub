@@ -65,6 +65,21 @@ refuses it with a message that names the question for the user, and run_analysis
       the schema of hub/profile.py; its SHA-256 is locked with the spec and checked by check_lock().
   V13. outcomes[].outside_grid (v1.2.0, item 4): the declaration of units in the published totals outside the stratum
       grid, with meaning, source, n and cases; validated by outside_grid_problems(), and n and cases required at locking.
+  V14. source.breaks (v1.3.0, Q3; Johan, STOP A of 2026-11-24): the known breaks in the reporting of the source, each
+      {areas: all or a list of areas, first_period, event, source}, with sv: {event} for a Swedish sheet; the areas are
+      areas of the spec (label or code) and first_period a period of the spec. Reported, never acted on.
+  V15. exclude_area_periods (v1.3.0, Q4 and A8; Johan, STOP A of 2026-11-24): area-periods left out of the analysis on
+      the user's explicit decision, each {area, period, reason, source}, with sv: {reason} for a Swedish sheet; the area
+      and the period of the spec, a reason and a source in words, each pair once. The build treats a left-out area-period
+      as one that the publisher did not report, and the reports name it apart, with its reason and source.
+  V16. status (v1.3.0, S1 and A6): preliminary or final, default final; the draft of stage 1 writes it as a commented
+      line with its question, so that the field enters the spec only when the user writes it (review of STOP V).
+  V17. rerun_of (v1.3.0, S2): the delivery that a rerun replaces, {spec_sha256, release, delivered, run, changes}: the
+      SHA-256 of its locked spec, its release (v<x>.<y>.<z>), the date of its delivery, its run number (1 for the first
+      delivery) and what changed, in words. The package of the rerun is <ID>_r<run + 1>_package.
+  V18. quoted_texts() (v1.3.0, D4 and C1): every text of the spec that a report may write, with its path. Their numbers
+      are accepted inside their span only (hub/check_numbers.py, hub/check_report.py), and lock() refuses a text that
+      the style checks of the reports refuse (hub/check_report.py text_style()), naming the field and the word.
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -119,11 +134,13 @@ def sha256_file(path):
     return h.hexdigest()
 
 
-def load(path):
+def load(path, data=True):
+    """The spec with its defaults, validated. data=False (v1.3.0, D6 and A5): the data files and a profile file given by
+    its path are not required, for a command that reads no data (the check of a text, hub/check_report.py)."""
     with open(path, encoding="utf-8") as f:
         spec = yaml.safe_load(f)
     spec = with_defaults(spec)
-    validate(spec, os.path.dirname(os.path.abspath(path)))
+    validate(spec, os.path.dirname(os.path.abspath(path)), data=data)
     return spec
 
 
@@ -153,6 +170,10 @@ def with_defaults(spec):
         s["period"].setdefault("label", "period")
         s["period"].setdefault("plural", s["period"]["label"] + "s")
     s.setdefault("toolkit", {})
+    s.setdefault("status", "final")                             # V16 (v1.3.0, S1): default final, its source in the log
+    if isinstance(s.get("source"), dict):
+        s["source"]["breaks"] = s["source"].get("breaks") or []     # V14
+    s["exclude_area_periods"] = s.get("exclude_area_periods") or []   # V15
     return s
 
 
@@ -245,7 +266,211 @@ def outside_grid_problems(o, at_lock=False):
     return e
 
 
-def validate(spec, base_dir="."):
+STATUSES = ("preliminary", "final")                                                          # V16
+RELEASE_RE = re.compile(r"^v\d+\.\d+\.\d+$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _text(x):
+    return isinstance(x, str) and x.strip() != ""
+
+
+def area_of(spec, a):
+    """The area category of the spec named by its label, its code or its short name, or None."""
+    for c in spec["area"].get("categories", []):
+        if str(a) in (str(c.get("label")), str(c.get("code")), str(c.get("short"))):
+            return c
+    return None
+
+
+def record_problems(spec):
+    """V14 to V17 (v1.3.0): source.breaks, exclude_area_periods, status and rerun_of. Returns the problems, each
+    naming the field."""
+    e = []
+    periods = [str(p) for p in spec["period"].get("periods") or []]
+    sv = spec.get("report_language") == "sv"
+    for i, b in enumerate(spec["source"].get("breaks") or []):
+        pre = f"source.breaks[{i}]"
+        if not isinstance(b, dict):
+            e.append(f"{pre} must be a mapping with areas, first_period, event and source"); continue
+        extra = sorted(set(b) - {"areas", "first_period", "event", "source", "sv"})
+        if extra:
+            e.append(f"{pre}: unknown field(s) {extra}; the fields are areas, first_period, event, source and sv")
+        ar = b.get("areas", "all")
+        if ar != "all":
+            if not isinstance(ar, list) or not ar:
+                e.append(f"{pre}.areas must be all or a list of areas of the specification")
+            else:
+                bad = [a for a in ar if area_of(spec, a) is None]
+                if bad:
+                    e.append(f"{pre}.areas: {bad} not areas of the specification (area.categories, label, code or short)")
+        if str(b.get("first_period")) not in periods:
+            e.append(f"{pre}.first_period {b.get('first_period')!r} is not a period of the specification "
+                     f"(period.periods). Question for the user: does the break fall within the periods of the analysis?")
+        for k_, what in (("event", "what happened, in a sentence"), ("source", "where that comes from, in words")):
+            if not _text(b.get(k_)):
+                e.append(f"{pre}.{k_} must say {what}")
+        if sv and not _text((b.get("sv") or {}).get("event")):
+            e.append(f"{pre}.sv.event: the Swedish words of the event are required for a Swedish report sheet")
+    seen = set()
+    for i, x in enumerate(spec.get("exclude_area_periods") or []):
+        pre = f"exclude_area_periods[{i}]"
+        if not isinstance(x, dict):
+            e.append(f"{pre} must be a mapping with area, period, reason and source"); continue
+        extra = sorted(set(x) - {"area", "period", "reason", "source", "sv"})
+        if extra:
+            e.append(f"{pre}: unknown field(s) {extra}; the fields are area, period, reason, source and sv")
+        c = area_of(spec, x.get("area"))
+        if c is None:
+            e.append(f"{pre}.area {x.get('area')!r} is not an area of the specification (area.categories, label, code or short)")
+        if str(x.get("period")) not in periods:
+            e.append(f"{pre}.period {x.get('period')!r} is not a period of the specification (period.periods)")
+        for k_, what in (("reason", "why the area-period is left out, in a sentence"),
+                         ("source", "where the decision and its ground come from, in words")):
+            if not _text(x.get(k_)):
+                e.append(f"{pre}.{k_} must say {what}; an area-period is left out only on the user's decision, with a "
+                         f"reason and a source")
+        if sv and not _text((x.get("sv") or {}).get("reason")):
+            e.append(f"{pre}.sv.reason: the Swedish words of the reason are required for a Swedish report sheet")
+        key = (c["label"] if c else x.get("area"), str(x.get("period")))
+        if key in seen:
+            e.append(f"{pre}: the area-period {key[0]} {key[1]} is left out twice")
+        seen.add(key)
+    by_area = {}
+    for a_, p_ in seen:
+        by_area.setdefault(a_, set()).add(p_)
+    for a_, ps in by_area.items():
+        if periods and set(periods) <= ps:
+            e.append(f"exclude_area_periods: every period of the analysis of {a_} is left out"
+                     + (", the only period" if len(periods) == 1 else "") + ", so that the area would hold no units. "
+                     f"Question for the user: should {a_} be left out of the analysis as an area? Leaving out an area-period "
+                     f"keeps the area in its other periods; leaving out an area is a request for a later version")
+    if spec.get("status") not in STATUSES:
+        e.append(f"status {spec.get('status')!r} must be preliminary or final. Question for the user: is the analysis "
+                 f"preliminary or final?")
+    r = spec.get("rerun_of")
+    if r is not None:
+        pre = "rerun_of"
+        if not isinstance(r, dict):
+            e.append(f"{pre} must be a mapping with spec_sha256, release, delivered, run and changes")
+        else:
+            extra = sorted(set(r) - {"spec_sha256", "release", "delivered", "run", "changes"})
+            if extra:
+                e.append(f"{pre}: unknown field(s) {extra}; the fields are spec_sha256, release, delivered, run and changes")
+            if not SHA_RE.match(str(r.get("spec_sha256", ""))):
+                e.append(f"{pre}.spec_sha256 must be the SHA-256 of the locked specification of the delivery replaced "
+                         f"(64 hexadecimal characters)")
+            if not RELEASE_RE.match(str(r.get("release", ""))):
+                e.append(f"{pre}.release must be the tag of its release, v<x>.<y>.<z>")
+            if not DATE_RE.match(str(r.get("delivered", ""))):
+                e.append(f"{pre}.delivered must be the date of its delivery, YYYY-MM-DD")
+            if not (isinstance(r.get("run"), int) and not isinstance(r.get("run"), bool) and r["run"] >= 1):
+                e.append(f"{pre}.run must be the run number of the delivery replaced, 1 for the first delivery")
+            if not _text(r.get("changes")):
+                e.append(f"{pre}.changes must say what changed since that delivery, in words")
+    return e
+
+
+def left_out(spec):
+    """V15 (Q4, A8): the left-out area-periods, {(area label, period): (index, entry)}."""
+    out = {}
+    for i, x in enumerate(spec.get("exclude_area_periods") or []):
+        c = area_of(spec, x.get("area"))
+        if c is not None:
+            out[(c["label"], str(x["period"]))] = (i, x)
+    return out
+
+
+def break_areas(spec, b):
+    """V14: the area labels of a break (every area for all)."""
+    if b.get("areas", "all") == "all":
+        return [c["label"] for c in spec["area"]["categories"]]
+    return [area_of(spec, a)["label"] for a in b["areas"]]
+
+
+def run_number(spec):
+    """V17: the run number of this analysis, 1 without rerun_of."""
+    r = spec.get("rerun_of")
+    return r["run"] + 1 if isinstance(r, dict) and isinstance(r.get("run"), int) else 1
+
+
+def package_stem(spec):
+    """V17 (S2, answer 7 of STOP A): the name of the package, <ID>_package, or <ID>_r<n>_package for a rerun."""
+    n = run_number(spec)
+    return f"{spec['id']}_package" if n == 1 else f"{spec['id']}_r{n}_package"
+
+
+def quoted_texts(spec, lang=None):
+    """V18 (v1.3.0, D4 and C1): every text of the spec that a report may write, as (path, text, language). The full
+    report writes purpose, source.dataset, .url, .legal_status and .licence (Analysis summary), the outcome label and
+    direction, outside_grid.meaning and .source (Data and strata), report.* and the breaks and left-out area-periods;
+    the report sheets the outcome label, the case words, the dataset, report.* and the short breaks and left-out
+    area-periods; the tables and figures the outcome label; the data report and the analysis log the outside_grid
+    texts, the benchmark source and wording, the breaks and the left-out area-periods. lang: en, sv or None (both)."""
+    out = []
+
+    def add(path, t, lg):
+        if _text(t) and (lang is None or lang == lg):
+            out.append((path, str(t), lg))
+    src = spec.get("source") or {}
+    add("purpose", spec.get("purpose"), "en")
+    for k_ in ("dataset", "url", "legal_status", "licence"):
+        add(f"source.{k_}", src.get(k_), "en")
+    add("source.sv.dataset", (src.get("sv") or {}).get("dataset"), "sv")
+    for i, o in enumerate(spec.get("outcomes") or []):
+        pre = f"outcomes[{o.get('alias', i)}]"
+        add(f"{pre}.label", o.get("label"), "en")
+        add(f"{pre}.direction", o.get("direction"), "en")
+        for n_ in ("singular", "plural"):
+            add(f"{pre}.case_words.{n_}", (o.get("case_words") or {}).get(n_), "en")
+            add(f"{pre}.case_words.sv.{n_}", ((o.get("case_words") or {}).get("sv") or {}).get(n_), "sv")
+        add(f"{pre}.sv.label", (o.get("sv") or {}).get("label"), "sv")
+        og = o.get("outside_grid") or {}
+        add(f"{pre}.outside_grid.meaning", og.get("meaning"), "en")
+        add(f"{pre}.outside_grid.source", og.get("source"), "en")
+        bm = o.get("benchmark") or {}
+        add(f"{pre}.benchmark.source", bm.get("source"), "en")
+        add(f"{pre}.benchmark.published.wording", (bm.get("published") or {}).get("wording"), "en")
+    rep = spec.get("report") or {}
+    for k_ in ("title", "case_definition", "data_note"):
+        add(f"report.{k_}", rep.get(k_), "en")
+        add(f"report.sv.{k_}", (rep.get("sv") or {}).get(k_), "sv")
+    for i, b in enumerate(src.get("breaks") or []):
+        if isinstance(b, dict):
+            add(f"source.breaks[{i}].event", b.get("event"), "en")
+            add(f"source.breaks[{i}].source", b.get("source"), "en")
+            add(f"source.breaks[{i}].sv.event", (b.get("sv") or {}).get("event"), "sv")
+    for i, x in enumerate(spec.get("exclude_area_periods") or []):
+        if isinstance(x, dict):
+            add(f"exclude_area_periods[{i}].reason", x.get("reason"), "en")
+            add(f"exclude_area_periods[{i}].source", x.get("source"), "en")
+            add(f"exclude_area_periods[{i}].sv.reason", (x.get("sv") or {}).get("reason"), "sv")
+    if isinstance(spec.get("rerun_of"), dict):
+        add("rerun_of.changes", spec["rerun_of"].get("changes"), "en")
+    return out
+
+
+def quoted_spans(spec):
+    """D4: the quoted texts as spans, whitespace collapsed, longest first."""
+    return sorted({re.sub(r"\s+", " ", t).strip() for _, t, _ in quoted_texts(spec)}, key=len, reverse=True)
+
+
+def text_problems(spec):
+    """C1 (v1.3.0): each quoted text through the style checks of the reports (hub/check_report.py text_style()).
+    Returns the problems, each naming the field and the word."""
+    from hub import check_report
+    e = []
+    for path, t, lg in quoted_texts(spec):
+        if path == "source.url":
+            continue
+        for what, word in check_report.text_style(t, spec, lg):
+            e.append(f"{path}: {what} {word!r}. The reports quote this text word for word and refuse it there; rewrite it "
+                     f"(docs/reporting_rules.md)")
+    return e
+
+
+def validate(spec, base_dir=".", data=True):
     e = []
     for k in REQUIRED:
         if k not in spec:
@@ -270,12 +495,12 @@ def validate(spec, base_dir="."):
     for k in ("profile", "dataset", "extract_date", "legal_status", "licence", "files"):
         if k not in src:
             _err(e, f"source.{k} missing")
-    if "profile" in src:                                                                    # V12
+    if "profile" in src and (data or not profmod.is_path(src["profile"])):                 # V12; D6, A5
         try:
             profmod.load(src["profile"], base_dir)
         except profmod.ProfileError as ex:
             _err(e, str(ex))
-    for f in src.get("files", []):
+    for f in (src.get("files", []) if data else []):                                         # D6
         p = f["path"] if os.path.isabs(f["path"]) else os.path.join(base_dir, f["path"])
         if not os.path.exists(p):
             _err(e, f"source file not found: {f['path']}")
@@ -404,6 +629,8 @@ def validate(spec, base_dir="."):
         elif len(names[tw].get("categories", [])) != 2:
             _err(e, f"twin_dimension {tw!r} has {len(names[tw].get('categories', []))} categories; the pair of the most "
                     "evident modifications is formed over a dimension with two categories")
+    for x in record_problems(spec):                                                        # V14 to V17
+        _err(e, x)
     if e:
         raise SpecError("; ".join(e))
     return True
@@ -532,6 +759,7 @@ def lock(spec_path, lock_dir=None):
     of units outside the stratum grid needs its totals n and cases at locking."""
     spec = load(spec_path)
     miss = [x for o in spec["outcomes"] for x in outside_grid_problems(o, at_lock=True)]
+    miss += text_problems(spec)                                                           # V18, C1
     if miss:
         raise SpecError("; ".join(miss))
     sha = sha256_file(spec_path)
