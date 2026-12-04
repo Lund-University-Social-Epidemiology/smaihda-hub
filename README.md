@@ -19,7 +19,7 @@
 Johan Öberg (ORCID 0000-0002-0701-5155) and Juan Merlo (ORCID 0000-0001-8379-9708), Unit for Social Epidemiology, Faculty of Medicine, Lund University. See `CITATION.cff`.
 
 ## Contact
-Johan Öberg, Unit for Social Epidemiology, Faculty of Medicine, Lund University.
+Johan Öberg, Unit for Social Epidemiology, Faculty of Medicine, Lund University, johan.oberg@med.lu.se.
 
 ## For those who check the work
 - How the hub works, how to get and run the code, the specification, the checks and the tests: [`docs/how_the_hub_works.md`](docs/how_the_hub_works.md).
