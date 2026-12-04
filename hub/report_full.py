@@ -287,12 +287,19 @@ class Report:
         """F19 (Q4): each area-period left out on the user's decision, with its reason and source."""
         out = []
         one = specmod.single_period(self.spec)
+        whole, done = set(specmod.left_out_areas(self.spec)), set()                           # v1.4.0, B6
         for r in self.R.A.get("left_out") or []:
             sel = f"arrays.left_out[area={r['area']};period={r['period']}]"
             i = r["index"]
             src_ = str(self.spec["exclude_area_periods"][i]["source"]).rstrip()
-            out.append(f"Left out on the decision of the user: {k(sel + '.area_name', 't')}"
-                       + ("" if one else f" {k(sel + '.period', 'period')}")
+            if r["area_name"] in whole and not one:
+                if r["area_name"] in done:
+                    continue
+                done.add(r["area_name"])
+                when = f", every {self.spec['period'].get('label', 'period')}, as a whole"
+            else:
+                when = "" if one else f" {k(sel + '.period', 'period')}"
+            out.append(f"Left out on the decision of the user: {k(sel + '.area_name', 't')}" + when
                        + f". Reason: {k(f'spec.exclude_area_periods.{i}.reason', 't')} Source: "
                        f"{k(f'spec.exclude_area_periods.{i}.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'}")
         return out

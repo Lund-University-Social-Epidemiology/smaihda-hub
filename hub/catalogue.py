@@ -111,6 +111,7 @@ ENTRIES = [
     ("<o>.build.left_out_cases", "count", "Cases of the {A}-periods left out on the user's decision", "data report", BLD),
     ("<o>.build.left_out_share", "percent", "Individuals left out on the user's decision as a share of the published national total", "data report", BLD),
     ("<o>.build.left_out_area_periods", "count", "{A}-periods left out on the user's decision", "data report", BLD),
+    ("<o>.build.left_out_areas", "count", "{Ap} left out as a whole on the user's decision, every period (v1.4.0)", "data report", BLD),
     ("<o>.build.left_out_list", "periods", "The {A}-periods left out on the user's decision, as '{A} period, ...' ('{A}, ...' with one period)", "data report", RES),
     ("<o>.build.anomaly_flags", "count", "{A}-periods flagged by the anomaly rule of the data report (reported, not acted on)", "data report", BLD),
     # ---- engine (SI-2) -------------------------------------------------------------------------------------------

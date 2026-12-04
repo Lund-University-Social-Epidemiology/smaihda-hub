@@ -706,9 +706,16 @@ class Sheet:
         out = ""
         one = specmod.single_period(self.spec)
         items = []
+        whole, done = set(specmod.left_out_areas(self.spec)), set()                            # v1.4.0, B6
         for r in self.R.A.get("left_out") or []:
             sel = f"arrays.left_out[area={r['area']};period={r['period']}]"
-            nm = self.area_word(r["area_name"]) + ("" if one else " " + self.period(sel + ".period"))
+            if r["area_name"] in whole and not one:
+                if r["area_name"] in done:
+                    continue
+                done.add(r["area_name"])
+                nm = self.area_word(r["area_name"]) + ", " + self.every_period()
+            else:
+                nm = self.area_word(r["area_name"]) + ("" if one else " " + self.period(sel + ".period"))
             items.append(f"{nm}. {self.dot(self.lo_reason(r['index']))}")
         if items:
             out += f" {self.lo_head()} " + " ".join(items)
@@ -735,6 +742,9 @@ class Sheet:
 
     def every_area(self):
         return f"every {self.A}"
+
+    def every_period(self):                                                             # v1.4.0, B6
+        return f"every {self.P}"
 
     def lo_head(self):
         return "Left out on the decision of the user:"
@@ -994,6 +1004,9 @@ class SheetSV(Sheet):
 
     def every_area(self):
         return self.ph("every_area", Ap=self.Ap)
+
+    def every_period(self):                                                             # v1.4.0, B6
+        return self.ph("every_period", Pp=self.Pp)
 
     def lo_head(self):
         return svmod.PHRASES["left_out_head"]

@@ -174,6 +174,7 @@ PHRASES = {
     "breaks_head": "Kända brott i rapporteringen:",                                   # v1.3.0, Q3
     "break_item": "Från {period}, i {where}: {event}",
     "every_area": "alla {Ap}",
+    "every_period": "alla {Pp}",                                                        # v1.4.0, B6
 }
 MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november",
           "december"]

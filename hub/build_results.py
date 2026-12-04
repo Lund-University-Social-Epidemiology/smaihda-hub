@@ -66,6 +66,8 @@ Adaptations (each change from the VT program):
   R20. v1.3.0, Q4 and A8: the area-periods left out on the user's decision (spec exclude_area_periods): their units,
       cases, share of the published national total, number and list (<o>.build.left_out_*), the array left_out (area,
       area_name, period, index of the entry of the spec), and in Table A periods.<period>.left_out; absent without them.
+      v1.4.0 (B6): an area left out as a whole is listed once in <o>.build.left_out_list ("every <period> of <area>"), and
+      <o>.build.left_out_areas counts such areas.
       Q3: the array breaks (index of the entry of the spec, period, areas: all or the area labels). S1 and S2: the
       provenance records the status (meta.status) and the delivery that a rerun replaces (meta.rerun_of), fields of
       meta, not keys.
@@ -224,8 +226,19 @@ def build(spec_path, outdir):
             put(f"{al}.build.left_out_cases", c["left_out_cases"], "count", src_lo)
             put(f"{al}.build.left_out_share", c["left_out_share_pct"], "percent", src_lo)
             put(f"{al}.build.left_out_area_periods", c["left_out_area_periods"], "count", src_lo)
-            put(f"{al}.build.left_out_list", ", ".join(r["area_label"] if one else f"{r['area_label']} {r['period']}"
-                                                       for r in c["left_out"]), "periods", src_lo)
+            whole = specmod.left_out_areas(spec)                                                       # v1.4.0, B6
+            P_ = spec["period"].get("label", "period")
+            items, done = [], set()
+            for r in c["left_out"]:
+                if r["area_label"] in whole and not one:
+                    if r["area_label"] not in done:
+                        items.append(f"every {P_} of {r['area_label']}")
+                        done.add(r["area_label"])
+                else:
+                    items.append(r["area_label"] if one else f"{r['area_label']} {r['period']}")
+            put(f"{al}.build.left_out_list", ", ".join(items), "periods", src_lo)
+            if whole:
+                put(f"{al}.build.left_out_areas", len(whole), "count", src_lo + "; areas left out as a whole (B6)")
 
     # ---- SI-2: the engine estimates with their intervals ----------------------------------------------------------------
     est = J("engine_estimates.json")

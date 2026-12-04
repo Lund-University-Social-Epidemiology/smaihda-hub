@@ -132,7 +132,9 @@ settings: {}                           # (optional) minn, B, seed, small_stratum
 
 exclude_area_periods: []               # (optional) area-periods left out on the user's explicit decision only, each with
 #   - area: Region Halland             # an area of the spec (label, code or short)
-#     period: 2025-12                  # a period of the spec
+#     period: 2025-12                  # a period of the spec, or all: the area left out as a whole, as one entry for
+                                       # each period (also with one period); at least two areas must remain, and an
+                                       # example area of figures.examples cannot be left out as a whole
 #     reason: Why it is left out, in a sentence.
 #     source: Where the decision and its ground come from, in words.
 #     sv: {reason: Varför den utelämnas.}   # with report_language sv

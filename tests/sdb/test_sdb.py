@@ -53,6 +53,11 @@ layout of an export of the statistical database.
    the lines of v1.3.0 in its data report ("Published national total", "Published total = analysed + masked: yes") and
    "published n" in Table B are found by check_margin_words(). Clean control: the export with published totals keeps
    "Published national total" and passes.
+9. v1.4.0, B4: with units outside the grid declared, a masked cell in a region-month whose one-way margins are all
+   published builds, with the masked units of the same table without them (clean control; the planted error is the stop
+   of section 4). B6: Region B left out as a whole (period all) runs end to end in English and Swedish; the stratum table
+   holds no row of Region B and equals the other rows of the export with no area left out; the full report and both
+   sheets name it once. Planted errors: an example area left out as a whole, and five of six regions left out.
 Run: python tests/sdb/test_sdb.py [--out <folder>]
 """
 import argparse
@@ -662,6 +667,62 @@ def main(argv=None):
             "the stratum-period table of stage 1", not bad and len(tA) == len(M.REGIONS), "; ".join(bad[:5]))
     except Exception as e:                                                             # noqa: BLE001
         chk("7 Q2: the run of the monthly export", False, f"{type(e).__name__}: {e}")
+
+    # ---- B6 (v1.4.0): an area left out as a whole --------------------------------------------------------------------
+    lo_b = dict(area="Region B", period="all", reason="The publisher reports that the figures of the region are wrong.",
+                source="An invented answer of the publisher, in the tests.",
+                sv={"reason": "Utgivaren meddelar att regionens siffror är fel."})
+    d6 = os.path.join(out, "b6")
+    os.makedirs(d6, exist_ok=True)
+    x6 = M.write_export(os.path.join(d6, "export.xlsx"))
+    sp6 = M.spec(x6, ANALYSED, "socialstyrelsen_sdb", sid="SYN-20261124-b6", sv=True)
+    sp6["exclude_area_periods"] = [lo_b]
+    p6 = M.write_spec(sp6, os.path.join(d6, "spec_examples_b.yaml"))
+    try:
+        specmod.load(p6)
+        msg = ""
+    except specmod.SpecError as e:
+        msg = str(e)
+    chk("B6 planted error: an example area of Figure 2 left out as a whole is refused with its question",
+        "the example area B is left out as a whole" in msg, msg[:200])
+    sp6["figures"]["examples"] = ["C", "D", "E"]
+    p6 = M.write_spec(sp6, os.path.join(d6, "spec.yaml"))
+    o6 = os.path.join(out, "run_b6")
+    try:
+        run_analysis.run(p6, o6, pdf=False, package=True, skip_manifest=True)
+        ok6 = True
+    except Exception as e:                                                             # noqa: BLE001
+        ok6, err6 = False, f"{type(e).__name__}: {str(e)[:300]}"
+    chk("B6: the monthly export with Region B left out as a whole (period all) runs end to end with every check passed, "
+        "in English and Swedish", ok6, "" if ok6 else err6)
+    if ok6:
+        sp_all = copy.deepcopy(sp6)
+        sp_all.pop("exclude_area_periods")
+        _, _, r_all = build(M.write_spec(sp_all, os.path.join(d6, "spec_all.yaml")))
+        _, _, r_b6 = build(p6)
+        t_all = {k_: v for k_, v in table(r_all).items() if k_[0] != 2}
+        chk("B6: the stratum table of the run holds no row of Region B, and its other rows equal those of the same export "
+            "with no area left out (what the engine analyses)", table(r_b6) == t_all and all(k_[0] != 2 for k_ in table(r_b6)),
+            f"{len(table(r_b6))} rows, {len(t_all)} expected")
+        pid6 = "SYN-20261124-b6"
+        fr6 = open(os.path.join(o6, f"{pid6}_full_report.md"), encoding="utf-8").read()
+        sh_en = text_of_sheet(os.path.join(o6, f"{pid6}_report_sheet_en.html"))
+        sh_sv = text_of_sheet(os.path.join(o6, f"{pid6}_report_sheet.html"))
+        chk("B6: the full report names Region B left out as a whole, every month, once in the Analysis summary, and both "
+            "sheets name it once with its reason",
+            "Region B, every month, as a whole. Reason: The publisher reports" in fr6
+            and sh_en.count("Region B, every month.") == 1 and sh_sv.count("Region B, alla månader.") == 1,
+            f"{sh_en.count('Region B')} {sh_sv.count('Region B')}")
+        p7 = copy.deepcopy(sp6)
+        p7["exclude_area_periods"] = [dict(lo_b, area=a) for a in ("A", "B", "C", "D", "E")]
+        p7["figures"]["examples"] = []
+        try:
+            specmod.load(M.write_spec(p7, os.path.join(d6, "spec_five.yaml")))
+            msg = ""
+        except specmod.SpecError as e:
+            msg = str(e)
+        chk("B6 planted error: five of the six regions left out as a whole is refused, since one region would remain",
+            "1 area remains" in msg, msg[:200])
 
     n_ok = sum(1 for _, ok, _ in res_ if ok)
     for name, ok, det in res_:

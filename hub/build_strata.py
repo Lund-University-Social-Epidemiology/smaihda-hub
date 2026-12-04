@@ -73,6 +73,10 @@ Adaptations (each change from the VT program):
        of each dimension add up to the area total (margins_complete()): no unit falls outside the grid there, and its
        masked units are derived as without the declaration; the data report lists these area-periods. Elsewhere the
        stop stands, and names the condition.
+  B24. v1.4.0, the known defect B6 of v1.3.0 (an area left out as a whole): the areas whose every period is left
+       out (spec.left_out_areas(), exclude_area_periods with period all or an entry for each period) leave the
+       stratum tables, so that the engine analyses the other areas; their area totals are counted as left out in
+       the reconciliation, as for any left-out area-period, and the data report names them.
   B16. v1.2.0, item 2 (Johan, review of STOP A of 2026-11-24): the stop of B10 names only what is missing, the area
        totals, the national totals or both, without a count of zero ("no area total for 0 area-periods ()"), and points
        to margins.generate of the profile, which the readers wide_xlsx and long_csv read, in place of the profile
@@ -146,6 +150,8 @@ def build(spec, profile, src):
     if src.get("index_names"):                                                                  # B22, A4
         checks["index_columns_found"] = len(src["index_names"])
     excl = specmod.left_out(spec)                                                               # B19
+    lo_areas = set(specmod.left_out_areas(spec))                                                # v1.4.0, B6
+    checks["left_out_areas"] = specmod.left_out_areas(spec)
     stop = []
     out = dict(tables={}, stratum_period=[], margins=[], pattern=[], flags=[], series=[])
 
@@ -289,7 +295,7 @@ def build(spec, profile, src):
                 t["periods_left_out"] += 1
             else:
                 t["periods_unreported"] += 1
-        rows = list(agg.values())
+        rows = [t for t in agg.values() if t["area_label"] not in lo_areas]                  # v1.4.0, B6
         out["tables"][al] = rows
 
         K = sum(1 for t in rows if t["n"] > 0)
@@ -808,6 +814,11 @@ def data_report_md(spec, rep):
         L[start:] = [x for x in L[start:] if x is not None]                                           # B19
         if og:                                                                                          # B18
             L += outside_grid_md(spec, o, c, one)
+        if ch.get("left_out_areas"):                                                                    # v1.4.0, B6
+            L += [f"{cap(spec['area']['plural']) if len(ch['left_out_areas']) > 1 else cap(A)} left out as a whole on the "
+                  f"user's decision, every period: {', '.join(ch['left_out_areas'])}. "
+                  f"{'They are' if len(ch['left_out_areas']) > 1 else 'It is'} not in the stratum tables, and the engine "
+                  f"analyses the other {spec['area']['plural']}.", ""]
         if lo:                                                                                          # B19
             L += [f"{cap(APp)} left out on the user's decision (exclude_area_periods): not analysed, and counted as left "
                   f"out in the reconciliation with the published total. The analysis treats them as {APp} not reported.", "",

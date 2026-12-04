@@ -57,6 +57,7 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `<o>.build.left_out_cases` | count | Cases of the area-periods left out on the user's decision | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.left_out_share` | percent | Individuals left out on the user's decision as a share of the published national total | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.left_out_area_periods` | count | Area-periods left out on the user's decision | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.left_out_areas` | count | Areas left out as a whole on the user's decision, every period (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.left_out_list` | periods | The area-periods left out on the user's decision, as 'area period, ...' ('area, ...' with one period) | data report | `hub/build_results.py` |
 | `<o>.build.anomaly_flags` | count | Area-periods flagged by the anomaly rule of the data report (reported, not acted on) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.VPC_A` | percent | VPC of the area, crude, with its interval | engine 'VPC_A, crude'; B.3 | `hub/run_engine.py (SI-2)` |

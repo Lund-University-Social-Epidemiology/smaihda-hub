@@ -21,8 +21,9 @@ design had it. From v1.4.0 (B4) an area-period with a masked cell and every one-
 outside the grid, so runs 5 and 7 hold the pair (their masked cells and their units outside the grid lie in different
 region-months), and each lists those region-months in its data report; one more export puts a masked cell in a
 region-month with units outside the grid, and expects the stop and its message (planted error). The pair "one period"
-x "left-out area-periods" leaves an area without units, and validation refuses it (hub/spec.py V15) with its question;
-no run of the design has it, and one more specification checks the refusal. coverage() checks that the eight runs hold
+x "left-out area-periods" left an area without units until v1.3.0, and validation refused it; from v1.4.0 (B6) the
+area is left out as a whole, run 7 holds the pair, and one more specification checks that leaving out all areas but one
+is refused. coverage() checks that the eight runs hold
 every other pair.
 
 The data (T2): synthetic monthly exports of the statistical database (tests/synthetic/make_sdb.py), in the layout of the
@@ -75,18 +76,18 @@ from hub import build_strata, check_report as C, keys as K, spec as specmod  # n
 FACTORS = {"level": ["standard", "publication"], "examples": ["with", "without"],
            "masked": ["none", "masked", "masked_no_sens"], "outside": ["with", "without"], "periods": ["one", "several"],
            "status": ["preliminary", "final"], "breaks": ["with", "without"], "left_out": ["with", "without"]}
-RUNS = [  # a pairwise design (every allowed pair of values in at least one run), without the pairs of A3 and V15
+RUNS = [  # a pairwise design (every pair of values in at least one run; v1.4.0: with the pairs of A3 and V15)
     dict(level="publication", examples="with", masked="masked", outside="without", periods="several", status="final", breaks="without", left_out="with"),
     dict(level="standard", examples="without", masked="none", outside="without", periods="one", status="preliminary", breaks="with", left_out="without"),
     dict(level="publication", examples="with", masked="none", outside="with", periods="one", status="preliminary", breaks="without", left_out="without"),
     dict(level="standard", examples="without", masked="none", outside="with", periods="several", status="final", breaks="with", left_out="with"),
     dict(level="standard", examples="with", masked="masked_no_sens", outside="with", periods="several", status="preliminary", breaks="without", left_out="with"),
     dict(level="publication", examples="without", masked="masked_no_sens", outside="without", periods="one", status="final", breaks="with", left_out="without"),
-    dict(level="standard", examples="without", masked="masked", outside="with", periods="one", status="preliminary", breaks="without", left_out="without"),
+    dict(level="standard", examples="without", masked="masked", outside="with", periods="one", status="preliminary", breaks="without", left_out="with"),
     dict(level="publication", examples="with", masked="masked", outside="without", periods="several", status="preliminary", breaks="with", left_out="without"),
 ]
 SV_RUNS = {2, 4, 6, 8}
-EXCLUDED_PAIR = lambda r: r.get("periods") == "one" and r.get("left_out") == "with"              # V15: the area would be empty
+EXCLUDED_PAIR = lambda r: False              # v1.4.0: no pair is excluded (B4 and B6 of v1.3.0 removed the two exclusions)
 SEVERAL, ONE = M.MONTHS[1:5], ["2025-03"]
 OUTSIDE = {("Region B", "2025-02"): {"sex": {"0–17": (5, 1), "18–64": (7, 2)}},
            ("Region B", "2025-03"): {"sex": {"65+": (4, 0)}},
@@ -142,9 +143,13 @@ def make_spec(d, i, r):
             sp["source"]["breaks"][0]["sv"] = {"event": "Regionerna började rapportera till en ny nationell databas."}
             sp["source"]["breaks"][1]["sv"] = {"event": "Ett nytt journalsystem i dessa regioner."}
     if r["left_out"] == "with":
-        x = dict(area="Region B", period="2025-04",
-                 reason="The publisher reports that the figures of the month are wrong.",
-                 source="An invented answer of the publisher, in the tests.")
+        if r["periods"] == "one":                                    # v1.4.0, B6: an area left out as a whole
+            x = dict(area="Region F", period="all", reason="The publisher reports that the figures of the region are wrong.",
+                     source="An invented answer of the publisher, in the tests.")
+        else:
+            x = dict(area="Region B", period="2025-04",
+                     reason="The publisher reports that the figures of the month are wrong.",
+                     source="An invented answer of the publisher, in the tests.")
         if sv:
             x["sv"] = {"reason": "Utgivaren meddelar att månadens siffror är fel."}
         sp["exclude_area_periods"] = [x]
@@ -183,8 +188,8 @@ def main(argv=None):
         print(("PASS " if ok else "FAIL ") + name + (f": {det}" if det and not ok else ""), flush=True)
 
     miss = coverage()
-    chk("design: every allowed pair of values of the eight axes is in at least one of the 8 runs (from v1.4.0, B4, masked "
-        "cells x units outside the grid among them), and no run has the pair one period x left-out area-periods (V15)",
+    chk("design: every pair of values of the eight axes is in at least one of the 8 runs (from v1.4.0, masked cells x "
+        "units outside the grid, B4, and one period x left-out area-periods, B6, among them)",
         not miss and not any(EXCLUDED_PAIR(r) for r in RUNS), "; ".join(miss))
 
     runs = {}
@@ -233,7 +238,7 @@ def main(argv=None):
         lo = r["left_out"] == "with"
         st.append(("left-out area-periods in the Analysis summary, Data and strata, Table A and the sheet",
                    (full.count("Left out on the decision of the user:") >= 2 and "| left out |" in full.replace("left out |", "left out |")
-                    and "The publisher reports that the figures of the month are wrong." in st_en) == lo))
+                    and "The publisher reports that the figures of the " in st_en) == lo))
         st.append(("Table A with its panel of the share of long waits", "*Share of long waits (%)*" in full))
         if r["level"] == "publication":
             kit = os.path.join(o, f"{pid}_stata_kit", f"{pid}_rebuild_check.do")
@@ -380,16 +385,22 @@ def main(argv=None):
         "\n# status: final   # QUESTION" in dr and "status" not in (yaml.safe_load(dr) or {})
         and "| Stage 1 | Status | final (DEFAULT) |" in log_def and f"| Stage 1 | Status | {r['status']} (USER) |" in log_user)
 
-    # V15: with one period, an area-period left out would leave its area without units, and validation refuses it
+    # V15 and B6 (v1.4.0): with one period an area-period left out leaves its area out as a whole (run 7); leaving out
+    # all areas but one is refused with its question
     sp = M.spec(data, ONE, "socialstyrelsen_sdb", sid="SYN-20261124-matrix-v15", sv=False)
-    sp["exclude_area_periods"] = [dict(area="F", period=ONE[0], reason="A reason.", source="A source.")]
+    sp["figures"]["examples"] = []
+    sp["exclude_area_periods"] = [dict(area=a, period=ONE[0], reason="A reason.", source="A source.")
+                                  for a in ("B", "C", "D", "E", "F")]
     try:
         specmod.validate(specmod.with_defaults(sp), d)
         msg = ""
     except specmod.SpecError as e:
         msg = str(e)
-    chk("V15: with one period, an area-period left out (every period of its area) is refused with its question",
-        "would hold no units" in msg, msg[:200])
+    i7 = pick(periods="one", left_out="with")
+    full7 = runs[i7][4] if i7 else ""
+    chk(f"B6: with one period, an area left out (run {i7}) runs end to end, and the full report names it with its reason; "
+        f"leaving out five of the six areas is refused, since one area would remain",
+        bool(i7) and "Left out on the decision of the user: Region F" in full7 and "1 area remains" in msg, msg[:200])
 
     npass = sum(ok for _, ok, _ in res_)
     print(f"matrix/test_matrix: {npass} of {len(res_)} checks passed (8 runs; output in {out})")

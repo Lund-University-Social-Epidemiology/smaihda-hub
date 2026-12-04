@@ -71,7 +71,10 @@ refuses it with a message that names the question for the user, and run_analysis
   V15. exclude_area_periods (v1.3.0, Q4 and A8; Johan, STOP A of 2026-11-24): area-periods left out of the analysis on
       the user's explicit decision, each {area, period, reason, source}, with sv: {reason} for a Swedish sheet; the area
       and the period of the spec, a reason and a source in words, each pair once. The build treats a left-out area-period
-      as one that the publisher did not report, and the reports name it apart, with its reason and source.
+      as one that the publisher did not report, and the reports name it apart, with its reason and source. v1.4.0 (B6,
+      the known defect of v1.3.0): period all leaves an area out as a whole, as one entry for each period does, also
+      with one period; the area leaves the stratum tables and the engine (left_out_areas()). Fewer than two areas left
+      is refused with its question.
   V16. status (v1.3.0, S1 and A6): preliminary or final, default final; the draft of stage 1 writes it as a commented
       line with its question, so that the field enters the spec only when the user writes it (review of STOP V).
   V17. rerun_of (v1.3.0, S2): the delivery that a rerun replaces, {spec_sha256, release, delivered, run, changes}: the
@@ -324,8 +327,10 @@ def record_problems(spec):
         c = area_of(spec, x.get("area"))
         if c is None:
             e.append(f"{pre}.area {x.get('area')!r} is not an area of the specification (area.categories, label, code or short)")
-        if str(x.get("period")) not in periods:
-            e.append(f"{pre}.period {x.get('period')!r} is not a period of the specification (period.periods)")
+        whole = str(x.get("period")) == "all"                                                   # v1.4.0, B6
+        if not whole and str(x.get("period")) not in periods:
+            e.append(f"{pre}.period {x.get('period')!r} is not a period of the specification (period.periods), nor all "
+                     f"(the area left out as a whole)")
         for k_, what in (("reason", "why the area-period is left out, in a sentence"),
                          ("source", "where the decision and its ground come from, in words")):
             if not _text(x.get(k_)):
@@ -333,19 +338,25 @@ def record_problems(spec):
                          f"reason and a source")
         if sv and not _text((x.get("sv") or {}).get("reason")):
             e.append(f"{pre}.sv.reason: the Swedish words of the reason are required for a Swedish report sheet")
-        key = (c["label"] if c else x.get("area"), str(x.get("period")))
-        if key in seen:
-            e.append(f"{pre}: the area-period {key[0]} {key[1]} is left out twice")
-        seen.add(key)
+        for p_ in (periods if whole else [str(x.get("period"))]):
+            key = (c["label"] if c else x.get("area"), p_)
+            if key in seen:
+                e.append(f"{pre}: the area-period {key[0]} {key[1]} is left out twice")
+            seen.add(key)
     by_area = {}
     for a_, p_ in seen:
         by_area.setdefault(a_, set()).add(p_)
-    for a_, ps in by_area.items():
-        if periods and set(periods) <= ps:
-            e.append(f"exclude_area_periods: every period of the analysis of {a_} is left out"
-                     + (", the only period" if len(periods) == 1 else "") + ", so that the area would hold no units. "
-                     f"Question for the user: should {a_} be left out of the analysis as an area? Leaving out an area-period "
-                     f"keeps the area in its other periods; leaving out an area is a request for a later version")
+    whole_areas = sorted(a_ for a_, ps in by_area.items() if periods and set(periods) <= ps)      # v1.4.0, B6
+    n_areas = len((spec.get("area") or {}).get("categories") or [])
+    for ex in ((spec.get("figures") or {}).get("examples") or []):                             # v1.4.0, B6
+        c_ = area_of(spec, ex)
+        if c_ is not None and c_["label"] in whole_areas:
+            e.append(f"figures.examples: the example area {ex} is left out as a whole (exclude_area_periods). Question for "
+                     f"the user: which of the analysed areas should be the examples of Figure 2 and Table 3?")
+    if whole_areas and n_areas - len(whole_areas) < 2:
+        e.append(f"exclude_area_periods: every period of {', '.join(map(str, whole_areas))} is left out, so that "
+                 f"{n_areas - len(whole_areas)} {'area remains' if n_areas - len(whole_areas) == 1 else 'areas remain'}; "
+                 f"S-MAIHDA needs at least two areas. Question for the user: which areas should the analysis keep?")
     if spec.get("status") not in STATUSES:
         e.append(f"status {spec.get('status')!r} must be preliminary or final. Question for the user: is the analysis "
                  f"preliminary or final?")
@@ -378,8 +389,18 @@ def left_out(spec):
     for i, x in enumerate(spec.get("exclude_area_periods") or []):
         c = area_of(spec, x.get("area"))
         if c is not None:
-            out[(c["label"], str(x["period"]))] = (i, x)
+            for p_ in ([str(p) for p in spec["period"]["periods"]] if str(x.get("period")) == "all" else [str(x["period"])]):
+                out[(c["label"], p_)] = (i, x)                                                  # v1.4.0, B6: all
     return out
+
+
+def left_out_areas(spec):
+    """B6 (v1.4.0, the known defect of v1.3.0): the labels of the areas left out as a whole, every period of the analysis
+    left out (an entry with period all, or one entry for each period), in the order of the spec. They leave the stratum
+    tables and the engine; the reports name them with their reason and source."""
+    lo = left_out(spec)
+    periods = [str(p) for p in spec["period"]["periods"]]
+    return [c["label"] for c in spec["area"]["categories"] if all((c["label"], p) in lo for p in periods)]
 
 
 def break_areas(spec, b):
