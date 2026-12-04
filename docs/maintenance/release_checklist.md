@@ -10,8 +10,8 @@ Each release `v<version>` has two records in `docs/releases/`: the notes `v<vers
 
 On the branch `build/v<version>`:
 
-1. **The tested commit**, the last change to the toolkit. `KEYS.md` regenerated (`python -m hub.catalogue > KEYS.md`), `MANIFEST.sha256` regenerated (`python -m hub.manifest --write`) and checked (`python -m hub.manifest --check`, 0 problems), `CHANGELOG.md` with the entry of the version and the date of this commit, `VERSION`, `CITATION.cff` and `.zenodo.json` with the version. Every test is run on it with the ESS stratum table and a clean working tree: `python3 tests/run_tests.py all --out <work folder> --report <path outside the repository>`. Every test must pass, and none may be skipped.
-2. **The records commit, the target of the release.** It adds `TEST_REPORT.md` of that run, the notes `docs/releases/v<version>_notes.md` (with no placeholder) and the build log, and nothing else (`git diff --name-only <tested commit> <target>`). The golden job of GitHub Actions is dispatched on the branch while the target is its head (`workflow_dispatch` of the workflow `tests`), and its result is read from the log of the job.
+1. **The tested commit**, the last change to the toolkit. `KEYS.md` regenerated (`python -m hub.catalogue > KEYS.md`), `MANIFEST.sha256` regenerated (`python -m hub.manifest --write`) and checked (`python -m hub.manifest --check`, 0 problems), `CHANGELOG.md` with the entry of the version and the date of this commit, `VERSION`, `CITATION.cff` and `.zenodo.json` with the version. It is pushed, and while it is the head of the branch the golden job of GitHub Actions is dispatched on the branch (`workflow_dispatch` of the workflow `tests`); its `head_sha` must be the tested commit, and its result is read from the log of the job (from v1.4.0, E1 of the review of v1.3.0). At the same time every test is run on it locally with the ESS stratum table and a clean working tree: `python3 tests/run_tests.py all --out <work folder> --report <path outside the repository>`. Every test must pass, and none may be skipped. The stress test runs in the golden job; the local run may leave it out with `--no-stress` only when the diff from the release in force touches neither the report sheet, the figures nor the tables, and `TEST_REPORT.md` then says where it ran (E5).
+2. **The records commit, the target of the release.** It adds `TEST_REPORT.md` of the local run, the notes `docs/releases/v<version>_notes.md` (with no placeholder) and the build log, and nothing else (`git diff --name-only <tested commit> <target>`). These records are outside `MANIFEST.sha256` and read by no test, so the golden job of the tested commit holds for the target; the golden job on the tag after the release is the last check.
 3. **The checklist commit, the head of the branch.** It adds `docs/releases/v<version>_checklist.md` from the template below and the build log, and nothing else. A draft pull request is opened from the branch into `main` (through the REST API: `gh api repos/<repo>/pulls -f title=... -f head=build/v<version> -f base=main -F draft=true`).
 
 The report of STOP B names the three commits. Johan starts a review chat with `docs/maintenance/review_prompt.md` and the report, and releases after its verdict.
@@ -19,6 +19,8 @@ The report of STOP B names the three commits. Johan starts a review chat with `d
 ## Merging the pull request
 
 Use **Create a merge commit**. Never squash or rebase: both make new commits, so that the target, the tested commit and the commit of the engine that the submodule pins would not be in the history of `main`. The tag is created on the target, never on the merge commit.
+
+From v1.4.0 the repository allows only merge commits. Once, in the GitHub web interface: Settings, General, Pull Requests: "Allow merge commits" ticked, "Allow squash merging" and "Allow rebase merging" not ticked. Claude checks the setting after each release with the API (`allow_squash_merge` and `allow_rebase_merge` false). The other settings of the repository, its visibility and the rulesets that wait until it is public, are in `docs/maintenance/github_settings.md`.
 
 ## Creating the release
 
@@ -37,6 +39,7 @@ Johan reports "release done" in the build chat, or in a new build chat that read
 - the release notes equal the notes file at the target, line endings aside (the web form stores CRLF);
 - the three attachments are byte-equal to the files at the target;
 - the golden job on the tag passed;
+- squash and rebase merging are still turned off;
 - the repository is still private, unless Johan has decided otherwise;
 - a fresh clone of the tag with its submodule (`git clone --branch v<version> --depth 1 --recurse-submodules --shallow-submodules`) passes `python -m hub.manifest --check`.
 
@@ -60,7 +63,7 @@ test and the golden job below.
 | Attachments | `MANIFEST.sha256`, `KEYS.md`, `TEST_REPORT.md` of the target commit (SHA-256 below) |
 | Notes | The whole content of `docs/releases/v<version>_notes.md` at the target commit, and nothing else |
 | Tests | <n> of <n> passed from the tested commit with the ESS stratum table (`TEST_REPORT.md`) |
-| Golden run | GitHub Actions run <id> on the target commit: <result> |
+| Golden run | GitHub Actions run <id> on the tested commit (its `head_sha`): <result> |
 | Engine | smaihda `v<engine version>`, commit `<full SHA>`, the submodule `engine/` |
 
 SHA-256 of the attachments and the notes at the target commit:

@@ -2,14 +2,14 @@
 
 # Build chat: maintenance of smaihda-hub
 
-Version 3.1 (2026-11-23, Johan; 3.1 in v1.1.0: the pointer to `docs/maintenance/README.md`). It replaces build prompt 2.3 (`docs/design/build_prompt.md`), which built v1.0.0 and is kept as history. Johan pastes this file from `main` (`docs/maintenance/build_prompt.md`, "Copy raw file") as the first message of a new chat in the hub project, followed by the task: what to build or change. For v1.0.1, which adds this file to the repository, Johan attaches it instead. Everything a build chat needs is in this file, the repository and the hub project. No other chat or project is needed.
+Version 4.0 (2026-12-04, Johan; 3.1 in v1.1.0: the pointer to `docs/maintenance/README.md`; 4.0 in v1.4.0: packages, the golden job on the tested commit (E1), the stress test in the golden job (E5), the build log of the current chat only (E6), the review of STOP A by type of release (E3), from the review of v1.3.0). It replaces build prompt 2.3 (`docs/design/build_prompt.md`), which built v1.0.0 and is kept as history. Johan pastes this file from `main` (`docs/maintenance/build_prompt.md`, "Copy raw file") as the first message of a new chat in the hub project, followed by the task: what to build or change. Everything a build chat needs is in this file, the repository and the hub project. No other chat or project is needed.
 
 ## Permission given with this prompt
 I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda-hub` with push access in this chat. You commit only on a branch `build/v<version>` that you create from `main`, and you may dispatch the workflow `tests` on that branch. A change to the engine `smaihda` is a release of the engine, prepared in a build chat that first asks for push access to `smaihda`. I perform every merge into `main`, every tag, every release, every deletion of a branch and every change of visibility myself in the GitHub web interface. You prepare them and check them afterwards.
 
 ## Start
 1. Attach `smaihda-hub`, clone `main` and run `git submodule update --init engine`, then `bash setup.sh`. The ESS stratum table is a file of the hub project (`ESS_tabla_estratos_n_casos.csv`). It is never committed. Give its path in `SMAIHDA_ESS_TABLE`.
-2. Read in this order: the task; `docs/build_log.md` (the current "Next step" and "Requests for later versions"); `CHANGELOG.md`; `claude/HUB_changelog.md` of the hub project (the release in force); `docs/maintenance/release_checklist.md`; `docs/how_the_hub_works.md`; and the code the task touches.
+2. Read in this order: the task; `docs/build_log.md` (the section of the build before, the current "Next step" and "Requests for later versions"); `CHANGELOG.md`; `claude/HUB_changelog.md` of the hub project (the release in force); `docs/maintenance/release_checklist.md`; `docs/how_the_hub_works.md`; and the code the task touches. The history of earlier builds is in `docs/history/`, read only where the task needs it.
 3. Decide the version by the rule of `CHANGELOG.md`, and state it:
    - patch (v1.0.x): no reported number, key or format of the locked results file changes;
    - minor (v1.x.0): new capability, keys added, no golden value changed;
@@ -20,11 +20,14 @@ I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda-hub` 
    - the test or planted error that will catch the defect, with a clean control;
    - what will not change;
    - the files to create, move or delete;
+   - for a large release, the packages in which it is built, and the plan of each;
    - any question.
-   Wait for Johan's approval.
+   Wait for Johan's approval. A review chat checks the plan of a minor or a major version before Johan approves it (`docs/maintenance/review_prompt.md`); for a patch Johan decides whether it is needed.
+5. After the approval, the first commit moves the finished section of the build before from `docs/build_log.md` verbatim to `docs/history/build_log_v<version of that build>.md`, before the tested commit, since `docs/history/` is inside the manifest. Then the section of this build chat begins in `docs/build_log.md` with the checks of the release in force (step 1 of "After Johan's release"), unless the build before recorded them.
 
 ## Build
 - Commit in small steps, with messages that name the request. Change only what the task asks. Report anything else you find as a new request, not as a fix.
+- A large release is built in the packages of STOP A, in their order, each with its own commits. At the end of a package: regenerate `MANIFEST.sha256` (and `KEYS.md` where keys change), run the fast tests and the tests that the package touches, commit and push, dispatch the golden job on the last commit of the package, and update "Next step" in the build log. The golden job runs on GitHub while the next package is built; read its result, with its `head_sha`, before the next package is finished, and fix a failure before the work goes on.
 - A defect that a check can catch gets a planted error and a clean control.
 - A wording rule that takes words from the specification is checked against every test spec: VT, Malmö, the synthetic specs, the S8 toy, minn, and the word sets of the wording test.
 - A change of the report sheet is measured on the sheets with two or three outcomes.
@@ -32,33 +35,32 @@ I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda-hub` 
 - Regenerate `KEYS.md` with `python -m hub.catalogue > KEYS.md` and `MANIFEST.sha256` with `python -m hub.manifest --write`.
 - No file of a tag states its own release status ("in preparation", "not yet released", "until v1.0.0 is released"). The release status is on GitHub Releases and in `claude/HUB_changelog.md`. `CHANGELOG.md` names each version with the date of its tested commit.
 - Keep `docs/build_log.md` short. It holds:
-  - one section per build chat, of at most about one page: what was asked, what was built, each decision with its source (USER, METHOD, ESS, VT), and each check with its result;
+  - the section of this build chat, of at most about one page: what was asked, what was built, each decision with its source (USER, METHOD, ESS, VT), and each check with its result;
   - the list "Requests for later versions", open requests only;
   - one current section "Next step".
-  Delete a superseded next step; do not keep it. The history of v1.0.0 is in `docs/history/build_log_v1.0.0.md`.
+  Delete a superseded next step; do not keep it. The finished sections of earlier builds are in `docs/history/`.
 
 ## Release
 Follow `docs/maintenance/release_checklist.md`.
-1. Run every test on the tested commit with the ESS table: `python3 tests/run_tests.py all --out <work folder> --report <path outside the repository>`. Every test must pass, and none may be skipped.
+1. **The tested commit and its two runs.** Push the tested commit, and while it is the head of the branch dispatch the golden job on the branch (`workflow_dispatch` of the workflow `tests`). A dispatched run takes the head of the branch at that moment, so no later commit is pushed before it has started; check that its `head_sha` is the tested commit. At the same time run every test on the tested commit with the ESS table: `python3 tests/run_tests.py all --out <work folder> --report <path outside the repository>`. Every test must pass, and none may be skipped. The stress test runs in the golden job; the local run may leave it out with `--no-stress` only when the diff from the release in force touches neither the report sheet, the figures nor the tables (`hub/report_sheet.py`, `hub/figures/`, `hub/tables.py`), and `TEST_REPORT.md` then says where it ran. Read the result of the golden job.
 2. Make the records commit, which is the target of the release. It holds:
-   - `TEST_REPORT.md` of that run;
+   - `TEST_REPORT.md` of the local run;
    - the release notes `docs/releases/v<version>_notes.md`, the notes only, with no placeholder;
    - the build log.
-   The target differs from the tested commit only in these records. `CHANGELOG.md`, the README and every other file of the manifest belong to the tested commit.
-3. Dispatch the golden job on the target, and read its result.
-4. Make the checklist commit, the head of the branch, with `docs/releases/v<version>_checklist.md` from the template of `docs/maintenance/release_checklist.md`. It gives:
+   The target differs from the tested commit only in these records, which are outside the manifest and read by no test. `CHANGELOG.md`, the README and every other file of the manifest belong to the tested commit.
+3. Make the checklist commit, the head of the branch, with `docs/releases/v<version>_checklist.md` from the template of `docs/maintenance/release_checklist.md`. It gives:
    - the target commit (full SHA), the tag and the title;
    - the SHA-256 of `MANIFEST.sha256`, `KEYS.md`, `TEST_REPORT.md` and the notes;
-   - the golden run;
+   - the golden run on the tested commit;
    - Johan's steps.
    Open a draft pull request from the branch into `main`.
-5. **STOP B, the report**, for Johan and for a review chat:
+4. **STOP B, the report**, for Johan and for a review chat, with the packages one by one, so that the review can take them in turn:
    - the tested commit, the target and the head;
    - the files changed, and why;
    - the tests and the golden run;
    - the SHA-256 values;
    - anything not done.
-   Johan starts a review chat with `docs/maintenance/review_prompt.md` and this report, and returns with its verdict.
+   Johan starts a review chat with `docs/maintenance/review_prompt.md` of the branch and this report, and returns with its verdict.
 
 ## After Johan's release
 Johan reports "release done" in this chat, or in a new build chat that reads the build log first.
@@ -69,6 +71,7 @@ Johan reports "release done" in this chat, or in a new build chat that reads the
    - the release notes equal the notes file, line endings aside;
    - the three attachments are byte-equal to the files at the target;
    - the golden job on the tag passed;
+   - squash and rebase merging are still turned off;
    - the repository is still private, unless Johan has decided otherwise;
    - a fresh clone of the tag with its submodule passes `python -m hub.manifest --check`.
 2. Rewrite `claude/HUB_changelog.md` in the hub project with the Projects tool. Keep it under about 40 lines. It holds:
