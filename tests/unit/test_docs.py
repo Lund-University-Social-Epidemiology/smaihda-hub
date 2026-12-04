@@ -20,7 +20,7 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    the repository are the clean control. v1.1.0: the user guide, the README and LICENSES.md of the golden cases, the
    licence note of hub/third_party/ and of the synthetic data are current documents too, and a path in a document may
    also be given from the document's own folder (input/ of a golden case).
-4. The top level of the repository holds only the hub (v1.1.0, item 7): hub/, engine/, profiles/, templates/, docs/,
+4. The top level of the repository holds only the hub (v1.1.0, item 7; CLAUDE.md from v1.4.0): hub/, engine/, profiles/, templates/, docs/,
    tests/, run_analysis.py, setup.sh, requirements.txt, the README, the licences, the records and the git files.
    Planted error: data/ and third_party/ at the top level are found; the tracked files are the clean control.
 5. The Swedish glossary of docs/reporting_rules.md, section 5, equals GLOSSARY of hub/sv.py (v1.1.0, item 6), with a
@@ -333,7 +333,7 @@ check("paths, planted error: a document that names docs/design/project_instructi
 
 # ---- 4. the top level of the repository (v1.1.0, item 7) ----------------------------------------------------------------
 TOP = {"hub", "engine", "profiles", "templates", "docs", "tests", "run_analysis.py", "setup.sh", "requirements.txt",
-       "README.md", "LICENSE", "LICENSE-docs", "CHANGELOG.md", "CITATION.cff", ".zenodo.json", "VERSION", "MANIFEST.sha256",
+       "README.md", "CLAUDE.md", "LICENSE", "LICENSE-docs", "CHANGELOG.md", "CITATION.cff", ".zenodo.json", "VERSION", "MANIFEST.sha256",
        "KEYS.md", "TEST_REPORT.md", ".github", ".gitignore", ".gitattributes", ".gitmodules"}
 
 
