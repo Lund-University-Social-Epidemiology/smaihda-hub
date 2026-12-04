@@ -29,6 +29,8 @@ source:
                                        # socialstyrelsen_sdb_year (periods: ["2025"]). Without its totals, a copy of the
                                        # profile with margins: {generate: true}, where no cell is masked
   dataset: "Name of the dataset as the publisher gives it"
+# publisher: "The publisher"           # (optional) first in the column Source of the registry row; default the
+                                       # publisher of the source profile, where the profile names one
   title_startswith: "Title row of the export"      # (optional) checked against the file
   url: https://...
   extract_date: YYYY-MM-DD

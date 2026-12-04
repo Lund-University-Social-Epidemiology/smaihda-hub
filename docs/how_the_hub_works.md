@@ -56,7 +56,7 @@ One YAML file per analysis, `<ID>_spec.yaml`, validated and locked by `hub/spec.
 
 ## Defaults of the specification
 
-`hub/spec.py` applies these defaults where a specification omits a field (`DEFAULT_SETTINGS`, `DEFAULT_MASKING` and `with_defaults()`), and the analysis log gives each the source DEFAULT. The request template (`templates/request_template.md`) asks about the defaults marked with its section, and the analysis chat asks about each empty field of sections 2 to 6 of the request before a specification is locked (`docs/claude/analysis_guide.md`, section 4). `tests/unit/test_docs.py` compares this table with the code, so that the two cannot drift apart: a default in backticks must equal the value of the code, and a default in words is checked against the rule it states.
+`hub/spec.py` applies these defaults where a specification omits a field (`DEFAULT_SETTINGS`, `DEFAULT_MASKING` and `with_defaults()`), and the analysis log gives each the source DEFAULT. The request template (`templates/request_template.md`) asks about the defaults marked with its section, and the analysis chat asks about each empty field of sections 2 to 6 of the request before a specification is locked (`docs/claude/analysis_guide.md`, section 4, "The stages"). `tests/unit/test_docs.py` compares this table with the code, so that the two cannot drift apart: a default in backticks must equal the value of the code, and a default in words is checked against the rule it states.
 
 | Field | Default | Meaning |
 |---|---|---|

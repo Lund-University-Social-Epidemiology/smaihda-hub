@@ -1,6 +1,6 @@
 # Decisions taken in the chat: <ID>
 
-The decisions of the analysis chat that the specification and the run do not record by themselves, each with its source (USER, ESS, METHOD, PROFILE, DEFAULT) and each check with its result. No result of the analysis: a number appears only where it is a count of the source file, a SHA-256, a date or a version. Fill in the rows that apply, add others in the same form, and give the file to the run with `--decisions <file>` (`docs/claude/analysis_guide.md`, section 4). The run places it below the table of the analysis log before the package is built.
+The decisions of the analysis chat that the specification and the run do not record by themselves, each with its source (USER, ESS, METHOD, PROFILE, DEFAULT) and each check with its result. No result of the analysis: a number appears only where it is a count of the source file, a SHA-256, a date or a version. Fill in the rows that apply, add others in the same form, and give the file to the run with `--decisions <file>` (`docs/claude/analysis_guide.md`, section 4, "The stages"). The run places it below the table of the analysis log before the package is built.
 
 | Step | Decision (source) | Check and result |
 |---|---|---|
@@ -17,5 +17,5 @@ The decisions of the analysis chat that the specification and the run do not rec
 | Left-out area-periods | `exclude_area_periods`: only on Johan's explicit decision in the chat, each with its reason and source (USER) | Reconciliation: published = analysed + masked + outside the grid + left out |
 | Status | `status`: preliminary or final, as Johan decided; the commented line of the draft written without its `#` (USER) | Locked with the specification; the analysis log gives USER |
 | Rerun | `rerun_of`: the SHA-256 of the specification, the release, the date and the run number of the delivery replaced, and what changed (USER) | The package is `<ID>_r<n>_package.zip` |
-| Gaps | Each gap of the toolkit, described as the text of a GitHub issue (`docs/claude/analysis_guide.md`, section 7) | Recorded, not worked around |
+| Gaps | Each gap of the toolkit, described as the text of a GitHub issue (`docs/claude/analysis_guide.md`, section 7, "A gap") | Recorded, not worked around |
 | Delivery | The package and the registry row sent for review (USER) | `MANIFEST.sha256` of the package written; the registry row copied after the review |

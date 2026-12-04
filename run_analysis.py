@@ -441,9 +441,25 @@ def handoff(spec, out):
     return p
 
 
-def registry_row(spec, out):
+def publisher(spec, base=None):
+    """v1.4.0, F3 of the review of v1.3.0: the publisher of the source, from source.publisher of the spec, or else from
+    the publisher of its source profile where the profile names one (not the placeholder "to be stated ..." of a generic
+    profile); None where neither does."""
+    p = str(spec["source"].get("publisher") or "").strip()
+    if p:
+        return p
+    try:
+        prof = build_strata.load_profile(spec["source"]["profile"], base)
+    except Exception:                                                                    # noqa: BLE001
+        return None
+    p = str(prof.get("publisher") or "").strip()
+    return p if p and not p.lower().startswith("to be ") else None
+
+
+def registry_row(spec, out, base=None):
     """v1.3.0, S3 (answer 8 of STOP A): the row of claude/HUB_registry.md in its eleven columns, with the status and no
-    result, written as <ID>_registry_row.md (<ID>_r<n>_registry_row.md for a rerun) beside the package and in it."""
+    result, written as <ID>_registry_row.md (<ID>_r<n>_registry_row.md for a rerun) beside the package and in it.
+    v1.4.0, F3: the column Source begins with the publisher (publisher()), where it is known."""
     pid = spec["id"]
     with open(os.path.join(out, f"{pid}_results_locked.json"), encoding="utf-8") as f:
         meta = json.load(f)["meta"]
@@ -457,7 +473,9 @@ def registry_row(spec, out):
         r_ = spec["rerun_of"]
         status += (f", run {specmod.run_number(spec)}, replaces run {r_['run']} delivered {r_['delivered']} "
                    f"(smaihda-hub {r_['release']})")
-    cells = [pid, datetime.date.today().isoformat(), f"{spec['source']['dataset']} ({when})", str(spec["source"]["extract_date"]),
+    pub = publisher(spec, base)                                                                  # v1.4.0, F3
+    src = f"{pub + ', ' if pub else ''}{spec['source']['dataset']} ({when})"
+    cells = [pid, datetime.date.today().isoformat(), src, str(spec["source"]["extract_date"]),
              spec["source"]["licence"], data_sha, meta["spec"]["sha256"], f"v{meta['toolkit']['version']}",
              f"v{meta['engine']['version']}", spec["level"], status]
     stem = specmod.package_stem(spec)[:-len("_package")]
@@ -479,7 +497,7 @@ def build_package(spec, spec_path, out, log, decisions=None):
              f"{pid}_full_report.md", f"{pid}_full_report.docx", f"{pid}_keys.csv", f"{pid}_figures_keys.csv",
              f"{pid}_report_sheet_keys.csv", f"{pid}_data_report.md", f"{pid}_data_report.json", f"{pid}_checks.txt",
              f"{pid}_report_sheet_en_keys.csv", "HANDOFF.md", os.path.basename(specmod.lock_path(spec_path, out)),
-             os.path.basename(registry_row(spec, out))]                                    # v1.3.0, S3
+             os.path.basename(registry_row(spec, out, os.path.dirname(os.path.abspath(spec_path))))]   # v1.3.0, S3; F3
     names += sorted(x for x in os.listdir(out) if x.startswith(f"{pid}_report_sheet") and x.endswith((".pdf", ".html")))
     names += sorted(x for x in os.listdir(out) if x.startswith(f"{pid}_fig") and x.endswith(".png"))
     if spec["level"] == "publication":

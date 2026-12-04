@@ -88,4 +88,4 @@ At level publication, the package of the hub holds a Stata validation kit: the s
 - The defaults of the specification: `docs/how_the_hub_works.md`, section "Defaults of the specification".
 - The rules of the reports (numbers, terms, content, style, and the Swedish glossary of the report sheet): `docs/reporting_rules.md`.
 - The method: the S-MAIHDA preprint (doi:10.64898/2026.08.17.26360592) and the ESS preprint (doi:10.64898/2026.10.20.26366006), cited in `README.md`.
-- A gap, something the hub cannot do: it is recorded in the analysis log, described as the text of a GitHub issue, and fixed by a build chat in a new release (`docs/claude/analysis_guide.md`, section 7; `docs/maintenance/README.md`).
+- A gap, something the hub cannot do: it is recorded in the analysis log, described as the text of a GitHub issue, and fixed by a build chat in a new release (`docs/claude/analysis_guide.md`, section 7, "A gap"; `docs/maintenance/README.md`).
