@@ -170,16 +170,20 @@ def stage1(spec_path, out):
 
 def inspect(data, profile_name, limit=30):
     """The columns of a long table (CSV or Excel) or of microdata with their values, read as the profile (a name of
-    profiles/ or the path of a profile file) says (v1.1.0: Excel, and a profile from a path)."""
+    profiles/ or the path of a profile file) says (v1.1.0: Excel, and a profile from a path). v1.4.0 (R2): a wide export
+    (reader wide_xlsx), with no specification: hub/ingest.py inspect_wide()."""
     from hub import build_strata, ingest
     try:
         prof = build_strata.load_profile(profile_name, os.getcwd())
     except build_strata.BuildError as e:
         raise RunError(str(e))
-    if prof["reader"] not in ("long_csv", "microdata_csv"):          # v1.2.0, item 3: no traceback for a wide export
-        raise RunError(f"inspect lists the columns of long tables and microdata only, and the profile {profile_name} has "
-                       f"the reader {prof['reader']}. A wide export is read with its profile by stage1, which writes the "
-                       f"data report with the areas, categories, periods and measures that it found")
+    if prof["reader"] == "wide_xlsx":                                  # v1.4.0, R2 (v1.2.0: refused, with no traceback)
+        for line in ingest.inspect_wide(data, prof, limit):
+            print(line)
+        return
+    if prof["reader"] not in ("long_csv", "microdata_csv"):
+        raise RunError(f"inspect reads long tables, microdata and wide exports, and the profile {profile_name} has the "
+                       f"reader {prof['reader']}")
     lay = dict(prof.get("layout", {}))
     if prof["reader"] == "microdata_csv":
         lay.setdefault("encoding", "utf-8")

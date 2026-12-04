@@ -58,6 +58,11 @@ layout of an export of the statistical database.
    of section 4). B6: Region B left out as a whole (period all) runs end to end in English and Swedish; the stratum table
    holds no row of Region B and equals the other rows of the export with no area left out; the full report and both
    sheets name it once. Planted errors: an example area left out as a whole, and five of six regions left out.
+10. v1.4.0, R2: inspect on the monthly and the annual export, with three and with four index columns (a fourth, Fas),
+   lists, with no specification, the title, the index columns counted from the year row with their values and margin
+   labels, the periods, the measures, the codes with their counts and the footer (clean controls); an export without
+   its footer and one with an empty year row stop with STOP and exit 1, no traceback (planted errors). Section 3: inspect
+   with a wide profile, a STOP until v1.3.0, now lists the export.
 Run: python tests/sdb/test_sdb.py [--out <folder>]
 """
 import argparse
@@ -355,9 +360,9 @@ def main(argv=None):
             code == 0 and lines[0] == f"{data}: {len(rows) - 1} rows, {len(rows[0])} columns (profile {prof})"
             and [x.split(":")[0].strip() for x in lines[1:]] == rows[0], (se or so)[:200])
     code, so, se = cli("inspect", "--data", os.path.join(d, "month_all.xlsx"), "--profile", "socialstyrelsen_sdb")
-    chk("3 inspect with a wide profile: STOP, it lists long tables and microdata only, exit 1, no traceback",
-        code == 1 and "STOP: inspect lists the columns of long tables and microdata only" in se and "Traceback" not in se,
-        se[-300:])
+    chk("3 inspect with a wide profile: from v1.4.0 (R2) it lists the export, exit 0 (until v1.3.0 a STOP)",
+        code == 0 and so.startswith("month_all.xlsx: a wide export read with the reader wide_xlsx") and "Traceback" not in se,
+        (se or so)[-300:])
     bad = os.path.join(d, "month_empty_cell.xlsx")
     M.write_export(bad)
     wb = openpyxl.load_workbook(bad)
@@ -667,6 +672,45 @@ def main(argv=None):
             "the stratum-period table of stage 1", not bad and len(tA) == len(M.REGIONS), "; ".join(bad[:5]))
     except Exception as e:                                                             # noqa: BLE001
         chk("7 Q2: the run of the monthly export", False, f"{type(e).__name__}: {e}")
+
+    # ---- R2 (v1.4.0): inspect for a wide export ------------------------------------------------------------------------
+    d2 = os.path.join(out, "r2")
+    os.makedirs(d2, exist_ok=True)
+    mk2, un2 = {("Region D", "2025-03", "Män", "0–17")}, {("Region C", "2025-05")}
+    for name, monthly, fourth in (("month3", True, None), ("year3", False, None), ("month4", True, ("Fas", "Behandling")),
+                                  ("year4", False, ("Fas", "Behandling"))):
+        x = M.write_export(os.path.join(d2, f"{name}.xlsx"), monthly=monthly, masked=mk2, unreported=un2, fourth=fourth)
+        prof = "socialstyrelsen_sdb" if monthly else "socialstyrelsen_sdb_year"
+        code, so, se = cli("inspect", "--data", x, "--profile", prof)
+        nidx = 4 if fourth else 3
+        want = [f"index columns: {nidx} (counted from the year row)", "Region: 7 values:", "'Alla regioner' (",
+                "Kön: 3 values:", "Ålder: 4 values:", "'Alla åldrar' (",
+                ("periods: 6: 2025-01, 2025-02, 2025-03, 2025-04, 2025-05, 2025-06" if monthly else "periods: 1: 2025"),
+                "measures of every period block (3): Antal med väntetid inom 3 dagar", "'X' ("] + (["'--' ("] if monthly else []) + [
+                "footer (row ", "Socialstyrelsens statistikdatabas"] + (["Fas: 1 values: 'Behandling'"] if fourth else [])
+        miss = [w for w in want if w not in so]
+        chk(f"R2 inspect, {'monthly' if monthly else 'annual'} export with {nidx} index columns: the title, the index "
+            f"columns counted from the year row with their values and margin labels, the periods, the measures, the codes "
+            f"with their counts and the footer, with no specification", code == 0 and not miss, f"{miss} {se[-200:]}")
+    x = M.write_export(os.path.join(d2, "no_footer.xlsx"))
+    wb = openpyxl.load_workbook(x)
+    wb.active.delete_rows(wb.active.max_row)
+    wb.save(x)
+    code, so, se = cli("inspect", "--data", x, "--profile", "socialstyrelsen_sdb")
+    chk("R2 planted error: an export without its footer stops inspect with STOP and exit 1, no traceback",
+        code == 1 and "STOP:" in se and "footer" in se and "Traceback" not in se, se[-200:])
+    x = M.write_export(os.path.join(d2, "no_year.xlsx"))
+    wb = openpyxl.load_workbook(x)
+    ws = wb.active
+    for rng in list(ws.merged_cells.ranges):
+        if rng.min_row == 2:
+            ws.unmerge_cells(str(rng))
+    for c in range(1, ws.max_column + 1):
+        ws.cell(2, c).value = None
+    wb.save(x)
+    code, so, se = cli("inspect", "--data", x, "--profile", "socialstyrelsen_sdb")
+    chk("R2 planted error: an export with an empty year row stops inspect, naming the year row, exit 1, no traceback",
+        code == 1 and "year row" in se and "Traceback" not in se, se[-200:])
 
     # ---- B6 (v1.4.0): an area left out as a whole --------------------------------------------------------------------
     lo_b = dict(area="Region B", period="all", reason="The publisher reports that the figures of the region are wrong.",

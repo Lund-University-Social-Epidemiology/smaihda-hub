@@ -67,7 +67,7 @@ The hub's own pipeline, with R for the twin of the engine and the random-effects
    bash setup.sh
    ```
    `setup.sh` installs what is missing (R with lme4, the Python packages, Chromium for the PDF of the report sheet) and records the versions.
-2. `python run_analysis.py inspect --data <file> --profile <name or path>` lists the columns of the file and their values, to draft a specification.
+2. `python run_analysis.py inspect --data <file> --profile <name or path>` lists the columns of the file and their values, to draft a specification; for a wide export of the statistical database, its title, index columns with their values, periods, measures, codes and footer.
 3. Copy `templates/spec_template.yaml`, which explains every field, and fill it in. The specs under `tests/` are complete examples (`tests/golden/vt/spec.yaml`).
 4. `python run_analysis.py stage1 --spec <spec.yaml> --out <folder>` reads the data, builds the stratum tables and writes the data report and a draft specification `<ID>_spec_draft.yaml`, with the published totals as checksums. It estimates nothing.
 5. Read the data report. Edit the draft where it needs it, check every field against the data report, and save it as `<ID>_spec.yaml`: that is your approval.

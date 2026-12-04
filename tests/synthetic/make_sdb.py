@@ -119,8 +119,10 @@ def sum_(xs):
 
 
 def write_export(path, monthly=True, margins=True, outside=None, masked=(), unreported=(), partial=(), seed=11,
-                 title=TITLE, months=MONTHS, national=True):
-    """Writes the export; returns the path."""
+                 title=TITLE, months=MONTHS, national=True, fourth=None):
+    """Writes the export; returns the path. fourth (v1.4.0, R2): (name, value) of a fourth index column after the three,
+    with one value in every row, as the phase of the export of specialised care."""
+    index = list(INDEX) + ([fourth[0]] if fourth else [])
     S = strata_counts(seed)
     outside, masked, unreported, partial = outside or {}, set(masked), set(unreported), set(partial)
     per_month = {m: rows_of(m, S, outside, masked, unreported, partial, margins, national) for m in months}
@@ -144,9 +146,9 @@ def write_export(path, monthly=True, margins=True, outside=None, masked=(), unre
     ws.title = "Tabell"
     ws.cell(1, 1, title)
     mrow = 4 if monthly else 3
-    for i, name in enumerate(INDEX):
+    for i, name in enumerate(index):
         ws.cell(mrow, i + 1, name)
-    col = len(INDEX) + 1
+    col = len(index) + 1
     for b, (y, mname, _) in enumerate(blocks):
         c0 = col + b * len(MEASURES)
         ws.cell(2, c0, y)
@@ -163,7 +165,7 @@ def write_export(path, monthly=True, margins=True, outside=None, masked=(), unre
         ws.merge_cells(start_row=2, start_column=col, end_row=2, end_column=col + len(MEASURES) - 1)
     r = mrow + 1
     for k in keys:
-        for i, x in enumerate(k):
+        for i, x in enumerate(tuple(k) + ((fourth[1],) if fourth else ())):
             ws.cell(r, i + 1, x)
         for b, (_, _, rows) in enumerate(blocks):
             for j, v in enumerate(rows[k]):

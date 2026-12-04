@@ -22,7 +22,7 @@ System requirements: Python 3.13 with the packages of `requirements.txt` (pinned
 ## Running an analysis
 The hub runs without Claude. The pipeline, the keys and the checks are described below.
 ```
-python run_analysis.py inspect --data <file> --profile <name or path>   # columns and values (CSV or Excel), to draft a spec
+python run_analysis.py inspect --data <file> --profile <name or path>   # columns and values (CSV or Excel), or a wide export, to draft a spec
 python run_analysis.py stage1  --spec <spec.yaml> --out <folder>    # stratum tables, data report, <ID>_spec_draft.yaml
 python run_analysis.py run     --spec <spec.yaml> --out <folder>    # the analysis, the reports, the checks, the package
                                [--decisions <decisions.md>]         # the decisions of the chat, in the analysis log
