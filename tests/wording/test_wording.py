@@ -67,6 +67,10 @@ found. The sentences on the units outside the grid are checked by check_wording(
 count 1 (a count of one, and with one period the areas, not a combination of the area and the period).
 
 The planted errors of the four patterns, with a clean control, are in tests/planted_errors/test_planted_errors.py.
+v1.4.0 (F2 of the review of v1.3.0): an eighth base, the monthly export of v1.2.0 with the fields of S1, S2, Q3 and Q4 of
+v1.3.0 (make_sdb.record_fields(): status preliminary, rerun_of, two known breaks and a left-out region-month), so that
+their sentences are rendered with every word set and every count 1, as build prompt 3.1 asks of a rule that takes words
+from the specification; until v1.3.0 they were rendered only with the words of the matrix test.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
 import argparse
@@ -156,10 +160,11 @@ SDB_OUT = {("Region B", "2025-02"): {"sex": {"0–17": (5, 1), "18–64": (7, 2)
            ("Region C", "2025-04"): {"age": {"Kvinnor": (3, 1)}}}
 
 
-def sdb_spec(d, yearly):
+def sdb_spec(d, yearly, record=False):
     """v1.2.0: a synthetic export of the statistical database with units outside the stratum grid declared, the monthly
     export analysed for February to May (four of its six months) or its annual twin; the spec is the draft of stage 1,
-    which gives the declared totals."""
+    which gives the declared totals. v1.4.0 (F2): with record, the monthly spec also carries the status preliminary,
+    rerun_of, two known breaks and a left-out region-month (make_sdb.record_fields())."""
     os.makedirs(d, exist_ok=True)
     name = "sdb_year" if yearly else "sdb_month"
     x = make_sdb.write_export(os.path.join(d, f"{name}.xlsx"), monthly=not yearly, outside=SDB_OUT)
@@ -176,6 +181,8 @@ def sdb_spec(d, yearly):
     og = {"meaning": "Contacts whose sex or age group falls outside the published categories.",
           "source": "Units planted by the tests"}
     sp = make_sdb.spec(x, periods, prof, sid=f"SYN-20261124-{name.replace('_', '-')}", outside_grid=og, sv=False)
+    if record:                                                                                 # v1.4.0, F2
+        sp = make_sdb.record_fields(sp)
     path = make_sdb.write_spec(sp, os.path.join(d, f"{name}.yaml"))
     _, res, files = run_analysis.stage1(path, os.path.join(d, "stage1"))
     with open(files["spec_draft"], encoding="utf-8") as f:
@@ -315,7 +322,9 @@ def main(argv=None):
              ("minn", minn.write_inputs(d)),
              ("second_long, one period", one_period_spec(os.path.join(out, "specs", "second_long_one"))),   # v1.0.1
              ("statistical database, months 2 to 5 of 6", sdb_spec(os.path.join(out, "specs", "sdb_month"), False)),  # v1.2.0
-             ("statistical database, one year", sdb_spec(os.path.join(out, "specs", "sdb_year"), True))]
+             ("statistical database, one year", sdb_spec(os.path.join(out, "specs", "sdb_year"), True)),
+             ("statistical database, months 2 to 5, with the record fields",                              # v1.4.0, F2
+              sdb_spec(os.path.join(out, "specs", "sdb_record"), False, record=True))]
     n_one, n_one_texts = 0, 0
     total, texts = 0, 0
     sheet_files = []
@@ -410,7 +419,7 @@ def main(argv=None):
         npr, lpr = C.check_period_range(R0, spec, texts0, key_rows(bo, pid))
         chk(f"base {bname}: the report sheet, the full report with its captions and Figure 1 name the periods of the "
             f"analysis, and no report writes periods.first or periods.last (clean control)", npr == 0, "; ".join(lpr))
-        if bname.startswith("statistical database, months"):         # v1.2.0, item 5: planted errors on the sheet
+        if bname == "statistical database, months 2 to 5 of 6":       # v1.2.0, item 5: planted errors on the sheet
             a_, b_ = R0.render("periods.analysis_first", "period")[0], R0.render("periods.analysis_last", "period")[0]
             sf, sl = R0.render("periods.first", "period")[0], R0.render("periods.last", "period")[0]
             n_a, n_s = R0.S["periods.analysis_n"]["value"], R0.S["periods.n"]["value"]

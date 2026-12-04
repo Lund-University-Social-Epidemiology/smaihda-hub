@@ -244,6 +244,29 @@ def spec(path, periods, profile, sid="SYN-20261124-sdb-month", outside_grid=None
     return s
 
 
+def record_fields(s, sv=False):
+    """v1.4.0 (F2 of the review of v1.3.0): the fields of S1, S2, Q3 and Q4 of v1.3.0 on a spec of a monthly export
+    analysed for February to May: status preliminary, rerun_of, two known breaks (every region, and two regions) and a
+    left-out region-month, with their Swedish words where the spec has them. Returns the spec."""
+    periods = [str(p) for p in s["period"]["periods"]]
+    s["status"] = "preliminary"
+    s["rerun_of"] = dict(spec_sha256="0" * 64, release="v1.3.0", delivered="2026-11-24", run=1,
+                         changes="The status and the left-out month, after an invented answer of the publisher.")
+    s["source"]["breaks"] = [
+        dict(areas="all", first_period=periods[-1], event="The regions began to report to a new national database.",
+             source="An invented note of the hub tests."),
+        dict(areas=["Region D", "Region E"], first_period=periods[0], event="A new record system in these regions.",
+             source="An invented note of the hub tests.")]
+    x = dict(area="Region B", period=periods[2], reason="The publisher reports that the figures of the month are wrong.",
+             source="An invented answer of the publisher, in the tests.")
+    if sv:
+        s["source"]["breaks"][0]["sv"] = {"event": "Regionerna började rapportera till en ny nationell databas."}
+        s["source"]["breaks"][1]["sv"] = {"event": "Ett nytt journalsystem i dessa regioner."}
+        x["sv"] = {"reason": "Utgivaren meddelar att månadens siffror är fel."}
+    s["exclude_area_periods"] = [x]
+    return s
+
+
 def write_spec(spec_dict, path):
     with open(path, "w", encoding="utf-8") as f:
         yaml.safe_dump(spec_dict, f, sort_keys=False, allow_unicode=True)

@@ -28,6 +28,16 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
 6. The documents of item 3 of v1.1.0 (README.md, docs/how_the_hub_works.md, docs/user_guide.md, docs/claude/, templates/)
    name no version of the hub, but where the README names the history of the build, with a planted error ("v1.0.0 writes
    the full report ..."). The history, the release notes, CHANGELOG.md, the rules and the prompts date their decisions.
+   v1.4.0 (J2): docs/scope.md, docs/reproducing.md and docs/licences.md, which hold what the README held, are current
+   documents and are checked by 3 and 6.
+7. v1.4.0 (F4 of the review of v1.3.0): every pointer to a section of docs/claude/analysis_guide.md names its number
+   and its title (section 8, "Reruns"), and the two agree with the headings of the guide; a pointer of another document
+   that follows the path of the guide carries the title. Planted errors: 'section 7, "Reruns"' and a pointer without its
+   title are found; the documents of the repository are the clean control.
+8. v1.4.0 (J3): the authors of CITATION.cff, the creators of .zenodo.json and the Authors of the README are the same
+   people in the same order, with the same ORCID iDs. Planted error: .zenodo.json without its second creator is found.
+9. v1.4.0 (E5): the golden job of .github/workflows/tests.yml runs every test, the stress test included, since a local run
+   may leave it out with --no-stress. Planted error: the golden job with --no-stress is found.
 Run: python tests/unit/test_docs.py
 """
 import copy
@@ -326,6 +336,78 @@ check(f"version: the README, docs/how_the_hub_works.md, the user guide, docs/cla
       f"without a version number (clean control)", not vp, "; ".join(vp[:6]))
 pv = version_problems("v1.0.0 writes the full report and the report sheet in English.", "planted")
 check("version, planted error: 'v1.0.0 writes the full report ...' is found", len(pv) == 1, "; ".join(pv))
+
+# ---- 7. the pointers to the sections of the analysis guide (v1.4.0, F4 of the review of v1.3.0) ---------------------------
+GUIDE = open(os.path.join(ROOT, "docs", "claude", "analysis_guide.md"), encoding="utf-8").read()
+SECTIONS = {m.group(1): m.group(2).replace("`", "").strip() for m in re.finditer(r"(?m)^## (\d+)\. (.+)$", GUIDE)}
+
+
+def pointer_problems(text, name, guide=False):
+    """A pointer to a section of docs/claude/analysis_guide.md names its number and its title, section 8, "Reruns", and
+    the two agree. In the guide every titled pointer is one to the guide; elsewhere the pointers that follow the path of
+    the guide, which must carry the title."""
+    out = []
+    pat = r'section (\d+), "([^"]+)"' if guide else r'analysis_guide\.md`, section (\d+), "([^"]+)"'
+    for m in re.finditer(pat, text):
+        if SECTIONS.get(m.group(1)) != m.group(2):
+            out.append(f"{name}: section {m.group(1)}, \"{m.group(2)}\", where section {m.group(1)} is "
+                       f"\"{SECTIONS.get(m.group(1))}\"")
+    if not guide:
+        out += [f"{name}: {m.group(0)} without its title" for m in re.finditer(r'analysis_guide\.md`, section \d+(?!\d|, ")', text)]
+    return out
+
+
+pp = pointer_problems(GUIDE, "docs/claude/analysis_guide.md", guide=True)
+for p_ in docs:
+    if not p_.endswith("analysis_guide.md"):
+        with open(p_, encoding="utf-8") as f:
+            pp += pointer_problems(f.read(), os.path.relpath(p_, ROOT))
+check(f"pointers: every pointer to a section of the analysis guide names its number and its title, and they agree "
+      f"({len(SECTIONS)} sections; clean control)", not pp and len(SECTIONS) >= 8, "; ".join(pp[:4]))
+p1 = pointer_problems('A rerun keeps its ID (section 7, "Reruns").', "planted", guide=True)
+p2 = pointer_problems("(`docs/claude/analysis_guide.md`, section 8)", "planted")
+check("pointers, planted errors: 'section 7, \"Reruns\"' (F4) and a pointer without its title are found",
+      len(p1) == 1 and len(p2) == 1, "; ".join(p1 + p2))
+
+# ---- 8. the authors of the hub (v1.4.0, J3) ----------------------------------------------------------------------------
+import json  # noqa: E402
+
+
+def author_problems(cff, zen, readme):
+    """The authors of CITATION.cff, the creators of .zenodo.json and the Authors of the README name the same people, in
+    the same order, with the same ORCID iDs."""
+    a = [(x["family-names"], x["orcid"].rsplit("/", 1)[-1]) for x in cff["authors"]]
+    z = [(x["name"].split(",")[0], x.get("orcid")) for x in zen["creators"]]
+    sec = re.search(r"(?ms)^## Authors\n(.*?)(?=^## |\Z)", readme)
+    r = re.findall(r"(\w+) \(ORCID (\d{4}-\d{4}-\d{4}-\d{3}[\dX])\)", sec.group(1) if sec else "")
+    r = [(n, o) for n, o in r]
+    rf = [(next((f for f, oo in a if oo == o), None), o) for _, o in r]
+    return [] if a == z and rf == a else [f"CITATION.cff {a}, .zenodo.json {z}, README {r}"]
+
+
+CFF = yaml.safe_load(open(os.path.join(ROOT, "CITATION.cff"), encoding="utf-8"))
+ZEN = json.load(open(os.path.join(ROOT, ".zenodo.json"), encoding="utf-8"))
+README = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
+ap = author_problems(CFF, ZEN, README)
+check(f"authors: CITATION.cff, .zenodo.json and the README name the same {len(CFF['authors'])} authors in the same order, "
+      f"with their ORCID iDs (clean control)", not ap and len(CFF["authors"]) == 2, "; ".join(ap))
+zen1 = copy.deepcopy(ZEN)
+zen1["creators"] = zen1["creators"][:1]
+check("authors, planted error: .zenodo.json without its second creator is found", len(author_problems(CFF, zen1, README)) == 1)
+
+# ---- 9. the stress test runs in the golden job (v1.4.0, E5 of the review of v1.3.0) --------------------------------------
+def golden_runs_stress(workflow):
+    """The step of the job golden of the workflow tests that runs the tests runs them all, without --no-stress."""
+    m = re.search(r"(?ms)^  golden:\n(.*?)(?=^  \w|\Z)", workflow)
+    steps = re.findall(r"run: (bash tests/run_tests\.sh[^\n]*|python3? tests/run_tests\.py[^\n]*)", m.group(1) if m else "")
+    return bool(steps) and all(" all" in s and "--no-stress" not in s for s in steps)
+
+
+WF = open(os.path.join(ROOT, ".github", "workflows", "tests.yml"), encoding="utf-8").read()
+check("stress: the golden job of .github/workflows/tests.yml runs every test, the stress test included (clean control)",
+      golden_runs_stress(WF))
+check("stress, planted error: the golden job with --no-stress is found",
+      not golden_runs_stress(WF.replace("bash tests/run_tests.sh all", "bash tests/run_tests.sh all --no-stress")))
 
 n_ok = sum(ok for _, ok, _ in results)
 for name, ok, d in results:

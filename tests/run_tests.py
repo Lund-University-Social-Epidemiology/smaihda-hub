@@ -8,8 +8,12 @@ what it checks and its summary line, every failing line, the planted errors by k
 reasons, and what is not tested. It states no result of an analysis: the golden tests compare the hub with reference
 files and report counts and agreement.
 
-Run: python tests/run_tests.py [fast|golden|all] [--out <work folder>] [--report <path>]
+Run: python tests/run_tests.py [fast|golden|all] [--no-stress] [--out <work folder>] [--report <path>]
      The golden ESS tests read the ESS stratum table from SMAIHDA_ESS_TABLE; without it they are skipped.
+     --no-stress (v1.4.0, E5 of the review of v1.3.0): the stress test is not run here, and the report says that it runs
+     in the golden job of GitHub Actions. A local run of a build may use it only when the diff from the release in force
+     touches neither the report sheet, the figures nor the tables (docs/maintenance/build_prompt.md). Without the flag,
+     every test runs.
 """
 import argparse
 import datetime
@@ -28,7 +32,7 @@ PY = sys.executable
 # what it checks
 TESTS = [
     ("unit/test_keys", "fast", ["tests/unit/test_keys.py"],
-     "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file (38 checks)."),
+     "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file."),
     ("unit/test_scope", "fast", ["tests/unit/test_scope.py"],
      "The scope of the hub: a spec with a report sheet in another language than English or Swedish, with an outcome where "
      "a higher share is not worse, with fewer than two areas, with unpooled periods, another primary masking handling or "
@@ -38,15 +42,22 @@ TESTS = [
      "published direction; a value outside 0 to 100, a missing source, an unknown field, an incomplete statement and a "
      "value not converted from the published direction are refused); v1.2.0: the declaration of units outside the "
      "stratum grid (outcomes[].outside_grid) loads with and without n and cases and is refused with an unknown field, an "
-     "empty meaning, no source, n below 1 or more cases than n (29 checks)."),
+     "empty meaning, no source, n below 1 or more cases than n; v1.3.0: status, rerun_of, source.breaks and "
+     "exclude_area_periods load when valid, and a break in a period outside the periods or in an unknown area, a "
+     "left-out area-period with an unknown area or period or without its reason or source, another status and a rerun_of "
+     "with an invalid SHA-256 are refused (V14 to V17); a number word in a text of the specification that a report "
+     "quotes stops the locking with the path and the word, and the texts of the golden and synthetic specs pass (C1); a "
+     "spec whose data file is missing loads for the check of a text only (D6)."),
     ("unit/test_docs", "fast", ["tests/unit/test_docs.py"],
      "The documents against the code (from v1.0.1): the defaults table of docs/how_the_hub_works.md equals hub/spec.py "
      "(DEFAULT_SETTINGS, DEFAULT_MASKING, the defaults of the words, the required fields), the records (TEST_REPORT.md, "
      "docs/build_log.md, docs/releases/) stay outside MANIFEST.sha256 and the other documents inside it, and every path "
      "named in the current documents exists, with no project document but claude/HUB_changelog.md and "
      "claude/HUB_registry.md; v1.1.0: the top level of the repository holds only the hub, the Swedish glossary of "
-     "docs/reporting_rules.md equals hub/sv.py, and the documents of item 3 name no version of the hub; each with planted "
-     "errors and a clean control."),
+     "docs/reporting_rules.md equals hub/sv.py, and the documents of item 3 name no version of the hub; v1.4.0: every "
+     "pointer to a section of the analysis guide names its number and its title and they agree (F4), and CITATION.cff, "
+     ".zenodo.json and the README name the same authors (J3), and the golden job of GitHub Actions runs the stress test "
+     "(E5); each with planted errors and a clean control."),
     ("unit/test_review_tools", "fast", ["tests/unit/test_review_tools.py"],
      "The tools of a review (v1.3.0): hub/compare_results.py finds equal two locked results files that differ only in the "
      "times of creation and locking, and reports one scalar changed, a key removed, an array changed and another field of "
@@ -73,7 +84,9 @@ TESTS = [
      "before the package and its manifest. Planted errors, each with a clean control: the footer line read as data, a row "
      "after the footer, a masked cell with margins.generate, units outside the grid not declared, declared beside a "
      "masked cell, a wrong declared total, a one-way margin below its strata, a declaration without n and cases at "
-     "locking, a decisions file missing or empty."),
+     "locking, a decisions file missing or empty. v1.3.0: socialstyrelsen_sdb reads three index columns counted from the "
+     "year row, and index_columns: 4 planted in a profile of three is named by the stop of the measures; Table A holds the "
+     "cases and the share of each area-period, equal to the stratum-period table of stage 1."),
     ("golden/malmo/test_malmo", "fast", ["tests/golden/malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
      "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "
@@ -121,7 +134,8 @@ TESTS = [
      "with the sentence of v1.0.1 planted as an error and found. v1.2.0: two more bases, synthetic exports of the "
      "statistical database with units outside the stratum grid (four of six months, and one year), and their words as an "
      "eleventh set; on every base the report sheet, the full report with its captions and Figure 1 name the periods of "
-     "the analysis, with the range and the count of the source planted on the sheet and found."),
+     "the analysis, with the range and the count of the source planted on the sheet and found. v1.4.0 (F2): an eighth "
+     "base, the monthly export with the status preliminary, rerun_of, two known breaks and a left-out region-month."),
     ("swedish/test_swedish", "fast", ["tests/swedish/test_swedish.py", "--out", "{out}"],
      "The report sheet in Swedish (v1.1.0): the golden VT and Malmö cases and the long table of the second structure, "
      "with their Swedish words, run end to end with every check passed, the Swedish sheet among them (every number in its "
@@ -135,7 +149,9 @@ TESTS = [
      "gender of the area and a definite ending on it. v1.2.0: two more runs, synthetic exports of the statistical "
      "database with units outside the stratum grid (four of six months, and one year), whose Swedish sentence on them "
      "passes the grammar and the vocabulary; every Swedish sheet names the periods of the analysis, with the range and "
-     "the count of the source planted and found."),
+     "the count of the source planted and found. v1.4.0 (F2): a sixth run, the monthly export with the status "
+     "preliminary, rerun_of, two known breaks and a left-out region-month, with their Swedish words, through the grammar "
+     "with every word set and every count 1, and the vocabulary."),
     ("matrix/test_matrix", "fast", ["tests/matrix/test_matrix.py", "--out", "{out}"],
      "The configurations of a specification in a pairwise design (v1.3.0, T1 and T2): eight runs cover every pair of "
      "values of level, example areas, masked cells (none, masked, masked with no handling), units outside the stratum "
@@ -171,10 +187,14 @@ TESTS = [
      "1e-5 (floor 1e-12), since the optimiser stops at a convergence tolerance; every key is in the catalogue; KEYS.md is generated from the code; the Stata kit's expected "
      "values equal those of the VT do-file (the kit is not run in Stata)."),
     ("readme_run/test_readme", "golden", ["tests/readme_run/test_readme.py", "--reference", "{ref}", "--out", "{out}"],
-     "Without Claude: the command of docs/how_the_hub_works.md (section Running an analysis) on the golden VT spec ends with every check passed, its package holds "
-     "the full report, the report sheet, the keys, the log and the manifest, its locked results equal those of "
-     "golden/vt/test_results with ==, and the precision at which its reports print the glmer values is the one that "
-     "golden/vt/test_results applies."),
+     "Without Claude: the command of docs/how_the_hub_works.md (section Running an analysis) on the golden VT spec "
+     "ends with every check passed, its package holds the full report, the report sheet, the keys, the log and the "
+     "manifest, its locked results equal those of golden/vt/test_results with ==, and the precision at which its reports "
+     "print the glmer values is the one that golden/vt/test_results applies. v1.3.0: the check command of HANDOFF.md runs "
+     "in the unpacked package; the second structure, its profile file in a subfolder, run again from its package with the "
+     "data placed as HANDOFF.md says, gives locked results equal to the package's (hub.compare_results); a rerun is named "
+     "<ID>_r2_package.zip with <ID>_r2_registry_row.md. v1.4.0: the column Source of the registry row begins with the "
+     "publisher (F3)."),
     ("stress/test_stress", "golden", ["tests/stress/test_stress.py", "--out", "{out}"],
      "Stress case beyond the tested ranges (60 areas, 24 strata, 3 outcomes, level publication, generated by the test): "
      "the run passes the three checks of the reports, the layout of the report sheet included (every label and every "
@@ -227,6 +247,19 @@ UNTESTED = [
 ]
 
 
+STRESS = "stress/test_stress"
+
+
+def stress_line(a):
+    """v1.4.0, E5: where the stress test ran."""
+    if a.group == "fast":
+        return "Stress test: not part of the fast group; it runs in the golden job of GitHub Actions."
+    if a.no_stress:
+        return ("Stress test: not run here (`--no-stress`, E5 of the review of v1.3.0); it runs in the golden job of "
+                "GitHub Actions on the same commit.")
+    return "Stress test: run here."
+
+
 def git(*a):
     try:
         return subprocess.check_output(["git", "-C", ROOT, *a], text=True, stderr=subprocess.DEVNULL).strip()
@@ -247,6 +280,8 @@ def main(argv=None):
     ap.add_argument("group", nargs="?", default="all", choices=["fast", "golden", "all"])
     ap.add_argument("--out", default=None)
     ap.add_argument("--report", default=os.path.join(ROOT, "TEST_REPORT.md"))
+    ap.add_argument("--no-stress", action="store_true",
+                    help="do not run stress/test_stress here; it runs in the golden job (E5)")
     a = ap.parse_args(argv)
     work = a.out or tempfile.mkdtemp(prefix="smaihda_tests_")
     ref = os.path.join(work, "golden_vt_results")
@@ -254,6 +289,9 @@ def main(argv=None):
     rows, details, t0 = [], {}, time.time()
     for tid, group, prog, what in TESTS:
         if a.group != "all" and group != a.group:
+            continue
+        if a.no_stress and tid == STRESS:                                                     # v1.4.0, E5
+            print(f"NOT RUN {tid}: --no-stress; it runs in the golden job of GitHub Actions (E5)", flush=True)
             continue
         out = os.path.join(work, tid.replace("/", "_"))
         cmd = [PY] + [x.replace("{out}", out).replace("{ref}", ref) for x in prog]
@@ -275,7 +313,7 @@ def main(argv=None):
             print("\n".join("    " + l[:400] for l in bad), flush=True)
     n = {s: sum(r[3] == s for r in rows) for s in ("PASS", "FAIL", "SKIP")}
     L = ["# TEST_REPORT", "",
-         f"Produced by `tests/run_tests.sh {a.group}` on {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC "
+         f"Produced by `tests/run_tests.sh {a.group}{' --no-stress' if a.no_stress else ''}` on {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC "
          f"from commit `{commit or 'unknown'}` of smaihda-hub"
          + (", working tree clean." if not dirty else ", with uncommitted changes to tracked files:"), ""]
     if dirty:
@@ -286,6 +324,7 @@ def main(argv=None):
           "Environment: " + "; ".join(environment()) + ".", "",
           f"Result: {n['PASS']} passed, {n['FAIL']} failed, {n['SKIP']} skipped, of {len(rows)} tests "
           f"({(time.time() - t0) / 60:.0f} minutes).", "",
+          stress_line(a), "",
           "| Test | Group | What it checks | Status | Summary line |", "|---|---|---|---|---|"]
     for tid, group, what, status, summary, _, _ in rows:
         L.append(f"| `{tid}` | {group} | {what} | {status} | {summary.replace('|', '/')} |")
