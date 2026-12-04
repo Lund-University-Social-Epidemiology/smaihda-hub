@@ -86,6 +86,8 @@ refuses it with a message that names the question for the user, and run_analysis
   V19. source.documents (v1.4.0, R3): the files that describe the data, each {path, description, licence} with an
       optional sha256 and url; listed with their SHA-256 in the data report and the analysis log, and copied into the
       package where their licence allows redistribution, otherwise referenced.
+  V21. settings.anomaly_share (v1.4.0, Q1): {z, min_pp}, default {z: 3, min_pp: 5}, the limits of the anomaly rule on
+      the share of cases (hub/build_strata.py share_flags()).
   V20. source.unreported_expected (v1.4.0, R3): the area-periods that the source says are not reported, each {area,
       periods (a list or all), source}; the build compares them in both directions with the area-periods coded as not
       reported in every cell, and a difference stops (hub/build_strata.py B25).
@@ -118,6 +120,7 @@ DEFAULT_SETTINGS = {
     "threshold": "crude overall share",
     "small_stratum": 30,            # strata below this size are left out of the figures and of the ranges of the text (ESS)
     "anomaly": {"rule": "national_share", "low": 0.5, "high": 2.0},
+    "anomaly_share": {"z": 3, "min_pp": 5},     # v1.4.0, Q1 (Johan, STOP A of 2026-12-04)
 }
 DEFAULT_MASKING = {"primary": "complete_case", "sensitivity": ["H2", "H3", "H4", "H5", "H6"]}
 MASKING_HANDLINGS = ("H2", "H3", "H4", "H5", "H6")     # hub/sensitivity.py (VT SI-3a)
@@ -692,6 +695,13 @@ def validate(spec, base_dir=".", data=True):
         _err(e, "settings.anomaly.rule must be national_share or own_median")
     if not (0 < an["low"] < 1 < an["high"]):
         _err(e, "settings.anomaly thresholds must satisfy 0 < low < 1 < high")
+    sh = st["anomaly_share"]                                                                # v1.4.0, Q1 (V21)
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    if not (isinstance(sh, dict) and set(sh) == {"z", "min_pp"} and num(sh["z"]) and num(sh["min_pp"])
+            and sh["z"] > 0 and 0 <= sh["min_pp"] < 100):
+        _err(e, "settings.anomaly_share must be {z, min_pp}: the number of standard errors (above 0) and the smallest "
+                "difference in percentage points (0 to 100) by which the share of cases of an area-period must depart "
+                "from the median share of its area to be flagged")
     for dc in spec["design_constants"]:
         if "value" not in dc or "meaning" not in dc:
             _err(e, "design_constants entries need value and meaning")

@@ -199,6 +199,11 @@ def build(spec_path, outdir):
             put(f"{al}.build.{k}", c[src], "count", "data report")
         if "checksum_pass" in c:
             put(f"{al}.build.checksum_pass", 1 if c["checksum_pass"] else 0, "flag", "data report, checksums of the spec")
+        if not specmod.single_period(spec):                                                             # v1.4.0, Q1
+            put(f"{al}.build.anomaly_share_flags", c["anomaly_share_flags"], "count", "data report, the rule on the share of cases")
+            if c.get("level_shifts"):
+                put(f"{al}.build.level_shifts", c["level_shifts"], "count", "data report, area-breaks with periods on both sides")
+                put(f"{al}.build.level_shift_flags", c["level_shift_flags"], "count", "data report, level shifts flagged")
         put(f"{al}.build.area_periods_reported", c["area_periods"] - c["area_periods_nonreported"], "count", "data report")
         put(f"{al}.build.masked_share", 100 * c["masked_n"] / c["published_national_total"], "percent", "data report")
         put(f"{al}.build.nonreported_list", ", ".join(f"{a} {b}" for a, b in c["area_periods_nonreported_list"]), "periods", "data report")
@@ -569,7 +574,8 @@ def build(spec_path, outdir):
                             r_sha256=specmod.sha256_file(rfile) if os.path.exists(rfile) else None),
                 settings=dict(minn=est["minn"], B=est["B"], seed=est["seed"], small_stratum=spec["settings"]["small_stratum"],
                               bootstrap=spec["settings"]["bootstrap"], interval=spec["settings"]["interval"],
-                              threshold=spec["settings"]["threshold"]),
+                              threshold=spec["settings"]["threshold"],
+                              anomaly_share=dict(spec["settings"]["anomaly_share"])),                   # v1.4.0, Q1
                 python=est["python"], numpy=est["numpy"], R=_r_version(outdir, pid),
                 status=spec["status"])                                                                  # R20 (S1)
     if spec.get("rerun_of"):                                                                            # R20 (S2)

@@ -80,6 +80,8 @@ Adaptations (each change from the VT program):
   B25. v1.4.0, R3: the files that describe the data (source.documents) are listed in the data report with their
        SHA-256 and whether the package holds them; the area-periods not reported in every cell are compared in both
        directions with source.unreported_expected, and a difference stops with both lists and its question.
+  B26. v1.4.0, Q1: a second anomaly rule, on the share of cases (share_flags(), settings.anomaly_share), and the
+       level shifts at the known breaks; in the data report beside the rule of the counts, never acted on.
   B16. v1.2.0, item 2 (Johan, review of STOP A of 2026-11-24): the stop of B10 names only what is missing, the area
        totals, the national totals or both, without a count of zero ("no area total for 0 area-periods ()"), and points
        to margins.generate of the profile, which the readers wide_xlsx and long_csv read, in place of the profile
@@ -97,6 +99,7 @@ import csv
 import json
 import os
 import re
+import math
 import statistics
 import sys
 
@@ -491,6 +494,12 @@ def build(spec, profile, src):
         # anomaly flags
         out["flags"].extend(anomaly_flags(spec, al, areas, periods_spec, area_tot, nat_tot, den_m))
         ck["anomaly_flags"] = sum(1 for f in out["flags"] if f["outcome"] == al)
+        sf, ls = share_flags(spec, al, areas, periods_spec, area_tot, den_m, case_m, excl,     # v1.4.0, Q1
+                             [dict(b, areas="all" if b.get("areas", "all") == "all" else specmod.break_areas(spec, b))
+                              for b in spec["source"].get("breaks") or []])
+        out.setdefault("share_flags", []).extend(sf)
+        out.setdefault("level_shifts", []).extend(ls)
+        ck.update(anomaly_share_flags=len(sf), level_shifts=len(ls), level_shift_flags=sum(1 for x in ls if x["flagged"]))
         # B21 (Q2): the share of cases by area and period from the published area totals
         ck["share_by_area_period"] = [dict(area_label=a["label"], period=per,
                                            n=int(area_tot[(a["label"], per)]["values"][den_m]),
@@ -638,6 +647,50 @@ def anomaly_flags(spec, al, areas, periods, area_tot, nat_tot, den_m):
     return flags
 
 
+def share_flags(spec, al, areas, periods, area_tot, den_m, case_m, excl, breaks):
+    """Q1 (v1.4.0; limits approved by Johan at STOP A of 2026-12-04): the anomaly rule on the share of cases, beside the
+    rule of the counts. For each area, the share of cases of each included area-period (from the published area totals,
+    not left out) against the median share of the area over those periods: flagged where the difference exceeds both
+    z binomial standard errors at the median share and the area-period's n, and min_pp percentage points
+    (settings.anomaly_share). At a known break (source.breaks), for each of its areas with periods on both sides: the
+    median share before and from its first period, flagged where the difference exceeds both z standard errors of the
+    difference (at the two medians and the pooled n of each side) and min_pp. Reported, never acted on. Returns
+    (flags, shifts)."""
+    sh = spec["settings"]["anomaly_share"]
+    z, mpp = float(sh["z"]), float(sh["min_pp"]) / 100
+    flags, shifts = [], []
+    for a in areas:
+        vals = {}
+        for per in periods:
+            at = area_tot[(a["label"], per)]
+            if (a["label"], per) in excl or at["row_status"] != "int" or int(at["values"][den_m]) <= 0:
+                continue
+            n_, c_ = int(at["values"][den_m]), int(at["values"][case_m])
+            vals[per] = (c_ / n_, n_)
+        if len(vals) < 2:
+            continue
+        med = statistics.median(v for v, _ in vals.values())
+        for per, (p_, n_) in vals.items():
+            se = math.sqrt(med * (1 - med) / n_)
+            if abs(p_ - med) > max(z * se, mpp):
+                flags.append(dict(outcome=al, area=a["code"], area_label=a["label"], period=per, share=p_, median=med,
+                                  diff_pp=100 * (p_ - med), direction="low" if p_ < med else "high"))
+        for b in breaks:
+            if b["areas"] != "all" and a["label"] not in b["areas"]:
+                continue
+            first = str(b["first_period"])
+            before = [(v, n_) for per, (v, n_) in vals.items() if periods.index(per) < periods.index(first)]
+            after = [(v, n_) for per, (v, n_) in vals.items() if periods.index(per) >= periods.index(first)]
+            if not before or not after:
+                continue
+            mb, ma = statistics.median(v for v, _ in before), statistics.median(v for v, _ in after)
+            nb, na = sum(n_ for _, n_ in before), sum(n_ for _, n_ in after)
+            se = math.sqrt(mb * (1 - mb) / nb + ma * (1 - ma) / na)
+            shifts.append(dict(outcome=al, area=a["code"], area_label=a["label"], first_period=first, median_before=mb,
+                               median_after=ma, diff_pp=100 * (ma - mb), flagged=abs(ma - mb) > max(z * se, mpp)))
+    return flags, shifts
+
+
 # ---------------------------------------------------------------- writing
 def write_csv(path, rows, cols=None):
     cols = cols or (list(rows[0].keys()) if rows else [])
@@ -695,7 +748,8 @@ def data_report(spec, res):
     return dict(id=spec["id"], source={k: str(v) if not isinstance(v, (list, dict)) else v
                                        for k, v in spec["source"].items()},
                 settings=spec["settings"], checks=res["checks"], stop=res["stop"],
-                flags=res["flags"], series=res["series"], pattern=res["pattern"])
+                flags=res["flags"], series=res["series"], pattern=res["pattern"],
+                share_flags=res.get("share_flags", []), level_shifts=res.get("level_shifts", []))   # v1.4.0, Q1
 
 
 def outside_grid_md(spec, o, c, one):
@@ -868,6 +922,28 @@ def data_report_md(spec, rep):
             L += [f"| {f['area_label']} | {f['period']} | {f['ratio']:.2f} |" + (f" {'yes' if f.get('at_break') else ''} |" if brk else "")
                   for f in fl]
             L.append("")
+        if not one:                                                                                     # v1.4.0, Q1
+            sa = spec["settings"]["anomaly_share"]
+            sfl = [f for f in rep.get("share_flags") or [] if f["outcome"] == o["alias"]]
+            L += [f"Anomaly flags of the share of cases (the share of cases of the {APs}, from the published {A} "
+                  f"totals, against the median share of the {A} over the included periods; flagged where the difference "
+                  f"exceeds both {sa['z']} binomial standard errors and {sa['min_pp']} percentage points, "
+                  f"settings.anomaly_share): {len(sfl)}. Reported, not acted on.", ""]
+            if sfl:
+                L += [f"| {cap(A)} | Period | Share, % | Median share, % | Difference, percentage points |", "|---|---|---|---|---|"]
+                L += [f"| {f['area_label']} | {f['period']} | {100 * f['share']:.1f} | {100 * f['median']:.1f} | {f['diff_pp']:+.1f} |"
+                      for f in sfl]
+                L.append("")
+            lsh = [x for x in rep.get("level_shifts") or [] if x["outcome"] == o["alias"]]
+            if lsh:
+                L += [f"Level shifts at the known breaks (the median share of cases of the {A} before and from the first "
+                      f"period of the break; flagged by the same limits, with the standard error of the difference). "
+                      f"Reported, not acted on.", "",
+                      f"| {cap(A)} | Break from | Median before, % | Median from, % | Difference, percentage points | Flagged |",
+                      "|---|---|---|---|---|---|"]
+                L += [f"| {x['area_label']} | {x['first_period']} | {100 * x['median_before']:.1f} | "
+                      f"{100 * x['median_after']:.1f} | {x['diff_pp']:+.1f} | {'yes' if x['flagged'] else 'no'} |" for x in lsh]
+                L.append("")
         sh = c.get("share_by_area_period") or []                                                       # B21 (Q2)
         if sh:
             pers = [str(p) for p in spec["period"]["periods"]]

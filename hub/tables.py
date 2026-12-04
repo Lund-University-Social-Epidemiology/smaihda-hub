@@ -75,6 +75,8 @@ Adaptations (each change from the VT program):
   T20. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: where the hub built the totals (build.margins strata or
       records), Table B heads the national series "total", not "published", and its note says that the hub built it;
       the note of Table A says "the margins of the <area>", not "the published margins".
+  T21. v1.4.0, Q1: the note of Table B gives the count of area-periods flagged by the rule on the share of cases, for
+      each outcome.
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -494,6 +496,11 @@ class Builder:
                 f"complete-case strata of the {P}. The anomaly rule of the data report compares the share of each {self.A} in "
                 f"the national total of the {P} with its median share, so that a change common to all {self.Ap} in this series "
                 f"is not flagged. -- = the {P} is not in the analysis.")
+        AP_, APp_ = specmod.area_period(self.spec)
+        note += (" The rule on the share of cases flags " + ", ".join(                                        # v1.4.0, Q1
+            f"{k(o['alias'] + '.build.anomaly_share_flags', 'n')} {self.pl(o['alias'] + '.build.anomaly_share_flags', AP_, APp_)}"
+            + (f" ({o['label']})" if len(self.outs) > 1 else "") for o in self.outs)
+            + " by the limits of the data report, reported and not acted on.")
         self.table("TableB", title, head, body, note, part="SI-A")
 
     # ---- Table SI-3 ------------------------------------------------------------------------------------------------

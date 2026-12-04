@@ -119,11 +119,19 @@ def sum_(xs):
 
 
 def write_export(path, monthly=True, margins=True, outside=None, masked=(), unreported=(), partial=(), seed=11,
-                 title=TITLE, months=MONTHS, national=True, fourth=None):
+                 title=TITLE, months=MONTHS, national=True, fourth=None, share_jump=None, share_level=None):
     """Writes the export; returns the path. fourth (v1.4.0, R2): (name, value) of a fourth index column after the three,
-    with one value in every row, as the phase of the export of specialised care."""
+    with one value in every row, as the phase of the export of specialised care. share_jump and share_level (v1.4.0,
+    Q1): {(region, month): factor} multiplies the cases of every stratum of the region in that month, or in that month
+    and every later one, by the factor, at the same counts, so that the share of cases jumps or shifts in level while
+    the units do not change."""
     index = list(INDEX) + ([fourth[0]] if fourth else [])
     S = strata_counts(seed)
+    for (r_, m_), f_ in list((share_jump or {}).items()) + list((share_level or {}).items()):
+        later = (r_, m_) in (share_level or {})
+        for (r2, m2, s2, a2), (n2, c2) in list(S.items()):
+            if r2 == r_ and (m2 == m_ or (later and m2 > m_)):
+                S[(r2, m2, s2, a2)] = (n2, max(1, min(n2 - 1, round(c2 * f_))))
     outside, masked, unreported, partial = outside or {}, set(masked), set(unreported), set(partial)
     per_month = {m: rows_of(m, S, outside, masked, unreported, partial, margins, national) for m in months}
     keys = list(per_month[months[0]])

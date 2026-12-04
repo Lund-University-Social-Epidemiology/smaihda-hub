@@ -115,6 +115,8 @@ Adaptations (each change from the VT program):
       records: margins.generate, or the microdata reader), "Data and strata" says so in place of the sentence on the
       additivity with the published margin, which then tests nothing, and the left-out area-periods are counted against
       the built totals, not called published.
+  F21. v1.4.0, Q1: "Data and strata" gives, after the rule of the counts, the count of area-periods flagged by the rule on
+      the share of cases with its limits (meta.settings.anomaly_share), and the level shifts flagged at the known breaks.
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -193,6 +195,21 @@ class Report:
 
     def v(self, key):
         return self.S[key]["value"]
+
+    def share_rule_text(self, b):
+        """Q1 (v1.4.0): the rule on the share of cases and the level shifts at the known breaks, with the limits from the
+        locked file."""
+        sa = self.R.res["meta"]["settings"].get("anomaly_share") or {}
+        fz = "n" if float(sa.get("z", 0)).is_integer() else "1"
+        fm = "n" if float(sa.get("min_pp", 0)).is_integer() else "1"
+        t = (f"The rule on the share of cases flags {k(b + 'anomaly_share_flags', 'n')} "
+             f"{self.pl(b + 'anomaly_share_flags', self.AP, self.APp)} whose share of {self.cw(b.split('.')[0])} departs from "
+             f"the median share of the {self.A} by more than {k('meta.settings.anomaly_share.z', fz)} standard errors and "
+             f"{k('meta.settings.anomaly_share.min_pp', fm)} percentage points")
+        if self.has(b + "level_shifts"):
+            t += (f", and {k(b + 'level_shift_flags', 'n')} of the {k(b + 'level_shifts', 'n')} level shifts of the share "
+                  f"at the known breaks by the same limits")
+        return t + ". These flags are reported in the data report, not acted on."
 
     def built(self):
         """v1.4.0, B3: the origin of the totals where the hub built them ("strata" or "records"), or None where the
@@ -459,6 +476,7 @@ class Report:
                                  f"{k(s_ + '.ratio', '2')} times the median share)")
                 ft += ": " + (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0])
             ft += ". The flags are reported, not acted on (Table B)."
+            ft += " " + self.share_rule_text(b)                                               # v1.4.0, Q1
             self.add("p", sec, ft)
 
     # ---- methods -----------------------------------------------------------------------------------------------------

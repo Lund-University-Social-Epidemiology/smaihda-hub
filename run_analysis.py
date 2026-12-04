@@ -299,7 +299,9 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
           f"K {c['K_n_gt_0']} of {c['K_grid']}, N {c['N']}, cases {c['cases']}; checksums "
           f"{('passed' if c.get('checksum_pass') else 'FAILED') if 'checksum_pass' in c else 'none given'}"
           + ("" if specmod.single_period(spec) else       # v1.0.1, request 1: no anomaly rule with one period (V9 rule a)
-             f"; anomaly flags {c['anomaly_flags']} (reported, not acted on)"))
+             f"; anomaly flags {c['anomaly_flags']}, of the share of cases {c['anomaly_share_flags']}"     # v1.4.0, Q1
+             + (f", level shifts at the known breaks {c['level_shift_flags']} of {c['level_shifts']}" if c.get("level_shifts") else "")
+             + " (reported, not acted on)"))
     dim, src = specmod.twin_dimension(spec)
     L("Stage 1", "Twin dimension (rule D5)", f"{dim or 'none, no pair is formed'} ({src})", "")
     for o in spec["outcomes"]:                     # V6: the benchmark, and its conversion from the published direction

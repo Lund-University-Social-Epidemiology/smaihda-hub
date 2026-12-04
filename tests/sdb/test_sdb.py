@@ -68,6 +68,11 @@ layout of an export of the statistical database.
    log list the files with their SHA-256, the package holds the two under CC0 in documents/ and references the handbook,
    and the expected non-reporting equals the source (clean control). Planted errors: an area-period expected but
    reported, one not reported but not expected (each stops, naming both lists), and a file that does not exist.
+12. v1.4.0, Q1: the rule on the share of cases and the level shifts at a known break (Region D and E from April). Clean
+   control: the export as drawn, no flag of the share and no level shift flagged. Planted errors: the share of Region A
+   in March raised at constant counts (make_sdb share_jump) is flagged by the rule on the share and by no rule of the
+   counts; the share of Region D raised from April (share_level) gives a flagged level shift, and Region E under the
+   same break is not flagged.
 Run: python tests/sdb/test_sdb.py [--out <folder>]
 """
 import argparse
@@ -776,6 +781,33 @@ def main(argv=None):
         msg = str(e)
     chk("R3 planted error: a file of source.documents that does not exist is refused, naming it",
         "source.documents[0]: file not found: absent.txt" in msg, msg[:200])
+
+    # ---- Q1 (v1.4.0): the anomaly rule on the share of cases, and the level shifts at a known break ------------------
+    dq = os.path.join(out, "q1")
+    os.makedirs(dq, exist_ok=True)
+    brk = [dict(areas=["Region D", "Region E"], first_period="2025-04", event="A new record system in these regions.",
+                source="An invented note of the hub tests.")]
+
+    def q1(name, **kw):
+        x = M.write_export(os.path.join(dq, f"{name}.xlsx"), **kw)
+        sp_ = M.spec(x, M.MONTHS, "socialstyrelsen_sdb", sid=f"SYN-20261124-{name.replace('_', '-')}", sv=False)
+        sp_["source"]["breaks"] = copy.deepcopy(brk)
+        _, _, r_ = build(M.write_spec(sp_, os.path.join(dq, f"{name}.yaml")))
+        return r_
+    rq0, rq1, rq2 = q1("q1_clean"), q1("q1_jump", share_jump={("Region A", "2025-03"): 1.6}), \
+        q1("q1_level", share_level={("Region D", "2025-04"): 1.4})
+    sf = lambda r_: [(f["area_label"], f["period"]) for f in r_.get("share_flags") or []]
+    lf = lambda r_: [(x["area_label"], x["flagged"]) for x in r_.get("level_shifts") or []]
+    cf = lambda r_: [(f["area_label"], f["period"]) for f in r_.get("flags") or []]
+    chk("Q1 clean control: the export with no change of the share gives no flag of the share of cases and no level shift "
+        "flagged at the break of Region D and E", not rq0.get("stop") and sf(rq0) == []
+        and lf(rq0) == [("Region D", False), ("Region E", False)], f"{sf(rq0)} {lf(rq0)}")
+    chk("Q1 planted error: a jump of the share of Region A in March at constant counts is flagged by the rule on the share "
+        "of cases and by no rule of the counts", sf(rq1) == [("Region A", "2025-03")] and cf(rq1) == cf(rq0),
+        f"{sf(rq1)} {cf(rq1)}")
+    chk("Q1 planted error: a level shift of the share of Region D from April, at its known break, is flagged; Region E, "
+        "under the same break without a shift, is not (clean control)",
+        lf(rq2) == [("Region D", True), ("Region E", False)], str(lf(rq2)))
 
     # ---- B6 (v1.4.0): an area left out as a whole --------------------------------------------------------------------
     lo_b = dict(area="Region B", period="all", reason="The publisher reports that the figures of the region are wrong.",
