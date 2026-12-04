@@ -77,6 +77,8 @@ planted "largest for with high income" is found.
 v1.4.0 (W2): the eighth base has units.person false, so that the sentence that the counts are not of persons is
 rendered with every word set and every count 1; check_person_sentence() passes on it and on second_long (units.person
 true), and finds the sentence removed from the first and planted in the second.
+v1.4.0 (J5): the eighth base is in mode exceptions with both rules of the request applied (minn 1, and the units outside
+the grid declared), so that their sentences in "Data and strata" are rendered with every word set and every count 1.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
 import argparse
@@ -360,6 +362,12 @@ def main(argv=None):
                 f" (clean control), and the planted {'sentence' if person else 'removal'} is found",
                 clean == 0 and (sent in full_) == (not person) and planted != full_
                 and C.check_person_sentence(spec, planted)[0] == 1, f"{clean}")
+        if bname == "statistical database, months 2 to 5, with the record fields":                  # J5 (v1.4.0)
+            full_ = open(os.path.join(bo, f"{pid}_full_report.md"), encoding="utf-8").read()
+            n_ra = len(spec["rules_applied"])
+            chk(f"J5 ({bname}): both rules of the request applied stand in Data and strata with their cases (C29 passes, "
+                f"{n_ra} rules), and pass check_wording() above",
+                n_ra == 2 and C.check_rules_applied(spec, full_)[0] == 0 and re.sub(r"\s+", " ", full_).count(C.RULE_SENTENCE) == 2)
         if bname == "second_long":                       # W1 (v1.4.0): the guard of Question 2, and its planted error
             al = spec["outcomes"][0]["alias"]
             shw = report_sheet.Sheet(R0, spec, spec["outcomes"][:3])

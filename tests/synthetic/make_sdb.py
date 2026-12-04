@@ -258,10 +258,22 @@ def record_fields(s, sv=False):
     """v1.4.0 (F2 of the review of v1.3.0): the fields of S1, S2, Q3 and Q4 of v1.3.0 on a spec of a monthly export
     analysed for February to May: status preliminary, rerun_of, two known breaks (every region, and two regions) and a
     left-out region-month, with their Swedish words where the spec has them. v1.4.0 (W2): also units.person false, since
-    a contact is not a person. Returns the spec."""
+    a contact is not a person. v1.4.0 (J5): mode exceptions, with both rules of the request applied (minn 1, and the
+    units outside the grid declared where the spec declares them), so that their sentences are rendered with every
+    word set. Returns the spec."""
     periods = [str(p) for p in s["period"]["periods"]]
     s["status"] = "preliminary"
     s["units"] = dict(s["units"], person=False)
+    s["mode"] = "exceptions"
+    s["rules"] = {"no_stratum_reaches_minn": "minn_1"}
+    s.setdefault("settings", {})["minn"] = 1
+    s["rules_applied"] = [{"rule": "no_stratum_reaches_minn",
+                           "case": "An invented case of the tests, in which a stratum is below the minimum size in every "
+                                   "region."}]
+    if any(o.get("outside_grid") for o in s["outcomes"]):
+        s["rules"]["outside_grid"] = "declare"
+        s["rules_applied"].append({"rule": "outside_grid", "case": "The published totals count contacts that belong to "
+                                                                   "no stratum, in an invented case of the tests."})
     s["rerun_of"] = dict(spec_sha256="0" * 64, release="v1.3.0", delivered="2026-11-24", run=1,
                          changes="The status and the left-out month, after an invented answer of the publisher.")
     s["source"]["breaks"] = [

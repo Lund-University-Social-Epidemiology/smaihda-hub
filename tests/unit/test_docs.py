@@ -165,6 +165,12 @@ def check_defaults(text):
                 raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
                 raw["units"] = {k_: v_ for k_, v_ in (raw.get("units") or {}).items() if k_ != "person"}
                 want = S.unit_is_person(S.with_defaults(raw))
+            elif field in ("mode", "rules.no_stratum_reaches_minn", "rules.outside_grid"):   # v1.4.0, J5
+                raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
+                for k_ in ("mode", "rules", "rules_applied"):
+                    raw.pop(k_, None)
+                w_ = S.with_defaults(raw)
+                want = w_["mode"] if field == "mode" else w_["rules"][field.split(".", 1)[1]]
             elif field == "status":                                            # v1.3.0, S1
                 raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
                 raw.pop("status", None)
@@ -181,7 +187,7 @@ def check_defaults(text):
     for k in S.DEFAULT_MASKING:
         if f"masking.{k}" not in rows:
             probs.append(f"masking.{k}: no row")
-    for f in WORDS + ("period.pooled", "twin_dimension"):
+    for f in WORDS + ("period.pooled", "twin_dimension", "mode", "rules.no_stratum_reaches_minn", "rules.outside_grid"):
         if f not in rows:
             probs.append(f"{f}: no row")
     m = re.search(r"Required without a default: ([^.]*)\.", sec)
@@ -205,6 +211,37 @@ planted = "\n".join(line for line in how.splitlines() if not line.startswith("| 
 p2 = check_defaults(planted)
 check("defaults, planted error: the row of settings.seed removed is found",
       planted != how and "settings.seed: no row" in p2, "; ".join(p2))
+
+
+
+def request_sections(text):
+    """v1.4.0, J4: each "Request, section N" of the defaults table names a section of templates/request_fields.yaml
+    that holds a field informing the row's field, or names it under describes. Returns the problems."""
+    with open(os.path.join(ROOT, "templates", "request_fields.yaml"), encoding="utf-8") as f:
+        src = yaml.safe_load(f)
+    secs = {}
+    for s in src["sections"]:
+        m = re.match(r"(\d+)\.", str(s["title"]))
+        if m:
+            specs = [x.strip() for fd in s["fields"] for x in str(fd.get("spec") or "").split(",")]
+            secs[int(m.group(1))] = set(specs) | set(s.get("describes") or [])
+    probs, n = [], 0
+    for m in re.finditer(r"^\| `([^`]+)` \|[^\n]*?Request, section (\d+)", defaults_section(text), re.M):
+        n += 1
+        field, nr = m.group(1), int(m.group(2))
+        if field not in secs.get(nr, set()):
+            probs.append(f"{field}: the table names section {nr} of the request, which "
+                         + ("does not exist" if nr not in secs else "neither holds nor describes it"))
+    return probs if n else ["no row names a section of the request"]
+
+
+p3 = request_sections(how)
+check("defaults: each section of the request that the table names holds or describes the field "
+      "(templates/request_fields.yaml; clean control)", not p3, "; ".join(p3))
+planted = re.sub(r"(\| `settings\.B` \|[^\n]*?Request, section )6", r"\g<1>7", how)
+p4 = request_sections(planted)
+check("defaults, planted error: settings.B pointed to section 7 of the request (the rules) is found",
+      planted != how and any(x.startswith("settings.B:") for x in p4), "; ".join(p4))
 
 # ---- 2. the records outside the manifest -------------------------------------------------------------------------------
 records = ["TEST_REPORT.md", "docs/build_log.md", "docs/releases/v1.0.0_notes.md", "docs/releases/v1.0.0_checklist.md",

@@ -125,6 +125,9 @@ Adaptations (each change from the VT program):
   C28. v1.4.0, W2: check_person_sentence() requires the sentence that the counts are not of persons where
       units.person is false, and refuses it elsewhere, on the full report and on each report sheet. Run by
       run_analysis.py.
+  C29. v1.4.0, J5: check_rules_applied() requires, for each rule of the request that the analysis chat applied
+      (rules_applied), its sentence with its case in the full report and its row in the analysis log, and refuses a
+      sentence of a rule that the specification does not record. Run by run_analysis.py.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -498,6 +501,30 @@ def check_person_sentence(spec, text, lang="en"):
     out = [] if has == want else [f"   PERSON the sentence that the counts are not of persons is "
                                   f"{'missing' if want else 'written'}, and units.person is {not want}"]
     out.append(f"unit sentence: {len(out)} findings")
+    return len(out) - 1, out
+
+
+RULE_SENTENCE = "By a rule that the request chose before the data were seen"
+
+
+def check_rules_applied(spec, text, log=None):
+    """C29 (v1.4.0, J5): each rule of the request that the analysis chat applied (rules_applied) stands in the full
+    report with its case, once, and in the analysis log (the rows of the log as (stage, step, decision, check)), and the
+    full report writes no such sentence beyond them. Returns (failures, lines)."""
+    flat = re.sub(r"\s+", " ", text)
+    ra = [x for x in spec.get("rules_applied") or [] if isinstance(x, dict)]
+    out = []
+    if flat.count(RULE_SENTENCE) != len(ra):
+        out.append(f"   RULE the full report writes {flat.count(RULE_SENTENCE)} sentence(s) of a rule of the request, and "
+                   f"the specification records {len(ra)} (rules_applied)")
+    for i, x in enumerate(ra):
+        case = re.sub(r"\s+", " ", str(x.get("case") or "")).strip()
+        if case and case not in flat:
+            out.append(f"   RULE rules_applied[{i}] ({x.get('rule')}): its case is not in the full report")
+        if log is not None and not any(r[1] == "Rule of the request applied" and str(x.get("rule")) in r[2]
+                                       and case in re.sub(r"\s+", " ", r[2]) for r in log):
+            out.append(f"   RULE rules_applied[{i}] ({x.get('rule')}): no row of the analysis log records it")
+    out.append(f"rules of the request: {len(out)} findings")
     return len(out) - 1, out
 
 

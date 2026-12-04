@@ -93,7 +93,8 @@ def minn_sentence(spec, fids):
         if fs:
             parts.append(f"{words} {fig_label(fs)}")
     body = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
-    return (f"Strata with fewer than {spec['settings']['minn']} {spec['units']['plural']}, which have no stratum ARD, "
+    mn = spec["settings"]["minn"]                                   # v1.4.0, J5: minn 1 by a rule of the request
+    return (f"Strata with fewer than {mn} {spec['units']['singular' if mn == 1 else 'plural']}, which have no stratum ARD, "
             f"modification component or expected share, are {body}.")
 plt.rcParams["font.family"] = "DejaVu Sans"
 

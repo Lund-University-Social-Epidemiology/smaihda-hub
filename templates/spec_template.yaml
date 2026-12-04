@@ -14,6 +14,15 @@ status: preliminary                    # preliminary | final (default final): th
                                        # commented line with its question; written by the user's decision, the log
                                        # records it as USER, and a preliminary analysis says so on the report sheet,
                                        # in the full report, in the analysis log and in the registry row
+mode: exceptions                       # exceptions | steps (v1.4.0): how the analysis chat stops, from section 1 of the
+                                       # request; a specification without it has steps, the flow of v1.3.0
+rules:                                 # (mode exceptions) the rule of the request for each case that only the data show
+  no_stratum_reaches_minn: stop        # stop | minn_1 (then settings.minn: 1): an area in which no stratum reaches
+                                       # minn, or a stratum that reaches it in no area
+  outside_grid: stop                   # stop | declare (then outcomes[].outside_grid with the meaning and the source
+                                       # of the request): units outside the stratum grid
+rules_applied: []                      # written by the analysis chat: each rule applied, {rule: ..., case: <the case in
+                                       # words>}; the run records it in the analysis log and "Data and strata" (C29)
 # rerun_of:                            # (only for a rerun, docs/claude/analysis_guide.md section 8) the delivery replaced
 #   spec_sha256: <SHA-256 of its locked specification>
 #   release: v1.2.0                    # the toolkit release of that delivery

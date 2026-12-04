@@ -6,6 +6,8 @@
 # a text with one item per line. A field whose default is "plural" shows the singular with an s in grey, and is left
 # as it is unless the word is irregular (B1). The specification stays in English; the analysis chat writes it from the
 # answers. A Markdown template can be generated later from this file without a change of the Word template.
+# A section may list under "describes" the fields of the specification that its note or help states without a field of
+# its own (a default with no other option); tests/unit/test_docs.py checks the defaults table against both.
 version: 1
 title: Beställning av en SMAIHDA-analys
 intro: >-
@@ -121,15 +123,18 @@ sections:
         spec: units.person
       - {key: sv.words, label: "Svenska ord för ett svenskt rapportblad", help: "Området, varje utfall och dess fall, varje dimension och dess kategorier, enheten och perioden, i singular och plural (svenska pluraler bildas inte med en regel). Exempel: region, regioner; lång väntetid, långa väntetider", type: list, required: false, spec: "sv"}
   - title: "5. Period"
+    describes: [period.pooled]
     fields:
       - {key: period.periods, label: "Månaderna eller åren som ingår", help: "Datafilen bör bara innehålla dessa. Perioderna slås samman i en analys; flera år som ska analyseras var för sig blir flera beställningar.", type: text, required: true, spec: period.periods}
       - {key: period.singular, label: "Perioden i ord, i singular", help: "Exempel: månad", type: text, required: true, spec: period.label}
       - {key: period.plural, label: "Pluralen, om den är oregelbunden", help: "Lämna det grå förslaget om pluralen bildas med s.", type: text, default: plural, plural_of: period.singular, required: false, spec: period.plural}
   - title: "6. Val med standardvärde"
-    note: "Behåll ett standardvärde om du inte har skäl att ändra det."
+    note: "Behåll ett standardvärde om du inte har skäl att ändra det. Huvudanalysen lämnar ute maskerade celler (det enda alternativet), och högriskstrata är de med en andel vid eller över den totala andelen (det enda alternativet)."
+    describes: [masking.primary, settings.threshold]
     fields:
       - {key: settings.minn, label: "Minsta stratumstorlek (minn)", help: "Strata med färre lämnas ute ur de mått som ger varje stratum samma vikt.", type: text, default: "10", required: false, spec: settings.minn}
       - {key: settings.small_stratum, label: "Små strata i figurerna", help: "Strata med färre ritas inte i figurerna och på rapportbladet.", type: text, default: "30", required: false, spec: settings.small_stratum}
+      - {key: masking.sensitivity, label: "Känslighetsanalyser av maskerade celler", help: "H2 till H6 prövar valet att lämna ute de maskerade cellerna; de körs bara för ett utfall med maskerade celler. Ändra bara om du har skäl. Exempel: H2, H5", type: text, default: "H2, H3, H4, H5, H6", required: false, spec: masking.sensitivity}
       - {key: settings.bootstrap, label: "Bootstrap", help: "Antal replikat och frö.", type: text, default: "2000, 2026", required: false, spec: "settings.B, settings.seed"}
       - key: settings.many
         label: "Fler än 25 områden, 12 strata eller 2 utfall"

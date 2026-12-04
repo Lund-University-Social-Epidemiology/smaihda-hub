@@ -119,6 +119,8 @@ Adaptations (each change from the VT program):
       the share of cases with its limits (meta.settings.anomaly_share), and the level shifts flagged at the known breaks.
   F22. v1.4.0, W2: with units.person false, the first paragraph of the Methods says that the counts are of the unit,
       not of persons.
+  F23. v1.4.0, J5: "Data and strata" gives each default rule of the request that the analysis chat applied
+      (rules_applied), with what it did and its case quoted from the specification (C29).
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -133,7 +135,7 @@ import os
 import re
 import sys
 
-from hub import keys as K, spec as specmod, tables as T, write_with_keys as W
+from hub import check_report, keys as K, spec as specmod, tables as T, write_with_keys as W
 from hub.figures.common import minn_sentence, small_sentence
 
 SENS_NAMES = {"prevalence": "the overall share", "VPC_ASD_crude": "the crude VPC of the A-SD strata",
@@ -323,6 +325,20 @@ class Report:
                        f"{k(f'spec.exclude_area_periods.{i}.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'}")
         return out
 
+    def rules_text(self):
+        """F23 (v1.4.0, J5): each default rule of the request that the analysis chat applied (rules_applied), with its
+        case, quoted from the specification (C29)."""
+        parts = []
+        for i, x in enumerate(self.spec.get("rules_applied") or []):
+            what = {"no_stratum_reaches_minn": f"the minimum stratum size of the engine was set to minn = "
+                                               f"{k('meta.settings.minn', 'n')}",
+                    "outside_grid": f"the {self.U} outside the stratum grid were declared with the meaning and the source "
+                                    f"that the request gives"}[x["rule"]]
+            case_ = str(x["case"]).rstrip()
+            parts.append(f"{check_report.RULE_SENTENCE}, {what}. The case: {k(f'spec.rules_applied.{i}.case', 't')}"
+                         f"{'' if case_.endswith(('.', '!', '?')) else '.'}")
+        return " ".join(parts)
+
     def breaks_text(self):
         """F19 (Q3): the known breaks in the reporting of the source."""
         parts = []
@@ -359,6 +375,9 @@ class Report:
         lo = self.left_out_items()                                                                  # F19, Q4
         if lo:
             self.add("p", sec, " ".join(lo) + f" The analysis treats {'it' if len(lo) == 1 else 'them'} as not reported.")
+        rt = self.rules_text()                                                                      # F23, J5
+        if rt:
+            self.add("p", sec, rt)
         for o in self.outs:
             al = o["alias"]
             b = f"{al}.build."
@@ -812,7 +831,7 @@ class Report:
         grp = (f" Blue, {k('spec.area.group.label', 't')}. Orange, other {Ap}." if g else "")
         src = f" Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}."
         minn = self.spec["settings"]["minn"]
-        hatch = lambda al, what: (f" Hatched: strata with fewer than {minn} {U}, which have no {what} (minn)."
+        hatch = lambda al, what: (f" Hatched: strata with fewer than {minn} {self.Usg if minn == 1 else U}, which have no {what} (minn)."
                                   if self.v(al + ".d.n_below_minn") else "")                                         # F7
         cap = {}
         cap["fig1"] = lambda al: f"Figure 1. Flow into the analytical sample. The counts are those of the locked file.{src}"

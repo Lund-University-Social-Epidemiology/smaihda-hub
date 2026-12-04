@@ -148,6 +148,10 @@ def stage1(spec_path, out):
         for w in specmod.scope_warnings(spec):     # V5: the question is asked before the spec is locked
             print(f"WARNING {w}", file=sys.stderr)
             f.write(f"# WARNING {w}\n")
+        for m in exceptions_missing(spec_path):    # v1.4.0, J5: the run refuses until the request answers it
+            w = f"mode exceptions: the specification does not give {m}, which the request answers in advance"
+            print(f"WARNING {w}", file=sys.stderr)
+            f.write(f"# WARNING {w}\n")
         for w in texts:
             print(f"WARNING {w}", file=sys.stderr)
             f.write(f"# WARNING {w}\n")
@@ -253,6 +257,12 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         print(f"WARNING {w}", file=sys.stderr)
         L("Stage 1", "Scope warning", "Outside the tested ranges of this release; the question is asked before the spec is "
           "locked, and the user's choice is recorded in this log (USER)", f"WARNING {w}")
+    miss = exceptions_missing(spec_path)                                                  # v1.4.0, J5
+    if miss:
+        raise RunError("mode exceptions: the request answers in advance what a STOP asks, and the specification does not "
+                       "give " + " or ".join(miss) + ". Question for the user: " +
+                       "; ".join({"status": "is the analysis preliminary or final?",
+                                  "units.person": "is the unit of the counts a person?"}[m] for m in miss))
     lp = specmod.lock_path(spec_path, out)
     if os.path.exists(lp):
         rec = specmod.check_lock(spec_path, out)
@@ -265,6 +275,17 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     with open(spec_path, encoding="utf-8") as f:
         raw = _yaml.safe_load(f) or {}
     L("Stage 1", "Status", f"{spec['status']} ({'USER' if 'status' in raw else 'DEFAULT'})", "")       # v1.3.0, S1, A6
+    L("Stage 1", "Mode", f"{MODE_WORDS[spec['mode']]} ({'USER' if 'mode' in raw else 'DEFAULT'})", "")    # v1.4.0, J5
+    if spec["mode"] == "exceptions":
+        L("Stage 1", "Rules of the request", ", ".join(f"{k_} {v_}" for k_, v_ in spec["rules"].items())
+          + f" ({'USER' if raw.get('rules') else 'DEFAULT'})", "")
+    for x in spec["rules_applied"]:                                                                  # J5 (C29)
+        if x["rule"] == "no_stratum_reaches_minn":
+            ck = f"settings.minn {spec['settings']['minn']}"
+        else:
+            ck = "outside the stratum grid declared for " + ", ".join(o["alias"] for o in spec["outcomes"] if o.get("outside_grid"))
+        L("Stage 1", "Rule of the request applied", f"{x['rule']}: {specmod.RULE_WORDS[x['rule']]}. The case: "
+          f"{' '.join(str(x['case']).split())} (USER, a rule of the request)", ck)
     if spec.get("rerun_of"):                                                                         # v1.3.0, S2
         r_ = spec["rerun_of"]
         L("Stage 1", "Rerun", f"Run {specmod.run_number(spec)} of {pid}. It replaces run {r_['run']}, delivered "
@@ -389,7 +410,8 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     fails_t, lines_t = C.check(R, spec, text, rows, formulas=report_full.formula_strings(R, spec))
     for fl_, ln_ in (C.check_references(text), C.check_sensitivity_text(R, spec, text),     # v1.3.0, D1 and D2
                      C.check_margin_words(R.S["build.margins"]["value"], text),             # v1.4.0, B3 (C27)
-                     C.check_person_sentence(spec, text)):                                  # v1.4.0, W2 (C28)
+                     C.check_person_sentence(spec, text),                                   # v1.4.0, W2 (C28)
+                     C.check_rules_applied(spec, text, log)):                               # v1.4.0, J5 (C29)
         fails_t += fl_
         lines_t = [x for x in lines_t if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails_t == 0 else f"FAIL ({fails_t})")]
     fails_f, lines_f = C.check_figures(R, fig_keys, spec, text)
@@ -455,6 +477,21 @@ def sensitivity_log(spec, spec_path, sens_out):
     return "Versions of the specification: " + "; ".join(parts), "; ".join(chk)
 
 
+MODE_WORDS = {"exceptions": "stop at exceptions", "steps": "stop at each step"}             # v1.4.0, J5
+
+
+def exceptions_missing(spec_path):
+    """v1.4.0, J5: in mode exceptions the request answers in advance what a STOP asks, so that the specification gives
+    the status and whether the unit is a person. Returns the fields missing (none in mode steps)."""
+    import yaml
+    with open(spec_path, encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+    if raw.get("mode") != "exceptions":
+        return []
+    return [m for m, has in (("status", "status" in raw), ("units.person", "person" in (raw.get("units") or {})))
+            if not has]
+
+
 def yaml_settings(spec_path):
     """The settings written in the spec file itself, before the defaults (the source of a decision: USER or DEFAULT)."""
     import yaml
@@ -504,9 +541,12 @@ def publisher(spec, base=None):
 
 
 def registry_row(spec, out, base=None):
-    """v1.3.0, S3 (answer 8 of STOP A): the row of claude/HUB_registry.md in its eleven columns, with the status and no
-    result, written as <ID>_registry_row.md (<ID>_r<n>_registry_row.md for a rerun) beside the package and in it.
-    v1.4.0, F3: the column Source begins with the publisher (publisher()), where it is known."""
+    """v1.3.0, S3 (answer 8 of STOP A): the row of claude/HUB_registry.md, with the status and no result, written as
+    <ID>_registry_row.md (<ID>_r<n>_registry_row.md for a rerun) beside the package and in it.
+    v1.4.0, F3: the column Source begins with the publisher (publisher()), where it is known.
+    v1.4.0, J5: thirteen columns, with the mode of the analysis chat and the review, Pending until the review of the
+    package; the analysis chat writes the outcome of the review in its place when it adds the row to the registry. The
+    rows of earlier releases keep their eleven columns."""
     pid = spec["id"]
     with open(os.path.join(out, f"{pid}_results_locked.json"), encoding="utf-8") as f:
         meta = json.load(f)["meta"]
@@ -524,12 +564,13 @@ def registry_row(spec, out, base=None):
     src = f"{pub + ', ' if pub else ''}{spec['source']['dataset']} ({when})"
     cells = [pid, datetime.date.today().isoformat(), src, str(spec["source"]["extract_date"]),
              spec["source"]["licence"], data_sha, meta["spec"]["sha256"], f"v{meta['toolkit']['version']}",
-             f"v{meta['engine']['version']}", spec["level"], status]
+             f"v{meta['engine']['version']}", spec["level"], status,
+             MODE_WORDS[spec["mode"]].capitalize(), "Pending"]                                  # v1.4.0, J5
     stem = specmod.package_stem(spec)[:-len("_package")]
     p = os.path.join(out, f"{stem}_registry_row.md")
     with open(p, "w", encoding="utf-8") as f:
         f.write("| ID | Date | Source | Extract date | Licence | SHA-256 of data | SHA-256 of spec | Hub tag | Engine tag | Level "
-                "| Status |\n|---|---|---|---|---|---|---|---|---|---|---|\n")
+                "| Status | Mode | Review |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
         f.write("| " + " | ".join(str(c).replace("|", "/") for c in cells) + " |\n")
     return p
 

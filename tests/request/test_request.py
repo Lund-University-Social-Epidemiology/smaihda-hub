@@ -50,7 +50,8 @@ EXPECTED = {
     "data.totals": "unknown", "data.breaks": [], "outcome1.case_plural": "long waits", "outcome1.higher_is_worse": True,
     "outcome2.name": None, "area.plural": "regions", "area.include": ["alla"],
     "strata.dimensions": ["kön: kvinnor, män", "ålder: 0-17, 18-64, 65+"], "units.plural": "contacts",
-    "units.person": False, "period.plural": "months", "settings.minn": "10", "rules.no_stratum_reaches_minn": "stop",
+    "units.person": False, "period.plural": "months", "settings.minn": "10",
+    "masking.sensitivity": "H2, H3, H4, H5, H6", "rules.no_stratum_reaches_minn": "stop",
     "rules.outside_grid": "declare",
 }
 

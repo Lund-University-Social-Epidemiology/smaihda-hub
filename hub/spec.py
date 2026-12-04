@@ -86,6 +86,10 @@ refuses it with a message that names the question for the user, and run_analysis
   V19. source.documents (v1.4.0, R3): the files that describe the data, each {path, description, licence} with an
       optional sha256 and url; listed with their SHA-256 in the data report and the analysis log, and copied into the
       package where their licence allows redistribution, otherwise referenced.
+  V24. mode, rules and rules_applied (v1.4.0, J5): the mode of the analysis chat (exceptions or steps; a specification
+      without it has the flow of v1.3.0, steps), the default rule of the request for each case that only the data show
+      (rules.no_stratum_reaches_minn: stop or minn_1; rules.outside_grid: stop or declare; default stop), and each rule
+      that the chat applied with its case (rules_applied), recorded in the analysis log and the full report.
   V23. B1 (v1.4.0): units.plural, outcomes[].case_words.plural and area.plural default to the singular with an s, as
       period.plural does, so that the requester gives a plural only where it is irregular (strata, analyses). The Swedish
       words keep both forms: no rule fits them (kontakt, kontakter; region, regioner).
@@ -128,6 +132,13 @@ DEFAULT_SETTINGS = {
     "anomaly_share": {"z": 3, "min_pp": 5},     # v1.4.0, Q1 (Johan, STOP A of 2026-12-04)
 }
 DEFAULT_MASKING = {"primary": "complete_case", "sensitivity": ["H2", "H3", "H4", "H5", "H6"]}
+MODES = ("exceptions", "steps")                                   # V24 (v1.4.0, J5)
+RULES = {"no_stratum_reaches_minn": ("stop", "minn_1"), "outside_grid": ("stop", "declare")}
+DEFAULT_RULES = {"no_stratum_reaches_minn": "stop", "outside_grid": "stop"}
+RULE_WORDS = {"no_stratum_reaches_minn": "minn set to 1, by the rule of the request for an area or a stratum that "
+                                         "reaches minn in no stratum or area",
+              "outside_grid": "the units outside the stratum grid declared with the meaning and the source of the request, "
+                              "by its rule"}
 MASKING_HANDLINGS = ("H2", "H3", "H4", "H5", "H6")     # hub/sensitivity.py (VT SI-3a)
 TAG_RE = re.compile(r"^[A-Z][A-Z0-9]{1,5}$")
 
@@ -195,6 +206,9 @@ def with_defaults(spec):
         s["period"].setdefault("plural", s["period"]["label"] + "s")
     s.setdefault("toolkit", {})
     s.setdefault("status", "final")                             # V16 (v1.3.0, S1): default final, its source in the log
+    s.setdefault("mode", "steps")                               # V24 (v1.4.0, J5): a spec without it, the flow of v1.3.0
+    s["rules"] = dict(DEFAULT_RULES, **(s.get("rules") or {})) if isinstance(s.get("rules") or {}, dict) else s.get("rules")
+    s.setdefault("rules_applied", [])
     if isinstance(s.get("source"), dict):
         s["source"]["breaks"] = s["source"].get("breaks") or []     # V14
     s["exclude_area_periods"] = s.get("exclude_area_periods") or []   # V15
@@ -495,6 +509,49 @@ def unreported_expected_problems(spec):
     return e
 
 
+def mode_problems(spec):
+    """V24 (v1.4.0, J5): mode (exceptions or steps), rules (the default rule for each case that only the data show: stop,
+    or minn_1 and declare) and rules_applied (each {rule, case}: a rule that the analysis chat applied, with the case in
+    words; only a rule that the request chose, not stop). Returns the problems."""
+    e = []
+    if spec.get("mode") not in MODES:
+        e.append(f"mode {spec.get('mode')!r} must be exceptions or steps. Question for the user: should the analysis stop "
+                 f"at exceptions only, or at each step?")
+    rules = spec.get("rules")
+    if not isinstance(rules, dict):
+        return e + ["rules must be a mapping of each case that only the data show to its rule"]
+    for k_, v_ in rules.items():
+        if k_ not in RULES:
+            e.append(f"rules.{k_}: not a rule of the hub; the rules are {', '.join(RULES)}")
+        elif v_ not in RULES[k_]:
+            e.append(f"rules.{k_} {v_!r} must be {' or '.join(RULES[k_])}")
+    ra = spec.get("rules_applied")
+    if not isinstance(ra, list):
+        return e + ["rules_applied must be a list of {rule, case}"]
+    for i, x in enumerate(ra):
+        pre = f"rules_applied[{i}]"
+        if not isinstance(x, dict) or set(x) - {"rule", "case"}:
+            e.append(f"{pre} must be a mapping with rule and case"); continue
+        if x.get("rule") not in RULES:
+            e.append(f"{pre}.rule {x.get('rule')!r} is not a rule of the hub")
+        elif rules.get(x["rule"]) == "stop":
+            e.append(f"{pre}: the rule {x['rule']} is stop in the request (rules.{x['rule']}); a rule is applied only "
+                     f"where the request chose it")
+        if not _text(x.get("case")):
+            e.append(f"{pre}.case must say the case that the data showed, in words")
+    applied = {x.get("rule") for x in ra if isinstance(x, dict)}
+    if applied and spec.get("mode") != "exceptions":
+        e.append("rules_applied: a rule of the request is applied only in mode exceptions; in mode steps the user decides "
+                 "each case at the STOP of stage 1")
+    if "no_stratum_reaches_minn" in applied and (spec.get("settings") or {}).get("minn") != 1:
+        e.append("rules_applied: the rule no_stratum_reaches_minn sets settings.minn to 1, and settings.minn is "
+                 f"{(spec.get('settings') or {}).get('minn')!r}")
+    if "outside_grid" in applied and not any(o.get("outside_grid") for o in spec.get("outcomes") or []):
+        e.append("rules_applied: the rule outside_grid declares the units outside the stratum grid in "
+                 "outcomes[].outside_grid, and no outcome declares them")
+    return e
+
+
 def unit_is_person(spec):
     """V22 (v1.4.0, W2): whether the unit of the counts is a person (units.person, default true). With false, the full
     report and the report sheets say in one sentence that the counts are of the unit, not of persons."""
@@ -576,6 +633,9 @@ def quoted_texts(spec, lang=None):
             add(f"exclude_area_periods[{i}].sv.reason", (x.get("sv") or {}).get("reason"), "sv")
     if isinstance(spec.get("rerun_of"), dict):
         add("rerun_of.changes", spec["rerun_of"].get("changes"), "en")
+    for i, x in enumerate(spec.get("rules_applied") or []):                         # v1.4.0, J5: the full report writes it
+        if isinstance(x, dict):
+            add(f"rules_applied[{i}].case", x.get("case"), "en")
     return out
 
 
@@ -635,6 +695,8 @@ def validate(spec, base_dir=".", data=True):
         elif f.get("sha256") and sha256_file(p) != f["sha256"]:
             _err(e, f"source file {f['path']}: SHA-256 differs from the spec")
     for x in document_problems(spec, base_dir, data) + unreported_expected_problems(spec):     # v1.4.0, R3 (V19, V20)
+        _err(e, x)
+    for x in mode_problems(spec):                                                           # v1.4.0, J5 (V24)
         _err(e, x)
     up = (spec.get("units") or {}).get("person")                                            # v1.4.0, W2 (V22)
     if up is not None and not isinstance(up, bool):

@@ -372,7 +372,8 @@ class Builder:
         chance = " and ".join(f"about {k(o['alias'] + '.d.gamma_sig_chance', '0')} of the {k(o['alias'] + '.d.K_std', 'n')} "
                               f"{self.pl(o['alias'] + '.d.K_std', 'stratum', 'strata')} ({o['label']})" for o in self.outs)
         below = any(self.R.S[o["alias"] + ".d.n_below_minn"]["value"] for o in self.outs)             # T9
-        kdef = (f"K, the number of A-SD strata with at least {self.spec['settings']['minn']} {self.U}, those of the "
+        mn = self.spec["settings"]["minn"]                          # v1.4.0, J5: minn 1 by a rule of the request
+        kdef = (f"K, the number of A-SD strata with at least {mn} {self.U1 if mn == 1 else self.U}, those of the "
                 f"size-standardised decomposition" if below else "K, the number of occupied A-SD strata")
         note = (f"Q1 to Q6, the question of Section 2.3.2 of the ESS preprint that each row answers. An asterisk marks a measure "
                 f"computed as if all contexts had the same size, that is, all A-SD strata or, for the coAUC* of the {A}, all "

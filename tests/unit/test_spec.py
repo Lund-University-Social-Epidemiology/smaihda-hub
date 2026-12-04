@@ -77,6 +77,42 @@ for bad_spec, what, word in (
         check(f"refused: {what}", False, "no error")
     except S.SpecError as e:
         check(f"refused: {what}", word in str(e), str(e))
+# v1.4.0, J5 (V24): the mode, the rules of the request and the rules applied; B1: the English plurals by default
+import copy as _copy
+d = os.path.dirname(src)
+check("J5: a specification without mode has mode steps and the rules stop (the flow of v1.3.0)",
+      sp["mode"] == "steps" and sp["rules"] == {"no_stratum_reaches_minn": "stop", "outside_grid": "stop"}
+      and sp["rules_applied"] == [])
+ok_x = _copy.deepcopy(sp)
+ok_x.update(mode="exceptions", rules={"no_stratum_reaches_minn": "minn_1"},
+            rules_applied=[{"rule": "no_stratum_reaches_minn", "case": "A stratum reaches the minimum size in no region."}])
+ok_x["settings"] = dict(sp["settings"], minn=1)
+S.validate(S.with_defaults(ok_x), d)
+check("J5: mode exceptions with the rule minn_1 applied and settings.minn 1 accepted (clean control)", True)
+for mut, what, word in (
+        (lambda x: x.update(mode="fast"), "a mode other than exceptions or steps", "mode"),
+        (lambda x: x.update(rules={"no_stratum_reaches_minn": "drop"}), "a value of a rule outside its choices", "minn_1"),
+        (lambda x: x.update(rules={"masked": "stop"}), "a rule the hub does not have", "rules.masked"),
+        (lambda x: x["settings"].update(minn=10), "the rule minn_1 applied with settings.minn 10", "settings.minn"),
+        (lambda x: x.update(rules={}), "a rule applied that the request left at stop", "is stop in the request"),
+        (lambda x: x.update(mode="steps"), "a rule applied in mode steps", "only in mode exceptions"),
+        (lambda x: x["rules_applied"][0].update(case=""), "a rule applied without its case", "case"),
+        (lambda x: x.update(rules={"outside_grid": "declare"}, rules_applied=[{"rule": "outside_grid", "case": "Units."}]),
+         "the rule outside_grid applied with no outcome declaring the units", "no outcome declares")):
+    bad = _copy.deepcopy(ok_x)
+    mut(bad)
+    try:
+        S.validate(S.with_defaults(bad), d)
+        check(f"J5 refused: {what}", False, "no error")
+    except S.SpecError as e:
+        check(f"J5 refused: {what}", word in str(e), str(e))
+b1 = S.with_defaults({"units": {"singular": "visit"}, "outcomes": [{"case_words": {"singular": "event"}}],
+                      "area": {"label": "county"}, "period": {"label": "month"}})
+b1i = S.with_defaults({"units": {"singular": "child", "plural": "children"}, "area": {"label": "county", "plural": "counties"},
+                       "period": {"label": "month"}})
+check("B1: units.plural, case_words.plural and area.plural default to the singular with an s, and a given irregular "
+      "plural is kept", (b1["units"]["plural"], b1["outcomes"][0]["case_words"]["plural"], b1["area"]["plural"],
+                         b1i["units"]["plural"], b1i["area"]["plural"]) == ("visits", "events", "countys", "children", "counties"))
 # locking: a copy beside the data path so that relative paths still resolve
 tmpd = tempfile.mkdtemp(dir=os.path.dirname(src))
 try:

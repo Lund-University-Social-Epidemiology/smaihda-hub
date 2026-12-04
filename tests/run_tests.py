@@ -33,6 +33,11 @@ PY = sys.executable
 TESTS = [
     ("unit/test_keys", "fast", ["tests/unit/test_keys.py"],
      "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file."),
+    ("unit/test_spec", "fast", ["tests/unit/test_spec.py"],
+     "The specification of hub/spec.py on the golden VT spec: its defaults, the pairing of twin_dimension, the masking "
+     "handlings, sensitivity_extra and weights, and the lock (a change after locking is caught), each refusal with its "
+     "word. Run by the runner from v1.4.0 (it was not before). v1.4.0: the mode, the rules of the request and the rules "
+     "applied (J5, V24), with a clean control and eight planted refusals, and the English plurals by default (B1)."),
     ("unit/test_scope", "fast", ["tests/unit/test_scope.py"],
      "The scope of the hub: a spec with a report sheet in another language than English or Swedish, with an outcome where "
      "a higher share is not worse, with fewer than two areas, with unpooled periods, another primary masking handling or "
@@ -57,7 +62,8 @@ TESTS = [
      "docs/reporting_rules.md equals hub/sv.py, and the documents of item 3 name no version of the hub; v1.4.0: every "
      "pointer to a section of the analysis guide names its number and its title and they agree (F4), and CITATION.cff, "
      ".zenodo.json and the README name the same authors (J3), and the golden job of GitHub Actions runs the stress test "
-     "(E5); each with planted errors and a clean control."),
+     "(E5), and each section of the request that the defaults table names holds or describes the field (J4); each with "
+     "planted errors and a clean control."),
     ("unit/test_review_tools", "fast", ["tests/unit/test_review_tools.py"],
      "The tools of a review (v1.3.0): hub/compare_results.py finds equal two locked results files that differ only in the "
      "times of creation and locking, and reports one scalar changed, a key removed, an array changed and another field of "
@@ -142,7 +148,8 @@ TESTS = [
      "statistical database with units outside the stratum grid (four of six months, and one year), and their words as an "
      "eleventh set; on every base the report sheet, the full report with its captions and Figure 1 name the periods of "
      "the analysis, with the range and the count of the source planted on the sheet and found. v1.4.0 (F2): an eighth "
-     "base, the monthly export with the status preliminary, rerun_of, two known breaks and a left-out region-month."),
+     "base, the monthly export with the status preliminary, rerun_of, two known breaks and a left-out region-month; "
+     "(J5) in mode exceptions with both rules of the request applied, minn 1 and the units outside the grid declared."),
     ("swedish/test_swedish", "fast", ["tests/swedish/test_swedish.py", "--out", "{out}"],
      "The report sheet in Swedish (v1.1.0): the golden VT and Malmö cases and the long table of the second structure, "
      "with their Swedish words, run end to end with every check passed, the Swedish sheet among them (every number in its "
@@ -172,7 +179,12 @@ TESTS = [
      "margin; a masked cell in a region-month with units outside the grid stops with its message (planted). One period x "
      "left-out area-periods is refused at validation. Planted errors, each with its run as the clean control: the sentences of D1 of v1.2.0, the references "
      "of D2 and A1, the sentence of A2, a number moved after a long URL (D3), and a stray 90 outside the label on an "
-     "English and a Swedish sheet (D4)."),
+     "English and a Swedish sheet (D4). v1.4.0 (J5): three runs in mode exceptions, one with the rule outside_grid "
+     "applied and one with the rule no_stratum_reaches_minn (minn 1), and the others in mode steps; each run gives the "
+     "mode in the analysis log, each rule applied in Data and strata and the log, and the registry row in thirteen "
+     "columns with its mode and the review Pending; planted: the sentence or the log row of a rule removed, a sentence "
+     "written where none applies (C29), and a specification in mode exceptions without the status or units.person, "
+     "refused before it is locked."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "

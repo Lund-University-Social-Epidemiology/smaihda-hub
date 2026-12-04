@@ -87,6 +87,18 @@ RUNS = [  # a pairwise design (every pair of values in at least one run; v1.4.0:
     dict(level="publication", examples="with", masked="masked", outside="without", periods="several", status="preliminary", breaks="with", left_out="without"),
 ]
 SV_RUNS = {2, 4, 6, 8}
+# v1.4.0, J5: the mode of the analysis chat and the rules of the request. Not an axis of the pairwise design: a rule
+# applies only where its case is in the data (outside_grid with units outside the grid), so that the runs in mode
+# exceptions are chosen. Run 4 applies the rule outside_grid, run 6 the rule no_stratum_reaches_minn (minn 1), run 2
+# applies none; the other runs have no mode (steps, DEFAULT).
+EXCEPTIONS = {
+    2: dict(rules={}, applied=[]),
+    4: dict(rules={"outside_grid": "declare"},
+            applied=[{"rule": "outside_grid", "case": "The published totals of Region B and Region C count contacts that "
+                                                      "belong to no stratum."}]),
+    6: dict(rules={"no_stratum_reaches_minn": "minn_1"},
+            applied=[{"rule": "no_stratum_reaches_minn", "case": "A synthetic case of the tests, in which a stratum is "
+                                                                 "below the minimum size in every region."}])}
 EXCLUDED_PAIR = lambda r: False              # v1.4.0: no pair is excluded (B4 and B6 of v1.3.0 removed the two exclusions)
 SEVERAL, ONE = M.MONTHS[1:5], ["2025-03"]
 OUTSIDE = {("Region B", "2025-02"): {"sex": {"0–17": (5, 1), "18–64": (7, 2)}},
@@ -142,6 +154,12 @@ def make_spec(d, i, r):
         if sv:
             sp["source"]["breaks"][0]["sv"] = {"event": "Regionerna började rapportera till en ny nationell databas."}
             sp["source"]["breaks"][1]["sv"] = {"event": "Ett nytt journalsystem i dessa regioner."}
+    if i in EXCEPTIONS:                                                  # v1.4.0, J5
+        e_ = EXCEPTIONS[i]
+        sp.update(mode="exceptions", rules=dict(e_["rules"]), rules_applied=copy.deepcopy(e_["applied"]))
+        sp["units"]["person"] = False if i == 4 else True                # the request answers the unit in advance
+        if "no_stratum_reaches_minn" in e_["rules"]:
+            sp.setdefault("settings", {})["minn"] = 1
     if r["left_out"] == "with":
         if r["periods"] == "one":                                    # v1.4.0, B6: an area left out as a whole
             x = dict(area="Region F", period="all", reason="The publisher reports that the figures of the region are wrong.",
@@ -155,10 +173,14 @@ def make_spec(d, i, r):
         sp["exclude_area_periods"] = [x]
     p = M.write_spec(sp, os.path.join(d, "spec.yaml"))
     if r["outside"] == "with":                                         # n and cases from the draft of stage 1, as the guide says
+        ra = sp.pop("rules_applied", None)                             # J5: the chat applies the rule after stage 1 shows it
+        p = M.write_spec(sp, p)
         _, res, files = run_analysis.stage1(p, os.path.join(d, "stage1"))
         with open(files["spec_draft"], encoding="utf-8") as f:
             draft = yaml.safe_load(f)
         sp["outcomes"][0]["outside_grid"] = draft["outcomes"][0]["outside_grid"]
+        if ra is not None:
+            sp["rules_applied"] = ra
         M.write_spec(sp, p)
     return p
 
@@ -240,6 +262,18 @@ def main(argv=None):
                    (full.count("Left out on the decision of the user:") >= 2 and "| left out |" in full.replace("left out |", "left out |")
                     and "The publisher reports that the figures of the " in st_en) == lo))
         st.append(("Table A with its panel of the share of long waits", "*Share of long waits (%)*" in full))
+        log_ = read(os.path.join(o, f"{pid}_analysis_log.md"))                                    # v1.4.0, J5
+        exc = i in EXCEPTIONS
+        st.append(("the mode in the analysis log", ("| Mode | stop at exceptions (USER) |" in log_) if exc
+                   else ("| Mode | stop at each step (DEFAULT) |" in log_)))
+        na = len(EXCEPTIONS[i]["applied"]) if exc else 0
+        st.append(("each rule of the request applied, in Data and strata and in the analysis log",
+                   re.sub(r"\s+", " ", full).count(C.RULE_SENTENCE) == na and log_.count("| Rule of the request applied |") == na
+                   and all(x["case"] in re.sub(r"\s+", " ", full) for x in (EXCEPTIONS[i]["applied"] if exc else []))))
+        rr = read(run_analysis.registry_row(spec, o)).splitlines()
+        st.append(("the registry row in thirteen columns, with the mode and the review Pending",
+                   len(rr) == 3 and rr[0].count("|") == 14 and rr[2].count("|") == 14 and rr[2].endswith(
+                       f"| {'Stop at exceptions' if exc else 'Stop at each step'} | Pending |")))
         if r["level"] == "publication":
             kit = os.path.join(o, f"{pid}_stata_kit", f"{pid}_rebuild_check.do")
             st.append(("the rebuild do-file of the Stata kit with the index columns of the reader (A4)", os.path.exists(kit)))
@@ -295,6 +329,25 @@ def main(argv=None):
     chk(f"planted A2 (run {i}, masked cells, masking.sensitivity []): the sentence of v1.2.0 'allocated or dropped in the "
         f"sensitivity analyses' is found; the run itself is clean", bad != full and fa >= 1 and
         C.check_sensitivity_text(R, spec, full)[0] == 0)
+    # J5 (C29): the sentence of a rule applied removed, and one written in a run that applies none
+    if 4 in runs and 2 in runs:
+        r, sp_path, o, spec, full, R, rows, sheet_en = runs[4]
+        log4 = [tuple(c.strip() for c in ln.strip("|").split("|")) for ln in read(os.path.join(o, f"{spec['id']}_analysis_log.md")).splitlines()
+                if ln.startswith("| Stage")]
+        clean4 = C.check_rules_applied(spec, full, log4)[0]
+        cut = re.sub(re.escape(C.RULE_SENTENCE) + r"[^\n]*?The case: [^\n]*?stratum\.", "", full, count=1)
+        f_cut = C.check_rules_applied(spec, cut, log4)[0]
+        f_log = C.check_rules_applied(spec, full, [x for x in log4 if x[1] != "Rule of the request applied"])[0]
+        r2, _, o2, spec2, full2, *_ = runs[2]
+        extra = full2.replace("## Methods", C.RULE_SENTENCE + ", the minimum stratum size of the engine was set to minn = "
+                              "1. The case: none.\n\n## Methods", 1)
+        clean2, f_extra = C.check_rules_applied(spec2, full2)[0], C.check_rules_applied(spec2, extra)[0]
+        chk("planted J5 (C29, runs 4 and 2): the sentence of the rule applied removed from the full report, its row removed "
+            "from the analysis log, and a sentence of a rule written where the specification records none, are each found; "
+            "the runs themselves are clean", (clean4, clean2) == (0, 0) and cut != full and min(f_cut, f_log, f_extra) >= 1
+            and extra != full2, f"{clean4} {clean2} {f_cut} {f_log} {f_extra}")
+    else:
+        chk("planted J5: runs 2 and 4 in mode exceptions", False, "a run failed")
     # D3: a passage whose key follows a URL longer than the window of the context: clean, and with the date moved
     i = 1
     r, sp_path, o, spec, full, R, rows, sheet_en = runs[i]
@@ -364,8 +417,8 @@ def main(argv=None):
         f"several periods (run {i2}) both rows (clean control)", a1 == (1, 0, True) and a2 == (1, 1, False), f"{a1} {a2}")
 
     # S1 and A6 (review of STOP V): the draft writes the status as a commented line, and the log gives USER only where the
-    # specification holds the field
-    i = 2
+    # specification holds the field (a run in mode steps; v1.4.0: run 2 is in mode exceptions)
+    i = 8
     r, sp_path, o, spec, full, R, rows, sheet_en = runs[i]
     log_user = read(os.path.join(o, f"{spec['id']}_analysis_log.md"))
     with open(sp_path, encoding="utf-8") as f:
@@ -384,6 +437,28 @@ def main(argv=None):
         "field, and the analysis log records the default as DEFAULT; with status written, the log records USER",
         "\n# status: final   # QUESTION" in dr and "status" not in (yaml.safe_load(dr) or {})
         and "| Stage 1 | Status | final (DEFAULT) |" in log_def and f"| Stage 1 | Status | {r['status']} (USER) |" in log_user)
+    # J5: in mode exceptions the run refuses a specification without the status, or without units.person, before it
+    # locks anything (run 2 is the clean control)
+    with open(runs[2][1], encoding="utf-8") as f:
+        raw2 = yaml.safe_load(f)
+    msgs = []
+    for drop in ("status", "person"):
+        x = copy.deepcopy(raw2)
+        (x if drop == "status" else x["units"]).pop(drop)
+        dd = os.path.join(out, f"exceptions_no_{drop}")
+        shutil.rmtree(dd, ignore_errors=True)
+        os.makedirs(dd)
+        shutil.copy(os.path.join(os.path.dirname(runs[2][1]), "export.xlsx"), os.path.join(dd, "export.xlsx"))
+        px = M.write_spec(x, os.path.join(dd, "spec.yaml"))
+        try:
+            run_analysis.run(px, os.path.join(dd, "out"), pdf=False, package=False, skip_manifest=True)
+            msgs.append("")
+        except run_analysis.RunError as e:
+            msgs.append(str(e) if not os.path.exists(specmod.lock_path(px, os.path.join(dd, "out"))) else "locked")
+    chk("planted J5: in mode exceptions a specification without the status, and one without units.person, is refused "
+        "before it is locked, with its question; run 2, with both, is the clean control",
+        2 in runs and "status. Question for the user: is the analysis preliminary or final?" in msgs[0]
+        and "units.person. Question for the user: is the unit of the counts a person?" in msgs[1], " / ".join(msgs)[:300])
 
     # V15 and B6 (v1.4.0): with one period an area-period left out leaves its area out as a whole (run 7); leaving out
     # all areas but one is refused with its question
