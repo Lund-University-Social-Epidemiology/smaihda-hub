@@ -21,6 +21,13 @@ Asked (USER): the task `task_v1.4.0.md` (approved by Johan on 2026-12-04), with 
 | Step | Decision (source) | Check and result |
 |---|---|---|
 | E6 | The sections of v1.0.1 to v1.3.0 moved verbatim to `docs/history/build_log_v1.0.1.md` to `_v1.3.0.md`, at the start, before the tested commit, since `docs/history/` is inside the manifest (USER, E6) | The moved text equals the text removed from this log |
+| J3 | Juan Merlo second author in `CITATION.cff`, `.zenodo.json` and the README; Acknowledgements removed. The search of the repository and `engine/` (Raquel, Perez-Vicente, Perez Vicente, Pérez, Perez, Vicente, RPV; case-insensitive; also inside the two Excel files) gave the hits of STOP A; each that named her as taking part in the hub changed as approved (`hub/stata_kit.py`, `tests/golden/vt/test_results.py`, `docs/design/build_prompt.md`, `docs/design/step1_mapping.md`, `docs/history/build_log_v1.0.0.md`); the author lists of the engine, the two preprints and the waiting-time study, and the file name `RPV_rebuild_check_reconstructed.do` of the VT package, unchanged; the engine unchanged (USER, STOP A and answer 4a) | The search repeated: only author lists and that file name remain. `unit/test_docs`: CITATION.cff, .zenodo.json and the README name the same authors, planted error found |
+| J2 | The README of one screen (what, receive, order, cite, authors, contact `johan.oberg@med.lu.se`); its sections moved verbatim to `docs/scope.md`, `docs/reproducing.md`, `docs/licences.md` and `docs/how_the_hub_works.md`. Draft of the "About" box for Johan: description "Analysis hub for Simple-Means MAIHDA (S-MAIHDA): turns published health statistics or open survey data into a locked, checked analysis with a full report and a two-page report sheet."; topics `maihda`, `intersectionality`, `health-inequalities`, `social-epidemiology`, `multilevel-analysis`, `public-health`, `reproducible-research` (USER) | `unit/test_docs` reads the new documents (paths, versions) |
+| F1 | No fixed count of checks in the descriptions of `tests/run_tests.py`; what v1.3.0 and v1.4.0 added (USER, review of v1.3.0) | |
+| F2 | `make_sdb.record_fields()`: status preliminary, `rerun_of`, two breaks, a left-out region-month; an eighth base of `wording` and a sixth run of `swedish`. The Swedish grammar check of the test now sets aside every text of the spec that the sheet quotes, as the matrix test does: the Swedish event of a break ("Regionerna började ...") gave DEFINITE findings in the user's own text (found here) (USER, review of v1.3.0) | `wording/test_wording` 137 of 137 (8 bases x 11 word sets, 280 texts, 0 findings); `swedish/test_swedish` 90 of 90 (6 runs, 42 sheets, 0 findings) |
+| F3 | `source.publisher` (optional), else the publisher of the profile where it names one, first in the column Source of the registry row (USER, review of v1.3.0) | `readme_run`: golden VT row begins with Socialstyrelsen; a rerun with `source.publisher`; the generic profile gives the dataset alone (clean control) |
+| F4 | Pointers to the analysis guide with number and title; the two pointers to reruns corrected to section 8 (USER, review of v1.3.0) | `unit/test_docs`: every pointer agrees with the headings; 'section 7, "Reruns"' and a pointer without title planted and found |
+| E1 to E5 | Build prompt 4.0, review prompt 2.0, release checklist, `docs/maintenance/README.md`, `docs/maintenance/github_settings.md` (visibility, only merge commits, the rulesets when public); `tests/run_tests.py --no-stress`, with the line of `TEST_REPORT.md` on where the stress test ran (USER, STOP A) | `unit/test_docs`: the golden job runs the stress test, planted `--no-stress` found; 21 of 21 |
 
 ## Requests for later versions
 
@@ -53,7 +60,7 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-04, build chat 13): package a in progress on `build/v1.4.0`.
+State (2026-12-04, build chat 13): package a committed and pushed on `build/v1.4.0` (`MANIFEST.sha256` 170 files, 0 problems); its golden job dispatched on the head; the fast tests run locally.
 
-1. **This build chat** finishes package a (J3, J2, F1 to F4, E1 to E5), runs the fast tests and the tests that it touches, dispatches the golden job on its last commit, and builds packages b, c (with STOP W) and d.
-2. **Johan** sends the contact address of the README, and turns off squash and rebase merging in the settings of the repository.
+1. **This build chat** reads the golden job of package a with its `head_sha`, records it and the fast tests here, and builds package b (the three known defects of v1.3.0, R2, R3, Q1, W1, W2), then c (with STOP W) and d.
+2. **Johan** turns off squash and rebase merging in the settings of the repository (`docs/maintenance/github_settings.md`) and sets the "About" box from the draft above, when he wishes.
