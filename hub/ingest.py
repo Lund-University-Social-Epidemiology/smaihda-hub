@@ -25,6 +25,9 @@ Adaptations (each change from the VT program):
       columns used, whether it came from the profile or the year row, and the number that the year row counts.
   A9. v1.2.0, item 2: with margins.generate, the margins of each area and of the nation are built as sums of the strata,
       by _margins() as in read_long_csv.
+  A10. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: the source records whether its margins were published or
+      built by the hub, margins_built = "strata" (margins.generate, in both readers) or "records" (the microdata
+      reader), so that the data report, the full report and Figure 1 no longer call built totals published.
 Unchanged: the carry-forward of the merged year and month cells, the footer check, the use of year
 and month together as the key (Juli occurs in two years), and the rejection of any other value.
 
@@ -181,7 +184,8 @@ def read_wide_xlsx(path, profile, spec):
         filt_vars = [c for c in index_names if c != spec["area"]["variable"] and c not in dims]
         cells += _margins(spec, cells, filt_vars, expected, [], profile.get("codes", {}))
     return dict(title=str(title), footer=str(footer), index_names=index_names, measures=expected,
-                periods=periods, cells=cells, n_data_rows=last - lay["first_data_row"], n_cols=ncol)
+                periods=periods, cells=cells, n_data_rows=last - lay["first_data_row"], n_cols=ncol,
+                margins_built="strata" if profile.get("margins", {}).get("generate") else None)       # v1.4.0, B3
 
 
 def _count(v, codes):
@@ -300,7 +304,8 @@ def read_long_csv(path, profile, spec):
     if profile.get("margins", {}).get("generate"):
         cells += _margins(spec, cells, filt_vars, measures, wcols, codes)                  # v1.2.0, item 2: codes
     return dict(title=os.path.basename(path), footer="", index_names=index_names, measures=measures, periods=periods,
-                cells=cells, n_data_rows=len(rows), n_cols=len(header))
+                cells=cells, n_data_rows=len(rows), n_cols=len(header),
+                margins_built="strata" if profile.get("margins", {}).get("generate") else None)       # v1.4.0, B3
 
 
 def _margins(spec, cells, filt_vars, measures, wcols, codes=None):
@@ -488,7 +493,7 @@ def read_microdata_csv(path, profile, spec):
         emit(am, tuple(dmarg), per, nat)
     return dict(title=os.path.basename(path), footer="", index_names=[area_var] + [d["variable"] for d in dims],
                 measures=measures, periods=periods_spec, cells=cells, n_data_rows=len(rows), n_cols=len(header),
-                records_excluded=dict(excluded))
+                records_excluded=dict(excluded), margins_built="records")                               # v1.4.0, B3
 
 
 READERS = {"wide_xlsx": read_wide_xlsx, "long_csv": read_long_csv, "microdata_csv": read_microdata_csv}

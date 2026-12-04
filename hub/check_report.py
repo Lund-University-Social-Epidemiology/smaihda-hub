@@ -119,6 +119,9 @@ Adaptations (each change from the VT program):
       write (hub/spec.py quoted_texts()) are set aside as whole spans before the numbers are counted, in check() and in
       both number checks of check_sheet(), so that their numbers are accepted inside them only (D4: "Wait over 90 days"
       as an outcome label without a design constant).
+  C27. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: check_margin_words() refuses, where the hub built the totals
+      (the key build.margins strata or records), a total, margin, n, cases, share or series called published, in the
+      full report and in the data report. Run by run_analysis.py on both (stage1 on the data report).
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -464,6 +467,23 @@ def _expand(items):
             ids.append(nxt)
         i += 2
     return ids
+
+
+PUBLISHED_TOTAL = re.compile(r"\b[Pp]ublished (?:national |area |)(?:totals?|margins?|n|cases|shares?|series)\b"
+                             r"|\bPublished total = ")
+
+
+def check_margin_words(margins, text):
+    """C27 (v1.4.0, B3): where the hub built the totals (margins, the value of the key build.margins, is "strata" or
+    "records"), no total, margin, n, cases, share or series may be called published. Returns (failures, lines)."""
+    out, bad = [], 0
+    if margins in ("strata", "records"):
+        for m in PUBLISHED_TOTAL.finditer(text):
+            ctx = re.sub(r"\s+", " ", text[max(0, m.start() - 40):m.end() + 40])
+            out.append(f"   PUBLISHED '{m.group(0).strip()}' where the totals are built from the {margins}: ...{ctx}...")
+            bad += 1
+    out.append(f"totals called published where the hub built them: {bad} findings")
+    return bad, out
 
 
 def check_references(text_raw):

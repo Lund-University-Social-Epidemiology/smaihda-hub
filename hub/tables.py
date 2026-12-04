@@ -72,6 +72,9 @@ Adaptations (each change from the VT program):
   T19. v1.3.0, Q2 and Q4: Table A has two panels, the individuals and the share of cases by area and period (tableA.<o>
       share and total_share, the analysed share), and marks an area-period left out on the user's decision ("left out"),
       named in its note.
+  T20. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: where the hub built the totals (build.margins strata or
+      records), Table B heads the national series "total", not "published", and its note says that the hub built it;
+      the note of Table A says "the margins of the <area>", not "the published margins".
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -450,7 +453,9 @@ class Builder:
                      f"in the analytical sample ({k(b + 'stratum_periods_masked', 'n')} "
                      f"{self.pl(b + 'stratum_periods_masked', SP, SPp)} in {k(b + 'area_periods_masking', 'n')} "
                      f"{self.pl(b + 'area_periods_masking', AP, APp)}, {k(b + 'masked_n', 'n')} "
-                     f"{self.pl(b + 'masked_n', self.U1, self.U)} derived from the published margins of the {A}).")
+                     f"{self.pl(b + 'masked_n', self.U1, self.U)} derived from the "
+                     f"{'published ' if self.R.S.get('build.margins', {}).get('value', 'published') == 'published' else ''}"
+                     f"margins of the {A}).")                                                       # v1.4.0, B3
             if not one:
                 note += (f" The pooled design treats the {Pp} as repeated observations of the same {self.Ap} and does not "
                          f"model change over time.")
@@ -462,8 +467,10 @@ class Builder:
         P = self.spec["period"].get("label", "period")
         if len(self.spec["period"]["periods"]) < 2:
             return
+        bm = self.R.S.get("build.margins", {}).get("value", "published")                     # v1.4.0, B3
+        pw = "published" if bm == "published" else "total"
         head = [[(cap(P), 1)] + [(f"{o['label']}, {w}", 1) for o in self.outs for w in
-                                 ("published n", "published share (%)", "analysed n", "analysed share (%)")]]
+                                 (f"{pw} n", f"{pw} share (%)", "analysed n", "analysed share (%)")]]
         pers = [s_["period"] for s_ in self.R.A["series"][self.outs[0]["alias"]]]
         body = []
         for p in pers:
@@ -475,12 +482,15 @@ class Builder:
                 else:
                     row += ["--"] * 4
             body.append(row)
-        title = f"Table B (SI-A). The national series by {P}: published and analysed {self.U} and the share of cases."
+        title = (f"Table B (SI-A). The national series by {P}: {'published' if bm == 'published' else 'total'} and "
+                 f"analysed {self.U} and the share of cases.")
         ogs = [o for o in self.outs if f"{o['alias']}.build.outside_grid_n" in self.R.S]                    # T16
         incl = f"the masked {self.U}" + ("" if not ogs else f" and the {self.U} outside the stratum grid"
                                          + ("" if len(ogs) == len(self.outs) else
                                             f" ({self.andlist(o['label'] for o in ogs)})"))
-        note = (f"Published = the national margin of the source for the {P}, which includes {incl}. Analysed = the "
+        note = ((f"Published = the national margin of the source for the {P}, which includes {incl}. " if bm == "published" else
+                 f"Total = the national total of the {P}, built by the hub as the sum of the "
+                 f"{'strata' if bm == 'strata' else 'records'}, since the source publishes none. ") + f"Analysed = the "
                 f"complete-case strata of the {P}. The anomaly rule of the data report compares the share of each {self.A} in "
                 f"the national total of the {P} with its median share, so that a change common to all {self.Ap} in this series "
                 f"is not flagged. -- = the {P} is not in the analysis.")

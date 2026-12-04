@@ -111,6 +111,10 @@ Adaptations (each change from the VT program):
       and its first period, reported and not acted on) and the area-periods left out, with their reason and source and,
       for each outcome, their units and cases; the Provenance names the delivery replaced. Every text comes from the
       specification through a key.
+  F20. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: where the hub built the totals (build.margins strata or
+      records: margins.generate, or the microdata reader), "Data and strata" says so in place of the sentence on the
+      additivity with the published margin, which then tests nothing, and the left-out area-periods are counted against
+      the built totals, not called published.
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -189,6 +193,12 @@ class Report:
 
     def v(self, key):
         return self.S[key]["value"]
+
+    def built(self):
+        """v1.4.0, B3: the origin of the totals where the hub built them ("strata" or "records"), or None where the
+        source published them (build.margins)."""
+        m = self.S.get("build.margins", {}).get("value", "published")
+        return None if m == "published" else m
 
     def has(self, key):
         return key in self.S and self.S[key]["value"] is not None
@@ -375,17 +385,24 @@ class Report:
                       f"specification describes {self.pl(nk, 'it', 'them')} as follows: "
                       f"{k(f'spec.outcomes.{i_}.outside_grid.meaning', 't')} Source: "
                       f"{k(f'spec.outcomes.{i_}.outside_grid.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'} ")
+            built = self.built()                                                                    # v1.4.0, B3
             if self.has(b + "left_out_n"):                                                         # F19, Q4
                 nk = b + "left_out_n"
                 t += (f"The {self.c(b + 'left_out_area_periods', self.AP, self.APp)} left out "
                       f"({k(b + 'left_out_list', 'aplist')}) held {self.c(nk, self.Usg, U)} "
-                      f"({k(b + 'left_out_share', '2%')} of the published total) and "
-                      f"{self.c(b + 'left_out_cases', self.cw(al, 'singular'), self.cw(al))} by the published "
-                      f"{A} {self.pl(b + 'left_out_area_periods', 'total', 'totals')}, which are not analysed. ")
-            t += (f"The strata added up to the published margin in {k(b + 'additivity_pass', 'n')} of the "          # F11, F14
-                  f"{self.c(b + 'additivity_checked', self.AP, self.APp)} where every cell was visible"
-                  + (f", and the margin of the other {self.c(b + 'additivity_outside_grid', self.AP, self.APp)} also "
-                     f"counts the {U} outside the stratum grid. " if og and self.v(b + "additivity_outside_grid") else ". "))
+                      f"({k(b + 'left_out_share', '2%')} of the {'published total' if not built else 'total'}) and "
+                      f"{self.c(b + 'left_out_cases', self.cw(al, 'singular'), self.cw(al))} by the "
+                      f"{'published ' if not built else ''}{A} {self.pl(b + 'left_out_area_periods', 'total', 'totals')}"
+                      f"{'' if not built else ' built from the ' + built}, which are not analysed. ")
+            if built:                                                                               # v1.4.0, B3
+                t += (f"The source publishes no totals: the hub builds the totals and margins as sums of the "
+                      f"{'strata' if built == 'strata' else 'records'}, so that their reconciliation with the analysed "
+                      f"{U} and their additivity test nothing. ")
+            else:
+                t += (f"The strata added up to the published margin in {k(b + 'additivity_pass', 'n')} of the "      # F11, F14
+                      f"{self.c(b + 'additivity_checked', self.AP, self.APp)} where every cell was visible"
+                      + (f", and the margin of the other {self.c(b + 'additivity_outside_grid', self.AP, self.APp)} also "
+                         f"counts the {U} outside the stratum grid. " if og and self.v(b + "additivity_outside_grid") else ". "))
             if self.v(b + "empty_strata"):
                 t += (f"{k(b + 'empty_strata', 'n')} {self.pl(b + 'empty_strata', 'stratum holds', 'strata hold')} no {U} once the "
                       f"masked cells are left out. ")

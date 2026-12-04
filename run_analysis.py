@@ -30,6 +30,9 @@ The locked results must equal those of the study repository (they carry the SHA-
 
 Every command ends a refusal, a reading error of the source (hub/ingest.py IngestError) and a stop of the build
 (hub/build_strata.py BuildError) with "STOP: <message>" and exit status 1, never with a traceback (v1.2.0, item 3).
+
+v1.4.0: stage1 and run check the data report, and run the full report, with C27 of hub/check_report.py (no total
+called published where the hub built it); the column Source of the registry row begins with the publisher (F3).
 """
 import argparse
 import csv
@@ -110,11 +113,21 @@ def check_toolkit(skip_manifest=False, engine_dir=None, manifest_root=None, mani
 
 
 # ---- stage 1 ------------------------------------------------------------------------------------------------------------
+def check_data_report(res, path):
+    """C27 (v1.4.0, B3): the data report calls no total published where the hub built the totals. A finding stops."""
+    from hub import check_report as C
+    with open(path, encoding="utf-8") as f:
+        n, lines = C.check_margin_words(res["checks"].get("margins_built") or "published", f.read())
+    if n:
+        raise RunError("data report: " + "; ".join(x.strip() for x in lines[:-1]))
+
+
 def stage1(spec_path, out):
     from hub import build_strata
     import yaml
     os.makedirs(out, exist_ok=True)
     spec, res, files = build_strata.run(spec_path, out)
+    check_data_report(res, files["data_report_md"])                                    # v1.4.0, B3 (C27)
     with open(spec_path, encoding="utf-8") as f:
         draft = yaml.safe_load(f)
     for o in draft["outcomes"]:
@@ -244,9 +257,10 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         L("Stage 1", "Rerun", f"Run {specmod.run_number(spec)} of {pid}. It replaces run {r_['run']}, delivered "
           f"{r_['delivered']} with smaihda-hub {r_['release']} from the specification of SHA-256 {r_['spec_sha256']}. "
           f"What changed: {r_['changes']} (USER)", f"The package is {specmod.package_stem(spec)}.zip")
-    _, res, _ = build_strata.run(spec_path, out)
+    _, res, bfiles = build_strata.run(spec_path, out)
     if res["stop"]:
         raise RunError("build: " + "; ".join(res["stop"]))
+    check_data_report(res, bfiles["data_report_md"])                                   # v1.4.0, B3 (C27)
     for b in res["checks"].get("breaks") or []:                                                      # v1.3.0, Q3
         at = [f"{f['area_label']} {f['period']}" for f in res["flags"] if f.get("at_break")
               and f["period"] == b["first_period"] and (b["areas"] == "all" or f["area_label"] in b["areas"])]
@@ -346,7 +360,8 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     with open(os.path.join(out, f"{pid}_keys.csv"), encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     fails_t, lines_t = C.check(R, spec, text, rows, formulas=report_full.formula_strings(R, spec))
-    for fl_, ln_ in (C.check_references(text), C.check_sensitivity_text(R, spec, text)):     # v1.3.0, D1 and D2
+    for fl_, ln_ in (C.check_references(text), C.check_sensitivity_text(R, spec, text),     # v1.3.0, D1 and D2
+                     C.check_margin_words(R.S["build.margins"]["value"], text)):            # v1.4.0, B3 (C27)
         fails_t += fl_
         lines_t = [x for x in lines_t if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails_t == 0 else f"FAIL ({fails_t})")]
     fails_f, lines_f = C.check_figures(R, fig_keys, spec, text)

@@ -179,6 +179,7 @@ def build(spec_path, outdir):
     put("build.period_count_test_pass", 1 if bc["period_count_test"]["passed"] else 0, "flag", "data report, period count test")
     put("build.extract_date", str(spec["source"]["extract_date"]), "date", "spec source.extract_date")
     put("build.source_title", bc["workbook"]["title"], "text", "data report")
+    put("build.margins", bc.get("margins_built") or "published", "text", "data report, origin of the margins")   # v1.4.0, B3
     codes = build_strata.load_profile(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path))).get("codes", {})
     by_status = collections.Counter()
     for sym, n in bc["symbols_all_cells"].items():

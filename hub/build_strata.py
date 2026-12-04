@@ -136,7 +136,8 @@ def build(spec, profile, src):
     def matches(c, flt):
         return all(c["index"].get(k) == v for k, v in (flt or {}).items())
 
-    checks = {"periods_in_source": src["periods"], "symbols_all_cells": src["symbol_counts"]}
+    checks = {"periods_in_source": src["periods"], "symbols_all_cells": src["symbol_counts"],
+              "margins_built": src.get("margins_built")}                                        # v1.4.0, B3
     if src.get("index_names"):                                                                  # B22, A4
         checks["index_columns_found"] = len(src["index_names"])
     excl = specmod.left_out(spec)                                                               # B19
@@ -697,6 +698,9 @@ def data_report_md(spec, rep):
     for s in rep["stop"]:
         L.append(f"- {s}")
     ch = rep["checks"]
+    built = ch.get("margins_built")                                                     # v1.4.0, B3
+    Pub = "Published" if not built else "Built"
+    pub_tot = "published total" if not built else "total built from the " + built
     L += ["## Source file", "",
           f"Title: {ch['workbook']['title']}. Footer: {ch['workbook']['footer']}. "
           f"{ch['workbook']['data_rows']} data {'row' if ch['workbook']['data_rows'] == 1 else 'rows'}, "             # B14
@@ -707,6 +711,11 @@ def data_report_md(spec, rep):
           f"Periods in the source: {len(ch['periods_in_source'])} ({ch['periods_in_source'][0]} to {ch['periods_in_source'][-1]}). "
           + period_analysis_md(spec, ch) +                                                            # B17
           f"Period count test: {'passed' if ch['period_count_test']['passed'] else 'FAILED'}.", ""]
+    if built:                                                                                           # v1.4.0, B3
+        L += [("The totals and margins are built by the hub as sums of the strata (margins.generate of the profile)"
+               if built == "strata" else "The totals and margins are built by the reader from the records")
+              + ", not published by the source. The reconciliation of the analysed units with them therefore tests "
+                "nothing, and is reported as not tested.", ""]
     APs = specmod.area_period(spec, generic=True)[0]
     if ch.get("breaks"):                                                                                # B20 (Q3)
         L += ["## Known breaks in the reporting", "", "From the specification (source.breaks). Reported, never acted on; an "
@@ -728,8 +737,8 @@ def data_report_md(spec, rep):
               f"| Cases, analysed | {c['cases']} |",
               f"| Share of cases, % | {c['share_pct']} |",
               f"| Strata occupied (n > 0) of the {A} by stratum grid | {c['K_n_gt_0']} of {c['K_grid']} |",
-              f"| Published national total, included periods | {c['published_national_total']} |",
-              f"| Masked {Up}, derived from the {A} margins | {c['masked_n']} ({c['masked_share_pct']:.2f}% of the published total) |",
+              f"| {Pub} national total, included periods | {c['published_national_total']} |",
+              f"| Masked {Up}, derived from the {A} margins | {c['masked_n']} ({c['masked_share_pct']:.2f}% of the {pub_tot}) |",
               (f"| {cap(Up)} outside the stratum grid, not analysed (declared) | {c['outside_grid_n']} "                 # B18
                f"({c['outside_grid_share_pct']:.2f}% of the published total), {c['outside_grid_cases']} "
                f"{'case' if c['outside_grid_cases'] == 1 else 'cases'}, in "
@@ -737,19 +746,22 @@ def data_report_md(spec, rep):
                f"| Published total = analysed + masked + outside the stratum grid{' + left out' if lo else ''} | "
                f"{'yes' if c['national_reconciliation_pass'] else 'NO'} |" if og else
                f"| Published total = analysed + masked{' + left out' if lo else ''} | "
-               f"{'yes' if c['national_reconciliation_pass'] else 'NO'} |"),
+               f"{'yes' if c['national_reconciliation_pass'] else 'NO'} |" if not built else
+               f"| Total = analysed + masked{' + left out' if lo else ''} | not tested: the total is built from the "
+               f"{built} |"),
               (f"| {cap(Up)} left out on the user's decision (exclude_area_periods) | {c['left_out_n']} "      # B19
-               f"({c['left_out_share_pct']:.2f}% of the published total), {c['left_out_cases']} "
+               f"({c['left_out_share_pct']:.2f}% of the {pub_tot}), {c['left_out_cases']} "
                f"{'case' if c['left_out_cases'] == 1 else 'cases'}, in {c['left_out_area_periods']} "
                f"{APs if c['left_out_area_periods'] == 1 else APp} |" if lo else None),
               f"| Checksums of the spec | {('passed' if c.get('checksum_pass') else 'FAILED') if 'checksum_pass' in c else 'none given'} |",
               (f"| {cap(APp)} with masked cells | {c['area_periods_masking']} |" if one else                  # B13
                f"| {cap(APp)} | {c['area_periods']}, of which {c['area_periods_nonreported']} not reported by the {A} and {c['area_periods_masking']} with masked cells |"),
               f"| {cap(SPp)} masked / not reported | {c['stratum_periods_masked']} / {c['stratum_periods_unreported']} |",
-              f"| {cap(A)} margins additive where every cell is visible | {c['additivity_pass']} of {c['additivity_checked']} "
-              f"{specmod.area_period(spec, generic=True)[0] if c['additivity_checked'] == 1 else APp}"                     # B14
-              + (f"; {c['additivity_outside_grid']} with {Up} outside the stratum grid, {len(c['additivity_fail'])} "     # B18
-                 f"not adding up for another reason" if og else "") + " |",
+              (f"| {cap(A)} margins additive where every cell is visible | {c['additivity_pass']} of {c['additivity_checked']} "
+               f"{specmod.area_period(spec, generic=True)[0] if c['additivity_checked'] == 1 else APp}"                     # B14
+               + (f"; {c['additivity_outside_grid']} with {Up} outside the stratum grid, {len(c['additivity_fail'])} "     # B18
+                  f"not adding up for another reason" if og else "") + " |") if not built else
+              f"| {cap(A)} margins additive where every cell is visible | not tested: the margins are built from the {built} |",
               f"| Empty strata after masking | {len(c['empty_strata'])} |",
               f"| Strata below minn ({spec['settings']['minn']}) | {len(c['strata_below_minn'])} |",
               f"| Smallest stratum | {fmt_stratum(c['smallest_stratum'])} |"]
@@ -764,7 +776,7 @@ def data_report_md(spec, rep):
         if lo:                                                                                          # B19
             L += [f"{cap(APp)} left out on the user's decision (exclude_area_periods): not analysed, and counted as left "
                   f"out in the reconciliation with the published total. The analysis treats them as {APp} not reported.", "",
-                  f"| {cap(A)} |" + ("" if one else " Period |") + f" Published {Up} | Published cases | Reason | Source |",
+                  f"| {cap(A)} |" + ("" if one else " Period |") + f" {Pub} {Up} | {Pub} cases | Reason | Source |",
                   "|---|" + ("" if one else "---|") + "---|---|---|---|"]
             L += [f"| {r['area_label']} |" + ("" if one else f" {r['period']} |")
                   + f" {r['n'] if r['published'] else 'not published'} | {r['cases'] if r['published'] else 'not published'} "
@@ -785,7 +797,7 @@ def data_report_md(spec, rep):
         if sh:
             pers = [str(p) for p in spec["period"]["periods"]]
             by = {(r["area_label"], r["period"]): r for r in sh}
-            L += [f"Share of cases by {A} and period, from the published {A} totals (%), for inspection. Not reported: --."
+            L += [f"Share of cases by {A} and period, from the {'published ' + A + ' totals' if not built else A + ' totals built from the ' + built} (%), for inspection. Not reported: --."
                   + (" Left out on the user's decision: marked *." if lo else ""), "",
                   f"| {cap(A)} | " + " | ".join(pers) + " |", "|---|" + "---|" * len(pers)]
             los = {(r["area_label"], r["period"]) for r in c.get("left_out") or []}
@@ -797,7 +809,7 @@ def data_report_md(spec, rep):
                     cells.append(x + ("*" if (a["label"], p_) in los else ""))
                 L.append(f"| {a['label']} | " + " | ".join(cells) + " |")
             L.append("")
-        L += ["National series by period", "", "| Period | Published n | Published cases | Analysed n | Analysed cases |"
+        L += ["National series by period", "", f"| Period | {Pub} n | {Pub} cases | Analysed n | Analysed cases |"
               + (" Outside the stratum grid n | Outside the stratum grid cases |" if og else ""),
               "|---|---|---|---|---|" + ("---|---|" if og else "")]
         L += [f"| {s['period']} | {s['published_n']} | {s['published_cases']} | {s['analysed_n']} | {s['analysed_cases']} |"

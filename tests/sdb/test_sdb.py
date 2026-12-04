@@ -47,6 +47,12 @@ layout of an export of the statistical database.
    index columns used, from the profile, and the three of the year row (planted). Q2: Table A of the locked results
    holds, for every region-month, the cases and the share of the stratum-period table of stage 1, and for every region
    its total cases and share (a run of the monthly export).
+8. v1.4.0, B3 (the known defect "Published" with generated margins): the monthly export without totals, read with
+   margins.generate, runs end to end with C27 on its data report and full report passed; the data report gives the
+   built national total and the reconciliation as not tested, and Table B heads the series "total". Planted errors:
+   the lines of v1.3.0 in its data report ("Published national total", "Published total = analysed + masked: yes") and
+   "published n" in Table B are found by check_margin_words(). Clean control: the export with published totals keeps
+   "Published national total" and passes.
 Run: python tests/sdb/test_sdb.py [--out <folder>]
 """
 import argparse
@@ -300,6 +306,38 @@ def main(argv=None):
     msg = rnm["stop"][0] if rnm.get("stop") else ""
     chk("2 B10: an export with no totals names both the region totals and the national totals",
         "no region total for 36 region-periods" in msg and "no national total for 6 periods" in msg, msg[:300])
+
+    # ---- B3 (v1.4.0): totals built by the hub are not called published -----------------------------------------------
+    from hub import check_report as C
+    s_b3 = case(d, "month_built", M.MONTHS, pmg, margins=False)
+    o_b3 = os.path.join(out, "run_built")
+    try:
+        run_analysis.run(s_b3, o_b3, pdf=False, package=False, skip_manifest=True)
+        ok = True
+    except Exception as e:                                                                     # noqa: BLE001
+        ok, err = False, f"{type(e).__name__}: {str(e)[:300]}"
+    chk("B3: the monthly export without totals, read with margins.generate, runs end to end with every check passed, "
+        "C27 on its data report and its full report among them", ok, "" if ok else err)
+    if ok:
+        pid = "SYN-20261124-month-built"
+        dr = open(os.path.join(o_b3, f"{pid}_data_report.md"), encoding="utf-8").read()
+        fr = open(os.path.join(o_b3, f"{pid}_full_report.md"), encoding="utf-8").read()
+        chk("B3: the data report gives the built national total and the reconciliation as not tested, and Table B of the "
+            "full report heads the series total",
+            "| Built national total, included periods |" in dr and "| Total = analysed + masked | not tested" in dr
+            and ", total n |" in fr and "published n" not in fr, "")
+        bad_dr = (dr.replace("| Built national total, included periods |", "| Published national total, included periods |")
+                  .replace("| Total = analysed + masked | not tested: the total is built from the strata |",
+                           "| Published total = analysed + masked | yes |"))
+        bad_fr = fr.replace(", total n |", ", published n |")
+        f1, f2 = C.check_margin_words("strata", bad_dr)[0], C.check_margin_words("strata", bad_fr)[0]
+        chk("B3, planted errors: the lines of v1.3.0 in the data report (published national total, published total = "
+            "analysed + masked: yes) and 'published n' in Table B are found; the run itself is clean",
+            bad_dr != dr and bad_fr != fr and f1 >= 2 and f2 >= 1 and C.check_margin_words("strata", dr)[0] == 0
+            and C.check_margin_words("strata", fr)[0] == 0, f"{f1} {f2}")
+    sm_dr = open(build_strata.run(sm, os.path.join(out, "stage_month_all"))[2]["data_report_md"], encoding="utf-8").read()
+    chk("B3, clean control: the export with published totals keeps 'Published national total' and passes C27",
+        "| Published national total, included periods |" in sm_dr and C.check_margin_words("published", sm_dr)[0] == 0)
 
     # ---- 3. inspect and STOP --------------------------------------------------------------------------------------------
     for data, prof in (("second_long.csv", "long_table"), ("second_microdata.csv", "microdata_csv")):
