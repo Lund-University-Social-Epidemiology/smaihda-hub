@@ -14,8 +14,9 @@ tests/golden/vt/reference/VT_results_locked_v1.9.1.json:
      tests/golden/vt/key_map.md are those generated from the code.
 The golden VT spec is of level publication, so the chain includes the bootstrap comparison (SI-5) and the
 random-effects comparison (SI-4b), and the Stata kit is checked: its expected values equal those that
-make_SI-1_do_VT.py writes from the VT file, and its rebuild do-file has the structure of RPV's rebuild check. Keys removed from the hub (patient-chosen, league table) are counted, not
-compared.
+make_SI-1_do_VT.py writes from the VT file, and its rebuild do-file has the structure of the rebuild check in Stata of
+the waiting-time study (Öberg J, Perez Vicente R, Midlöv P, Merlo J). Keys removed from the hub (patient-chosen,
+league table) are counted, not compared.
 
 Run: python tests/golden/vt/test_results.py [--out <folder>]
 Prints one line per check and exits 1 if any check fails.
@@ -238,7 +239,7 @@ def main(argv=None):
             'gen n     = real(x4_)', 'gen cases = real(x2_) if !missing(n)', 'replace area = 21  if region == "Gävleborg"',
             'gen strata_sociodem_id = 1 + sex_i*6 + age6_i', 'keep if fas == "Behandling"', 'merge 1:1 area strata_sociodem_id using `mine\'']
     miss = [x for x in need if x not in rb]
-    check("Stata kit: the rebuild do-file has the structure of RPV's rebuild check (cell range, columns E to BQ, "
+    check("Stata kit: the rebuild do-file has the structure of the rebuild check of the waiting-time study (cell range, columns E to BQ, "
           "measures, area codes, strata coding, outcome filter, merge)", not miss, str(miss))
 
     # 3. generated documents

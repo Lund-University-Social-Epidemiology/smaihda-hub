@@ -131,7 +131,4 @@ The hub is built and run with Claude (Anthropic). The design, the decisions and 
 The stratum table of the European Social Survey used by the golden ESS test is never part of the repository: it is derived from ESS data licensed under CC BY-NC-SA 4.0, and is rebuilt from the ESS files with the program in `tests/golden/ess/reference/SI-7_Data/` (see `tests/golden/ess/README.md`).
 
 ## Authors
-Johan Öberg, Unit for Social Epidemiology, Faculty of Medicine, Lund University (ORCID 0000-0002-0701-5155). See `CITATION.cff`.
-
-## Acknowledgements
-Juan Merlo and Raquel Perez-Vicente.
+Johan Öberg (ORCID 0000-0002-0701-5155) and Juan Merlo (ORCID 0000-0001-8379-9708), Unit for Social Epidemiology, Faculty of Medicine, Lund University. See `CITATION.cff`.

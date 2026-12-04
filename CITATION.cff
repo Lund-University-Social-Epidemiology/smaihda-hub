@@ -20,6 +20,10 @@ authors:
     given-names: Johan
     orcid: "https://orcid.org/0000-0002-0701-5155"
     affiliation: "Unit for Social Epidemiology, Faculty of Medicine, Lund University"
+  - family-names: Merlo
+    given-names: Juan
+    orcid: "https://orcid.org/0000-0001-8379-9708"
+    affiliation: "Unit for Social Epidemiology, Faculty of Medicine, Lund University"
 references:
   - type: software
     title: "smaihda: Simple-Means MAIHDA for binary outcomes in Stata, Python and R"

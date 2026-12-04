@@ -179,7 +179,7 @@ Sections 2.3.1, 2.3.2, 2.4 and 3 differ only in the names of the supplements and
 
 1. Mapping approved, with `hub/tables.py`, the changes of 5.2 and the terms of the ESS preprint (keys keep their names; labels and text follow the preprint).
 2. The VT tools and ESS v1.39 supplied as project files; v1.39 checked against the preprint (section 11).
-3. Go for the tags `v1.9.0` and `v1.10.0` of `smaihda` and for the pin v1.10.0; commit layout approved. `CITATION.cff` of `smaihda`: the six authors of the S-MAIHDA preprint in its order, with ORCID iDs, and the preprint as preferred citation. `CITATION.cff` of `smaihda-hub`: Johan Öberg; the README thanks Juan Merlo and Raquel Perez-Vicente; the preferred citation is added when the waiting-time study is published.
+3. Go for the tags `v1.9.0` and `v1.10.0` of `smaihda` and for the pin v1.10.0; commit layout approved. `CITATION.cff` of `smaihda`: the six authors of the S-MAIHDA preprint in its order, with ORCID iDs, and the preprint as preferred citation. `CITATION.cff` of `smaihda-hub`: Johan Öberg; the README thanks Juan Merlo; the preferred citation is added when the waiting-time study is published.
 4. `third_party/` approved, with its own `LICENSES.md` and the README's licence statement extended to it. The ESS stratum table never goes there.
 5. Golden VT values in `data/golden_vt/`, CC BY 4.0, attribution to the waiting-time study (Öberg, Perez Vicente, Midlöv, Merlo), noted as unpublished results until the study is submitted or posted.
 6. The S8 toy spreadsheet as a hand-computed test and `text_numbers_decomposition.py` as a check of `hub/derived.py` on the Malmö table: both test references, never sources of the hub's computations.
