@@ -60,7 +60,8 @@ source:
 #     periods: [2025-12]               # as not reported in every cell, and a difference stops stage 1 (a list, or all)
 #     source: The file of missing reporting of the publisher, in words.
 
-units: {singular: individual, plural: individuals}       # (optional) the unit of the published counts
+units: {singular: individual, plural: individuals}       # (optional) the unit of the published counts; person: false
+                                                         # (default true) where the unit is not a person (a contact)
 #  sv: {singular: individ, plural: individer}              # with report_language sv: the Swedish words
 
 outcomes:                              # analysed apart, never pooled

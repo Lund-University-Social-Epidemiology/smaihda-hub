@@ -117,6 +117,8 @@ Adaptations (each change from the VT program):
       the built totals, not called published.
   F21. v1.4.0, Q1: "Data and strata" gives, after the rule of the counts, the count of area-periods flagged by the rule on
       the share of cases with its limits (meta.settings.anomaly_share), and the level shifts flagged at the known breaks.
+  F22. v1.4.0, W2: with units.person false, the first paragraph of the Methods says that the counts are of the unit,
+      not of persons.
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -492,7 +494,10 @@ class Report:
                  f"in S2 Text of the ESS preprint (SI-B). The {A} is the context, and the strata are the combinations of "
                  f"{self.adim}, kept intact. Every measure is computed from the observed shares of the {specmod.asd_words(self.spec)} "
                  f"(A-SD) strata, and no model is fitted for the main results. The engine is smaihda {k('meta.engine.version', 't')} "
-                 f"in Python. Its R version recomputes every point estimate as an independent check.")
+                 f"in Python. Its R version recomputes every point estimate as an independent check."
+                 + ("" if specmod.unit_is_person(self.spec) else                                        # v1.4.0, W2
+                    f" The counts are of {U}, not of persons: a person can be counted more than once, so that the "
+                    f"measures describe {U}."))
         self.add("p", sec,
                  f"Specific contextual effects (Table 2). The reference, p*, is the plain mean of the stratum shares. The {A} EAR, "
                  f"p*<sub>{A}</sub>, is the share of the {A} standardised for composition, the plain mean of its stratum shares, and "

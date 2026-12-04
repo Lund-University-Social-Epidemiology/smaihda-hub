@@ -98,7 +98,8 @@ Adaptations (each change from the VT program):
   S21. v1.4.0, W1: Question 2 names its stratum by one rule in both languages, "largest for women aged 0–17" and "störst
       för kvinnor 0–17 år"; where the words of the stratum begin with a preposition (starts_with_preposition()), "largest
       in the stratum (with high income)" and "störst i stratumet (med hög inkomst)". B6: an area left out as a whole is
-      named once on the data line, "every <period>" ("alla <periods>").
+      named once on the data line, "every <period>" ("alla <periods>"). W2: with units.person false, the data line ends
+      "The counts are of <units>, not of persons." ("Talen räknar <enheter>, inte personer.").
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -770,6 +771,11 @@ class Sheet:
     def every_period(self):                                                             # v1.4.0, B6
         return f"every {self.P}"
 
+    def not_person(self):                                                               # v1.4.0, W2
+        if specmod.unit_is_person(self.spec):
+            return ""
+        return f" The counts are of {self.U['plural']}, not of persons."
+
     def lo_head(self):
         return "Left out on the decision of the user:"
 
@@ -821,7 +827,8 @@ class Sheet:
         pooled = ("" if len(self.spec["period"]["periods"]) == 1 else                                 # S8, V7, S16
                   f"{self.cnt('periods.analysis_n')} {self.pl('periods.analysis_n', self.P, self.Pp)} pooled, ")   # S18
         data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
-                f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}{self.records()}")
+                f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}{self.records()}"
+                + self.not_person())                                                                  # v1.4.0, W2
         method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "
                   f"stratum the same size and rates the general contextual effect. coAUC counts {self.U['plural']} "
                   f"and rates the discriminatory accuracy. Both are rated by the bands absent, very small, small, moderate, "
@@ -1034,6 +1041,11 @@ class SheetSV(Sheet):
     def every_period(self):                                                             # v1.4.0, B6
         return self.ph("every_period", Pp=self.Pp)
 
+    def not_person(self):                                                               # v1.4.0, W2
+        if specmod.unit_is_person(self.spec):
+            return ""
+        return " " + self.ph("not_person", Up=self.U["plural"])
+
     def lo_head(self):
         return svmod.PHRASES["left_out_head"]
 
@@ -1078,7 +1090,8 @@ class SheetSV(Sheet):
         ds = self.spectext("source.sv.dataset") if (self.spec["source"].get("sv") or {}).get("dataset") else \
             self.spectext("source.dataset")                                    # STOP S: an optional Swedish name
         data = self.ph("data", dataset=ds, date=self.day("build.extract_date"), pooled=pooled,
-                       lic=self.spectext("source.licence"), note=note, missing=self.missing()) + self.records()   # S20
+                       lic=self.spectext("source.licence"), note=note, missing=self.missing()) + self.records() \
+            + self.not_person()                                                                       # S20; W2
         method = self.ph("method", ver=self.meta("engine.version"), Up=self.U["plural"], cases=self.cases)
         prov = self.ph("prov", id=self.meta("id"), ver=self.meta("toolkit.version"),
                        date=self._log("meta.spec.locked_at", str(self.R.lookup("meta.spec.locked_at")[0])[:10]))

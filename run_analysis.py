@@ -163,6 +163,15 @@ def stage1(spec_path, out):
             lines = body.split("\n")
             at = next((i + 1 for i, x in enumerate(lines) if x.startswith(("report_language:", "level:"))), 0)
             body = "\n".join(lines[:at] + [q] + lines[at:])
+        if "person" not in (draft.get("units") or {}):
+            # v1.4.0, W2: whether the unit is a person, as a commented line with its question, as the status
+            q = ("# QUESTION units.person: is the unit of the counts a person (a patient, a respondent), or something else "
+                 "(a contact, a visit)? For something else, write person: false under units (default true).")
+            print("QUESTION units.person: is the unit of the counts a person? The user decides (the commented line of the "
+                  "draft).", file=sys.stderr)
+            lines = body.split("\n")
+            at = next((i + 1 for i, x in enumerate(lines) if x.startswith("units:")), 0)
+            body = "\n".join(lines[:at] + [("  " if at else "") + q] + lines[at:])
         f.write(body)
     files["spec_draft"] = p
     return spec, res, files
@@ -304,6 +313,8 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
              + " (reported, not acted on)"))
     dim, src = specmod.twin_dimension(spec)
     L("Stage 1", "Twin dimension (rule D5)", f"{dim or 'none, no pair is formed'} ({src})", "")
+    L("Stage 1", "Unit", f"units.person {'true' if specmod.unit_is_person(spec) else 'false'} "                       # W2
+      f"({'USER' if 'person' in spec['units'] else 'DEFAULT'})", "")
     for o in spec["outcomes"]:                     # V6: the benchmark, and its conversion from the published direction
         bm = o.get("benchmark")
         if bm:
@@ -377,7 +388,8 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         rows = list(csv.DictReader(f))
     fails_t, lines_t = C.check(R, spec, text, rows, formulas=report_full.formula_strings(R, spec))
     for fl_, ln_ in (C.check_references(text), C.check_sensitivity_text(R, spec, text),     # v1.3.0, D1 and D2
-                     C.check_margin_words(R.S["build.margins"]["value"], text)):            # v1.4.0, B3 (C27)
+                     C.check_margin_words(R.S["build.margins"]["value"], text),             # v1.4.0, B3 (C27)
+                     C.check_person_sentence(spec, text)):                                  # v1.4.0, W2 (C28)
         fails_t += fl_
         lines_t = [x for x in lines_t if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails_t == 0 else f"FAIL ({fails_t})")]
     fails_f, lines_f = C.check_figures(R, fig_keys, spec, text)
@@ -388,6 +400,10 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         # P2 and P2, text: the labels and every word of the text of the sheet inside their column and the page; required
         # with the PDF, and also run without it where the browser is installed (every run of the tests; review of f447220)
         fl_, ln_ = C.check_sheet_layout(htmls, required=pdf)
+        for h_ in htmls:                                                                       # v1.4.0, W2 (C28)
+            with open(h_, encoding="utf-8") as f:
+                fp_, lp_ = C.check_person_sentence(spec, f.read(), lang)
+            fl_, ln_ = fl_ + fp_, ln_ + lp_
         fails_s += fs_ + fl_
         lines_s += ([f"## {'Swedish' if lang == 'sv' else 'English'} sheet"] if len(sheet_files["sheets"]) > 1 else []) + \
             [x for x in ls_ if not x.startswith("RESULT")] + ln_

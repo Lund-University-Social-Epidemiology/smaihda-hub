@@ -122,6 +122,9 @@ Adaptations (each change from the VT program):
   C27. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: check_margin_words() refuses, where the hub built the totals
       (the key build.margins strata or records), a total, margin, n, cases, share or series called published, in the
       full report and in the data report. Run by run_analysis.py on both (stage1 on the data report).
+  C28. v1.4.0, W2: check_person_sentence() requires the sentence that the counts are not of persons where
+      units.person is false, and refuses it elsewhere, on the full report and on each report sheet. Run by
+      run_analysis.py.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -484,6 +487,18 @@ def check_margin_words(margins, text):
             bad += 1
     out.append(f"totals called published where the hub built them: {bad} findings")
     return bad, out
+
+
+def check_person_sentence(spec, text, lang="en"):
+    """C28 (v1.4.0, W2): the sentence that the counts are of the unit and not of persons stands in a text (the full
+    report, a report sheet) if and only if units.person is false. Returns (failures, lines)."""
+    flat = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(text)))
+    has = ("not of persons" if lang == "en" else "inte personer") in flat
+    want = not specmod.unit_is_person(spec)
+    out = [] if has == want else [f"   PERSON the sentence that the counts are not of persons is "
+                                  f"{'missing' if want else 'written'}, and units.person is {not want}"]
+    out.append(f"unit sentence: {len(out)} findings")
+    return len(out) - 1, out
 
 
 def check_references(text_raw):

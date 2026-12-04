@@ -153,6 +153,10 @@ def check_defaults(text):
                 want = words.get(field, "<missing>")
             elif field == "period.pooled":
                 want = True if pooled_default() else "<not the default>"
+            elif field == "units.person":                                      # v1.4.0, W2
+                raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
+                raw["units"] = {k_: v_ for k_, v_ in (raw.get("units") or {}).items() if k_ != "person"}
+                want = S.unit_is_person(S.with_defaults(raw))
             elif field == "status":                                            # v1.3.0, S1
                 raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
                 raw.pop("status", None)

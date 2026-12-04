@@ -86,6 +86,8 @@ refuses it with a message that names the question for the user, and run_analysis
   V19. source.documents (v1.4.0, R3): the files that describe the data, each {path, description, licence} with an
       optional sha256 and url; listed with their SHA-256 in the data report and the analysis log, and copied into the
       package where their licence allows redistribution, otherwise referenced.
+  V22. units.person (v1.4.0, W2): true or false, default true; false writes one sentence in the Methods of the full
+      report and on the data line of the report sheets, that the counts are of the unit and not of persons.
   V21. settings.anomaly_share (v1.4.0, Q1): {z, min_pp}, default {z: 3, min_pp: 5}, the limits of the anomaly rule on
       the share of cases (hub/build_strata.py share_flags()).
   V20. source.unreported_expected (v1.4.0, R3): the area-periods that the source says are not reported, each {area,
@@ -483,6 +485,12 @@ def unreported_expected_problems(spec):
     return e
 
 
+def unit_is_person(spec):
+    """V22 (v1.4.0, W2): whether the unit of the counts is a person (units.person, default true). With false, the full
+    report and the report sheets say in one sentence that the counts are of the unit, not of persons."""
+    return (spec.get("units") or {}).get("person", True) is not False
+
+
 def left_out_areas(spec):
     """B6 (v1.4.0, the known defect of v1.3.0): the labels of the areas left out as a whole, every period of the analysis
     left out (an entry with period all, or one entry for each period), in the order of the spec. They leave the stratum
@@ -618,6 +626,10 @@ def validate(spec, base_dir=".", data=True):
             _err(e, f"source file {f['path']}: SHA-256 differs from the spec")
     for x in document_problems(spec, base_dir, data) + unreported_expected_problems(spec):     # v1.4.0, R3 (V19, V20)
         _err(e, x)
+    up = (spec.get("units") or {}).get("person")                                            # v1.4.0, W2 (V22)
+    if up is not None and not isinstance(up, bool):
+        _err(e, f"units.person {up!r} must be true or false. Question for the user: is the unit of the counts a person "
+                f"(a patient, a respondent), or something else (a contact, a visit, a prescription)?")
     aliases = [o.get("alias") for o in spec["outcomes"]]
     if len(set(aliases)) != len(aliases):
         _err(e, "outcome aliases are not unique")

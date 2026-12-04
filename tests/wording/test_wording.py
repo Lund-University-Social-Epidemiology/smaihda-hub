@@ -74,6 +74,9 @@ from the specification; until v1.3.0 they were rendered only with the words of t
 v1.4.0 (W1): Question 2 of the sheet of the second_long base reads "largest for <stratum>", and, with the words of its
 top stratum replaced by "with high income", "largest in the stratum (with high income)"; both pass check_wording(), and the
 planted "largest for with high income" is found.
+v1.4.0 (W2): the eighth base has units.person false, so that the sentence that the counts are not of persons is
+rendered with every word set and every count 1; check_person_sentence() passes on it and on second_long (units.person
+true), and finds the sentence removed from the first and planted in the second.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
 import argparse
@@ -344,6 +347,19 @@ def main(argv=None):
             res_json = json.load(f)
         R0 = K.Results(res_json, spec)
         strata = list(R0.words.values())
+        if bname in ("second_long", "statistical database, months 2 to 5, with the record fields"):   # W2 (v1.4.0)
+            full_ = open(os.path.join(bo, f"{pid}_full_report.md"), encoding="utf-8").read()
+            sh_ = open(os.path.join(bo, f"{pid}_report_sheet.html"), encoding="utf-8").read()
+            person = specmod.unit_is_person(spec)
+            sent = f"The counts are of {spec['units']['plural']}, not of persons"
+            clean = C.check_person_sentence(spec, full_)[0] + C.check_person_sentence(spec, sh_)[0]
+            planted = (full_.replace(sent, "The counts", 1) if not person else
+                       full_.replace("Methods\n\n", f"Methods\n\n{sent}. ", 1))
+            chk(f"W2 ({bname}, units.person {person}): the sentence that the counts are not of persons stands in the full "
+                f"report and the sheet {'only where the unit is not a person' if person else 'where the unit is not a person'}"
+                f" (clean control), and the planted {'sentence' if person else 'removal'} is found",
+                clean == 0 and (sent in full_) == (not person) and planted != full_
+                and C.check_person_sentence(spec, planted)[0] == 1, f"{clean}")
         if bname == "second_long":                       # W1 (v1.4.0): the guard of Question 2, and its planted error
             al = spec["outcomes"][0]["alias"]
             shw = report_sheet.Sheet(R0, spec, spec["outcomes"][:3])

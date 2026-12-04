@@ -177,6 +177,7 @@ PHRASES = {
     "break_item": "Från {period}, i {where}: {event}",
     "every_area": "alla {Ap}",
     "every_period": "alla {Pp}",                                                        # v1.4.0, B6
+    "not_person": "Talen räknar {Up}, inte personer.",                                  # v1.4.0, W2
 }
 MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november",
           "december"]

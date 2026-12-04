@@ -257,9 +257,11 @@ def spec(path, periods, profile, sid="SYN-20261124-sdb-month", outside_grid=None
 def record_fields(s, sv=False):
     """v1.4.0 (F2 of the review of v1.3.0): the fields of S1, S2, Q3 and Q4 of v1.3.0 on a spec of a monthly export
     analysed for February to May: status preliminary, rerun_of, two known breaks (every region, and two regions) and a
-    left-out region-month, with their Swedish words where the spec has them. Returns the spec."""
+    left-out region-month, with their Swedish words where the spec has them. v1.4.0 (W2): also units.person false, since
+    a contact is not a person. Returns the spec."""
     periods = [str(p) for p in s["period"]["periods"]]
     s["status"] = "preliminary"
+    s["units"] = dict(s["units"], person=False)
     s["rerun_of"] = dict(spec_sha256="0" * 64, release="v1.3.0", delivered="2026-11-24", run=1,
                          changes="The status and the left-out month, after an invented answer of the publisher.")
     s["source"]["breaks"] = [

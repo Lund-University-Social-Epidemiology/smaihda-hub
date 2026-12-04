@@ -76,6 +76,7 @@ One YAML file per analysis, `<ID>_spec.yaml`, validated and locked by `hub/spec.
 | `period.label` | `period` | The period in running text |
 | `period.plural` | the label with an s | The plural of the period in running text ("censuses" must be given) |
 | `units` | `{singular: individual, plural: individuals}` | The unit of the counts in running text |
+| `units.person` | `true` | Whether the unit of the counts is a person. With `false` (a contact, a visit), the Methods of the full report and the data line of the report sheets say that the counts are of the unit, not of persons. The draft of stage 1 writes the question as a commented line under `units`. Request, section 4 |
 | `outcomes[].case_words` | `{singular: case, plural: cases}` | The case in running text |
 | `sociodemographic[].label` | the name of the dimension | The dimension in running text |
 | `twin_dimension` | the first dimension when it has two categories, otherwise none | The pair of the most evident modification components (rule D5 of `hub/derived.py`) |
