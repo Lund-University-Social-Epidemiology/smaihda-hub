@@ -51,10 +51,11 @@ A patch (v1.x.y) gets checks 1 to 6, 12 and 13, and the checks of this table for
 | `hub/derived.py`, `hub/sensitivity.py`, `hub/run_engine.py`, `hub/r_twin/`, `hub/bootstrap_compare.py`, `hub/re_compare.py`, a setting of the method | 6, 10 | `tests/minn/test_minn.py`, `tests/synthetic/test_synthetic.py`, `tests/golden/s8/test_toy.py`, `tests/golden/malmo/test_malmo.py` |
 | `hub/ingest.py`, `hub/profile.py`, `profiles/`, `hub/build_strata.py` | 11 | `tests/sdb/test_sdb.py`, `tests/profiles/test_profiles.py`, `tests/synthetic/test_synthetic.py`, `tests/matrix/test_matrix.py` |
 | `hub/spec.py`, `templates/spec_template.yaml` | 11 | `tests/unit/test_scope.py`, `tests/unit/test_spec.py`, `tests/matrix/test_matrix.py` |
-| `run_analysis.py`, `hub/manifest.py`, `hub/stata_kit.py` | 11 | `tests/readme_run/test_readme.py`, `tests/sdb/test_sdb.py` |
-| `README.md`, `docs/`, `templates/` (documents) | 12 | `tests/unit/test_docs.py` |
+| `run_analysis.py`, `hub/manifest.py`, `hub/stata_kit.py` | 11 | `tests/readme_run/test_readme.py`, `tests/sdb/test_sdb.py`, `tests/matrix/test_matrix.py` |
+| `hub/request_template.py`, `templates/request_fields.yaml`, `templates/request_template.docx` | 11, 12 | `tests/request/test_request.py`, `tests/unit/test_docs.py` |
+| `README.md`, `CLAUDE.md`, `docs/`, `templates/` (documents) | 12 | `tests/unit/test_docs.py` |
 | `tests/` | 3 | the tests changed |
-| `.github/workflows/` | 5 | `tests/unit/test_docs.py` |
+| `.github/workflows/` | 5 | `tests/unit/test_docs.py`, `tests/unit/test_workflows.py` |
 
 ## Checks for a report at STOP B
 1. The branch, the tested commit, the target and the head exist, and the head is the head of the branch.
@@ -93,10 +94,10 @@ A patch (v1.x.y) gets checks 1 to 6, 12 and 13, and the checks of this table for
    - target: the commit of the checklist under **Recent commits**, never the branch or `main`;
    - the title of the checklist;
    - as notes, the whole file `docs/releases/v<version>_notes.md` of the target ("Copy raw file");
-   - attach `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` of the target, with exactly those file names;
+   - attach nothing: the workflow `release assets` checks the notes and attaches `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` of the target;
    - "Set as the latest release" ticked, "pre-release" not ticked;
    - **Publish release**.
-3. Wait until the golden job on the tag is green under **Actions**.
+3. Wait until the workflow `release assets` and the golden job on the tag are green under **Actions**; if `release assets` fails on the notes, delete the release and create it again from the same tag.
 4. Tell the build chat "release done".
 5. Delete the build branch (**Branches**, the bin icon on its row).
 

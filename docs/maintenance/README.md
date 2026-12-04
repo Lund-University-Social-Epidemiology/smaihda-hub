@@ -4,7 +4,7 @@ For whoever changes smaihda-hub, and for Johan. A user who wants an analysis rea
 
 ## Three kinds of chat
 
-Each runs in the hub project (`docs/claude/project_instructions.md` are its instructions). Johan says which kind a new chat is.
+Each runs in the hub project (`docs/claude/project_instructions.md` are its instructions), or in a project of Claude Code, where `CLAUDE.md` holds the same rules and a review is a session of its own outside the project (`docs/claude/setup_claude_code.md`). The person who starts a new chat says which kind it is.
 
 | Chat | Does | May not |
 |---|---|---|
@@ -36,7 +36,7 @@ When an analysis chat reaches the STOP of stage 1, or has built its package (in 
 ```
 This is a review chat for an analysis. The analysis review prompt and the report of the analysis chat follow.
 ```
-Attach the files that the analysis chat sent and named in its report: at the STOP of stage 1 the request, the data file, the specification given to stage 1, the draft specification, the data report and any profile file; after delivery the request, the data file, the package and the registry row. The review comes before the row is added to `claude/HUB_registry.md`. The review chat explains its verdict to you and drafts the reply that you paste into the analysis chat.
+Attach the files that the analysis chat sent and named in its report: at the STOP of stage 1 the request, the data file, the specification given to stage 1, the draft specification, the data report and any profile file; when the package is built the request, the data file, the package and the registry row (in mode exceptions, with the files of stage 1). The review comes before the package is delivered and before the row is added to `claude/HUB_registry.md`. The review chat explains its verdict to you and drafts the reply that you paste into the analysis chat.
 
 ## The order of a release
 

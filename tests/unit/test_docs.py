@@ -38,6 +38,12 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    people in the same order, with the same ORCID iDs. Planted error: .zenodo.json without its second creator is found.
 9. v1.4.0 (E5): the golden job of .github/workflows/tests.yml runs every test, the stress test included, since a local run
    may leave it out with --no-stress. Planted error: the golden job with --no-stress is found.
+10. v1.4.0 (J1): CLAUDE.md and docs/claude/project_instructions.md share their section "Rules in every chat" word for
+   word, and the project instructions fit the 16,000 characters of the project instructions of Claude Code. CLAUDE.md
+   is a current document (item 3), and a path under /mnt/project-files/ names a file of a project of Claude Code: the
+   changelog, the registry or the ESS stratum table. Planted errors: a rule changed in either file, and a document that
+   names another project file of Claude Code, are found. v1.4.0 (J4): each "Request, section N" of the defaults table
+   names a section of templates/request_fields.yaml that holds or describes the field, with a planted error.
 Run: python tests/unit/test_docs.py
 """
 import copy
@@ -259,10 +265,11 @@ check("records: every listed document is tracked and listed by hub.manifest.trac
 
 # ---- 3. the paths named in the current documents ---------------------------------------------------------------------
 PROJECT_DOCS = {"claude/HUB_changelog.md", "claude/HUB_registry.md"}
+PROJECT_FILES = {"", "HUB_changelog.md", "HUB_registry.md", "ESS_tabla_estratos_n_casos.csv"}   # v1.4.0, J1: under /mnt/project-files/
 
 
 def current_documents():
-    out = [os.path.join(ROOT, x) for x in ("README.md", "CHANGELOG.md", "docs/how_the_hub_works.md",
+    out = [os.path.join(ROOT, x) for x in ("README.md", "CLAUDE.md", "CHANGELOG.md", "docs/how_the_hub_works.md",
                                            "docs/scope.md", "docs/reproducing.md", "docs/licences.md",   # v1.4.0, J2
                                            "docs/reporting_rules.md", "docs/user_guide.md", "tests/golden/LICENSES.md",
                                            "hub/third_party/LICENSES.md", "tests/synthetic/data/README.md")]
@@ -294,6 +301,10 @@ def path_problems(text, name, base=None):
             continue
         if "/" not in t:                             # a bare file name (KEYS.md, HANDOFF.md of a package): not a path
             continue
+        if t.startswith("/mnt/project-files/"):          # v1.4.0, J1: the files of a project of Claude Code
+            if t[len("/mnt/project-files/"):] not in PROJECT_FILES:
+                probs.append(f"{name}: names the project file {t}, which a project of Claude Code does not hold")
+            continue
         if t.startswith("claude/"):
             if t not in PROJECT_DOCS:
                 probs.append(f"{name}: names the project document {t}, which the project no longer holds")
@@ -314,6 +325,9 @@ check(f"paths: every path named in the {len(docs)} current documents exists, and
       f"claude/HUB_changelog.md and claude/HUB_registry.md (clean control)", not probs, "; ".join(probs[:8]))
 pl1 = path_problems("Read `claude/00_START_HERE.md` first.", "planted")
 check("paths, planted error: a document that names claude/00_START_HERE.md is found", len(pl1) == 1, "; ".join(pl1))
+pl3 = path_problems("Read `/mnt/project-files/HUB_results.md`.", "planted")
+check("paths, planted error: a document that names a project file of Claude Code other than the changelog, the "
+      "registry and the ESS stratum table is found", len(pl3) == 1, "; ".join(pl3))
 pl2 = path_problems("Johan pastes `docs/design/project_instructions.md`.", "planted")
 check("paths, planted error: a document that names docs/design/project_instructions.md is found", len(pl2) == 1, "; ".join(pl2))
 
@@ -458,6 +472,32 @@ check("stress: the golden job of .github/workflows/tests.yml runs every test, th
       golden_runs_stress(WF))
 check("stress, planted error: the golden job with --no-stress is found",
       not golden_runs_stress(WF.replace("bash tests/run_tests.sh all", "bash tests/run_tests.sh all --no-stress")))
+
+# ---- 10. CLAUDE.md and the project instructions share their rules (v1.4.0, J1) ----------------------------------------
+def rules_section(text):
+    """The section "Rules in every chat" of a text: from its heading to the next heading of the same level or the end."""
+    m = re.search(r"^## Rules in every chat\n.*?(?=^## |\Z)", text, re.M | re.S)
+    return m.group(0).strip() if m else None
+
+
+def shared_problems(claude_md, instructions):
+    a, b = rules_section(claude_md), rules_section(instructions)
+    if a is None or b is None:
+        return ["no section Rules in every chat in " + ("CLAUDE.md" if a is None else "docs/claude/project_instructions.md")]
+    return [] if a == b else ["the section Rules in every chat of CLAUDE.md differs from that of "
+                              "docs/claude/project_instructions.md"]
+
+
+CMD = open(os.path.join(ROOT, "CLAUDE.md"), encoding="utf-8").read()
+PI = open(os.path.join(ROOT, "docs", "claude", "project_instructions.md"), encoding="utf-8").read()
+s0 = shared_problems(CMD, PI)
+check(f"J1: CLAUDE.md and docs/claude/project_instructions.md share the section Rules in every chat word for word, and "
+      f"the instructions fit the 16,000 characters of the project instructions of Claude Code ({len(PI)}; clean control)",
+      not s0 and len(PI) <= 16000, "; ".join(s0))
+s1 = shared_problems(CMD.replace("never merges into `main`", "never merges into `main` without asking", 1), PI)
+s2 = shared_problems(CMD, PI.replace("- Data gate:", "- Data gate, as a rule:", 1))
+check("J1, planted errors: a rule changed in CLAUDE.md, and one changed in the project instructions, are each found",
+      bool(s1) and bool(s2), f"{s1} {s2}")
 
 n_ok = sum(ok for _, ok, _ in results)
 for name, ok, d in results:

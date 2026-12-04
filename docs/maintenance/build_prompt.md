@@ -8,7 +8,7 @@ Version 4.0 (2026-12-04, Johan; 3.1 in v1.1.0: the pointer to `docs/maintenance/
 I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda-hub` with push access in this chat. You commit only on a branch `build/v<version>` that you create from `main`, and you may dispatch the workflow `tests` on that branch. A change to the engine `smaihda` is a release of the engine, prepared in a build chat that first asks for push access to `smaihda`. I perform every merge into `main`, every tag, every release, every deletion of a branch and every change of visibility myself in the GitHub web interface. You prepare them and check them afterwards.
 
 ## Start
-1. Attach `smaihda-hub`, clone `main` and run `git submodule update --init engine`, then `bash setup.sh`. The ESS stratum table is a file of the hub project (`ESS_tabla_estratos_n_casos.csv`). It is never committed. Give its path in `SMAIHDA_ESS_TABLE`.
+1. Attach `smaihda-hub`, clone `main` and run `git submodule update --init engine`, then `bash setup.sh`. The ESS stratum table is a file of the hub project (`ESS_tabla_estratos_n_casos.csv`; in a project of Claude Code `/mnt/project-files/ESS_tabla_estratos_n_casos.csv`). It is never committed. Give its path in `SMAIHDA_ESS_TABLE`.
 2. Read in this order: the task; `docs/build_log.md` (the section of the build before, the current "Next step" and "Requests for later versions"); `CHANGELOG.md`; `claude/HUB_changelog.md` of the hub project (the release in force); `docs/maintenance/release_checklist.md`; `docs/how_the_hub_works.md`; and the code the task touches. The history of earlier builds is in `docs/history/`, read only where the task needs it.
 3. Decide the version by the rule of `CHANGELOG.md`, and state it:
    - patch (v1.0.x): no reported number, key or format of the locked results file changes;
@@ -68,8 +68,7 @@ Johan reports "release done" in this chat, or in a new build chat that reads the
    - the tag is on the target;
    - `main` contains the target through a merge commit;
    - the submodule `engine/` on `main` is the pinned commit;
-   - the release notes equal the notes file, line endings aside;
-   - the three attachments are byte-equal to the files at the target;
+   - the workflow `release assets` passed on the release, its `head_sha` the target (it checked the notes against the notes file, line endings aside, and attached the three files of the target), and the SHA-256 of the three attachments equal those of the checklist;
    - the golden job on the tag passed;
    - squash and rebase merging are still turned off;
    - the repository is still private, unless Johan has decided otherwise;

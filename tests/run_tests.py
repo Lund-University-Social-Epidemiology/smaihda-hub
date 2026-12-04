@@ -62,8 +62,17 @@ TESTS = [
      "docs/reporting_rules.md equals hub/sv.py, and the documents of item 3 name no version of the hub; v1.4.0: every "
      "pointer to a section of the analysis guide names its number and its title and they agree (F4), and CITATION.cff, "
      ".zenodo.json and the README name the same authors (J3), and the golden job of GitHub Actions runs the stress test "
-     "(E5), and each section of the request that the defaults table names holds or describes the field (J4); each with "
-     "planted errors and a clean control."),
+     "(E5), each section of the request that the defaults table names holds or describes the field (J4), and CLAUDE.md "
+     "and docs/claude/project_instructions.md share their section Rules in every chat word for word, within the 16,000 "
+     "characters of the project instructions of Claude Code (J1); each with planted errors and a clean control."),
+    ("unit/test_workflows", "fast", ["tests/unit/test_workflows.py"],
+     "The workflows of GitHub Actions (v1.4.0, E7): release_assets.yml is started only by a published release, uses "
+     "actions/checkout alone, pinned to the full SHA of v7.0.1 without kept credentials, has contents: write at the top "
+     "only and never pushes, tags, calls the API or changes a release; every other workflow reads only. Its two steps, "
+     "run with bash and a stand-in for gh: notes stored with CRLF pass and the three files are attached, attached files "
+     "are compared and never replaced, and differing notes, a differing attached file and a missing notes file stop it. "
+     "Planted: a push trigger, a checkout pinned to @v4, a second action, a git push, permissions of the job, and "
+     "contents: write in tests.yml."),
     ("unit/test_review_tools", "fast", ["tests/unit/test_review_tools.py"],
      "The tools of a review (v1.3.0): hub/compare_results.py finds equal two locked results files that differ only in the "
      "times of creation and locking, and reports one scalar changed, a key removed, an array changed and another field of "

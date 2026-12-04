@@ -34,4 +34,6 @@ Settings, Rules, Rulesets:
    - Target tags: Include by pattern `v*`.
    - Rules: Restrict creations; Restrict updates; Restrict deletions; Block force pushes.
 
+Both rulesets hold two conditions for the workflow `release assets` (`.github/workflows/release_assets.yml`), whose token has `contents: write`: no bypass for GitHub Actions, in either bypass list, and no trigger of that workflow but a published release, which `tests/unit/test_workflows.py` checks in the file. Until the rulesets are set, the second condition, with the pinned checkout and the absence of any push or tag in the workflow, is the whole protection of `main` and the tags from that token.
+
 After setting them, Johan tells a build chat, which reads them with the API (`gh api repos/Lund-University-Social-Epidemiology/smaihda-hub/rulesets`) and checks each rule and each bypass list against this page.

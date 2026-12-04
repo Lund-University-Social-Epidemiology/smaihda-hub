@@ -24,7 +24,9 @@ From v1.4.0 the repository allows only merge commits. Once, in the GitHub web in
 
 ## Creating the release
 
-Releases, Draft a new release. Choose a tag: type the tag and choose "Create new tag on publish". Target: open the menu, choose Recent commits and pick the commit of the checklist; check its full SHA before publishing. The title of the checklist. The notes: the whole content of `docs/releases/v<version>_notes.md` at the target ("Copy raw file"), and nothing else; never the checklist. Attach `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` of the target, with exactly those names. "Set as the latest release" ticked, "Set as a pre-release" not ticked.
+Releases, Draft a new release. Choose a tag: type the tag and choose "Create new tag on publish". Target: open the menu, choose Recent commits and pick the commit of the checklist; check its full SHA before publishing. The title of the checklist. The notes: the whole content of `docs/releases/v<version>_notes.md` at the target ("Copy raw file"), and nothing else; never the checklist. Attach nothing: from v1.4.0 the workflow `release assets` (`.github/workflows/release_assets.yml`) starts when the release is published, checks that its notes equal the notes file of the tagged commit, line endings aside, and attaches `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` of that commit; a file already attached is compared byte for byte and never replaced. "Set as the latest release" ticked, "Set as a pre-release" not ticked.
+
+The workflow has the permission `contents: write`, which no other workflow of the repository has. It is started only by a published release, uses no action but the checkout action of GitHub (actions/checkout), pinned to a full commit SHA, and never pushes or tags; `tests/unit/test_workflows.py` checks these lines. Until the repository has rulesets (`docs/maintenance/github_settings.md`), they are what keeps its token from `main` and the tags.
 
 A release published with the wrong notes or attachments is deleted and created again from the same tag; a release created from an existing tag keeps the commit of the tag. For a repository archived on Zenodo, the release is replaced before Zenodo archives it.
 
@@ -36,8 +38,7 @@ Johan reports "release done" in the build chat, or in a new build chat that read
 - the tag is on the target of the checklist;
 - `main` contains the target through a merge commit (its parents, and `git merge-base --is-ancestor`);
 - the submodule `engine/` on `main` is the pinned commit;
-- the release notes equal the notes file at the target, line endings aside (the web form stores CRLF);
-- the three attachments are byte-equal to the files at the target;
+- the workflow `release assets` passed on the release, its `head_sha` the target: the release notes equal the notes file at the target, line endings aside, and the three attachments are those of the target (Claude also reads the SHA-256 of the three attachments against the checklist);
 - the golden job on the tag passed;
 - squash and rebase merging are still turned off;
 - the repository is still private, unless Johan has decided otherwise;
@@ -60,7 +61,7 @@ test and the golden job below.
 | Title | `smaihda-hub v<version>` |
 | Set as latest | Yes |
 | Pre-release | No |
-| Attachments | `MANIFEST.sha256`, `KEYS.md`, `TEST_REPORT.md` of the target commit (SHA-256 below) |
+| Attachments | `MANIFEST.sha256`, `KEYS.md`, `TEST_REPORT.md` of the target commit (SHA-256 below), attached by the workflow release assets |
 | Notes | The whole content of `docs/releases/v<version>_notes.md` at the target commit, and nothing else |
 | Tests | <n> of <n> passed from the tested commit with the ESS stratum table (`TEST_REPORT.md`) |
 | Golden run | GitHub Actions run <id> on the tested commit (its `head_sha`): <result> |
@@ -79,10 +80,10 @@ SHA-256 of the attachments and the notes at the target commit:
    the arrow (never squash or rebase), then Merge pull request and Confirm merge.
 2. Releases, Draft a new release: tag `v<version>`, Create new tag on publish; target: Recent commits, the commit
    whose SHA begins `<short SHA of the target>` (not the branch, not main); title `smaihda-hub v<version>`; notes:
-   Copy raw file of <link of the notes at the target>; attach the three files of the target (<link of the tree at
-   the target>, each file, Download raw file); Set as the latest release ticked, pre-release not ticked; check the
-   full SHA of the target; Publish release.
-3. Wait until the golden job on the tag is green under Actions.
+   Copy raw file of <link of the notes at the target>; attach nothing (the workflow release assets attaches the three
+   files); Set as the latest release ticked, pre-release not ticked; check the full SHA of the target; Publish release.
+3. Wait until the workflow release assets and the golden job on the tag are green under Actions. If release assets
+   fails on the notes, delete the release and create it again from the same tag.
 4. Tell the build chat "release done".
 5. Delete the branch `build/v<version>` (Branches, the bin icon on its row).
 ```

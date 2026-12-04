@@ -48,6 +48,8 @@ A table of counts must publish its totals (the area totals and the national tota
 - paste `docs/claude/project_instructions.md` as the instructions of the project;
 - keep two documents in the project: `claude/HUB_changelog.md`, which names the release in force (its tag and commit, the engine, the known defects), and `claude/HUB_registry.md`, a row per analysis delivered. A build chat writes the first after each release, and the analysis chat adds a row to the second.
 
+With Claude Code, a project of Claude Code of your own does the same: `docs/claude/setup_claude_code.md` sets it up, and `CLAUDE.md` of the repository holds the rules of the project instructions.
+
 **An analysis chat.** For each analysis, start a new chat in the project, attach the filled request, the data file and the files that describe it, and write: "This is an analysis chat. The filled request template and the data file are attached." The assistant follows `docs/claude/analysis_guide.md` of the release in force. It clones the release, checks it against its manifest, reads the request and the data with a profile (or drafts one with you), asks about each empty field of the request, and runs stage 1.
 
 **The mode.** Section 1 of the request chooses how the assistant stops:
