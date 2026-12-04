@@ -265,6 +265,16 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     if res["stop"]:
         raise RunError("build: " + "; ".join(res["stop"]))
     check_data_report(res, bfiles["data_report_md"])                                   # v1.4.0, B3 (C27)
+    for x in res["checks"].get("documents") or []:                                       # v1.4.0, R3 (V19)
+        L("Stage 1", "File that describes the data", f"{x['name']}: {x['description']} Licence {x['licence']} (USER)",
+          f"SHA-256 {x['sha256']}; " + ("copied into the package" if x["redistribute"] else
+                                        "referenced, not copied" + (f": {x['url']}" if x["url"] else "")))
+    for o in spec["outcomes"]:                                                           # v1.4.0, R3 (V20)
+        c_ = res["checks"][o["alias"]]
+        if "unreported_expected_pass" in c_:
+            L("Stage 1", f"Expected non-reporting, {o['alias']}", f"source.unreported_expected, "
+              f"{c_['unreported_expected_n']} {specmod.area_period(spec, generic=True)[1]} (USER)",
+              "equal to the area-periods not reported in the source" if c_["unreported_expected_pass"] else "DIFFERENT")
     for b in res["checks"].get("breaks") or []:                                                      # v1.3.0, Q3
         at = [f"{f['area_label']} {f['period']}" for f in res["flags"] if f.get("at_break")
               and f["period"] == b["first_period"] and (b["areas"] == "all" or f["area_label"] in b["areas"])]
@@ -543,6 +553,17 @@ def build_package(spec, spec_path, out, log, decisions=None):
             files += [os.path.relpath(os.path.join(dp, f), pk) for dp, _, fs in os.walk(os.path.join(pk, kit)) for f in fs]
     lic = spec["source"]["licence"]
     base = os.path.dirname(os.path.abspath(spec_path))
+    for x in build_strata.documents(spec, base):                                         # v1.4.0, R3 (V19)
+        if x["redistribute"]:
+            os.makedirs(os.path.join(pk, "documents"), exist_ok=True)
+            p_ = x["path"] if os.path.isabs(x["path"]) else os.path.join(base, x["path"])
+            shutil.copy2(p_, os.path.join(pk, "documents", x["name"]))
+            files.append(os.path.join("documents", x["name"]))
+            log.append(("Stage 3", "Package", f"File that describes the data copied: {x['name']}, licence {x['licence']} "
+                        f"allows redistribution (DEFAULT)", ""))
+        else:
+            log.append(("Stage 3", "Package", f"File that describes the data referenced, not copied: {x['name']}, licence "
+                        f"{x['licence']} (DEFAULT)", x["url"] or "the source named in the specification"))
     if redistributable(lic):
         os.makedirs(os.path.join(pk, "data"), exist_ok=True)
         for fd in spec["source"]["files"]:

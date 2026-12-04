@@ -83,6 +83,12 @@ refuses it with a message that names the question for the user, and run_analysis
   V18. quoted_texts() (v1.3.0, D4 and C1): every text of the spec that a report may write, with its path. Their numbers
       are accepted inside their span only (hub/check_numbers.py, hub/check_report.py), and lock() refuses a text that
       the style checks of the reports refuse (hub/check_report.py text_style()), naming the field and the word.
+  V19. source.documents (v1.4.0, R3): the files that describe the data, each {path, description, licence} with an
+      optional sha256 and url; listed with their SHA-256 in the data report and the analysis log, and copied into the
+      package where their licence allows redistribution, otherwise referenced.
+  V20. source.unreported_expected (v1.4.0, R3): the area-periods that the source says are not reported, each {area,
+      periods (a list or all), source}; the build compares them in both directions with the area-periods coded as not
+      reported in every cell, and a difference stops (hub/build_strata.py B25).
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -394,6 +400,86 @@ def left_out(spec):
     return out
 
 
+def document_problems(spec, base_dir=".", data=True):
+    """V19 (v1.4.0, R3): source.documents, the files that describe the data (metadata, the publisher's handbook, the file
+    of missing reporting), each {path, description, licence} with an optional sha256 and url. The path must exist (where
+    the data are read), and a given SHA-256 must match. Returns the problems."""
+    e = []
+    docs = (spec.get("source") or {}).get("documents")
+    if docs is None:
+        return e
+    if not isinstance(docs, list):
+        return ["source.documents must be a list of the files that describe the data, each with path, description and "
+                "licence"]
+    for i, d in enumerate(docs):
+        pre = f"source.documents[{i}]"
+        if not isinstance(d, dict):
+            e.append(f"{pre} must be a mapping with path, description and licence"); continue
+        extra = sorted(set(d) - {"path", "description", "licence", "sha256", "url"})
+        if extra:
+            e.append(f"{pre}: unknown field(s) {extra}; the fields are path, description, licence, sha256 and url")
+        for k_, what in (("path", "the path of the file, from the folder of the specification"),
+                         ("description", "what the file is, in words"),
+                         ("licence", "the licence of the file, which decides whether the package may hold it")):
+            if not _text(d.get(k_)):
+                e.append(f"{pre}.{k_} must give {what}")
+        if data and _text(d.get("path")):
+            p = d["path"] if os.path.isabs(d["path"]) else os.path.join(base_dir, d["path"])
+            if not os.path.exists(p):
+                e.append(f"{pre}: file not found: {d['path']}")
+            elif d.get("sha256") and sha256_file(p) != d["sha256"]:
+                e.append(f"{pre} {d['path']}: SHA-256 differs from the spec")
+    return e
+
+
+def unreported_expected(spec):
+    """V20 (v1.4.0, R3): the area-periods that the source says are not reported (source.unreported_expected, for example
+    from the publisher's file of missing reporting), as {(area label, period)} within the periods of the analysis, or None
+    where the specification gives no list."""
+    ue = (spec.get("source") or {}).get("unreported_expected")
+    if ue is None:
+        return None
+    periods = [str(p) for p in spec["period"]["periods"]]
+    out = set()
+    for x in ue:
+        c = area_of(spec, x.get("area"))
+        ps = x.get("periods", [])
+        for p_ in (periods if ps == "all" else [str(y) for y in (ps if isinstance(ps, list) else [ps])]):
+            if c is not None and p_ in periods:
+                out.add((c["label"], p_))
+    return out
+
+
+def unreported_expected_problems(spec):
+    """V20 (v1.4.0, R3): each entry of source.unreported_expected is {area, periods, source}: an area of the spec, a list
+    of its periods (or all), and the source in words. Returns the problems."""
+    e = []
+    ue = (spec.get("source") or {}).get("unreported_expected")
+    if ue is None:
+        return e
+    if not isinstance(ue, list):
+        return ["source.unreported_expected must be a list of {area, periods, source}, from the file of missing reporting"]
+    periods = [str(p) for p in spec["period"]["periods"]]
+    for i, x in enumerate(ue):
+        pre = f"source.unreported_expected[{i}]"
+        if not isinstance(x, dict):
+            e.append(f"{pre} must be a mapping with area, periods and source"); continue
+        extra = sorted(set(x) - {"area", "periods", "source"})
+        if extra:
+            e.append(f"{pre}: unknown field(s) {extra}; the fields are area, periods and source")
+        if area_of(spec, x.get("area")) is None:
+            e.append(f"{pre}.area {x.get('area')!r} is not an area of the specification (area.categories, label, code or short)")
+        ps = x.get("periods")
+        if ps != "all":
+            bad = [p for p in (ps if isinstance(ps, list) else [ps]) if str(p) not in periods]
+            if bad or not ps:
+                e.append(f"{pre}.periods must be a list of periods of the specification (period.periods), or all; "
+                         f"{bad or 'none given'}")
+        if not _text(x.get("source")):
+            e.append(f"{pre}.source must say where the list comes from (the file of missing reporting), in words")
+    return e
+
+
 def left_out_areas(spec):
     """B6 (v1.4.0, the known defect of v1.3.0): the labels of the areas left out as a whole, every period of the analysis
     left out (an entry with period all, or one entry for each period), in the order of the spec. They leave the stratum
@@ -527,6 +613,8 @@ def validate(spec, base_dir=".", data=True):
             _err(e, f"source file not found: {f['path']}")
         elif f.get("sha256") and sha256_file(p) != f["sha256"]:
             _err(e, f"source file {f['path']}: SHA-256 differs from the spec")
+    for x in document_problems(spec, base_dir, data) + unreported_expected_problems(spec):     # v1.4.0, R3 (V19, V20)
+        _err(e, x)
     aliases = [o.get("alias") for o in spec["outcomes"]]
     if len(set(aliases)) != len(aliases):
         _err(e, "outcome aliases are not unique")

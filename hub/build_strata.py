@@ -77,6 +77,9 @@ Adaptations (each change from the VT program):
        out (spec.left_out_areas(), exclude_area_periods with period all or an entry for each period) leave the
        stratum tables, so that the engine analyses the other areas; their area totals are counted as left out in
        the reconciliation, as for any left-out area-period, and the data report names them.
+  B25. v1.4.0, R3: the files that describe the data (source.documents) are listed in the data report with their
+       SHA-256 and whether the package holds them; the area-periods not reported in every cell are compared in both
+       directions with source.unreported_expected, and a difference stops with both lists and its question.
   B16. v1.2.0, item 2 (Johan, review of STOP A of 2026-11-24): the stop of B10 names only what is missing, the area
        totals, the national totals or both, without a count of zero ("no area total for 0 area-periods ()"), and points
        to margins.generate of the profile, which the readers wide_xlsx and long_csv read, in place of the profile
@@ -401,6 +404,20 @@ def build(spec, profile, src):
         masked_n = sum(int(p["masked_n"]) for p in pat if p["masked_n"] != "")
         masked_c = sum(int(p["masked_cases"]) for p in pat if p["masked_cases"] != "")
         nonrep = [p for p in pat if p["classification"] == "area-wide non-reporting"]
+        ue = specmod.unreported_expected(spec)                                                   # v1.4.0, R3 (B25)
+        if ue is not None:
+            got = {(p["area_label"], p["period"]) for p in nonrep} - set(excl)
+            ue_ = ue - set(excl)
+            ex_rep, un_ex = sorted(ue_ - got), sorted(got - ue_)
+            ck.update(unreported_expected_pass=not ex_rep and not un_ex, unreported_expected_n=len(ue_),
+                      unreported_expected_reported=ex_rep, unreported_not_expected=un_ex)
+            if ex_rep or un_ex:
+                aps = specmod.area_period(spec, generic=True)
+                fmt = lambda xs: ", ".join(f"{a} {p_}" for a, p_ in xs) or "none"
+                stop.append(f"{al}: the {aps[1]} not reported in the source differ from source.unreported_expected: "
+                            f"expected as not reported but reported: {fmt(ex_rep)}; not reported but not expected: "
+                            f"{fmt(un_ex)}. Question for the user: does the file of missing reporting agree with this "
+                            f"export, or has the publisher changed its data since?")
         lo_rows = []                                                                            # B19
         for (alab, per), (i_, x_) in sorted(excl.items(), key=lambda kv: kv[1][0]):
             at = area_tot[(alab, per)]
@@ -758,6 +775,14 @@ def data_report_md(spec, rep):
               + ", not published by the source. The reconciliation of the analysed units with them therefore tests "
                 "nothing, and is reported as not tested.", ""]
     APs = specmod.area_period(spec, generic=True)[0]
+    if ch.get("documents"):                                                                             # v1.4.0, R3
+        L += ["## Files that describe the data", "",
+              "From the specification (source.documents), read in stage 1.", "",
+              "| File | Description | Licence | SHA-256 | In the package |", "|---|---|---|---|---|"]
+        L += [f"| {x['name']} | {x['description']} | {x['licence']} | {x['sha256']} | "
+              f"{'yes' if x['redistribute'] else 'no, referenced' + (' (' + x['url'] + ')' if x['url'] else '')} |"
+              for x in ch["documents"]]
+        L.append("")
     if ch.get("breaks"):                                                                                # B20 (Q3)
         L += ["## Known breaks in the reporting", "", "From the specification (source.breaks). Reported, never acted on; an "
               "anomaly flag at the first period of a break in its area is marked in the table of the flags.", ""]
@@ -806,7 +831,11 @@ def data_report_md(spec, rep):
               f"| Empty strata after masking | {len(c['empty_strata'])} |",
               f"| Strata below minn ({spec['settings']['minn']}) | {len(c['strata_below_minn'])} |",
               f"| Smallest stratum | {fmt_stratum(c['smallest_stratum'])} |"]
-        L += ([] if one else [f"| Anomaly flags | {c['anomaly_flags']} |"]) + [""]                     # B13
+        L += ([] if one else [f"| Anomaly flags | {c['anomaly_flags']} |"])                            # B13
+        if "unreported_expected_pass" in c:                                                             # v1.4.0, R3
+            L += [f"| {cap(APp)} not reported, against source.unreported_expected ({c['unreported_expected_n']} "
+                  f"expected) | {'equal' if c['unreported_expected_pass'] else 'DIFFERENT'} |"]
+        L += [""]
         if c["area_periods_nonreported_list"] and not one:
             L += [f"{cap(APp)} not reported: " + ", ".join(f"{a} {p}" for a, p in c["area_periods_nonreported_list"]) + ".", ""]
         if c["empty_strata"]:
@@ -877,8 +906,24 @@ def load_and_build(spec_path):
     return spec, src, build(spec, profile, src)
 
 
+def documents(spec, base):
+    """V19 (v1.4.0, R3): the files that describe the data, with their SHA-256 and whether their licence allows the
+    package to hold them (run_analysis.redistributable(), the rule of the data files)."""
+    out = []
+    for d in (spec.get("source") or {}).get("documents") or []:
+        p = d["path"] if os.path.isabs(d["path"]) else os.path.join(base, d["path"])
+        s = str(d["licence"]).upper().replace("-", " ")
+        redist = (s.startswith("CC0") or s.startswith("MIT")
+                  or (s.startswith("CC BY") and not any(x in s.split() for x in ("NC", "ND", "SA"))))
+        out.append(dict(path=d["path"], name=os.path.basename(p), description=str(d["description"]).strip(),
+                        licence=str(d["licence"]), url=d.get("url", ""), sha256=specmod.sha256_file(p),
+                        redistribute=redist))
+    return out
+
+
 def run(spec_path, outdir):
     spec, _, res = load_and_build(spec_path)
+    res["checks"]["documents"] = documents(spec, os.path.dirname(os.path.abspath(spec_path)))   # v1.4.0, R3
     files = write_outputs(spec, res, outdir)
     return spec, res, files
 

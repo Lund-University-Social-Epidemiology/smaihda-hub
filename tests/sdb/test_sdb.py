@@ -63,6 +63,11 @@ layout of an export of the statistical database.
    labels, the periods, the measures, the codes with their counts and the footer (clean controls); an export without
    its footer and one with an empty year row stop with STOP and exit 1, no traceback (planted errors). Section 3: inspect
    with a wide profile, a STOP until v1.3.0, now lists the export.
+11. v1.4.0, R3: an export with three files that describe it (source.documents: two under CC0, a handbook under all rights
+   reserved) and the expected non-reporting (source.unreported_expected) runs end to end; the data report and the analysis
+   log list the files with their SHA-256, the package holds the two under CC0 in documents/ and references the handbook,
+   and the expected non-reporting equals the source (clean control). Planted errors: an area-period expected but
+   reported, one not reported but not expected (each stops, naming both lists), and a file that does not exist.
 Run: python tests/sdb/test_sdb.py [--out <folder>]
 """
 import argparse
@@ -711,6 +716,66 @@ def main(argv=None):
     code, so, se = cli("inspect", "--data", x, "--profile", "socialstyrelsen_sdb")
     chk("R2 planted error: an export with an empty year row stops inspect, naming the year row, exit 1, no traceback",
         code == 1 and "year row" in se and "Traceback" not in se, se[-200:])
+
+    # ---- R3 (v1.4.0): the files that describe the data, and the expected non-reporting ---------------------------------
+    d3 = os.path.join(out, "r3")
+    os.makedirs(d3, exist_ok=True)
+    x3 = M.write_export(os.path.join(d3, "export.xlsx"), unreported={("Region C", "2025-05")})
+    with open(os.path.join(d3, "metadata.txt"), "w", encoding="utf-8") as f:
+        f.write("Synthetic metadata of the hub tests.\n")
+    with open(os.path.join(d3, "handbook.txt"), "w", encoding="utf-8") as f:
+        f.write("A synthetic handbook of the publisher, not to be redistributed.\n")
+    with open(os.path.join(d3, "missing.txt"), "w", encoding="utf-8") as f:
+        f.write("Region C did not report May 2025.\n")
+    sp3 = M.spec(x3, ANALYSED, "socialstyrelsen_sdb", sid="SYN-20261124-r3", sv=False)
+    sp3["source"]["documents"] = [
+        dict(path="metadata.txt", description="The metadata of the table.", licence="CC0 1.0"),
+        dict(path="handbook.txt", description="The handbook of the publisher.", licence="All rights reserved",
+             url="https://example.org/handbook"),
+        dict(path="missing.txt", description="The file of missing reporting.", licence="CC0 1.0")]
+    sp3["source"]["unreported_expected"] = [dict(area="Region C", periods=["2025-05"], source="missing.txt of the publisher")]
+    p3 = M.write_spec(sp3, os.path.join(d3, "spec.yaml"))
+    o3 = os.path.join(out, "run_r3")
+    try:
+        run_analysis.run(p3, o3, pdf=False, package=True, skip_manifest=True)
+        ok3 = True
+    except Exception as e:                                                             # noqa: BLE001
+        ok3, err3 = False, f"{type(e).__name__}: {str(e)[:300]}"
+    chk("R3: an export with three files that describe it and the expected non-reporting runs end to end", ok3,
+        "" if ok3 else err3)
+    if ok3:
+        pid3 = "SYN-20261124-r3"
+        dr3 = open(os.path.join(o3, f"{pid3}_data_report.md"), encoding="utf-8").read()
+        lg3 = open(os.path.join(o3, f"{pid3}_analysis_log.md"), encoding="utf-8").read()
+        zn = zipfile.ZipFile(os.path.join(o3, f"{pid3}_package.zip")).namelist()
+        shas = [hashlib.sha256(open(os.path.join(d3, n_), "rb").read()).hexdigest()
+                for n_ in ("metadata.txt", "handbook.txt", "missing.txt")]
+        chk("R3: the data report and the analysis log list the three files with their SHA-256; the package holds the two "
+            "under CC0 and references the handbook; the expected non-reporting equals the source",
+            all(s in dr3 and s in lg3 for s in shas) and any(z.endswith("documents/metadata.txt") for z in zn)
+            and any(z.endswith("documents/missing.txt") for z in zn) and not any(z.endswith("handbook.txt") for z in zn)
+            and "against source.unreported_expected (1 expected) | equal |" in dr3, "")
+    for name, ue, needle in (
+            ("expected but reported", [dict(area="Region C", periods=["2025-05"], source="s"),
+                                       dict(area="D", periods=["2025-03"], source="s")],
+             "expected as not reported but reported: Region D 2025-03"),
+            ("not reported but not expected", [dict(area="Region A", periods=["2025-02"], source="s")],
+             "not reported but not expected: Region C 2025-05")):
+        sp_ = copy.deepcopy(sp3)
+        sp_["source"]["unreported_expected"] = ue
+        _, _, r_ = build(M.write_spec(sp_, os.path.join(d3, "spec_bad.yaml")))
+        msg = " ".join(r_.get("stop") or [])
+        chk(f"R3 planted error: an area-period {name} stops, naming both lists",
+            "differ from source.unreported_expected" in msg and needle in msg, msg[:300])
+    sp_ = copy.deepcopy(sp3)
+    sp_["source"]["documents"] = [dict(path="absent.txt", description="A file.", licence="CC0 1.0")]
+    try:
+        specmod.load(M.write_spec(sp_, os.path.join(d3, "spec_absent.yaml")))
+        msg = ""
+    except specmod.SpecError as e:
+        msg = str(e)
+    chk("R3 planted error: a file of source.documents that does not exist is refused, naming it",
+        "source.documents[0]: file not found: absent.txt" in msg, msg[:200])
 
     # ---- B6 (v1.4.0): an area left out as a whole --------------------------------------------------------------------
     lo_b = dict(area="Region B", period="all", reason="The publisher reports that the figures of the region are wrong.",

@@ -51,6 +51,14 @@ source:
 #     event: The regions report to the national waiting-time database from this month.
 #     source: The publisher's documentation, in words.
 #     sv: {event: Regionerna rapporterar till den nationella väntetidsdatabasen från denna månad.}   # with sv
+# documents:                           # (optional) the files that describe the data (metadata, the publisher's handbook,
+#   - path: metadata.xlsx              # the file of missing reporting), from the folder of this spec; listed with their
+#     description: The metadata of the table.   # SHA-256 in the data report and the analysis log, and copied into
+#     licence: CC0 1.0                 # the package where the licence allows, otherwise referenced (url, optional)
+# unreported_expected:                 # (optional) the area-periods that the source says are not reported, from its file
+#   - area: Region Halland             # of missing reporting; compared in both directions with the area-periods coded
+#     periods: [2025-12]               # as not reported in every cell, and a difference stops stage 1 (a list, or all)
+#     source: The file of missing reporting of the publisher, in words.
 
 units: {singular: individual, plural: individuals}       # (optional) the unit of the published counts
 #  sv: {singular: individ, plural: individer}              # with report_language sv: the Swedish words
