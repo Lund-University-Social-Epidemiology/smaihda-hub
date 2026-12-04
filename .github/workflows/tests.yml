@@ -1,6 +1,6 @@
 # Tests of smaihda-hub (build prompt, step 3).
 # - fast: on every push and pull request (tests/run_tests.sh fast)
-# - golden: on every tag, and by hand (workflow_dispatch); it runs the README commands (bash setup.sh, then
+# - golden: on every tag, and by hand (workflow_dispatch); it runs the commands of docs/how_the_hub_works.md (bash setup.sh, then
 #   run_analysis.py on the golden VT spec through tests/readme_run/test_readme.py) with no Claude taking part
 # The engine submodule is fetched from the public repository smaihda without a token or repository secret:
 # actions/checkout does not keep its credentials (persist-credentials: false), and the submodule is initialised
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Setup (README)
+      - name: Setup (docs/how_the_hub_works.md)
         run: bash setup.sh
       - name: Fast tests
         run: bash tests/run_tests.sh fast
@@ -61,7 +61,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Setup (README)
+      - name: Setup (docs/how_the_hub_works.md)
         run: bash setup.sh
       - name: All tests, the golden ones included
         run: bash tests/run_tests.sh all

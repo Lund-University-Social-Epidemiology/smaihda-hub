@@ -1,6 +1,6 @@
 # How the hub works
 
-smaihda-hub turns a published table, or open survey microdata, into a Simple-Means MAIHDA analysis whose every reported number can be traced to one locked file. This page describes the pipeline, the key system and the checks. The commands are in the README; the measures are defined in the S-MAIHDA preprint and the ESS preprint (version 2), with SI-B (S2 Text) for the formulas.
+smaihda-hub turns a published table, or open survey microdata, into a Simple-Means MAIHDA analysis whose every reported number can be traced to one locked file. This page describes how to get and run the code, the specification, the pipeline, the key system, the checks and the tests. The measures are defined in the S-MAIHDA preprint and the ESS preprint (version 2), with SI-B (S2 Text) for the formulas.
 
 ## Principles
 
@@ -8,6 +8,35 @@ smaihda-hub turns a published table, or open survey microdata, into a Simple-Mea
 - **One source of numbers.** Every number in a report is written from `<ID>_results_locked.json` through a key, and the report is checked against that file before delivery.
 - **Locked decisions.** The specification is approved and locked with its SHA-256 before any measure is estimated. A run on a changed specification stops.
 - **No correction by hand.** A failed check stops the run with exit status 1. Nothing is edited to make a check pass.
+
+## Getting the code
+```
+git clone --recurse-submodules https://github.com/Lund-University-Social-Epidemiology/smaihda-hub
+cd smaihda-hub
+bash setup.sh
+```
+Cloning this repository needs read access to it while it is private. The engine is fetched from the public `smaihda` repository without a credential, so GitHub Actions and the analysis chats need no token or repository secret for it. `setup.sh` stops if `engine/` is not at the pinned commit, installs R and lme4, the Python packages, Chromium for Playwright, the Carlito font and `pdftoppm` (poppler-utils) if they are absent, and records the versions in `environment_versions.txt`.
+
+System requirements: Python 3.13 with the packages of `requirements.txt` (pinned at the tested versions), R with lme4, and, for the report sheet as PDF, Chromium for Playwright, the Carlito font and `pdftoppm` from poppler-utils (which writes the PNG previews of the sheet). `setup.sh` installs them with apt-get where they are absent. `run_analysis.py run` checks for Chromium and `pdftoppm` before the analysis and stops with a message if either is missing; `--no-pdf` runs without them.
+
+## Running an analysis
+The hub runs without Claude. The pipeline, the keys and the checks are described below.
+```
+python run_analysis.py inspect --data <file> --profile <name or path>   # columns and values (CSV or Excel), to draft a spec
+python run_analysis.py stage1  --spec <spec.yaml> --out <folder>    # stratum tables, data report, <ID>_spec_draft.yaml
+python run_analysis.py run     --spec <spec.yaml> --out <folder>    # the analysis, the reports, the checks, the package
+                               [--decisions <decisions.md>]         # the decisions of the chat, in the analysis log
+python -m hub.compare_results <a>_results_locked.json <b>_results_locked.json   # two runs of one analysis, compared
+python -m hub.measure_sheet <ID>_report_sheet.html                  # every text block of a sheet against its column
+bash setup.sh --check                                               # what the environment lacks, installing nothing
+```
+`stage1` estimates nothing: it reads the data with the source profile, builds the stratum tables and writes the data report and a draft of the specification, for approval. `run` locks the approved specification with its SHA-256 in the output folder (or checks the lock already there), checks the toolkit (the engine commit, every file against `MANIFEST.sha256`), runs the engine in Python and R, the derived quantities and the sensitivity analyses, writes `<ID>_results_locked.json`, renders the full report and the report sheet from it, checks them, and builds `<ID>_package.zip` (`<ID>_r<n>_package.zip` for a rerun, `rerun_of` in the specification) with the row of the registry. A failed check stops the run with exit status 1; nothing is corrected, and every command ends a refusal or a stop with `STOP: <message>`. `--decisions` places a file of decisions taken in the chat below the table of the analysis log, with its SHA-256, before the package and its manifest are built. `--no-pdf` writes the report sheet as HTML only; the layout of the sheet is then checked if Chromium for Playwright is installed, and otherwise reported as not checked. The golden VT case is a complete example:
+```
+python run_analysis.py run --spec tests/golden/vt/spec.yaml --out <folder>
+```
+
+## The specification
+One YAML file per analysis, `<ID>_spec.yaml`, validated and locked by `hub/spec.py`. `templates/spec_template.yaml` explains every field; the specs of `tests/` are complete examples. In short: `id`, `purpose`, `level` (`standard` or `publication`); `source` (the source profile that reads the data, by its name in `profiles/` or the path of a profile file, the dataset, URL, extract date, legal status, licence, and each file with its SHA-256); `outcomes` (alias, label, the measures of the numerator and denominator, the direction, optional published totals as checksums); `area` and `sociodemographic` (the dimensions and their categories, in the order that numbers the strata); `period` (the periods, whether they are pooled, and the period in words, singular and plural); `masking` (the primary handling of masked cells and the sensitivity handlings); `settings` (the engine settings and the size below which a stratum counts as small; defaults apply when omitted); `figures` and `report` (examples and texts); with `report_language: sv`, the Swedish words of the report sheet in an `sv` block beside each word. An outcome may declare units in the published totals that belong to no stratum (`outcomes[].outside_grid`, a sex or an age group outside the published categories), which are then derived, reconciled and reported, not analysed. `status` (preliminary or final), `source.breaks` (known breaks in the reporting, reported and never acted on), `exclude_area_periods` (area-periods left out on the user's decision, each with its reason and source) and `rerun_of` (the delivery a rerun replaces) are recorded in the reports, the analysis log and the registry row. The source profiles of `profiles/` are `socialstyrelsen_sdb` (wide Excel exports of Socialstyrelsen's statistical database, by month), `socialstyrelsen_sdb_year` (the same by year), `long_table` (a long table in CSV or Excel, one row per area, period, category and measure), `stratum_table` (a stratum table in the ESS column schema) and `microdata_csv` (open respondent records, with optional survey weights). A source that none of them reads gets a profile file of its own, drafted in stage 1, which travels with the analysis.
 
 ## Pipeline
 
@@ -69,3 +98,11 @@ For a review: `python -m hub.compare_results <a> <b>` compares two locked result
 ## Tests
 
 `tests/run_tests.sh` (or `python tests/run_tests.py`) runs the unit tests (among them `tests/unit/test_docs.py`: this table of defaults against the code, the records outside the manifest, and the paths named in the current documents), the golden cases (the waiting-time study, the ESS application, the Malmö table of the S-MAIHDA preprint, the S8 toy spreadsheet), the engine version test, synthetic data of known structure, the wording of the generated texts with the words of every spec of the tests, the configurations of a specification in a pairwise design (`tests/matrix/test_matrix.py`), and a suite of planted errors that the checks must catch. It writes `TEST_REPORT.md`, which names the commit it was produced from.
+
+```
+bash tests/run_tests.sh [fast|golden|all]
+```
+GitHub Actions (`.github/workflows/tests.yml`) runs the fast tests on every push and all tests on every tag, after the commands above, with no Claude taking part. The golden ESS tests need the ESS stratum table, given with the environment variable `SMAIHDA_ESS_TABLE`; without it they are skipped and the report says why.
+
+## Use of generative AI
+The hub is built and run with Claude (Anthropic). The design, the decisions and every step of the build, with its checks, are recorded in `docs/history/` (the build log of the first release and of each later release) and, for the build in progress, in `docs/build_log.md`. Claude orchestrates and reports. All computation is done by the code in this repository and the pinned engine, and is tested against independent references.

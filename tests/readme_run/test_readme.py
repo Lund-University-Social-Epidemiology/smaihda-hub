@@ -1,5 +1,5 @@
 """
-Without Claude (build prompt, step 3, test 9): the command of the README, run as a subprocess in a fresh folder,
+Without Claude (build prompt, step 3, test 9): the command of docs/how_the_hub_works.md ("Running an analysis"), run as a subprocess in a fresh folder,
   python run_analysis.py run --spec tests/golden/vt/spec.yaml --out <folder>
 must end with every check passed and a package, and its locked results must equal those of the golden VT test
 (tests/golden/vt/test_results.py, which checks them against the VT file): every scalar and every array identical, the
@@ -8,7 +8,7 @@ sheet (PDF and HTML), the keys files, the analysis log and MANIFEST.sha256. The 
 the glmer values (PRINTED of tests/golden/vt/re_tolerance.py, rule (1) of decision a) must be that of the keys files of
 this run: every glmer key written in the full report with the spec of PRINTED, every key of PRINTED written, and no
 glmer key on the report sheet. In GitHub Actions the same command runs
-after the README's setup commands, with no Claude taking part, which is the standing proof.
+after the setup commands of docs/how_the_hub_works.md, with no Claude taking part, which is the standing proof.
 
 v1.3.0 (task of 2026-11-24; D6, S2, V1 and V2, and A5 of the review of STOP A):
 - D6: the check command of HANDOFF.md (python -m hub.check_report ... --full-report) runs in the unpacked README
@@ -59,7 +59,7 @@ def main(argv=None):
     cmd += ["--no-pdf"] if a.no_pdf else []
     cmd += ["--no-manifest"] if a.no_manifest else []
     p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
-    chk("the README command ends with every check passed", p.returncode == 0,
+    chk("the command of docs/how_the_hub_works.md ends with every check passed", p.returncode == 0,
         (p.stdout + p.stderr).strip().splitlines()[-1][:300] if (p.stdout + p.stderr).strip() else "")
     pkg = os.path.join(out, f"{PID}_package.zip")
     if p.returncode == 0 and os.path.exists(pkg):

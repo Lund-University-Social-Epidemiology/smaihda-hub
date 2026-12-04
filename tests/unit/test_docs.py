@@ -204,6 +204,7 @@ PROJECT_DOCS = {"claude/HUB_changelog.md", "claude/HUB_registry.md"}
 
 def current_documents():
     out = [os.path.join(ROOT, x) for x in ("README.md", "CHANGELOG.md", "docs/how_the_hub_works.md",
+                                           "docs/scope.md", "docs/reproducing.md", "docs/licences.md",   # v1.4.0, J2
                                            "docs/reporting_rules.md", "docs/user_guide.md", "tests/golden/LICENSES.md",
                                            "hub/third_party/LICENSES.md", "tests/synthetic/data/README.md")]
     out += [os.path.join(ROOT, "tests", "golden", c, "README.md") for c in ("vt", "malmo", "ess", "s8")]   # v1.1.0
@@ -300,7 +301,8 @@ check("glossary, planted error: '95 % konfidensintervall' in the table of the ru
 
 # ---- 6. no current document describes the hub by a version number (v1.1.0, item 3) ---------------------------------------
 NAMES_A_RELEASE = re.compile(r"build_log_v1\.0\.0\.md` for v1\.0\.0 and in|from v1\.0\.1 on")   # the history of the README
-SCOPE_DOCS = ("README.md", "docs/how_the_hub_works.md", "docs/user_guide.md", "docs/claude/", "templates/")   # item 3
+SCOPE_DOCS = ("README.md", "docs/how_the_hub_works.md", "docs/user_guide.md", "docs/claude/", "templates/",   # item 3
+              "docs/scope.md", "docs/reproducing.md", "docs/licences.md")                                    # v1.4.0, J2
 
 
 def version_problems(text, name):

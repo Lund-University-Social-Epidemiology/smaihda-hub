@@ -171,7 +171,7 @@ TESTS = [
      "1e-5 (floor 1e-12), since the optimiser stops at a convergence tolerance; every key is in the catalogue; KEYS.md is generated from the code; the Stata kit's expected "
      "values equal those of the VT do-file (the kit is not run in Stata)."),
     ("readme_run/test_readme", "golden", ["tests/readme_run/test_readme.py", "--reference", "{ref}", "--out", "{out}"],
-     "Without Claude: the command of the README on the golden VT spec ends with every check passed, its package holds "
+     "Without Claude: the command of docs/how_the_hub_works.md (section Running an analysis) on the golden VT spec ends with every check passed, its package holds "
      "the full report, the report sheet, the keys, the log and the manifest, its locked results equal those of "
      "golden/vt/test_results with ==, and the precision at which its reports print the glmer values is the one that "
      "golden/vt/test_results applies."),
