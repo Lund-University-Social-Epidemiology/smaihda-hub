@@ -68,6 +68,11 @@ Adaptations (each change from the VT program):
        that the anomaly rule reads, for inspection.
   B22. v1.3.0, A4: the number of index columns that the reader found is recorded (checks.index_columns_found), so that the
        rebuild do-file of hub/stata_kit.py uses the same count.
+  B23. v1.4.0, the known defect B4 of v1.2.0 and v1.3.0: with units outside the stratum grid declared, an area-period
+       with a masked cell no longer stops where every one-way margin of every dimension is published and the margins
+       of each dimension add up to the area total (margins_complete()): no unit falls outside the grid there, and its
+       masked units are derived as without the declaration; the data report lists these area-periods. Elsewhere the
+       stop stands, and names the condition.
   B16. v1.2.0, item 2 (Johan, review of STOP A of 2026-11-24): the stop of B10 names only what is missing, the area
        totals, the national totals or both, without a count of zero ("no area total for 0 area-periods ()"), and points
        to margins.generate of the profile, which the readers wide_xlsx and long_csv read, in place of the profile
@@ -329,7 +334,7 @@ def build(spec, profile, src):
         # ---- B18 (v1.2.0, item 4): the additivity of the area margins where every stratum cell of the area-period is
         # visible, and, for an outcome that declares them (outcomes[].outside_grid), the units outside the stratum grid
         og = o.get("outside_grid")
-        add_ok, add_bad, add_out, og_masked = 0, [], [], []
+        add_ok, add_bad, add_out, og_masked, og_complete = 0, [], [], [], []
         one_way = {}
         if og:
             for c in oc:
@@ -343,7 +348,10 @@ def build(spec, profile, src):
                 rs = [r for r in sp if r["area_label"] == a["label"] and r["period"] == per]
                 at = area_tot[(a["label"], per)]
                 if og and any(r["status"] == "masked" for r in rs):
-                    og_masked.append(f"{a['label']} {per}")
+                    if not margins_complete(spec, a["label"], per, at, den_m, case_m, one_way):     # v1.4.0, B4
+                        og_masked.append(f"{a['label']} {per}")
+                    else:
+                        og_complete.append(f"{a['label']} {per}")
                     continue
                 if not (all(r["status"] == "reported" for r in rs) and at["row_status"] == "int"):
                     continue
@@ -369,9 +377,12 @@ def build(spec, profile, src):
                         f"{'holds' if len(og_masked) == 1 else 'hold'} masked stratum cells, and the outcome declares "
                         f"units outside the stratum grid (outcomes[].outside_grid). Where a cell is masked, the masked units "
                         f"and the units outside the grid cannot be told apart, since both are the {spec['area']['label']} "
-                        f"total less the strata that are visible. Question for the user: can the source give the table "
-                        f"without masked cells, for example over a longer period or with fewer categories? Otherwise the "
-                        f"analysis needs a later version of the hub")
+                        f"total less the strata that are visible, unless every one-way margin of the "
+                        f"{specmod.area_period(spec, generic=True)[0]} is published and the margins of each dimension add "
+                        f"up to its total. Question for the user: can the source give the table without masked cells, "
+                        f"for example over a longer period or with fewer categories, or with every one-way margin?")
+        if og:
+            ck["outside_grid_masked_complete"] = og_complete                                  # v1.4.0, B4
         out_n, out_c = sum(r["n"] for r in add_out), sum(r["cases"] for r in add_out)
 
         # ---- published national totals, reconciliation, series by period
@@ -508,6 +519,24 @@ def build(spec, profile, src):
     out["checks"] = checks
     out["stop"] = stop
     return out
+
+
+def margins_complete(spec, area, per, at, den_m, case_m, one_way):
+    """B4 (v1.4.0, the known defect of v1.2.0 and v1.3.0): an area-period with a masked stratum cell, of an outcome that
+    declares units outside the stratum grid, holds none of them where the area total is published, every one-way margin of
+    every dimension is published, and the margins of each dimension add up to the area total, in units and in cases:
+    every unit then has a published category in every dimension, and so lies in the grid. Its masked units are then
+    derived as without the declaration. Returns True or False."""
+    if at["row_status"] != "int":
+        return False
+    T_n, T_c = int(at["values"][den_m]), int(at["values"][case_m])
+    for d in spec["sociodemographic"]:
+        ms = [one_way.get((area, per, d["variable"], cat["label"])) for cat in d["categories"]]
+        if any(m is None or m["row_status"] != "int" for m in ms):
+            return False
+        if (sum(int(m["values"][den_m]) for m in ms), sum(int(m["values"][case_m]) for m in ms)) != (T_n, T_c):
+            return False
+    return True
 
 
 def outside_by_dimension(spec, al, area, per, rs, at, den_m, case_m, un, uc, one_way, stop):
@@ -667,6 +696,12 @@ def outside_grid_md(spec, o, c, one):
     if c["additivity_fail"]:
         L += ["", f"{cap(A)} margins that do not add up for another reason (the strata exceed the {A} total, or more cases "
                   f"than units remain): " + ", ".join(f"{b['area_label']} {b['period']}" for b in c["additivity_fail"]) + "."]
+    comp = c.get("outside_grid_masked_complete") or []                                     # v1.4.0, B4
+    if comp:
+        aps = specmod.area_period(spec, generic=True)
+        L += ["", f"{cap(aps[0] if len(comp) == 1 else aps[1])} with masked stratum cells whose one-way margins are all "
+                  f"published and add up to the {A} total, so that no unit falls outside the stratum grid there and the "
+                  f"masked units are derived as without the declaration: " + ", ".join(comp) + "."]
     return L + [""]
 
 

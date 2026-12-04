@@ -16,8 +16,11 @@ product:
   status       preliminary, final (S1)
   breaks       known breaks in the reporting (source.breaks), none (Q3)
   left_out     area-periods left out on the user's decision (exclude_area_periods), none (Q4)
-A3: the pair "masked cells" x "units outside the grid" stops by the known defect B4 (an open request), so no run of the
-design has it; one more run has it, expects the stop of hub/build_strata.py and checks its message. The pair "one period"
+A3: until v1.3.0 the pair "masked cells" x "units outside the grid" stopped by the known defect B4, and no run of the
+design had it. From v1.4.0 (B4) an area-period with a masked cell and every one-way margin published holds no unit
+outside the grid, so runs 5 and 7 hold the pair (their masked cells and their units outside the grid lie in different
+region-months), and each lists those region-months in its data report; one more export puts a masked cell in a
+region-month with units outside the grid, and expects the stop and its message (planted error). The pair "one period"
 x "left-out area-periods" leaves an area without units, and validation refuses it (hub/spec.py V15) with its question;
 no run of the design has it, and one more specification checks the refusal. coverage() checks that the eight runs hold
 every other pair.
@@ -77,14 +80,13 @@ RUNS = [  # a pairwise design (every allowed pair of values in at least one run)
     dict(level="standard", examples="without", masked="none", outside="without", periods="one", status="preliminary", breaks="with", left_out="without"),
     dict(level="publication", examples="with", masked="none", outside="with", periods="one", status="preliminary", breaks="without", left_out="without"),
     dict(level="standard", examples="without", masked="none", outside="with", periods="several", status="final", breaks="with", left_out="with"),
-    dict(level="standard", examples="with", masked="masked_no_sens", outside="without", periods="several", status="preliminary", breaks="without", left_out="with"),
+    dict(level="standard", examples="with", masked="masked_no_sens", outside="with", periods="several", status="preliminary", breaks="without", left_out="with"),
     dict(level="publication", examples="without", masked="masked_no_sens", outside="without", periods="one", status="final", breaks="with", left_out="without"),
-    dict(level="standard", examples="without", masked="masked", outside="without", periods="one", status="preliminary", breaks="without", left_out="without"),
+    dict(level="standard", examples="without", masked="masked", outside="with", periods="one", status="preliminary", breaks="without", left_out="without"),
     dict(level="publication", examples="with", masked="masked", outside="without", periods="several", status="preliminary", breaks="with", left_out="without"),
 ]
 SV_RUNS = {2, 4, 6, 8}
-EXCLUDED_PAIR = lambda r: ((r.get("masked", "none") != "none" and r.get("outside") == "with")      # A3, the known defect B4
-                           or (r.get("periods") == "one" and r.get("left_out") == "with"))         # V15: the area would be empty
+EXCLUDED_PAIR = lambda r: r.get("periods") == "one" and r.get("left_out") == "with"              # V15: the area would be empty
 SEVERAL, ONE = M.MONTHS[1:5], ["2025-03"]
 OUTSIDE = {("Region B", "2025-02"): {"sex": {"0–17": (5, 1), "18–64": (7, 2)}},
            ("Region B", "2025-03"): {"sex": {"65+": (4, 0)}},
@@ -181,8 +183,8 @@ def main(argv=None):
         print(("PASS " if ok else "FAIL ") + name + (f": {det}" if det and not ok else ""), flush=True)
 
     miss = coverage()
-    chk("design: every allowed pair of values of the eight axes is in at least one of the 8 runs, and no run has the pair "
-        "masked cells x units outside the grid (A3) or one period x left-out area-periods (V15)",
+    chk("design: every allowed pair of values of the eight axes is in at least one of the 8 runs (from v1.4.0, B4, masked "
+        "cells x units outside the grid among them), and no run has the pair one period x left-out area-periods (V15)",
         not miss and not any(EXCLUDED_PAIR(r) for r in RUNS), "; ".join(miss))
 
     runs = {}
@@ -320,11 +322,19 @@ def main(argv=None):
             chk(f"planted D4 (run {i}, {'English' if lang == 'en' else 'Swedish'} sheet): the label '"
                 f"{LABEL if lang == 'en' else LABEL_SV}' passes without a design constant, and a stray 90 outside it is "
                 f"found", fc == 0 and fp >= 1 and any("'90'" in x for x in lp), f"clean {fc}, planted {fp}")
-    # A3: masked cells beside units outside the grid stop with the message of B18
+    # A3 and B4 (v1.4.0): masked cells beside units outside the grid run where the masked region-month has every one-way
+    # margin (runs 5 and 7, clean control), and stop where the masked cell lies in a region-month with units outside the
+    # grid (planted error)
+    both = [i for i, (r, *_) in runs.items() if r["masked"] != "none" and r["outside"] == "with"]
+    dr_ok = [i for i in both if "whose one-way margins are all published" in
+             read(os.path.join(runs[i][2], f"{runs[i][3]['id']}_data_report.md"))]
+    chk(f"B4: the runs {both} with masked cells and units outside the grid run with every check passed, and their data "
+        f"reports list the region-months with masked cells whose one-way margins are all published",
+        len(both) == 2 and dr_ok == both, str(dr_ok))
     d = os.path.join(out, "a3")
     os.makedirs(d, exist_ok=True)
     data = os.path.join(d, "export.xlsx")
-    M.write_export(data, outside=OUTSIDE, masked=MASKED)
+    M.write_export(data, outside=OUTSIDE, masked=MASKED | {("Region B", "2025-02", "Kvinnor", "65+")})
     sp = M.spec(data, SEVERAL, "socialstyrelsen_sdb", sid="SYN-20261124-matrix-a3", sv=False, outside_grid=copy.deepcopy(OG))
     p = M.write_spec(sp, os.path.join(d, "spec.yaml"))
     try:
@@ -332,8 +342,9 @@ def main(argv=None):
         stop = "; ".join(res["stop"])
     except Exception as e:                                                             # noqa: BLE001
         stop = str(e)
-    chk("A3: masked cells beside units outside the grid (the known defect B4) stop with the message that the masked units "
-        "and the units outside the grid cannot be told apart", "cannot be told apart" in stop, stop[:200])
+    chk("A3, B4 planted error: a masked cell in a region-month with units outside the grid stops with the message that the "
+        "masked units and the units outside the grid cannot be told apart, and names the condition of the one-way margins",
+        "cannot be told apart" in stop and "Region B 2025-02" in stop and "every one-way margin" in stop, stop[:300])
 
     # B5: with one period, Table SI-3 shows H5 and H6 once; with several periods both rows (clean control)
     def si3(i):

@@ -396,6 +396,18 @@ def main(argv=None):
     _, _, rmc = build(case(d, "month_masked", ANALYSED, pm, masked={("Region B", "2025-02", "Kvinnor", "65+")}))
     chk("4 clean control: the masked cell without units outside the grid and without the declaration builds as before",
         not rmc.get("stop") and rmc["checks"]["wt"]["masked_n"] > 0, str(rmc.get("stop"))[:200])
+    # B4 (v1.4.0): declared, with a masked cell in a region-month whose one-way margins are all published and add up to
+    # its total (no unit outside the grid there): builds, with the masked units of the same export without them
+    mk4 = {("Region D", "2025-03", "Män", "0–17")}
+    _, _, rb4 = build(case(d, "og_month_masked_apart", ANALYSED, pm, og=OG, outside=OUT, masked=mk4))
+    _, _, rb4t = build(case(d, "month_masked_apart", ANALYSED, pm, masked=mk4))
+    ok4 = not rb4.get("stop")
+    c4 = rb4["checks"]["wt"] if ok4 else {}
+    chk("B4: declared, with a masked cell in a region-month whose one-way margins are all published (no unit outside the "
+        "grid there), builds; its masked units and cases equal those of the same table read without the declaration, and "
+        "the region-month is listed", ok4 and c4.get("outside_grid_masked_complete") == ["Region D 2025-03"]
+        and (c4["masked_n"], c4["masked_cases"]) == (rb4t["checks"]["wt"]["masked_n"], rb4t["checks"]["wt"]["masked_cases"])
+        if ok4 else False, str(rb4.get("stop"))[:300])
     s_wrong = case(d, "og_month_wrong", ANALYSED, pm, og=dict(OG, n=nm + 1, cases=cm_), outside=OUT)
     _, _, rw = build(s_wrong)
     msg = " ".join(rw.get("stop") or [])

@@ -160,9 +160,10 @@ TESTS = [
      "design constant, four of them with a Swedish sheet; each runs end to end with every check passed, among them the "
      "references to tables and figures and the sentences on the sensitivity analyses of the full report, and passes "
      "check_wording(), check_wording_sv() and the statements of its configuration (status, breaks, left-out area-periods, "
-     "the panel of shares of Table A, the rebuild do-file at level publication). The pair masked cells x units outside "
-     "the grid stops with its message (the known defect B4), and one period x left-out area-periods is refused at "
-     "validation. Planted errors, each with its run as the clean control: the sentences of D1 of v1.2.0, the references "
+     "the panel of shares of Table A, the rebuild do-file at level publication). v1.4.0 (B4): masked cells x units "
+     "outside the grid is in two runs, whose data reports list the region-months with masked cells and every one-way "
+     "margin; a masked cell in a region-month with units outside the grid stops with its message (planted). One period x "
+     "left-out area-periods is refused at validation. Planted errors, each with its run as the clean control: the sentences of D1 of v1.2.0, the references "
      "of D2 and A1, the sentence of A2, a number moved after a long URL (D3), and a stray 90 outside the label on an "
      "English and a Swedish sheet (D4)."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
