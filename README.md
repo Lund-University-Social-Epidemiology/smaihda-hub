@@ -9,7 +9,7 @@
 - the data report, the locked specification and the log of the analysis.
 
 **How to order an analysis.**
-1. Fill in the request: [`templates/request_template.md`](templates/request_template.md).
+1. Fill in the request in Word: [`templates/request_template.docx`](templates/request_template.docx).
 2. Attach it, with the data file as it is published (CSV or Excel), to a new analysis chat of a Claude project set up for the hub ([user guide, Route A](docs/user_guide.md#4-route-a-with-an-ai-assistant)), or run the hub yourself with Python ([Route B](docs/user_guide.md#5-route-b-by-hand-with-python)).
 3. You approve the data report and the draft specification, and receive the package.
 

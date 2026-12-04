@@ -56,7 +56,7 @@ One YAML file per analysis, `<ID>_spec.yaml`, validated and locked by `hub/spec.
 
 ## Defaults of the specification
 
-`hub/spec.py` applies these defaults where a specification omits a field (`DEFAULT_SETTINGS`, `DEFAULT_MASKING` and `with_defaults()`), and the analysis log gives each the source DEFAULT. The request template (`templates/request_template.md`) asks about the defaults marked with its section, and the analysis chat asks about each empty field of sections 2 to 6 of the request before a specification is locked (`docs/claude/analysis_guide.md`, section 4, "The stages"). `tests/unit/test_docs.py` compares this table with the code, so that the two cannot drift apart: a default in backticks must equal the value of the code, and a default in words is checked against the rule it states.
+`hub/spec.py` applies these defaults where a specification omits a field (`DEFAULT_SETTINGS`, `DEFAULT_MASKING` and `with_defaults()`), and the analysis log gives each the source DEFAULT. The request template (`templates/request_template.docx`, generated from `templates/request_fields.yaml`) asks about the defaults marked with its section, and the analysis chat asks about each empty field of sections 2 to 6 of the request before a specification is locked (`docs/claude/analysis_guide.md`, section 4, "The stages"). `tests/unit/test_docs.py` compares this table with the code, so that the two cannot drift apart: a default in backticks must equal the value of the code, and a default in words is checked against the rule it states.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -78,6 +78,9 @@ One YAML file per analysis, `<ID>_spec.yaml`, validated and locked by `hub/spec.
 | `units` | `{singular: individual, plural: individuals}` | The unit of the counts in running text |
 | `units.person` | `true` | Whether the unit of the counts is a person. With `false` (a contact, a visit), the Methods of the full report and the data line of the report sheets say that the counts are of the unit, not of persons. The draft of stage 1 writes the question as a commented line under `units`. Request, section 4 |
 | `outcomes[].case_words` | `{singular: case, plural: cases}` | The case in running text |
+| `units.plural` | the singular with an s | The plural of the unit where only the singular is given (v1.4.0); an irregular plural is given (Request, section 4) |
+| `outcomes[].case_words.plural` | the singular with an s | The plural of the case where only the singular is given (v1.4.0) |
+| `area.plural` | the label with an s | The plural of the area where only the label is given (v1.4.0) |
 | `sociodemographic[].label` | the name of the dimension | The dimension in running text |
 | `twin_dimension` | the first dimension when it has two categories, otherwise none | The pair of the most evident modification components (rule D5 of `hub/derived.py`) |
 

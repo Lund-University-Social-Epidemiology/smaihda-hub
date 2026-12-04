@@ -56,7 +56,7 @@ Minor versions or later, decided when the data of the ST project show what is ne
 - P1 and P3 to P6, the layout for many areas and strata (section "Step 4 STOP", "The scope of v1.0.0"). P3 is one sheet per group of areas.
 - P8, benchmark and strategy, v1.1.0 (section "Build chat 6").
 - Whether a category must state its text in running text, now its label in lower case by default (section "Build chat 7").
-- The requests of the scope of v1.0.0, as "What the hub does not do" of `templates/request_template.md` states them since v1.1.0: a full report in Swedish (the report sheet is Swedish since v1.1.0), neutral wording of a direction that is not a judgement, a strategy worded from the benchmark, other presentations of many areas.
+- The requests of the scope of v1.0.0, as the closing section of the request template states them since v1.1.0: a full report in Swedish (the report sheet is Swedish since v1.1.0), neutral wording of a direction that is not a judgement, a strategy worded from the benchmark, other presentations of many areas.
 
 ## Next step
 

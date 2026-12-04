@@ -5,7 +5,7 @@ The decisions of the analysis chat that the specification and the run do not rec
 | Step | Decision (source) | Check and result |
 |---|---|---|
 | Clone | The release in force of `claude/HUB_changelog.md`: tag, hub commit and engine commit (USER) | Commits equal to the changelog; `python -m hub.manifest --check`: 0 problems |
-| Request | The filled request (`templates/request_template.md`), with the date of the intake as the date of the ID (USER) | Every field of sections 2 to 6 answered or asked |
+| Request | The filled request (`templates/request_template.docx`), with the date of the intake as the date of the ID (USER) | Every field of sections 2 to 6 answered or asked |
 | Files that describe the data | The data file and the files that describe it (metadata, the publisher's handbook, the file of missing reporting), by name (USER) | SHA-256 of each file |
 | Data gate | Source, dataset or URL, extract date, legal status, licence (USER) | Published aggregated statistics or open anonymised survey microdata; the licence allows the use |
 | Profile | A profile of `profiles/`, or a profile file drafted in the chat with a source for each code (PROFILE, USER) | The schema of `hub/profile.py` passed; SHA-256 locked with the specification |

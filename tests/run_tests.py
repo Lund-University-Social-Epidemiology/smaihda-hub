@@ -64,6 +64,13 @@ TESTS = [
      "meta changed, with exit status 1; hub/measure_sheet.py gives 0 text blocks beyond their column on a clean page and "
      "finds a cell wider than its column; setup.sh --check installs nothing, writes environment_versions.txt and exits 0 "
      "with everything present, and exits 1 naming R with Rscript left off PATH."),
+    ("request/test_request", "fast", ["tests/request/test_request.py", "--out", "{out}"],
+     "The request template in Word (v1.4.0, J4): the committed templates/request_template.docx holds the content controls "
+     "and paragraphs of a fresh generation from templates/request_fields.yaml, and two generations give the same bytes; a "
+     "filled example is parsed through the keys to the expected answers in English values, with the defaults and the "
+     "plurals of B1. Planted errors, each with the filled example as its clean control: a field missing, a broken "
+     "control, an unknown key, a value outside the choices and an empty required field each give an error that names the "
+     "field; the command line ends them with STOP and exit 1."),
     ("profiles/test_profiles", "fast", ["tests/profiles/test_profiles.py", "--out", "{out}"],
      "Source profiles (v1.1.0): every profile of profiles/ passes the schema of hub/profile.py; the long table of the "
      "second structure written as an Excel workbook and read with a profile file given by its path gives the same locked "

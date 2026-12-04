@@ -97,7 +97,7 @@ as in v1.0.0.
   differ (the known defect of v1.0.1).
 - A classification threshold other than the overall share is refused at locking with its question.
 - The refusals, warnings and documents describe the scope as that of the hub, not of v1.0.0.
-- A new request template (`templates/request_template.md`), a user guide (`docs/user_guide.md`), a first screen of the
+- A new request template (templates/request_template.md, replaced by the Word template in v1.4.0), a user guide (`docs/user_guide.md`), a first screen of the
   README for users, and `docs/maintenance/README.md` for maintainers.
 - A tidy repository: each golden case in `tests/golden/<case>/` with its inputs, references, specification and README;
   the synthetic data in `tests/synthetic/data/`; `compare_re()` in `hub/third_party/`; the folders data and third_party

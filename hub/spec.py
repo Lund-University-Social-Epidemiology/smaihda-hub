@@ -86,6 +86,9 @@ refuses it with a message that names the question for the user, and run_analysis
   V19. source.documents (v1.4.0, R3): the files that describe the data, each {path, description, licence} with an
       optional sha256 and url; listed with their SHA-256 in the data report and the analysis log, and copied into the
       package where their licence allows redistribution, otherwise referenced.
+  V23. B1 (v1.4.0): units.plural, outcomes[].case_words.plural and area.plural default to the singular with an s, as
+      period.plural does, so that the requester gives a plural only where it is irregular (strata, analyses). The Swedish
+      words keep both forms: no rule fits them (kontakt, kontakter; region, regioner).
   V22. units.person (v1.4.0, W2): true or false, default true; false writes one sentence in the Methods of the full
       report and on the data line of the report sheets, that the counts are of the unit and not of persons.
   V21. settings.anomaly_share (v1.4.0, Q1): {z, min_pp}, default {z: 3, min_pp: 5}, the limits of the anomaly rule on
@@ -176,8 +179,15 @@ def with_defaults(spec):
     s["figures"] = s.get("figures") or {}
     s["report"] = s.get("report") or {}
     s["units"] = s.get("units") or {"singular": "individual", "plural": "individuals"}
+    if s["units"].get("singular") and not s["units"].get("plural"):                  # v1.4.0, B1: the singular with an s
+        s["units"] = dict(s["units"], plural=str(s["units"]["singular"]) + "s")
     for o in s.get("outcomes") or []:
         o.setdefault("case_words", {"singular": "case", "plural": "cases"})
+        cw = o["case_words"]
+        if isinstance(cw, dict) and cw.get("singular") and not cw.get("plural"):           # B1
+            cw["plural"] = str(cw["singular"]) + "s"
+    if isinstance(s.get("area"), dict) and s["area"].get("label") and not s["area"].get("plural"):   # B1
+        s["area"]["plural"] = str(s["area"]["label"]) + "s"
     for d in s.get("sociodemographic") or []:
         d.setdefault("label", d.get("name"))
     if isinstance(s.get("period"), dict):                       # V7: the plural of the period word comes from the spec
