@@ -71,6 +71,9 @@ v1.4.0 (F2 of the review of v1.3.0): an eighth base, the monthly export of v1.2.
 v1.3.0 (make_sdb.record_fields(): status preliminary, rerun_of, two known breaks and a left-out region-month), so that
 their sentences are rendered with every word set and every count 1, as build prompt 3.1 asks of a rule that takes words
 from the specification; until v1.3.0 they were rendered only with the words of the matrix test.
+v1.4.0 (W1): Question 2 of the sheet of the second_long base reads "largest for <stratum>", and, with the words of its
+top stratum replaced by "with high income", "largest in the stratum (with high income)"; both pass check_wording(), and the
+planted "largest for with high income" is found.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
 import argparse
@@ -341,6 +344,21 @@ def main(argv=None):
             res_json = json.load(f)
         R0 = K.Results(res_json, spec)
         strata = list(R0.words.values())
+        if bname == "second_long":                       # W1 (v1.4.0): the guard of Question 2, and its planted error
+            al = spec["outcomes"][0]["alias"]
+            shw = report_sheet.Sheet(R0, spec, spec["outcomes"][:3])
+            sid = int(R0.S[al + ".d.gamma_msq_top_sd"]["value"])
+            q_plain = re.sub(r"<[^>]+>", "", shw.q2(al))
+            shw.words[sid] = "with high income"
+            q_prep = re.sub(r"<[^>]+>", "", shw.q2(al))
+            g_ok = C.check_wording(spec, q_prep, ["with high income"])[0]
+            g_bad = C.check_wording(spec, q_prep.replace("largest in the stratum (with high income).",
+                                                         "largest for with high income."), ["with high income"])[0]
+            g_for = C.check_wording(spec, q_plain, [R0.words[sid]])[0]
+            chk("W1: Question 2 reads 'largest for <stratum>' (no finding), and 'largest in the stratum (<stratum>)' where "
+                "the words begin with a preposition (no finding); the planted 'largest for with high income' is found",
+                "The departures were largest for " in q_plain and q_prep.endswith("largest in the stratum (with high income).")
+                and g_ok == 0 and g_for == 0 and g_bad >= 1, f"{q_plain[-60:]} / {q_prep[-60:]} / {g_ok} {g_for} {g_bad}")
         figs = []
         for fn in sorted(os.listdir(bo)):                        # the figures of the run, for the captions
             m = re.fullmatch(re.escape(pid) + r"_(fig\w+?)(?:_(\w+))?\.png", fn)

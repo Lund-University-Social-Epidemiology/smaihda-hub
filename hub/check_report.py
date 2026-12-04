@@ -976,7 +976,9 @@ def check_wording(spec, text, strata=(), set_aside=()):
                    "without a <case word>" under ARTICLE) and the verbs that presuppose an event or a person (arose,
                    occurred, lived, happened); and "<units> with <case words>", "<units> were <case words>";
       STRATUM      a preposition or a verb directly before the words of a stratum (strata: the words of every
-                   stratum, R.words), which stand in parentheses or after a comma ("largest for in group 1");
+                   stratum, R.words), which stand in parentheses or after a comma ("largest for in group 1"); from
+                   v1.4.0 (W1) "for" may stand before words that do not begin with a preposition ("largest for women
+                   aged 0–17"), and no preposition before words that do ("largest for with high income");
       PLURAL       a plural formed from a word of the spec by adding an s where the spec gives another plural
                    ("censuss"), and "every <plural>";
       LABEL        an outcome label lower-cased where it holds a capital after its first letter ("private gp choice");
@@ -1023,8 +1025,11 @@ def check_wording(spec, text, strata=(), set_aside=()):
                 hit("PATTERN", m, "<units> with <case words>")
             for m in re.finditer(r"\b" + re.escape(u) + r"\s+(?:were|was|are|is)\s+(?:an?\s+)?" + re.escape(c) + r"\b", flat, re.I):
                 hit("PATTERN", m, "<units> were <case words>")
+    from hub.report_sheet import starts_with_preposition                                 # W1 (v1.4.0)
     for s in sorted({str(x) for x in strata}, key=len, reverse=True):
-        for m in re.finditer(r"\b(?:in|among|for|is|was|were|of|by|to|from|at|with)\s+" + re.escape(s) + r"(?![\w–-])", flat):
+        before = (r"(?:in|among|for|is|was|were|of|by|to|from|at|with)" if starts_with_preposition(s, "en")
+                  else r"(?:in|among|is|was|were|of|by|to|from|at|with)")         # "for <women aged 0–17>" (W1)
+        for m in re.finditer(r"\b" + before + r"\s+" + re.escape(s) + r"(?![\w–-])", flat):
             hit("STRATUM", m, f"'{s}'")
     pairs = [((spec.get("units") or {}).get("singular"), (spec.get("units") or {}).get("plural")),
              (spec["area"]["label"], spec["area"]["plural"]),

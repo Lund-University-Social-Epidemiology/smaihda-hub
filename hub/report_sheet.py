@@ -95,6 +95,10 @@ Adaptations (each change from the VT program):
       subtitle with "Preliminary analysis." ("Preliminär analys."); the data line names, after the missing cells, each
       area-period left out on the user's decision with its reason, and each known break of the source (its first period,
       its areas and its event), in English and in Swedish from the sv words of the spec.
+  S21. v1.4.0, W1: Question 2 names its stratum by one rule in both languages, "largest for women aged 0–17" and "störst
+      för kvinnor 0–17 år"; where the words of the stratum begin with a preposition (starts_with_preposition()), "largest
+      in the stratum (with high income)" and "störst i stratumet (med hög inkomst)". B6: an area left out as a whole is
+      named once on the data line, "every <period>" ("alla <periods>").
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -140,6 +144,19 @@ def f3(x):
 def akey(arr, p, sel, field):
     return f"arrays.{arr}.{p}[{';'.join(f'{k}={x}' for k, x in sel.items())}].{field}"
 
+
+
+PREPOSITIONS = {"en": ("with", "without", "in", "among", "for", "of", "by", "to", "from", "at", "on", "under", "over",
+                       "aged", "within", "between"),
+                "sv": ("i", "bland", "för", "av", "med", "utan", "hos", "till", "från", "på", "vid", "om", "under",
+                       "över", "mellan", "inom")}
+
+
+def starts_with_preposition(words, lang):
+    """W1 (v1.4.0): whether the words of a stratum begin with a preposition, so that "largest for" or "störst för" cannot
+    stand before them ("largest for with high income")."""
+    first = str(words).strip().split(" ")[0].lower() if str(words).strip() else ""
+    return first in PREPOSITIONS[lang]
 
 class Scale:
     def __init__(self, d0, d1, r0, r1):
@@ -403,7 +420,14 @@ class Sheet:
                 f"the difference by {self.dimp} in "
                 f"the {self.A} departed from the shared difference by more than 1.96 standard errors, against "
                 f"{self.dec(p + '.d.gamma_sig_chance')} expected by chance. "
-                f"The departures were largest in the stratum {self.stratum(p + '.d.gamma_msq_top_sd', '(', ').')}")
+                + self.largest(p + ".d.gamma_msq_top_sd"))
+
+    def largest(self, key):
+        """W1 (v1.4.0): the stratum of Question 2 named after "largest for", "largest for women aged 0–17"; where its words
+        begin with a preposition ("with high income"), in the stratum and in parentheses, as until v1.3.0."""
+        if starts_with_preposition(self.words[int(self.v(key))], "en"):
+            return f"The departures were largest in the stratum {self.stratum(key, '(', ').')}"
+        return f"The departures were largest for {self.stratum(key, '', '.')}"
 
     def q3(self, p):
         bs, br = self.txt(p + ".band.AUC_s"), self.txt(p + ".band.AUC_area_s")
@@ -900,9 +924,11 @@ class SheetSV(Sheet):
                        Aw=self.pl(p + ".d.n_areas", self.A, self.Ap))
 
     def q2(self, p):
-        return self.ph("q2", n=self.cnt(p + ".d.gamma_sig"), K=self.cnt(p + ".d.K_std"), Sw=self.Sw(p + ".d.K_std"),
-                       dimp=self.dimp, Ap=self.Ap, x=self.dec(p + ".d.gamma_sig_chance"),
-                       s1=self.stratum(p + ".d.gamma_msq_top_sd", "", "."))           # STOP S: no parentheses
+        k_ = p + ".d.gamma_msq_top_sd"                                                   # W1 (v1.4.0): the guard
+        prep = starts_with_preposition(self.words[int(self.v(k_))], "sv")
+        return self.ph("q2_prep" if prep else "q2", n=self.cnt(p + ".d.gamma_sig"), K=self.cnt(p + ".d.K_std"),
+                       Sw=self.Sw(p + ".d.K_std"), dimp=self.dimp, Ap=self.Ap, x=self.dec(p + ".d.gamma_sig_chance"),
+                       s1=self.stratum(k_, "(", ").") if prep else self.stratum(k_, "", "."))   # STOP S: no parentheses
 
     def q3(self, p):
         bs, br = self.band(p + ".band.AUC_s"), self.band(p + ".band.AUC_area_s")

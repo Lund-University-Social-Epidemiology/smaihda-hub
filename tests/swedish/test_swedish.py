@@ -36,6 +36,9 @@ approved by Johan at STOP A, 2026-11-23).
 7. v1.4.0 (F2 of the review of v1.3.0): a sixth run, the monthly export with the fields of S1, S2, Q3 and Q4 of v1.3.0 and
    their Swedish words (make_sdb.record_fields(sv=True)), through the grammar with every word set and every count 1, and the
    closed vocabulary; its package is named as a rerun, <ID>_r2_package.zip.
+8. v1.4.0 (W1): Question 2 of the Swedish VT sheet reads "störst för <stratum>", and, with the words of its top stratum
+   replaced by "med hög inkomst", "störst i stratumet (med hög inkomst)", which passes check_wording_sv(); the planted
+   "störst för med hög inkomst" is found.
 Run: python tests/swedish/test_swedish.py [--out <folder>]
 """
 import argparse
@@ -277,6 +280,26 @@ def main(argv=None):
     chk(f"layout: {len(sheets)} Swedish sheets ({len(runs)} runs x 7 word sets), every label and every word of the text inside its "
         f"column and the page ({nlines} lines of text)", nfl == 0 and len(lay) == len(sheets),
         "; ".join(x.strip() for x in lay if not x.endswith(" 0 outside"))[:600])
+
+    # W1 (v1.4.0): Question 2 names its stratum after "störst för", and, where the words of the stratum begin with a
+    # preposition, "i stratumet (...)": the guard rendered on the VT sheet with the words of its top stratum replaced,
+    # and the planted "störst för med hög inkomst" found by check_wording_sv()
+    if "golden VT" in runs:
+        sp_path, sp, o, rj = runs["golden VT"]
+        R = K.Results(rj, sp)
+        al = sp["outcomes"][0]["alias"]
+        sh = RS.SheetSV(R, sp, sp["outcomes"][:3])
+        sid = int(R.S[al + ".d.gamma_msq_top_sd"]["value"])
+        q_plain = re.sub(r"<[^>]+>", "", sh.q2(al))
+        sh.words[sid] = "med hög inkomst"
+        q_prep = re.sub(r"<[^>]+>", "", sh.q2(al))
+        g_ok = C.check_wording_sv(sp, q_prep, ["med hög inkomst"])[0]
+        g_bad = C.check_wording_sv(sp, q_prep.replace("störst i stratumet (med hög inkomst).", "störst för med hög inkomst."),
+                                   ["med hög inkomst"])[0]
+        chk("W1: Question 2 of the Swedish sheet reads 'störst för <stratum>', and 'störst i stratumet (<stratum>)' where "
+            "the words begin with a preposition, which passes check_wording_sv(); the planted 'störst för med hög inkomst' "
+            "is found", "Avvikelserna var störst för " in q_plain and q_prep.endswith("störst i stratumet (med hög inkomst).")
+            and g_ok == 0 and g_bad >= 1, f"{q_plain[-60:]} / {q_prep[-60:]} / {g_ok} {g_bad}")
 
     # 4. planted errors
     if "golden VT" in runs:
