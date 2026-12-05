@@ -119,12 +119,15 @@ def sum_(xs):
 
 
 def write_export(path, monthly=True, margins=True, outside=None, masked=(), unreported=(), partial=(), seed=11,
-                 title=TITLE, months=MONTHS, national=True, fourth=None, share_jump=None, share_level=None):
+                 title=TITLE, months=MONTHS, national=True, fourth=None, share_jump=None, share_level=None,
+                 share_add=None):
     """Writes the export; returns the path. fourth (v1.4.0, R2): (name, value) of a fourth index column after the three,
     with one value in every row, as the phase of the export of specialised care. share_jump and share_level (v1.4.0,
     Q1): {(region, month): factor} multiplies the cases of every stratum of the region in that month, or in that month
     and every later one, by the factor, at the same counts, so that the share of cases jumps or shifts in level while
-    the units do not change."""
+    the units do not change. share_add (v1.4.0, the review of STOP B): {(region, month): percentage points} adds the
+    points to the share of cases of every stratum of the region in that month, at the same counts, so that a swing in
+    percentage points common to all regions can be planted."""
     index = list(INDEX) + ([fourth[0]] if fourth else [])
     S = strata_counts(seed)
     for (r_, m_), f_ in list((share_jump or {}).items()) + list((share_level or {}).items()):
@@ -132,6 +135,10 @@ def write_export(path, monthly=True, margins=True, outside=None, masked=(), unre
         for (r2, m2, s2, a2), (n2, c2) in list(S.items()):
             if r2 == r_ and (m2 == m_ or (later and m2 > m_)):
                 S[(r2, m2, s2, a2)] = (n2, max(1, min(n2 - 1, round(c2 * f_))))
+    for (r_, m_), pp in (share_add or {}).items():
+        for (r2, m2, s2, a2), (n2, c2) in list(S.items()):
+            if r2 == r_ and m2 == m_:
+                S[(r2, m2, s2, a2)] = (n2, max(1, min(n2 - 1, round(c2 + pp / 100 * n2))))
     outside, masked, unreported, partial = outside or {}, set(masked), set(unreported), set(partial)
     per_month = {m: rows_of(m, S, outside, masked, unreported, partial, margins, national) for m in months}
     keys = list(per_month[months[0]])
@@ -229,7 +236,8 @@ def spec(path, periods, profile, sid="SYN-20261124-sdb-month", outside_grid=None
                            dict(label="18-64", display="18–64", text="aged 18–64"),
                            dict(label="65+", display="65+", text="aged 65 and over")])
     yearly = len(periods) == 1 and len(str(periods[0])) == 4
-    per = dict(variable="period", label="year" if yearly else "month", periods=list(periods), pooled=True)
+    per = dict(variable="period", label="year" if yearly else "month", plural="years" if yearly else "months",
+               periods=list(periods), pooled=True)
     s = dict(id=sid, purpose=purpose, level=level, report_language="sv" if sv else "en",
              source=dict(profile=profile, dataset="Synthetic waiting times of the hub tests", title_startswith=TITLE,
                          url="https://github.com/Lund-University-Social-Epidemiology/smaihda-hub",

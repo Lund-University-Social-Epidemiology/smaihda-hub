@@ -303,7 +303,7 @@ class Sheet:
         self.level = f"the share of {self.cases}" if len({o["case_words"]["plural"] for o in outcomes}) == 1 \
             else "the level of the outcome"
         self.P = spec["period"].get("label", "period")
-        self.Pp = spec["period"].get("plural", self.P + "s")                  # S12, V7
+        self.Pp = specmod.period_words(spec)[1]                  # S12, V7
         self.AP, self.APp = specmod.area_period(spec)                         # S13, V8
         self.words, self.labels = self.R.words, self.R.labels                 # S17: the strata in words and in tables
 

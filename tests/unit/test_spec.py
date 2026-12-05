@@ -106,13 +106,66 @@ for mut, what, word in (
         check(f"J5 refused: {what}", False, "no error")
     except S.SpecError as e:
         check(f"J5 refused: {what}", word in str(e), str(e))
-b1 = S.with_defaults({"units": {"singular": "visit"}, "outcomes": [{"case_words": {"singular": "event"}}],
-                      "area": {"label": "county"}, "period": {"label": "month"}})
-b1i = S.with_defaults({"units": {"singular": "child", "plural": "children"}, "area": {"label": "county", "plural": "counties"},
-                       "period": {"label": "month"}})
-check("B1: units.plural, case_words.plural and area.plural default to the singular with an s, and a given irregular "
-      "plural is kept", (b1["units"]["plural"], b1["outcomes"][0]["case_words"]["plural"], b1["area"]["plural"],
-                         b1i["units"]["plural"], b1i["area"]["plural"]) == ("visits", "events", "countys", "children", "counties"))
+# v1.4.0, V23 after the review of STOP B (Johan, 2026-12-05): the code forms no plural
+import yaml as _yaml
+raw = _yaml.safe_load(open(src, encoding="utf-8"))
+
+
+def v23(mut):
+    """The errors of validation of the golden VT spec changed by mut, or "" where it validates."""
+    x = _copy.deepcopy(raw)
+    mut(x)
+    try:
+        S.validate(S.with_defaults(x), d)
+        return ""
+    except S.SpecError as ex:
+        return str(ex)
+
+
+def setw(path_, val):
+    def f(x):
+        node = x
+        for k_ in path_[:-1]:
+            node = node[k_]
+        if val is None:
+            node.pop(path_[-1], None)
+        else:
+            node[path_[-1]] = val
+    return f
+
+
+clean = [("county, counties", lambda x: x["area"].update(label="county", plural="counties")),
+         ("child, children", lambda x: x["units"].update(singular="child", plural="children")),
+         ("census, censuses", lambda x: x["period"].update(label="census", plural="censuses")),
+         ("no period word at all (period, periods)", lambda x: [x["period"].pop(k_) for k_ in ("label", "plural")])]
+for what, mut in clean:
+    err = v23(mut)
+    check(f"V23 clean control: {what} validates", err == "", err[:200])
+planted = [("units.plural missing", setw(["units", "plural"], None), "units.plural missing"),
+           ("area.plural missing", setw(["area", "plural"], None), "area.plural missing"),
+           ("period.plural missing beside its label", setw(["period", "plural"], None), "period.plural missing"),
+           ("a case_words.plural missing", lambda x: x["outcomes"][0].update(case_words={"singular": "long wait"}),
+            "case_words.plural missing"),
+           ("area.plural 'countys'", lambda x: x["area"].update(label="county", plural="countys"),
+            "area.plural 'countys' is 'county' with an s"),
+           ("period.plural 'censuss'", lambda x: x["period"].update(label="census", plural="censuss"),
+            "period.plural 'censuss' is 'census' with an s"),
+           ("units.plural 'contacts within 90 days', a number in the words of the unit",
+            setw(["units", "plural"], "contacts within 90 days"), "units.plural 'contacts within 90 days' holds a number")]
+for what, mut, word in planted:
+    err = v23(mut)
+    check(f"V23 refused with its question: {what}", word in err and "Question for the user" in err, err[:300])
+x_ = _copy.deepcopy(raw)
+x_["units"]["plural"] = "contacts within ninety days"
+tp = S.text_problems(S.with_defaults(x_))
+tp0 = S.text_problems(S.with_defaults(raw))
+check("C1 after the review of STOP B: a number word in units.plural ('contacts within ninety days') is refused at locking "
+      "(quoted_texts holds the words of the unit, the area, the group and the period); the golden spec is clean",
+      any(p_.startswith("units.plural: a number word 'ninety'") for p_ in tp) and not tp0, f"{tp} {tp0}")
+check("quoted_texts holds the words of the unit, the area, the group and the period in English, and not the category "
+      "labels of the dimensions", {"units.singular", "units.plural", "area.label", "area.plural", "area.group.label",
+                                   "period.label", "period.plural"} <= {q[0] for q in S.quoted_texts(S.with_defaults(raw))}
+      and not any(q[0].startswith("sociodemographic") for q in S.quoted_texts(S.with_defaults(raw))))
 # locking: a copy beside the data path so that relative paths still resolve
 tmpd = tempfile.mkdtemp(dir=os.path.dirname(src))
 try:

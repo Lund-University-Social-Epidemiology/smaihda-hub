@@ -166,7 +166,7 @@ def write_inputs(out, minn=10, examples=None, tag="", level="publication"):
                   categories=[dict(label=f"Area {x}", code=CODE[x], short=x) for x in "ABC"]),
         sociodemographic=[dict(variable="grp", name="grp", label="group", margin="All",
                                categories=[dict(label=f"Group {i}", text=f"in group {i}", code=i) for i in (1, 2, 3)])],
-        period=dict(variable="none", label="table", periods=["cross-section"], pooled=True),
+        period=dict(variable="none", label="table", plural="tables", periods=["cross-section"], pooled=True),
         settings=dict(B=200, minn=minn, small_stratum=15), masking=dict(primary="complete_case", sensitivity=[]),
         sensitivity_extra=[], design_constants=[], figures=dict(examples=examples) if examples else {},
         report=dict(title="Hand-computed test of minn"), toolkit={})

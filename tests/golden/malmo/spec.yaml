@@ -100,6 +100,7 @@ sociodemographic:               # the order of S5 File: strata_sociodem_id = 6 x
 period:
   variable: none
   label: table
+  plural: tables
   periods: [cross-section]
   pooled: true
 

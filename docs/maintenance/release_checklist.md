@@ -84,6 +84,9 @@ SHA-256 of the attachments and the notes at the target commit:
    files); Set as the latest release ticked, pre-release not ticked; check the full SHA of the target; Publish release.
 3. Wait until the workflow release assets and the golden job on the tag are green under Actions. If release assets
    fails on the notes, delete the release and create it again from the same tag.
-4. Tell the build chat "release done".
-5. Delete the branch `build/v<version>` (Branches, the bin icon on its row).
+4. If `docs/claude/project_instructions.md` changed in the release: paste its whole content at the tag (Copy raw file
+   of <link of the file at the tag>) into the instructions of the hub project of claude.ai, in place of the old
+   text; the build chat checks the pasted text against the file.
+5. Tell the build chat "release done".
+6. Delete the branch `build/v<version>` (Branches, the bin icon on its row).
 ```

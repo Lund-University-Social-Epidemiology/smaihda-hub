@@ -180,7 +180,7 @@ class Report:
         self.A, self.Ap = spec["area"]["label"], spec["area"]["plural"]
         self.U = spec["units"]["plural"]
         self.P = spec["period"].get("label", "period")
-        self.Pp = spec["period"].get("plural", self.P + "s")                  # F11: the plural of the spec (V7)
+        self.Pp = specmod.period_words(spec)[1]                  # F11: the plural of the spec (V7)
         self.Usg = spec["units"]["singular"]
         self.AP, self.APp = specmod.area_period(spec)                         # F12: region-month(s), V8
         self.SP, self.SPp = specmod.stratum_period(spec)                      # stratum-month(s)
@@ -202,17 +202,19 @@ class Report:
 
     def share_rule_text(self, b):
         """Q1 (v1.4.0): the rule on the share of cases and the level shifts at the known breaks, with the limits from the
-        locked file."""
+        locked file; the share is compared with the national share of the same period (the review of STOP B)."""
         sa = self.R.res["meta"]["settings"].get("anomaly_share") or {}
         fz = "n" if float(sa.get("z", 0)).is_integer() else "1"
         fm = "n" if float(sa.get("min_pp", 0)).is_integer() else "1"
         t = (f"The rule on the share of cases flags {k(b + 'anomaly_share_flags', 'n')} "
-             f"{self.pl(b + 'anomaly_share_flags', self.AP, self.APp)} whose share of {self.cw(b.split('.')[0])} departs from "
-             f"the median share of the {self.A} by more than {k('meta.settings.anomaly_share.z', fz)} standard errors and "
-             f"{k('meta.settings.anomaly_share.min_pp', fm)} percentage points")
+             f"{self.pl(b + 'anomaly_share_flags', self.AP, self.APp)} whose share of {self.cw(b.split('.')[0])}, "
+             f"compared with the national share of the same {self.P}, departs from the median of that comparison for the "
+             f"{self.A} by more than {k('meta.settings.anomaly_share.z', fz)} standard errors and "
+             f"{k('meta.settings.anomaly_share.min_pp', fm)} percentage points, so that a change common to all "
+             f"{self.Ap} is not flagged")
         if self.has(b + "level_shifts"):
-            t += (f", and {k(b + 'level_shift_flags', 'n')} of the {k(b + 'level_shifts', 'n')} level shifts of the share "
-                  f"at the known breaks by the same limits")
+            t += (f", and {k(b + 'level_shift_flags', 'n')} of the {k(b + 'level_shifts', 'n')} level shifts of that "
+                  f"comparison at the known breaks by the same limits")
         return t + ". These flags are reported in the data report, not acted on."
 
     def built(self):

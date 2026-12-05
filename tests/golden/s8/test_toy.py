@@ -101,7 +101,7 @@ def write_inputs(wb, out):
         sociodemographic=[dict(variable="income", name="income", label="income", margin="All",
                                categories=[dict(label="High income", text="with high income", code=1),
                                            dict(label="Low income", text="with low income", code=0)])],
-        period=dict(variable="none", label="table", periods=["cross-section"], pooled=True),
+        period=dict(variable="none", label="table", plural="tables", periods=["cross-section"], pooled=True),
         settings=dict(B=200), masking=dict(primary="complete_case", sensitivity=[]), sensitivity_extra=[],
         design_constants=[], figures=dict(examples=["A", "B", "C"]), report=dict(title="Toy example of S8 File"),
         toolkit={})

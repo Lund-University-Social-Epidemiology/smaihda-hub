@@ -123,19 +123,6 @@ def pooled_default():
 
 def rule_holds(field, text):
     """A default in words, checked as the rule of the code that it states."""
-    if field == "period.plural":
-        sp = golden()
-        sp["period"] = {k: v for k, v in sp["period"].items() if k != "plural"}
-        sp["period"]["label"] = "quarter"
-        return text == "the label with an s" and S.with_defaults(sp)["period"]["plural"] == "quarters"
-    if field in ("units.plural", "outcomes[].case_words.plural", "area.plural"):              # v1.4.0, B1
-        w = S.with_defaults({"units": {"singular": "visit"}, "outcomes": [{"case_words": {"singular": "event"}}],
-                             "area": {"label": "county"}, "period": {"label": "month"}})
-        got = {"units.plural": w["units"]["plural"], "outcomes[].case_words.plural": w["outcomes"][0]["case_words"]["plural"],
-               "area.plural": w["area"]["plural"]}[field]
-        want_text = "the label with an s" if field == "area.plural" else "the singular with an s"
-        return text == want_text and got == {"units.plural": "visits", "outcomes[].case_words.plural": "events",
-                                             "area.plural": "countys"}[field]
     if field == "sociodemographic[].label":
         return text == "the name of the dimension" and all(d["label"] == d["name"] for d in word_defaults()["_dims"])
     if field == "twin_dimension":

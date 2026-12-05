@@ -113,11 +113,12 @@ def check_toolkit(skip_manifest=False, engine_dir=None, manifest_root=None, mani
 
 
 # ---- stage 1 ------------------------------------------------------------------------------------------------------------
-def check_data_report(res, path):
-    """C27 (v1.4.0, B3): the data report calls no total published where the hub built the totals. A finding stops."""
+def check_data_report(res, path, spec=None):
+    """C27 (v1.4.0, B3): the data report calls no total published where the hub built the totals, also after the area
+    word of the specification. A finding stops."""
     from hub import check_report as C
     with open(path, encoding="utf-8") as f:
-        n, lines = C.check_margin_words(res["checks"].get("margins_built") or "published", f.read())
+        n, lines = C.check_margin_words(res["checks"].get("margins_built") or "published", f.read(), spec)
     if n:
         raise RunError("data report: " + "; ".join(x.strip() for x in lines[:-1]))
 
@@ -127,7 +128,7 @@ def stage1(spec_path, out):
     import yaml
     os.makedirs(out, exist_ok=True)
     spec, res, files = build_strata.run(spec_path, out)
-    check_data_report(res, files["data_report_md"])                                    # v1.4.0, B3 (C27)
+    check_data_report(res, files["data_report_md"], spec)                              # v1.4.0, B3 (C27)
     with open(spec_path, encoding="utf-8") as f:
         draft = yaml.safe_load(f)
     for o in draft["outcomes"]:
@@ -279,6 +280,9 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     if spec["mode"] == "exceptions":
         L("Stage 1", "Rules of the request", ", ".join(f"{k_} {v_}" for k_, v_ in spec["rules"].items())
           + f" ({'USER' if raw.get('rules') else 'DEFAULT'})", "")
+    elif raw.get("rules"):                         # v1.4.0, review of STOP B: the form gives the rules in either mode
+        L("Stage 1", "Rules of the request", ", ".join(f"{k_} {v_}" for k_, v_ in spec["rules"].items())
+          + " (USER), not applied (mode steps)", "the user decides each case at the STOP of stage 1")
     for x in spec["rules_applied"]:                                                                  # J5 (C29)
         if x["rule"] == "no_stratum_reaches_minn":
             ck = f"settings.minn {spec['settings']['minn']}"
@@ -294,7 +298,7 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     _, res, bfiles = build_strata.run(spec_path, out)
     if res["stop"]:
         raise RunError("build: " + "; ".join(res["stop"]))
-    check_data_report(res, bfiles["data_report_md"])                                   # v1.4.0, B3 (C27)
+    check_data_report(res, bfiles["data_report_md"], spec)                             # v1.4.0, B3 (C27)
     for x in res["checks"].get("documents") or []:                                       # v1.4.0, R3 (V19)
         L("Stage 1", "File that describes the data", f"{x['name']}: {x['description']} Licence {x['licence']} (USER)",
           f"SHA-256 {x['sha256']}; " + ("copied into the package" if x["redistribute"] else
@@ -366,7 +370,9 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         L("Stage 1", f"Outside the stratum grid {o['alias']}", f"Declared: {og['meaning']} Source: {og['source']} (USER)",
           f"{c['outside_grid_n']} {w(c['outside_grid_n'])} and {c['outside_grid_cases']} "
           f"{'case' if c['outside_grid_cases'] == 1 else 'cases'} in {k_} {AP[0 if k_ == 1 else 1]}, the declared totals; "
-          f"published total = analysed + masked + outside the stratum grid: yes; reported, not analysed")
+          + ("published total = analysed + masked + outside the stratum grid: yes" if not res["checks"].get("margins_built")
+             else "total = analysed + masked + outside the stratum grid: not tested, the total is built")    # v1.4.0, B3
+          + "; reported, not analysed")
         dims = {d["name"]: d["label"] for d in spec["sociodemographic"]}
         parts = []
         for r in c["outside_grid"]:
@@ -409,7 +415,7 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         rows = list(csv.DictReader(f))
     fails_t, lines_t = C.check(R, spec, text, rows, formulas=report_full.formula_strings(R, spec))
     for fl_, ln_ in (C.check_references(text), C.check_sensitivity_text(R, spec, text),     # v1.3.0, D1 and D2
-                     C.check_margin_words(R.S["build.margins"]["value"], text),             # v1.4.0, B3 (C27)
+                     C.check_margin_words(R.S["build.margins"]["value"], text, spec),       # v1.4.0, B3 (C27)
                      C.check_person_sentence(spec, text),                                   # v1.4.0, W2 (C28)
                      C.check_rules_applied(spec, text, log)):                               # v1.4.0, J5 (C29)
         fails_t += fl_

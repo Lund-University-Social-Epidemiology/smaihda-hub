@@ -154,6 +154,8 @@ def make_spec(d, i, r):
         if sv:
             sp["source"]["breaks"][0]["sv"] = {"event": "Regionerna började rapportera till en ny nationell databas."}
             sp["source"]["breaks"][1]["sv"] = {"event": "Ett nytt journalsystem i dessa regioner."}
+    if i == 8:                                    # v1.4.0, review of STOP B: rules in mode steps, logged as not applied
+        sp["rules"] = {"no_stratum_reaches_minn": "minn_1", "outside_grid": "stop"}
     if i in EXCEPTIONS:                                                  # v1.4.0, J5
         e_ = EXCEPTIONS[i]
         sp.update(mode="exceptions", rules=dict(e_["rules"]), rules_applied=copy.deepcopy(e_["applied"]))
@@ -266,6 +268,10 @@ def main(argv=None):
         exc = i in EXCEPTIONS
         st.append(("the mode in the analysis log", ("| Mode | stop at exceptions (USER) |" in log_) if exc
                    else ("| Mode | stop at each step (DEFAULT) |" in log_)))
+        st.append(("the rules of the request in mode steps logged as not applied (run 8), and no rule row in the other "
+                   "runs in mode steps", ("| Rules of the request | no_stratum_reaches_minn minn_1, outside_grid stop "
+                                          "(USER), not applied (mode steps) |" in log_) if i == 8
+                   else (exc or "| Rules of the request |" not in log_)))
         na = len(EXCEPTIONS[i]["applied"]) if exc else 0
         st.append(("each rule of the request applied, in Data and strata and in the analysis log",
                    re.sub(r"\s+", " ", full).count(C.RULE_SENTENCE) == na and log_.count("| Rule of the request applied |") == na

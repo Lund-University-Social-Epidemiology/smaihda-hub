@@ -52,7 +52,11 @@ layout of an export of the statistical database.
    built national total and the reconciliation as not tested, and Table B heads the series "total". Planted errors:
    the lines of v1.3.0 in its data report ("Published national total", "Published total = analysed + masked: yes") and
    "published n" in Table B are found by check_margin_words(). Clean control: the export with published totals keeps
-   "Published national total" and passes.
+   "Published national total" and passes. Review of STOP B (items 1, 2 and 6): the same export with one region-month
+   left out, and with a region left out as a whole, runs end to end; its data report names the total built from the
+   strata in the reconciliation of the left-out units and in the rule on the share, and one word for the region-periods.
+   Planted error: "from the published region totals" is found by C27 with the area word of the specification (and is
+   missed by the pattern of the word area alone); the data report itself is the clean control.
 9. v1.4.0, B4: with units outside the grid declared, a masked cell in a region-month whose one-way margins are all
    published builds, with the masked units of the same table without them (clean control; the planted error is the stop
    of section 4). B6: Region B left out as a whole (period all) runs end to end in English and Swedish; the stratum table
@@ -72,7 +76,9 @@ layout of an export of the statistical database.
    control: the export as drawn, no flag of the share and no level shift flagged. Planted errors: the share of Region A
    in March raised at constant counts (make_sdb share_jump) is flagged by the rule on the share and by no rule of the
    counts; the share of Region D raised from April (share_level) gives a flagged level shift, and Region E under the
-   same break is not flagged.
+   same break is not flagged. After the review of STOP B the rule compares each region-month with the national share of
+   the same month: a planted swing common to every region in May, which departs from each region's median by more than
+   5 percentage points, is not flagged, and a jump of Region A alone in March, beside the same swing, is.
 Run: python tests/sdb/test_sdb.py [--out <folder>]
 """
 import argparse
@@ -355,6 +361,40 @@ def main(argv=None):
             "analysed + masked: yes) and 'published n' in Table B are found; the run itself is clean",
             bad_dr != dr and bad_fr != fr and f1 >= 2 and f2 >= 1 and C.check_margin_words("strata", dr)[0] == 0
             and C.check_margin_words("strata", fr)[0] == 0, f"{f1} {f2}")
+    # review of STOP B (v1.4.0), items 1, 2 and 6: built totals with left-out area-periods, over several periods
+    lo_cases = [("one region-month left out", [{"area": "Region B", "period": "2025-03", "reason": "Reported as wrong.",
+                                                 "source": "A test of the review of STOP B."}]),
+                ("a region left out as a whole", [{"area": "Region F", "period": "all", "reason": "Reported as wrong.",
+                                                    "source": "A test of the review of STOP B."}])]
+    for j, (what, lo) in enumerate(lo_cases):
+        sp_ = yaml.safe_load(open(s_b3, encoding="utf-8"))
+        sp_["id"] = f"SYN-20261124-month-built-lo{j + 1}"
+        sp_["exclude_area_periods"] = lo
+        p_ = M.write_spec(sp_, os.path.join(d, f"month_built_lo{j + 1}.yaml"))
+        o_ = os.path.join(out, f"run_built_lo{j + 1}")
+        try:
+            run_analysis.run(p_, o_, pdf=False, package=False, skip_manifest=True)
+            ok_, err_ = True, ""
+        except Exception as e:                                                                 # noqa: BLE001
+            ok_, err_ = False, f"{type(e).__name__}: {str(e)[:300]}"
+        dr_ = open(os.path.join(o_, f"{sp_['id']}_data_report.md"), encoding="utf-8").read() if ok_ else ""
+        words_ = set(re.findall(r"\b[Rr]egion-(?:period|month)s?\b", dr_))
+        chk(f"review of STOP B, items 1, 2 and 6: totals built from the strata (margins.generate) with {what}, six months, "
+            f"run end to end with C27 passed on the data report and the full report; the data report writes the total "
+            f"built from the strata in the reconciliation of the left-out units and in the rule on the share, never "
+            f"'published', and one word for the region-periods",
+            ok_ and "the reconciliation with the total built from the strata" in dr_
+            and "from the region totals built from the strata" in dr_ and "published region" not in dr_
+            and words_ <= {"region-period", "region-periods", "Region-period", "Region-periods"} and words_,
+            err_ or str(sorted(words_)))
+        if j == 0 and ok_:
+            bad_ = dr_.replace("from the region totals built from the strata", "from the published region totals", 1)
+            sp_l = specmod.with_defaults(sp_)
+            chk("review of STOP B, item 2, planted error: 'from the published region totals' in the data report of built "
+                "totals is found by C27 with the area word of the specification (and was missed by the pattern of the "
+                "word area alone); the data report itself is clean",
+                bad_ != dr_ and C.check_margin_words("strata", bad_, sp_l)[0] == 1
+                and C.check_margin_words("strata", bad_)[0] == 0 and C.check_margin_words("strata", dr_, sp_l)[0] == 0)
     sm_dr = open(build_strata.run(sm, os.path.join(out, "stage_month_all"))[2]["data_report_md"], encoding="utf-8").read()
     chk("B3, clean control: the export with published totals keeps 'Published national total' and passes C27",
         "| Published national total, included periods |" in sm_dr and C.check_margin_words("published", sm_dr)[0] == 0)
@@ -808,6 +848,23 @@ def main(argv=None):
     chk("Q1 planted error: a level shift of the share of Region D from April, at its known break, is flagged; Region E, "
         "under the same break without a shift, is not (clean control)",
         lf(rq2) == [("Region D", True), ("Region E", False)], str(lf(rq2)))
+    # the review of STOP B (Johan, 2026-12-05): the rule compares each region-month with the nation in the same month
+    season = {(r_, "2025-05"): 12 for r_ in M.REGIONS}
+    rq3 = q1("q1_season", share_add=season)
+    rq4 = q1("q1_season_jump", share_add=season, share_jump={("Region A", "2025-03"): 1.6})
+    rows3 = rq3["checks"]["wt"]["share_by_area_period"]
+    dep = []
+    for r_ in M.REGIONS:
+        s_ = {x["period"]: x["cases"] / x["n"] for x in rows3 if x["area_label"] == r_}
+        med_ = sorted(s_.values())[len(s_) // 2 - 1: len(s_) // 2 + 1]
+        dep.append(100 * (s_["2025-05"] - sum(med_) / 2))
+    chk("Q1 after the review of STOP B: a seasonal swing common to every region (the share of cases of every region "
+        "raised by 12 percentage points in May, at constant counts) is not flagged by the rule on the share of cases, although "
+        "the share of each region departs from its own median by more than 5 percentage points in May (planted common "
+        "swing; the rule of STOP B flagged it)",
+        not rq3.get("stop") and sf(rq3) == [] and min(dep) > 5, f"{sf(rq3)} {[round(x, 1) for x in dep]}")
+    chk("Q1 after the review of STOP B: with the same common swing, a jump of the share of Region A alone in March is "
+        "flagged, and nothing else (planted single-area error)", sf(rq4) == [("Region A", "2025-03")], str(sf(rq4)))
 
     # ---- B6 (v1.4.0): an area left out as a whole --------------------------------------------------------------------
     lo_b = dict(area="Region B", period="all", reason="The publisher reports that the figures of the region are wrong.",

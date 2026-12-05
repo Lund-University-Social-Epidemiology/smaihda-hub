@@ -398,7 +398,7 @@ class Builder:
     # ---- Table A ---------------------------------------------------------------------------------------------------
     def tableA(self):
         A, P = self.A, self.spec["period"].get("label", "period")
-        Pp = self.spec["period"].get("plural", P + "s")                                              # T11
+        Pp = specmod.period_words(self.spec)[1]                                              # T11
         AP, APp = specmod.area_period(self.spec)                                                     # T12, V8
         SP, SPp = specmod.stratum_period(self.spec)
         periods = [str(p) for p in self.spec["period"]["periods"]]
@@ -501,7 +501,9 @@ class Builder:
         note += (" The rule on the share of cases flags " + ", ".join(                                        # v1.4.0, Q1
             f"{k(o['alias'] + '.build.anomaly_share_flags', 'n')} {self.pl(o['alias'] + '.build.anomaly_share_flags', AP_, APp_)}"
             + (f" ({o['label']})" if len(self.outs) > 1 else "") for o in self.outs)
-            + " by the limits of the data report, reported and not acted on.")
+            + " whose difference from the national share of the same " + P + " departs from its median by the limits of "
+              "the data report, so that a change common to all " + self.Ap + " is not flagged either. These flags are "
+              "reported, not acted on.")
         self.table("TableB", title, head, body, note, part="SI-A")
 
     # ---- Table SI-3 ------------------------------------------------------------------------------------------------

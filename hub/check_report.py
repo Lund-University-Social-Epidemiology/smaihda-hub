@@ -119,7 +119,8 @@ Adaptations (each change from the VT program):
       write (hub/spec.py quoted_texts()) are set aside as whole spans before the numbers are counted, in check() and in
       both number checks of check_sheet(), so that their numbers are accepted inside them only (D4: "Wait over 90 days"
       as an outcome label without a design constant).
-  C27. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: check_margin_words() refuses, where the hub built the totals
+  C27. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0 (with the area word of the specification after the review of
+      STOP B): check_margin_words() refuses, where the hub built the totals
       (the key build.margins strata or records), a total, margin, n, cases, share or series called published, in the
       full report and in the data report. Run by run_analysis.py on both (stage1 on the data report).
   C28. v1.4.0, W2: check_person_sentence() requires the sentence that the counts are not of persons where
@@ -162,8 +163,7 @@ def spec_words(spec):
     """The words of the spec for the period, the unit and the area, singular and plural (C14): a period word such as
     "quarter" is not a number word."""
     w = set()
-    per = (spec.get("period") or {}).get("label", "period")
-    w |= {per, per + "s", (spec.get("period") or {}).get("plural", per + "s")}          # C18: the plural of the spec (V7)
+    w |= set(specmod.period_words(spec))                                            # C18: the plural of the spec (V7, V23)
     for d in ((spec.get("units") or {}), ):
         w |= {str(x) for x in d.values()}
     w |= {spec["area"]["label"], spec["area"]["plural"]}
@@ -475,16 +475,28 @@ def _expand(items):
     return ids
 
 
-PUBLISHED_TOTAL = re.compile(r"\b[Pp]ublished (?:national |area |)(?:totals?|margins?|n|cases|shares?|series)\b"
-                             r"|\bPublished total = ")
+def published_total(spec=None):
+    """The pattern of C27: "published" before a total, margin, n, cases, share or series, alone or after "national",
+    "area" or the area word of the specification in the singular or the plural ("published region totals"), and
+    "Published total = "."""
+    words = {"national", "area"}
+    ar = (spec or {}).get("area") or {}
+    words |= {str(w).strip().lower() for w in (ar.get("label"), ar.get("plural")) if w}
+    alt = "|".join(re.escape(w) + " " for w in sorted(words, key=len, reverse=True))
+    return re.compile(rf"\b[Pp]ublished (?:{alt}|)(?:totals?|margins?|n|cases|shares?|series)\b|\bPublished total = ",
+                      re.IGNORECASE)
 
 
-def check_margin_words(margins, text):
+PUBLISHED_TOTAL = published_total()
+
+
+def check_margin_words(margins, text, spec=None):
     """C27 (v1.4.0, B3): where the hub built the totals (margins, the value of the key build.margins, is "strata" or
-    "records"), no total, margin, n, cases, share or series may be called published. Returns (failures, lines)."""
+    "records"), no total, margin, n, cases, share or series may be called published, also after the area word of the
+    specification (spec, where given). Returns (failures, lines)."""
     out, bad = [], 0
     if margins in ("strata", "records"):
-        for m in PUBLISHED_TOTAL.finditer(text):
+        for m in published_total(spec).finditer(text):
             ctx = re.sub(r"\s+", " ", text[max(0, m.start() - 40):m.end() + 40])
             out.append(f"   PUBLISHED '{m.group(0).strip()}' where the totals are built from the {margins}: ...{ctx}...")
             bad += 1
@@ -947,7 +959,7 @@ def wording_words(spec):
         out += [(cw.get("singular"), "case word"), (cw.get("plural"), "case word")]
     out += [(spec["area"]["label"], "area"), (spec["area"]["plural"], "area")]
     per = spec.get("period") or {}
-    out += [(per.get("label", "period"), "period"), (per.get("plural", per.get("label", "period") + "s"), "period")]
+    out += [(w_, "period") for w_ in specmod.period_words(spec)]
     dl = [d.get("label", d.get("name")) for d in spec.get("sociodemographic") or []]
     out += [(x, "dimension") for x in dl] + [("-".join(dl), "dimension")]
     seen, res = set(), []
@@ -977,8 +989,7 @@ def plural_words(spec):
     is left out."""
     out = dict(FIXED_PLURALS)
     per = spec.get("period") or {}
-    P = per.get("label", "period")
-    Pp = per.get("plural", P + "s")
+    P, Pp = specmod.period_words(spec)
     pairs = [((spec.get("units") or {}).get("singular"), (spec.get("units") or {}).get("plural")),
              (spec["area"]["label"], spec["area"]["plural"]), (P, Pp)]
     pairs += [((o.get("case_words") or {}).get("singular"), (o.get("case_words") or {}).get("plural"))
@@ -996,8 +1007,7 @@ def cross_section_patterns(spec):
     """C19: with one period, the words for the combination of the area or a stratum with the period, and the anomaly
     rule, as (pattern, what)."""
     per = spec.get("period") or {}
-    P = per.get("label", "period")
-    Pp = per.get("plural", P + "s")
+    P, Pp = specmod.period_words(spec)
     pw = "|".join(re.escape(x) for x in sorted({P, Pp, "period", "periods"}, key=len, reverse=True))
     out = []
     for first in (spec["area"]["label"], "stratum"):
@@ -1075,8 +1085,7 @@ def check_wording(spec, text, strata=(), set_aside=()):
             hit("STRATUM", m, f"'{s}'")
     pairs = [((spec.get("units") or {}).get("singular"), (spec.get("units") or {}).get("plural")),
              (spec["area"]["label"], spec["area"]["plural"]),
-             ((spec.get("period") or {}).get("label", "period"),
-              (spec.get("period") or {}).get("plural", (spec.get("period") or {}).get("label", "period") + "s"))]
+             specmod.period_words(spec)]
     pairs += [((o.get("case_words") or {}).get("singular"), (o.get("case_words") or {}).get("plural"))
               for o in spec.get("outcomes") or []]
     for sg, pl in pairs:
@@ -1187,7 +1196,7 @@ def check_period_count(R, spec, text):
     "(13 months)". Fails on any other count, as v1.0.1 wrote "(4 quarters)" for one analysed quarter of four. Run by
     tests/wording/test_wording.py, with a planted error and a clean control. Returns (failures, lines)."""
     per = spec.get("period") or {}
-    P, Pp = per.get("label", "period"), per.get("plural", per.get("label", "period") + "s")
+    P, Pp = specmod.period_words(spec)
     n = int(R.S[f"{spec['outcomes'][0]['alias']}.build.n_periods_in_analysis"]["value"])
     ns = int(R.S["periods.n"]["value"])
     flat = re.sub(r"\s+", " ", text)
@@ -1211,7 +1220,7 @@ def check_period_range(R, spec, texts, key_rows=()):
     source outside the analysis named in the text, and on a key periods.first or periods.last written in a report, or
     periods.n outside the section Checks. Returns (failures, lines)."""
     per = spec.get("period") or {}
-    words = {per.get("label", "period"), per.get("plural", per.get("label", "period") + "s")}
+    words = set(specmod.period_words(spec))
     for x in ((per.get("sv") or {}).get("label"), (per.get("sv") or {}).get("plural")):
         if x:
             words.add(x)

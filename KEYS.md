@@ -57,8 +57,8 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `<o>.build.left_out_cases` | count | Cases of the area-periods left out on the user's decision | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.left_out_share` | percent | Individuals left out on the user's decision as a share of the published national total | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.left_out_area_periods` | count | Area-periods left out on the user's decision | data report | `hub/build_strata.py (SI-7)` |
-| `<o>.build.anomaly_share_flags` | count | Area-periods flagged by the rule on the share of cases (settings.anomaly_share), with more than one period (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
-| `<o>.build.level_shifts` | count | Areas with periods on both sides of a known break, whose level shift is reported (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.anomaly_share_flags` | count | Area-periods flagged by the rule on the share of cases: the difference from the national share of the period, against its median for the area (settings.anomaly_share), with more than one period (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.level_shifts` | count | Areas with periods on both sides of a known break, whose level shift of the difference from the national share is reported (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.level_shift_flags` | count | Of these, the level shifts flagged by the limits of settings.anomaly_share (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.left_out_areas` | count | Areas left out as a whole on the user's decision, every period (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.left_out_list` | periods | The area-periods left out on the user's decision, as 'area period, ...' ('area, ...' with one period) | data report | `hub/build_results.py` |

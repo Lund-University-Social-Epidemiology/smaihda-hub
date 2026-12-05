@@ -31,7 +31,7 @@ def draw(R, spec, outdir, log):
     F = Fig(R, spec, "fig1", log)
     outs = spec["outcomes"]
     P = spec["period"].get("label", "period")
-    Pp = spec["period"].get("plural", P + "s")                                     # L6
+    Pp = specmod.period_words(spec)[1]                                     # L6
     (AP, APp), (SP, SPp) = specmod.area_period(spec), specmod.stratum_period(spec)   # L6, V8, V9
     al0 = outs[0]["alias"]
     L = F.lab

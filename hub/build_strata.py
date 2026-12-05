@@ -84,7 +84,9 @@ Adaptations (each change from the VT program):
       them in the specification from the request and the data, in English and, for a Swedish report sheet, in Swedish.
       The data report lists them (words_md()), with whether the unit is a person, so that the review sees them.
   B26. v1.4.0, Q1: a second anomaly rule, on the share of cases (share_flags(), settings.anomaly_share), and the
-       level shifts at the known breaks; in the data report beside the rule of the counts, never acted on.
+       level shifts at the known breaks; in the data report beside the rule of the counts, never acted on. After the
+       review of STOP B (Johan, 2026-12-05) it compares the share of each area-period with the national share of the
+       same period, as the rule of the counts does, so that a change common to all areas is not flagged.
   B16. v1.2.0, item 2 (Johan, review of STOP A of 2026-11-24): the stop of B10 names only what is missing, the area
        totals, the national totals or both, without a count of zero ("no area total for 0 area-periods ()"), and points
        to margins.generate of the profile, which the readers wide_xlsx and long_csv read, in place of the profile
@@ -497,7 +499,7 @@ def build(spec, profile, src):
         # anomaly flags
         out["flags"].extend(anomaly_flags(spec, al, areas, periods_spec, area_tot, nat_tot, den_m))
         ck["anomaly_flags"] = sum(1 for f in out["flags"] if f["outcome"] == al)
-        sf, ls = share_flags(spec, al, areas, periods_spec, area_tot, den_m, case_m, excl,     # v1.4.0, Q1
+        sf, ls = share_flags(spec, al, areas, periods_spec, area_tot, nat_tot, den_m, case_m, excl,   # v1.4.0, Q1
                              [dict(b, areas="all" if b.get("areas", "all") == "all" else specmod.break_areas(spec, b))
                               for b in spec["source"].get("breaks") or []])
         out.setdefault("share_flags", []).extend(sf)
@@ -650,47 +652,60 @@ def anomaly_flags(spec, al, areas, periods, area_tot, nat_tot, den_m):
     return flags
 
 
-def share_flags(spec, al, areas, periods, area_tot, den_m, case_m, excl, breaks):
-    """Q1 (v1.4.0; limits approved by Johan at STOP A of 2026-12-04): the anomaly rule on the share of cases, beside the
-    rule of the counts. For each area, the share of cases of each included area-period (from the published area totals,
-    not left out) against the median share of the area over those periods: flagged where the difference exceeds both
-    z binomial standard errors at the median share and the area-period's n, and min_pp percentage points
-    (settings.anomaly_share). At a known break (source.breaks), for each of its areas with periods on both sides: the
-    median share before and from its first period, flagged where the difference exceeds both z standard errors of the
-    difference (at the two medians and the pooled n of each side) and min_pp. Reported, never acted on. Returns
-    (flags, shifts)."""
+def share_flags(spec, al, areas, periods, area_tot, nat_tot, den_m, case_m, excl, breaks):
+    """Q1 (v1.4.0; limits approved by Johan at STOP A of 2026-12-04; the comparison with the nation decided by Johan
+    after the review of STOP B of 2026-12-05): the anomaly rule on the share of cases, beside the rule of the counts.
+    As the rule of the counts does, it compares each area-period with the nation in the same period, so that a change
+    common to all areas (a seasonal swing) is not flagged. For each included area-period (from the area totals, not
+    left out, with the national total of the period): the difference d between the share of cases of the area and the
+    national share of the period, against the median of d over the included periods of the area; flagged where d
+    departs from that median by more than both z binomial standard errors (at the expected share, the national share
+    plus the median of d, and the area-period's n) and min_pp percentage points (settings.anomaly_share). At a known
+    break (source.breaks), for each of its areas with periods on both sides: the median of d before and from its first
+    period, flagged where the shift exceeds both z standard errors of the difference (at the median shares of the area
+    on each side and the pooled n of each side) and min_pp. Reported, never acted on. Returns (flags, shifts)."""
     sh = spec["settings"]["anomaly_share"]
     z, mpp = float(sh["z"]), float(sh["min_pp"]) / 100
+    nat = {}
+    for per in periods:
+        nt = nat_tot.get(per)
+        if nt is not None and nt["row_status"] == "int" and int(nt["values"][den_m]) > 0:
+            nat[per] = int(nt["values"][case_m]) / int(nt["values"][den_m])
     flags, shifts = [], []
     for a in areas:
         vals = {}
         for per in periods:
             at = area_tot[(a["label"], per)]
-            if (a["label"], per) in excl or at["row_status"] != "int" or int(at["values"][den_m]) <= 0:
+            if (a["label"], per) in excl or at["row_status"] != "int" or int(at["values"][den_m]) <= 0 or per not in nat:
                 continue
             n_, c_ = int(at["values"][den_m]), int(at["values"][case_m])
-            vals[per] = (c_ / n_, n_)
+            vals[per] = (c_ / n_, n_, c_ / n_ - nat[per])
         if len(vals) < 2:
             continue
-        med = statistics.median(v for v, _ in vals.values())
-        for per, (p_, n_) in vals.items():
-            se = math.sqrt(med * (1 - med) / n_)
-            if abs(p_ - med) > max(z * se, mpp):
-                flags.append(dict(outcome=al, area=a["code"], area_label=a["label"], period=per, share=p_, median=med,
-                                  diff_pp=100 * (p_ - med), direction="low" if p_ < med else "high"))
+        md = statistics.median(d for _, _, d in vals.values())
+        for per, (p_, n_, d) in vals.items():
+            e_ = min(max(nat[per] + md, 0.0), 1.0)
+            se = math.sqrt(e_ * (1 - e_) / n_)
+            dev = d - md
+            if abs(dev) > max(z * se, mpp):
+                flags.append(dict(outcome=al, area=a["code"], area_label=a["label"], period=per, share=p_,
+                                  national=nat[per], diff=d, median_diff=md, dev_pp=100 * dev,
+                                  direction="low" if dev < 0 else "high"))
         for b in breaks:
             if b["areas"] != "all" and a["label"] not in b["areas"]:
                 continue
             first = str(b["first_period"])
-            before = [(v, n_) for per, (v, n_) in vals.items() if periods.index(per) < periods.index(first)]
-            after = [(v, n_) for per, (v, n_) in vals.items() if periods.index(per) >= periods.index(first)]
+            before = [x for per, x in vals.items() if periods.index(per) < periods.index(first)]
+            after = [x for per, x in vals.items() if periods.index(per) >= periods.index(first)]
             if not before or not after:
                 continue
-            mb, ma = statistics.median(v for v, _ in before), statistics.median(v for v, _ in after)
-            nb, na = sum(n_ for _, n_ in before), sum(n_ for _, n_ in after)
+            db, da = statistics.median(d for _, _, d in before), statistics.median(d for _, _, d in after)
+            mb, ma = statistics.median(v for v, _, _ in before), statistics.median(v for v, _, _ in after)
+            nb, na = sum(n_ for _, n_, _ in before), sum(n_ for _, n_, _ in after)
             se = math.sqrt(mb * (1 - mb) / nb + ma * (1 - ma) / na)
-            shifts.append(dict(outcome=al, area=a["code"], area_label=a["label"], first_period=first, median_before=mb,
-                               median_after=ma, diff_pp=100 * (ma - mb), flagged=abs(ma - mb) > max(z * se, mpp)))
+            shifts.append(dict(outcome=al, area=a["code"], area_label=a["label"], first_period=first,
+                               median_diff_before=db, median_diff_after=da, shift_pp=100 * (da - db),
+                               flagged=abs(da - db) > max(z * se, mpp)))
     return flags, shifts
 
 
@@ -904,15 +919,13 @@ def data_report_md(spec, rep):
               f"| {Pub} national total, included periods | {c['published_national_total']} |",
               f"| Masked {Up}, derived from the {A} margins | {c['masked_n']} ({c['masked_share_pct']:.2f}% of the {pub_tot}) |",
               (f"| {cap(Up)} outside the stratum grid, not analysed (declared) | {c['outside_grid_n']} "                 # B18
-               f"({c['outside_grid_share_pct']:.2f}% of the published total), {c['outside_grid_cases']} "
+               f"({c['outside_grid_share_pct']:.2f}% of the {pub_tot}), {c['outside_grid_cases']} "               # v1.4.0, B3
                f"{'case' if c['outside_grid_cases'] == 1 else 'cases'}, in "
-               f"{c['outside_grid_area_periods']} {APs if c['outside_grid_area_periods'] == 1 else APp} |\n"
-               f"| Published total = analysed + masked + outside the stratum grid{' + left out' if lo else ''} | "
-               f"{'yes' if c['national_reconciliation_pass'] else 'NO'} |" if og else
-               f"| Published total = analysed + masked{' + left out' if lo else ''} | "
-               f"{'yes' if c['national_reconciliation_pass'] else 'NO'} |" if not built else
-               f"| Total = analysed + masked{' + left out' if lo else ''} | not tested: the total is built from the "
-               f"{built} |"),
+               f"{c['outside_grid_area_periods']} {APs if c['outside_grid_area_periods'] == 1 else APp} |\n" if og else "")
+              + (f"| Published total = analysed + masked{' + outside the stratum grid' if og else ''}{' + left out' if lo else ''} | "
+                 f"{'yes' if c['national_reconciliation_pass'] else 'NO'} |" if not built else
+                 f"| Total = analysed + masked{' + outside the stratum grid' if og else ''}{' + left out' if lo else ''} | "
+                 f"not tested: the total is built from the {built} |"),
               (f"| {cap(Up)} left out on the user's decision (exclude_area_periods) | {c['left_out_n']} "      # B19
                f"({c['left_out_share_pct']:.2f}% of the {pub_tot}), {c['left_out_cases']} "
                f"{'case' if c['left_out_cases'] == 1 else 'cases'}, in {c['left_out_area_periods']} "
@@ -948,8 +961,12 @@ def data_report_md(spec, rep):
                   f"analyses the other {spec['area']['plural']}.", ""]
         if lo:                                                                                          # B19
             L += [f"{cap(APp)} left out on the user's decision (exclude_area_periods): not analysed, and counted as left "
-                  f"out in the reconciliation with the published total. The analysis treats them as {APp} not reported.", "",
-                  f"| {cap(A)} |" + ("" if one else " Period |") + f" {Pub} {Up} | {Pub} cases | Reason | Source |",
+                  f"out in the reconciliation with the {pub_tot}"                                       # v1.4.0, B3
+                  + ("" if not built else ", which tests nothing, since the total is built")
+                  + f". The analysis treats them as {APp} not reported.", "",
+                  f"| {cap(A)} |" + ("" if one else " Period |")
+                  + (f" {Pub} {Up} | {Pub} cases |" if not built else f" {cap(Up)} (built) | Cases (built) |")
+                  + " Reason | Source |",
                   "|---|" + ("" if one else "---|") + "---|---|---|---|"]
             L += [f"| {r['area_label']} |" + ("" if one else f" {r['period']} |")
                   + f" {r['n'] if r['published'] else 'not published'} | {r['cases'] if r['published'] else 'not published'} "
@@ -969,24 +986,30 @@ def data_report_md(spec, rep):
         if not one:                                                                                     # v1.4.0, Q1
             sa = spec["settings"]["anomaly_share"]
             sfl = [f for f in rep.get("share_flags") or [] if f["outcome"] == o["alias"]]
-            L += [f"Anomaly flags of the share of cases (the share of cases of the {APs}, from the published {A} "
-                  f"totals, against the median share of the {A} over the included periods; flagged where the difference "
-                  f"exceeds both {sa['z']} binomial standard errors and {sa['min_pp']} percentage points, "
-                  f"settings.anomaly_share): {len(sfl)}. Reported, not acted on.", ""]
+            tot = 'published ' + A + ' totals' if not built else A + ' totals built from the ' + built
+            L += [f"Anomaly flags of the share of cases (the difference between the share of cases of the {APs}, from the "
+                  f"{tot}, and the national share of the same period, against the median of that difference over the "
+                  f"included periods of the {A}; flagged where it departs from that median by more than both "
+                  f"{sa['z']} binomial standard errors and {sa['min_pp']} percentage points, settings.anomaly_share; a "
+                  f"change common to every {A} is not flagged): {len(sfl)}. Reported, not acted on.", ""]
             if sfl:
-                L += [f"| {cap(A)} | Period | Share, % | Median share, % | Difference, percentage points |", "|---|---|---|---|---|"]
-                L += [f"| {f['area_label']} | {f['period']} | {100 * f['share']:.1f} | {100 * f['median']:.1f} | {f['diff_pp']:+.1f} |"
-                      for f in sfl]
+                L += [f"| {cap(A)} | Period | Share, % | National share, % | Difference from the nation, percentage "
+                      f"points | Median difference, percentage points | Departure, percentage points |",
+                      "|---|---|---|---|---|---|---|"]
+                L += [f"| {f['area_label']} | {f['period']} | {100 * f['share']:.1f} | {100 * f['national']:.1f} | "
+                      f"{100 * f['diff']:+.1f} | {100 * f['median_diff']:+.1f} | {f['dev_pp']:+.1f} |" for f in sfl]
                 L.append("")
             lsh = [x for x in rep.get("level_shifts") or [] if x["outcome"] == o["alias"]]
             if lsh:
-                L += [f"Level shifts at the known breaks (the median share of cases of the {A} before and from the first "
-                      f"period of the break; flagged by the same limits, with the standard error of the difference). "
-                      f"Reported, not acted on.", "",
-                      f"| {cap(A)} | Break from | Median before, % | Median from, % | Difference, percentage points | Flagged |",
+                L += [f"Level shifts at the known breaks (the median difference between the share of cases of the {A} "
+                      f"and the national share, before and from the first period of the break; flagged by the same "
+                      f"limits, with the standard error of the difference). Reported, not acted on.", "",
+                      f"| {cap(A)} | Break from | Median difference before, percentage points | Median difference from, "
+                      f"percentage points | Shift, percentage points | Flagged |",
                       "|---|---|---|---|---|---|"]
-                L += [f"| {x['area_label']} | {x['first_period']} | {100 * x['median_before']:.1f} | "
-                      f"{100 * x['median_after']:.1f} | {x['diff_pp']:+.1f} | {'yes' if x['flagged'] else 'no'} |" for x in lsh]
+                L += [f"| {x['area_label']} | {x['first_period']} | {100 * x['median_diff_before']:+.1f} | "
+                      f"{100 * x['median_diff_after']:+.1f} | {x['shift_pp']:+.1f} | {'yes' if x['flagged'] else 'no'} |"
+                      for x in lsh]
                 L.append("")
         sh = c.get("share_by_area_period") or []                                                       # B21 (Q2)
         if sh:

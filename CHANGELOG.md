@@ -17,8 +17,10 @@ v1.0.0. From the review of v1.3.0 and the task of v1.4.0 (2026-12-04).
 - Corrected (B3, a known defect of v1.2.0 and v1.3.0): where the hub built the totals (`margins.generate`, or the
   microdata reader), the data report and Table B of the full report called them published, and the reconciliation of
   them tested nothing. The readers record the origin of the totals (`build.margins`); the reports say that the hub
-  built them, and `check_margin_words()` refuses "published" for them in the data report and the full report. The
-  measures of an analysis cannot have been affected: they come from the strata.
+  built them, also for the left-out units, the units outside the grid and the rule on the share of cases, and
+  `check_margin_words()` refuses "published" for them in the data report and the full report, also before the area
+  word of the specification ("published region totals"). The measures of an analysis cannot have been affected: they
+  come from the strata.
 - Corrected (B4, a known defect of v1.3.0): masked cells in an area-period with units outside the stratum grid no longer
   stop where every one-way margin of the area-period is published and the margins of each dimension add up, so that
   the two can be told apart; otherwise the stop names the condition.
@@ -34,20 +36,26 @@ v1.0.0. From the review of v1.3.0 and the task of v1.4.0 (2026-12-04).
   its text). The Markdown template is removed. The form asks for no word forms, status or totals: the analysis chat
   writes the words of the reports in English and Swedish, and the data report lists them ("Words of the reports").
   The sensitivity analyses of masked cells are one check box each, H2 to H6, with what each answers.
-  `units.plural`, `outcomes[].case_words.plural` and `area.plural` default to the singular with an s, as
-  `period.plural` does.
+- Changed: the code forms no plural. The unit, the area, the period and each case give the singular and the plural
+  (the unit, the case and the period may be left out as a whole); a missing plural, and an English plural formed with
+  an s that the word does not take ("countys", "censuss"), are refused with their question, and `period.plural` has
+  no default beside a label. A specification of an earlier release that gives a word without its plural is refused.
+  The words of the unit, the area, the group and the period are quoted texts: a number word in them stops the
+  locking, and a digit is refused.
 - New: the mode of the analysis chat (`mode`: exceptions or steps; a specification without it keeps the flow of
   v1.3.0), the rules of the request for the cases that only the data show (`rules`), and each rule applied with its
   case (`rules_applied`), recorded in the analysis log and in "Data and strata" (`check_rules_applied()`). In mode
-  exceptions the run refuses a specification without `status` or `units.person`. The registry row has the columns
-  Mode and Review.
+  exceptions the run refuses a specification without `status` or `units.person`; in mode steps the rules are logged
+  as not applied. The registry row has the columns Mode and Review.
 - New: `units.person` (default true): where the unit is not a person, the Methods and the data line of each report
   sheet say that the counts are not of persons (`check_person_sentence()`); stage 1 asks it.
 - New: `source.documents` (the files that describe the data, listed with SHA-256 and packaged where their licence
   allows) and `source.unreported_expected` (the area-periods of the file of missing reporting, compared with the cells
   coded as not reported; a difference stops stage 1).
-- New: an anomaly rule on the share of cases (`settings.anomaly_share`, 3 standard errors and 5 percentage points) and
-  the level shifts at a known break, reported and never acted on.
+- New: an anomaly rule on the share of cases (`settings.anomaly_share`, 3 standard errors and 5 percentage points),
+  which compares each area-period with the national share of the same period, as the rule of the counts does, so
+  that a change common to all areas is not flagged, and the level shifts of that difference at a known break,
+  reported and never acted on.
 - New: `inspect` reads a wide export of the statistical database with no specification. Question 2 of the report
   sheet names its stratum after "largest for" ("largest for women aged 0–17"), and keeps "in the stratum (...)" where
   the words of a stratum begin with a preposition.
@@ -59,7 +67,7 @@ v1.0.0. From the review of v1.3.0 and the task of v1.4.0 (2026-12-04).
   attaches `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` of the tagged commit.
 - Maintenance: build prompt 4.0 and review prompt 2.0 (packages, the golden job on the tested commit, the stress test
   in the golden job, the review of STOP A by type of release), the history of the build log in one file per release,
-  only merge commits, a README of one screen, Juan Merlo second author of the hub.
+  only merge commits, a README of one screen that describes both modes, Juan Merlo second author of the hub.
 
 ## v1.3.0 (2026-11-24)
 

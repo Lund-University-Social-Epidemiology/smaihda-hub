@@ -69,7 +69,8 @@ source:
 #     periods: [2025-12]               # as not reported in every cell, and a difference stops stage 1 (a list, or all)
 #     source: The file of missing reporting of the publisher, in words.
 
-units: {singular: individual, plural: individuals}       # (optional) the unit of the published counts; person: false
+units: {singular: individual, plural: individuals}       # (optional) the unit of the published counts, both words
+                                                         # (v1.4.0: the hub forms no plural); person: false
                                                          # (default true) where the unit is not a person (a contact)
 #  sv: {singular: individ, plural: individer}              # with report_language sv: the Swedish words
 
@@ -93,7 +94,7 @@ outcomes:                              # analysed apart, never pooled
       source: The publisher's documentation, or the user's reading, in words    # not analysed. meaning: what they are,
       n: 0                             #   a sentence; source: where that comes from. n and cases: their totals over the
       cases: 0                         #   periods, from the draft of stage 1; required at locking (hub/spec.py V13)
-    case_words: {singular: case, plural: cases}         # (optional) the case in running text
+    case_words: {singular: case, plural: cases}         # (optional) the case in running text, both words
 #     sv: {singular: fall, plural: fall}                  # with report_language sv: the Swedish words
 #   microdata:                         # survey microdata only (profile microdata_csv): the column of the outcome, the
 #     variable: poorhealth             # values that make a case, and the values counted in the denominator (optional;
@@ -109,7 +110,7 @@ outcomes:                              # analysed apart, never pooled
 area:
   variable: Region                     # the column of the source
   label: region                        # the area in running text (region, country, municipality)
-  plural: regions
+  plural: regions                      # required: the hub forms no plural (v1.4.0)
 # sv: {label: region, plural: regioner}   # with report_language sv: the Swedish words
   margin: All regions                  # the label of the margin row of the source
   categories:                          # the areas to keep, in the order of the tables
@@ -133,8 +134,8 @@ sociodemographic:                      # the order of dimensions and categories 
 
 period:
   variable: year_month
-  label: month                         # (optional) the word for a period
-  plural: months                       # (optional) its plural; default the label with an s
+  label: month                         # (optional, with its plural) the word for a period; neither: period, periods
+  plural: months                       # its plural, required with the label: the hub forms no plural (v1.4.0)
 # sv: {label: månad, plural: månader}  # with report_language sv
   periods: [YYYY-MM]
   pooled: true                         # the only option of the hub

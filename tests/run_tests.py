@@ -37,7 +37,10 @@ TESTS = [
      "The specification of hub/spec.py on the golden VT spec: its defaults, the pairing of twin_dimension, the masking "
      "handlings, sensitivity_extra and weights, and the lock (a change after locking is caught), each refusal with its "
      "word. Run by the runner from v1.4.0 (it was not before). v1.4.0: the mode, the rules of the request and the rules "
-     "applied (J5, V24), with a clean control and eight planted refusals, and the English plurals by default (B1)."),
+     "applied (J5, V24), with a clean control and eight planted refusals; after the review of STOP B, the plurals (V23): "
+     "county, counties, child, children, census, censuses and no period word as clean controls, and a missing plural of "
+     "the unit, the area, the period and a case, countys, censuss and a digit in the unit refused with their question; "
+     "a number word in the unit refused at locking (C1), with the golden spec as the clean control."),
     ("unit/test_scope", "fast", ["tests/unit/test_scope.py"],
      "The scope of the hub: a spec with a report sheet in another language than English or Swedish, with an outcome where "
      "a higher share is not worse, with fewer than two areas, with unpooled periods, another primary masking handling or "
@@ -112,7 +115,11 @@ TESTS = [
      "masked cell, a wrong declared total, a one-way margin below its strata, a declaration without n and cases at "
      "locking, a decisions file missing or empty. v1.3.0: socialstyrelsen_sdb reads three index columns counted from the "
      "year row, and index_columns: 4 planted in a profile of three is named by the stop of the measures; Table A holds the "
-     "cases and the share of each area-period, equal to the stratum-period table of stage 1."),
+     "cases and the share of each area-period, equal to the stratum-period table of stage 1. v1.4.0: B3, B4, B6, R2, R3 "
+     "and Q1 (sections 8 to 12 of the test); after the review of STOP B, totals built from the strata with one "
+     "region-month and with a region left out as a whole run end to end, and the data report names the built total and "
+     "one word for the region-periods; 'published region totals' planted and found by C27 with the area word; the rule "
+     "on the share does not flag a swing common to every region and flags a jump of one region beside it."),
     ("golden/malmo/test_malmo", "fast", ["tests/golden/malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
      "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "
@@ -198,7 +205,7 @@ TESTS = [
      "columns with its mode and the review Pending; planted: the sentence or the log row of a rule removed, a sentence "
      "written where none applies (C29), and a specification in mode exceptions without the status or units.person, "
      "refused before it is locked. Each data report lists the words of the reports, with a Swedish column for a Swedish "
-     "sheet (B27)."),
+     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "

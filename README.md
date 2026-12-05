@@ -11,7 +11,7 @@
 **How to order an analysis.**
 1. Fill in the request in Word: [`templates/request_template.docx`](templates/request_template.docx).
 2. Attach it, with the data file as it is published (CSV or Excel), to a new analysis chat of a Claude project set up for the hub ([user guide, Route A](docs/user_guide.md#4-route-a-with-an-ai-assistant)), or run the hub yourself with Python ([Route B](docs/user_guide.md#5-route-b-by-hand-with-python)).
-3. You approve the data report and the draft specification, and receive the package.
+3. The request chooses how the analysis runs. Stop at exceptions, the default, runs to the package unless the data show a case that the request leaves open, and then asks you. Stop at each step asks you to approve the data report and the draft specification before the analysis runs. In both, the package is reviewed before you receive it.
 
 **How to cite.** The hub through [`CITATION.cff`](CITATION.cff). The method with Merlo J, Bashir NZ, Rodriguez-Lopez M, Khalaf K, Öberg J, Perez-Vicente R. Describing health inequalities without distortion: Simple-Means MAIHDA vs Random-Effects MAIHDA. Version 2. medRxiv. 2026. doi:10.64898/2026.08.17.26360592. The engine with Merlo J, Bashir NZ, Rodriguez-Lopez M, Khalaf K, Öberg J, Perez-Vicente R. smaihda: Simple-Means MAIHDA for binary outcomes in Stata, Python and R. Version 1.10.0. Zenodo. 2026. doi:10.5281/zenodo.24404839. The hub follows the measures and the six questions of Merlo J, Öberg J, Rodriguez-Lopez M, Perez-Vicente R. Inequalities in self-rated health across European Union countries: a Simple-Means MAIHDA demonstration using the European Social Survey. Version 2. medRxiv. 2026. doi:10.64898/2026.10.20.26366006.
 
