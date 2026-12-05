@@ -1,19 +1,23 @@
 """
-The request template in Word (v1.4.0, J4; Johan, STOP A of 2026-12-04): hub/request_template.py and its one source,
-templates/request_fields.yaml.
+The request template in Word (v1.4.0, J4; rebuilt at STOP W of 2026-12-05 from Johan's form): hub/request_template.py
+and its one source, templates/request_fields.yaml.
 
 1. The committed template holds what a fresh generation from the source holds: the same content controls in the same
-   order (keys, labels, kind, the display texts of each list, placeholder or not, the text shown) and the same paragraphs
-   of labels and help texts; its bytes are not compared. Two generations give the same bytes (fixed dates and zip times).
-2. A filled example (every required field, a list of two files, a Swedish report sheet, a unit that is not a person, the
-   plurals left as their grey suggestion) is parsed to the expected answers, in English values: the value of each choice,
-   true or false for yes or no, the lines of each list, the defaults of the fields left empty, and the plurals as the
-   singular with an s (B1).
-3. Planted errors, each with the filled example as its clean control, each an error that names its field and no guess:
-   a field missing (its content control removed), a broken control (its key removed), an unknown key (a key renamed), a
-   value outside the choices of its field, and an empty required field.
-4. The command line: parse ends with STOP and exit 1 on the planted errors, no traceback, and writes the answers as
-   YAML on the filled example.
+   order (tags, aliases, check box or text, ticked or not, placeholder or not, the text shown) and the same paragraphs;
+   its bytes are not compared. Two generations give the same bytes (fixed dates and zip times). Every tag of the source
+   stands in the template once: the key of each text field, and "<field>=<value>" of each box.
+2. A blank template (nothing filled in) is read with the defaults of the form (the ticked boxes, the grey 10, 30,
+   "2000, 2026" and H2 to H6), and its errors are exactly the required fields and groups without a default.
+3. A filled example (two outcomes, a Swedish report sheet, a unit that is a contact, two dimensions and an "Other:"
+   dimension, a list of two files, the grey defaults left alone or typed over with the same text) is parsed to the
+   expected answers: the value of each choice, the values of the dimensions, the lines of each list, the defaults.
+4. Planted errors, each with the filled example as its clean control, each an error that names its field, and nothing
+   guessed: a text field missing; a control without its tag; an unknown tag; two boxes ticked in a group of one choice
+   (Johan, STOP W); no box ticked in a required group (STOP W); "Other:" ticked without its text (STOP W); a text given
+   without its box ticked; no dimension ticked; an empty required field; a date not written YYYY-MM-DD; outcome 2 in
+   Appendix A with "One" ticked; outcome 2 without its denominator.
+5. The command line: parse ends with STOP and exit 1 on a planted error, no traceback, and writes the answers as YAML
+   on the filled example.
 Run: python tests/request/test_request.py [--out <folder>]
 """
 import argparse
@@ -29,31 +33,48 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 from hub import request_template as RT  # noqa: E402
 
-EXAMPLE = {
-    "analysis.short_name": "väntetider primärvård", "analysis.purpose": "Manuskript", "analysis.report_language": "Svenska",
-    "analysis.status": "Preliminär",
-    "data.publisher": "Socialstyrelsen", "data.dataset": "Väntetider till primärvård", "data.extract_date": "2026-11-23",
-    "data.type": "Publicerad aggregerad statistik", "data.file_name": "Statistikdatabasen_2026-11-23.xlsx",
-    "data.licence": "CC0 1.0",
-    "data.documents": "saknas.xlsx, utebliven rapportering, CC0\nhandbok.pdf, utgivarens handbok, alla rättigheter förbehållna",
-    "outcome1.name": "Väntan över 3 dagar", "outcome1.case": "Väntan över 3 dagar", "outcome1.denominator": "Alla kontakter",
-    "outcome1.case_singular": "long wait",
-    "area.column": "Region", "area.singular": "region",
-    "strata.dimensions": "kön: kvinnor, män\nålder: 0-17, 18-64, 65+", "units.singular": "contact", "units.person": "Nej",
-    "period.periods": "2025-01 till 2025-12", "period.singular": "month", "rules.outside_grid": "Deklarera dem",
+TEXTS = {
+    "requester.name": "Anna Andersson", "requester.organisation": "Region Example", "requester.email": "anna@example.org",
+    "requester.date": "2026-12-05", "analysis.short_name": "waiting times primary care",
+    "data.publisher": "Socialstyrelsen", "data.dataset": "Väntetider till primärvård",
+    "data.file_name": "Statistikdatabasen_2026-11-23.xlsx", "data.extract_date": "2026-11-23",
+    "data.documents": "missing.xlsx, list of missing reporting, CC0\nhandbook.pdf, the publisher's handbook, all rights reserved",
+    "data.left_out": "Region Halland, 2025-12, figures reported as wrong, the publisher's reply of 2026-11-05",
+    "strata.dimensions_other": "type of care", "period.periods": "2025-01 to 2025-12",
+    "outcome1.name": "waiting more than 3 days", "outcome1.case": "Waited more than 3 days",
+    "outcome1.denominator": "All contacts", "outcome1.benchmark": "at least 80% within 3 days, the care guarantee",
+    "outcome2.name": "waiting more than 90 days", "outcome2.case": "Waited more than 90 days",
+    "outcome2.denominator": "All contacts",
+    "settings.small_stratum": "30",                               # typed over with its default: read as the default
+    "settings.bootstrap": "500, 7",
 }
+TICKS = {"analysis.purpose": "manuscript", "analysis.report_language": "sv", "data.type": "aggregated",
+         "data.confirm": "yes", "data.licence": "CC0-1.0", "area.level": "region",
+         "strata.dimensions": ["sex", "age", "other"], "units.type": "contact", "outcomes.count": "2-3",
+         "outcome1.higher_is_worse": "yes", "outcome2.higher_is_worse": "yes"}
 EXPECTED = {
-    "analysis.short_name": "väntetider primärvård", "analysis.mode": "exceptions", "analysis.status": "preliminary",
-    "analysis.purpose": "manuscript", "analysis.level": "standard", "analysis.report_language": "sv",
-    "data.documents": ["saknas.xlsx, utebliven rapportering, CC0",
-                       "handbok.pdf, utgivarens handbok, alla rättigheter förbehållna"],
-    "data.totals": "unknown", "data.breaks": [], "outcome1.case_plural": "long waits", "outcome1.higher_is_worse": True,
-    "outcome2.name": None, "area.plural": "regions", "area.include": ["alla"],
-    "strata.dimensions": ["kön: kvinnor, män", "ålder: 0-17, 18-64, 65+"], "units.plural": "contacts",
-    "units.person": False, "period.plural": "months", "settings.minn": "10",
-    "masking.sensitivity": "H2, H3, H4, H5, H6", "rules.no_stratum_reaches_minn": "stop",
-    "rules.outside_grid": "declare",
+    "requester.name": "Anna Andersson", "requester.date": "2026-12-05", "analysis.short_name": "waiting times primary care",
+    "analysis.purpose": "manuscript", "analysis.purpose_other": None, "analysis.level": "standard",
+    "analysis.report_language": "sv", "analysis.mode": "exceptions", "data.type": "aggregated", "data.confirm": "yes",
+    "data.licence": "CC0-1.0", "data.licence_other": None, "data.url": None,
+    "data.documents": ["missing.xlsx, list of missing reporting, CC0",
+                       "handbook.pdf, the publisher's handbook, all rights reserved"],
+    "data.codes": None, "data.breaks": None,
+    "data.left_out": ["Region Halland, 2025-12, figures reported as wrong, the publisher's reply of 2026-11-05"],
+    "area.level": "region", "area.include": "all", "area.include_list": None,
+    "strata.dimensions": ["sex", "age", "other"], "strata.dimensions_other": "type of care", "units.type": "contact",
+    "period.periods": "2025-01 to 2025-12", "outcomes.count": "2-3", "outcome1.higher_is_worse": "yes",
+    "outcome1.unfavourable": None, "outcome1.benchmark": "at least 80% within 3 days, the care guarantee",
+    "outcome2.name": "waiting more than 90 days", "outcome2.higher_is_worse": "yes", "outcome3.name": None,
+    "outcome3.higher_is_worse": None, "settings.minn": "10", "settings.small_stratum": "30",
+    "settings.bootstrap": "500, 7", "masking.sensitivity": "H2, H3, H4, H5, H6",
+    "rules.no_stratum_reaches_minn": "stop", "rules.outside_grid": "stop", "rules.outside_grid_meaning": None,
+    "notes": None,
 }
+BLANK_ERRORS = {"requester.name", "requester.organisation", "requester.email", "requester.date", "analysis.short_name",
+                "analysis.purpose", "data.type", "data.confirm", "data.publisher", "data.dataset", "data.file_name",
+                "data.extract_date", "data.licence", "area.level", "strata.dimensions", "units.type", "period.periods",
+                "outcome1.name", "outcome1.case", "outcome1.denominator", "outcome1.higher_is_worse"}
 
 
 def edit(src, out, fn):
@@ -65,6 +86,14 @@ def edit(src, out, fn):
         for n, b in parts.items():
             zout.writestr(n, b)
     return out
+
+
+def without_sdt(x, tag):
+    """The document without the content control whose tag is given."""
+    i = x.find(f'<w:tag w:val="{tag}"/>')
+    s = x.rfind("<w:sdt>", 0, i)
+    e = x.find("</w:sdt>", i) + len("</w:sdt>")
+    return x[:s] + x[e:]
 
 
 def main(argv=None):
@@ -80,40 +109,76 @@ def main(argv=None):
     fresh = RT.generate(os.path.join(out, "fresh.docx"))
     again = RT.generate(os.path.join(out, "again.docx"))
     c_fresh, c_comm = RT.content(fresh), RT.content(RT.TEMPLATE)
-    _, fields = RT.load_fields()
+    _, fields = RT.load()
+    want = RT.tags(fields)
+    got = [c[0] for c in c_comm[0]]
     chk(f"the committed template holds the {len(c_comm[0])} content controls and the paragraphs of a fresh generation "
-        f"from templates/request_fields.yaml ({len(fields)} fields)", c_fresh == c_comm and len(c_comm[0]) == len(fields),
-        f"{len(c_fresh[0])} {len(c_comm[0])}")
+        f"from templates/request_fields.yaml", c_fresh == c_comm, f"{len(c_fresh[0])} {len(c_comm[0])}")
+    chk(f"every tag of the source stands in the template once ({len(want)}: the key of each text field and "
+        f"<field>=<value> of each box)", sorted(got) == sorted(want) and len(set(got)) == len(got),
+        f"{sorted(set(want) ^ set(got))[:5]}")
     chk("two generations give the same bytes (fixed dates and zip times)",
         open(fresh, "rb").read() == open(again, "rb").read())
 
-    # 2. the filled example
-    filled = RT.fill(fresh, os.path.join(out, "filled.docx"), EXAMPLE)
+    # 2. the blank template
+    ans0, err0 = RT.parse(fresh)
+    named = {e.split(" ", 1)[0].split("=")[0] for e in err0}
+    dflt = {k: ans0.get(k) for k in ("analysis.level", "analysis.mode", "area.include", "outcomes.count", "settings.minn",
+                                     "settings.small_stratum", "settings.bootstrap", "masking.sensitivity",
+                                     "rules.no_stratum_reaches_minn", "rules.outside_grid")}
+    chk("the blank template is read with the defaults of the form, and its errors are exactly the required fields and "
+        f"groups without a default ({len(BLANK_ERRORS)})",
+        named == BLANK_ERRORS and len(err0) == len(BLANK_ERRORS) and dflt == {
+            "analysis.level": "standard", "analysis.mode": "exceptions", "area.include": "all", "outcomes.count": "1",
+            "settings.minn": "10", "settings.small_stratum": "30", "settings.bootstrap": "2000, 2026",
+            "masking.sensitivity": "H2, H3, H4, H5, H6", "rules.no_stratum_reaches_minn": "stop", "rules.outside_grid": "stop"},
+        f"{sorted(named ^ BLANK_ERRORS)} {dflt}")
+
+    # 3. the filled example
+    filled = RT.fill(fresh, os.path.join(out, "filled.docx"), TEXTS, TICKS)
     ans, err = RT.parse(filled)
     bad = {k: (ans.get(k), v) for k, v in EXPECTED.items() if ans.get(k) != v}
-    chk("a filled example is parsed to the expected answers, in English values, with the defaults and the plurals of B1",
-        not err and not bad, f"{err[:2]} {bad}")
+    chk("a filled example is parsed to the expected answers: the value of each choice, the dimensions, the lines of each "
+        "list, and the defaults", not err and not bad, f"{err[:3]} {bad}")
 
-    # 3. planted errors
+    # 4. planted errors
     plants = [
-        ("a field missing (its content control removed)", "data.licence (Licens): the field is missing",
-         lambda x: re.sub(r'<w:sdt>(?:(?!<w:sdt>).)*?w:val="data\.licence".*?</w:sdt>', "", x, count=1, flags=re.S)),
-        ("a broken control (its key removed)", "a content control without its key",
-         lambda x: x.replace('<w:tag w:val="data.url"/>', "", 1)),
-        ("an unknown key (a key renamed)", "the key 'data.licens' is not a field of the request",
-         lambda x: x.replace('w:val="data.licence"', 'w:val="data.licens"', 1)),
-        ("a value outside the choices of its field", "analysis.level (Nivå): 'Mycket' is not one of its choices",
-         lambda x: re.sub(r'(w:val="analysis\.level".*?<w:t[^>]*>)Standard(</w:t>)', r"\1Mycket\2", x, count=1, flags=re.S)),
-        ("an empty required field", "data.publisher (Utgivare): a required field is empty",
-         lambda x: re.sub(r'(w:val="data\.publisher".*?<w:t[^>]*>)Socialstyrelsen(</w:t>)', r"\1\2", x, count=1, flags=re.S)),
+        ("a text field missing (its content control removed)", "data.publisher (Publisher): the field is missing",
+         lambda x: without_sdt(x, "data.publisher"), None, None),
+        ("a control without its tag", "a content control without its tag", lambda x: x.replace('<w:tag w:val="data.url"/>', "", 1),
+         None, None),
+        ("an unknown tag", "the tag 'analysis.purpose=research' is not a field of the request",
+         lambda x: x.replace('w:val="analysis.purpose=teaching"', 'w:val="analysis.purpose=research"', 1), None, None),
+        ("two boxes ticked in a group of one choice", "analysis.purpose (Purpose): 2 boxes ticked (manuscript, teaching)",
+         None, None, {"analysis.purpose": ["manuscript", "teaching"]}),
+        ("no box ticked in a required group", "data.type (Type of data): no box ticked; tick one", None, None,
+         {"data.type": []}),
+        ("\"Other:\" ticked without its text", "analysis.purpose=other (Purpose: Other:): the box is ticked and "
+         "analysis.purpose_other (Purpose: Other:) is empty", None, None, {"analysis.purpose": "other"}),
+        ("a text given without its box ticked", "data.licence_other (Licence: Other:): a text is given and its box "
+         "data.licence=other is not ticked", None, {"data.licence_other": "Open Government Licence"}, None),
+        ("no dimension ticked", "strata.dimensions (Dimensions): no box ticked; tick at least one", None, None,
+         {"strata.dimensions": []}),
+        ("an empty required field", "data.dataset (Table or dataset): a required field is empty", None,
+         {"data.dataset": ""}, None),
+        ("a date not written YYYY-MM-DD", "data.extract_date (Extract date): '23/11/2026' is not a date written YYYY-MM-DD",
+         None, {"data.extract_date": "23/11/2026"}, None),
+        ("outcome 2 in Appendix A with One ticked", "outcomes.count (Number of outcomes): One is ticked, and Appendix A "
+         "holds outcome 2", None, None, {"outcomes.count": "1"}),
+        ("outcome 2 without its denominator", "outcome2.denominator (Outcome 2: denominator): a required field is empty",
+         None, {"outcome2.denominator": ""}, None),
     ]
-    for i, (what, msg, fn) in enumerate(plants):
-        p = edit(filled, os.path.join(out, f"planted_{i}.docx"), fn)
-        a2, e2 = RT.parse(p)
-        chk(f"planted error: {what} gives an error that names the field", any(msg in x for x in e2), "; ".join(e2)[:300])
+    for i, (what, msg, fn, texts, ticks) in enumerate(plants):
+        p = os.path.join(out, f"planted_{i}.docx")
+        if fn:
+            edit(filled, p, fn)
+        else:
+            RT.fill(filled, p, texts, ticks)
+        _, e2 = RT.parse(p)
+        chk(f"planted error: {what} gives an error that names the field", any(msg in x for x in e2), "; ".join(e2)[:400])
 
-    # 4. the command line
-    r = subprocess.run([sys.executable, "-m", "hub.request_template", "parse", os.path.join(out, "planted_0.docx")],
+    # 5. the command line
+    r = subprocess.run([sys.executable, "-m", "hub.request_template", "parse", os.path.join(out, "planted_3.docx")],
                        cwd=ROOT, capture_output=True, text=True)
     chk("the command line: parse of a planted error ends with STOP and exit 1, no traceback",
         r.returncode == 1 and "STOP:" in r.stderr and "Traceback" not in r.stderr, r.stderr[-200:])

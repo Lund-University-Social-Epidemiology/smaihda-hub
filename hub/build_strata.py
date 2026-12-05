@@ -80,6 +80,9 @@ Adaptations (each change from the VT program):
   B25. v1.4.0, R3: the files that describe the data (source.documents) are listed in the data report with their
        SHA-256 and whether the package holds them; the area-periods not reported in every cell are compared in both
        directions with source.unreported_expected, and a difference stops with both lists and its question.
+  B27. v1.4.0 (STOP W of 2026-12-05): the request no longer asks for the words of the reports; the analysis chat writes
+      them in the specification from the request and the data, in English and, for a Swedish report sheet, in Swedish.
+      The data report lists them (words_md()), with whether the unit is a person, so that the review sees them.
   B26. v1.4.0, Q1: a second anomaly rule, on the share of cases (share_flags(), settings.anomaly_share), and the
        level shifts at the known breaks; in the data report beside the rule of the counts, never acted on.
   B16. v1.2.0, item 2 (Johan, review of STOP A of 2026-11-24): the stop of B10 names only what is missing, the area
@@ -796,6 +799,46 @@ def fmt_stratum(x):
     return "none" if not x else f"{x['area_label']}, stratum {x['strata_sociodem_id']}, n = {x['n']}"
 
 
+def words_md(spec):
+    """B27 (v1.4.0): the words that the reports write, from the specification, in English and, for a Swedish report
+    sheet, in Swedish. Returns the lines of the section."""
+    sv_on = spec.get("report_language") == "sv"
+    sv = lambda node: (node or {}).get("sv") or {} if isinstance(node, dict) else {}
+    two = lambda node, a, b: f"{node.get(a, '')}, {node.get(b, '')}" if node.get(a) else ""
+    rows = []
+    u = spec.get("units") or {}
+    rows.append(("The unit of the counts", two(u, "singular", "plural"), two(sv(u), "singular", "plural")))
+    rows.append(("Counts of persons (units.person)", "yes" if specmod.unit_is_person(spec) else "no", ""))
+    ar = spec["area"]
+    rows.append(("The area", two(ar, "label", "plural"), two(sv(ar), "label", "plural")))
+    if ar.get("group"):
+        rows.append(("The group of areas", ar["group"].get("label", ""), sv(ar["group"]).get("label", "")))
+    pe = spec["period"]
+    rows.append(("The period", two(pe, "label", "plural"), two(sv(pe), "label", "plural")))
+    for o in spec["outcomes"]:
+        cw = o.get("case_words") or {}
+        rows.append((f"Outcome {o['alias']}", o["label"], sv(o).get("label", "")))
+        rows.append((f"Outcome {o['alias']}: its case, singular and plural", two(cw, "singular", "plural"),
+                     two(sv(cw), "singular", "plural")))
+    for d in spec["sociodemographic"]:
+        cats = lambda f: "; ".join(
+            f"{f(c).get('display', c.get('label', '')) if f(c) else ''}" + (f" ({f(c)['text']})" if f(c).get("text") else "")
+            for c in d["categories"])
+        en = cats(lambda c: c)
+        sv_ = cats(lambda c: sv(c)) if all(sv(c) for c in d["categories"]) else ""
+        rows.append((f"Dimension {d['name']}", d.get("label", d["name"]), sv(d).get("label", "")))
+        rows.append((f"Dimension {d['name']}: categories, as in tables (in text)", en, sv_))
+    esc = lambda x: str(x).replace("|", "/")
+    L = ["## Words of the reports", "",
+         "From the specification, which the analysis chat writes from the request and the data"
+         + (", in English and in Swedish" if sv_on else "") + ". The review checks them.", ""]
+    if sv_on:
+        L += ["| Words | English | Swedish |", "|---|---|---|"] + [f"| {a} | {esc(b)} | {esc(c)} |" for a, b, c in rows]
+    else:
+        L += ["| Words | English |", "|---|---|"] + [f"| {a} | {esc(b)} |" for a, b, _ in rows]
+    return L + [""]
+
+
 def data_report_md(spec, rep):
     A, Ap = spec["area"]["label"], spec["area"]["plural"]
     Up = spec["units"]["plural"]                                                    # B12
@@ -829,6 +872,7 @@ def data_report_md(spec, rep):
               + ", not published by the source. The reconciliation of the analysed units with them therefore tests "
                 "nothing, and is reported as not tested.", ""]
     APs = specmod.area_period(spec, generic=True)[0]
+    L += words_md(spec)                                                                                 # v1.4.0, B27
     if ch.get("documents"):                                                                             # v1.4.0, R3
         L += ["## Files that describe the data", "",
               "From the specification (source.documents), read in stage 1.", "",

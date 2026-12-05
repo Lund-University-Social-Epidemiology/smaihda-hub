@@ -270,6 +270,13 @@ def main(argv=None):
         st.append(("each rule of the request applied, in Data and strata and in the analysis log",
                    re.sub(r"\s+", " ", full).count(C.RULE_SENTENCE) == na and log_.count("| Rule of the request applied |") == na
                    and all(x["case"] in re.sub(r"\s+", " ", full) for x in (EXCEPTIONS[i]["applied"] if exc else []))))
+        dr = read(os.path.join(o, f"{pid}_data_report.md"))                                       # v1.4.0, B27
+        u_ = spec["units"]
+        st.append(("the words of the reports in the data report, with a Swedish column for a Swedish sheet",
+                   "## Words of the reports" in dr and f"| The unit of the counts | {u_['singular']}, {u_['plural']} |" in dr
+                   and (("| Words | English | Swedish |" in dr and f"{u_['sv']['singular']}, {u_['sv']['plural']} |" in dr)
+                        if i in SV_RUNS else "| Words | English |\n" in dr)
+                   and f"| Counts of persons (units.person) | {'yes' if specmod.unit_is_person(spec) else 'no'} |" in dr))
         rr = read(run_analysis.registry_row(spec, o)).splitlines()
         st.append(("the registry row in thirteen columns, with the mode and the review Pending",
                    len(rr) == 3 and rr[0].count("|") == 14 and rr[2].count("|") == 14 and rr[2].endswith(

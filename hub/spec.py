@@ -91,7 +91,7 @@ refuses it with a message that names the question for the user, and run_analysis
       (rules.no_stratum_reaches_minn: stop or minn_1; rules.outside_grid: stop or declare; default stop), and each rule
       that the chat applied with its case (rules_applied), recorded in the analysis log and the full report.
   V23. B1 (v1.4.0): units.plural, outcomes[].case_words.plural and area.plural default to the singular with an s, as
-      period.plural does, so that the requester gives a plural only where it is irregular (strata, analyses). The Swedish
+      period.plural does, so that a specification gives a plural only where it is irregular (strata, analyses). The Swedish
       words keep both forms: no rule fits them (kontakt, kontakter; region, regioner).
   V22. units.person (v1.4.0, W2): true or false, default true; false writes one sentence in the Methods of the full
       report and on the data line of the report sheets, that the counts are of the unit and not of persons.

@@ -5,8 +5,9 @@ The decisions of the analysis chat that the specification and the run do not rec
 | Step | Decision (source) | Check and result |
 |---|---|---|
 | Clone | The release in force of `claude/HUB_changelog.md`: tag, hub commit and engine commit (USER) | Commits equal to the changelog; `python -m hub.manifest --check`: 0 problems |
-| Request | The filled request (`templates/request_template.docx`), with the date of the intake as the date of the ID (USER) | `python -m hub.request_template parse`: no error; every field of sections 2 to 6 answered or asked |
-| Mode | `mode` as section 1 of the request chose it, and in mode exceptions `rules` as section 7 gives them (USER) | Mode exceptions: the request complete and in agreement with the data before stage 1 |
+| Request | The filled request (`templates/request_template.docx`), with the date of the intake as the date of the ID (USER) | `python -m hub.request_template parse`: no error; every field of sections 1 to 5 and of Appendix A that the analysis needs answered or asked |
+| Mode | `mode` as section 2 of the request chose it, and in mode exceptions `rules` as section 7 gives them (USER) | Mode exceptions: the request complete and in agreement with the data before stage 1 |
+| Words of the reports | The words of the reports in English and, for a Swedish sheet, in Swedish, `units.person` from the unit of analysis, `status: final`, the aliases of the outcomes and the column of the areas, written by the analysis chat from the request and the data (USER, the request) | Listed in the data report, "Words of the reports" |
 | Files that describe the data | The data file and the files that describe it (metadata, the publisher's handbook, the file of missing reporting), by name (USER) | SHA-256 of each file |
 | Data gate | Source, dataset or URL, extract date, legal status, licence (USER) | Published aggregated statistics or open anonymised survey microdata; the licence allows the use |
 | Profile | A profile of `profiles/`, or a profile file drafted in the chat with a source for each code (PROFILE, USER) | The schema of `hub/profile.py` passed; SHA-256 locked with the specification |

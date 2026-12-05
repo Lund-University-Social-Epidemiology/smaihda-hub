@@ -1,191 +1,295 @@
-# The fields of the request template (templates/request_template.docx), its one source (v1.4.0, J4).
-# hub/request_template.py generates the Word template from this file and reads a filled template through the keys.
-# Each field: key (fixed, English), label (Swedish), help (Swedish, with an example), type (text, choice, yesno, list),
-# choices (for choice: value in English, label in Swedish), default (a value), required (true or false), and spec (the
-# field of the specification that the answer informs, for the analysis chat; empty where it informs none). A list is
-# a text with one item per line. A field whose default is "plural" shows the singular with an s in grey, and is left
-# as it is unless the word is irregular (B1). The specification stays in English; the analysis chat writes it from the
-# answers. A Markdown template can be generated later from this file without a change of the Word template.
-# A section may list under "describes" the fields of the specification that its note or help states without a field of
-# its own (a default with no other option); tests/unit/test_docs.py checks the defaults table against both.
-version: 1
-title: Beställning av en SMAIHDA-analys
-intro: >-
-  Fyll i det du vet och lämna ett fält tomt om du är osäker: analyschatten föreslår ett värde, eller frågar dig,
-  innan specifikationen låses. Skriv i de grå fälten. Ett ord skrivs i singular; pluralen är singularen med s, och
-  ändras bara när ordet är oregelbundet. Standardvärdena står i docs/how_the_hub_works.md.
-sections:
-  - title: "1. Analysen"
-    fields:
-      - {key: analysis.short_name, label: "Kort namn", help: "Några ord, som blir en del av analysens ID med dagens datum. Exempel: väntetider primärvård", type: text, required: true, spec: id}
-      - key: analysis.mode
-        label: "Läge"
-        help: "Stoppa vid undantag: analysen går hela vägen till paketet om data inte visar något som beställningen lämnar öppet. Stoppa vid varje steg: du godkänner datarapporten och specifikationen först."
-        type: choice
-        choices: [{value: exceptions, label: "Stoppa vid undantag"}, {value: steps, label: "Stoppa vid varje steg"}]
-        default: exceptions
-        required: true
-        spec: mode
-      - key: analysis.status
-        label: "Preliminär eller slutlig"
-        help: "En preliminär analys väntar på ett svar från utgivaren, eller körs om."
-        type: choice
-        choices: [{value: final, label: "Slutlig"}, {value: preliminary, label: "Preliminär"}]
-        default: final
-        required: true
-        spec: status
-      - {key: analysis.rerun_of, label: "Omkörning av en tidigare analys", help: "Den tidigare analysens ID och leveransen som ersätts. Lämna tomt för en ny analys.", type: text, required: false, spec: rerun_of}
+# The request for an S-MAIHDA analysis: the one source of templates/request_template.docx (v1.4.0, J4; rebuilt at STOP W
+# of 2026-12-05 from the form that Johan attached, "Request SMAIHDA analysis draft.docx").
+#
+# hub/request_template.py generates the Word template from this file and parses a filled template through its keys.
+# The form is in English throughout and stands on its own. Each answer is a content control whose tag is its key:
+#   - a text control (type text, list or date) has the tag of its field;
+#   - a choice is a group of check boxes (w14:checkbox), each with the tag "<field>=<value>". Type choice takes exactly
+#     one ticked box, type multi at least one where the field is required. A choice may carry a text control (an
+#     "Other:" text, "Only these:", "No - analyse instead:", "Declare them"): the text needs its box ticked, and the
+#     ticked box needs its text.
+# A field with a default shows it in grey (placeholder text), and a field that still shows it is read as the default.
+# A field marked required (a red * on the form) may not be left empty; a group marked required, or with a default
+# (its box ticked on the form), needs a ticked box. Outcomes 2 and 3
+# (Appendix A) are required as a whole once any of their fields is filled in, or once "Two or three" is ticked.
+#
+# "spec" names the field of the specification that an answer informs (several separated by commas), for the documents
+# and tests/unit/test_docs.py. A part may list under "describes" the fields of the specification that its notes state
+# without a field of its own. The requester's name, organisation, email and date are not written in the specification
+# or in any report.
+version: 2
+title: "Request for an S-MAIHDA analysis"
+subtitle: "SMAIHDA analysis hub – Simple-Means MAIHDA of published health statistics and open survey data"
+header: "SMAIHDA analysis hub · Request for an analysis"
+footer: "Request form"
+intro:
+  title: "How a request works"
+  steps:
+    - "You fill in this form and send it with the data file and any files that describe the data."
+    - "The hub checks the request against the data. If something is missing or does not agree, you are asked."
+    - "The analysis runs to a finished package: locked results, a data report, a full report and a report sheet."
+    - "The package is reviewed before you receive it."
+  note: "Fields marked * are required. Where you choose between options, tick one box unless the question says otherwise. A grey value is a default or an example: leave it to keep the default. If you are unsure, leave the field empty; you are asked if the answer matters."
+
+parts:
+  - heading: "1. Requester"
+    rows:
+      - {key: requester.name, label: "Name", required: true, type: text}
+      - {key: requester.organisation, label: "Organisation", required: true, type: text}
+      - {key: requester.email, label: "Email", required: true, type: text}
+      - {key: requester.date, label: "Date of request", alias: "Date of request", help: "YYYY-MM-DD", required: true, type: date}
+
+  - heading: "2. The analysis"
+    rows:
+      - {key: analysis.short_name, label: "Short name", help: "A few words that become part of the analysis ID. Example: waiting times primary care", required: true, type: text, spec: id}
       - key: analysis.purpose
-        label: "Syfte"
-        help: "Vad resultaten ska användas till."
-        type: choice
-        choices: [{value: monitoring, label: "Uppföljning"}, {value: manuscript, label: "Manuskript"}, {value: teaching, label: "Undervisning"}, {value: other, label: "Annat"}]
+        label: "Purpose"
         required: true
+        type: choice
+        layout: inline
         spec: purpose
+        choices:
+          - {value: monitoring, label: "Monitoring and follow-up"}
+          - {value: manuscript, label: "Manuscript"}
+          - {value: teaching, label: "Teaching"}
+          - {value: other, label: "Other:", text: {key: analysis.purpose_other}}
       - key: analysis.level
-        label: "Nivå"
-        help: "Publicering lägger till jämförelsen med random-effects, bootstrap-jämförelsen, alla figurer och Stata-kitet."
+        label: "Package"
+        help: "What you receive."
+        required: true
         type: choice
-        choices: [{value: standard, label: "Standard"}, {value: publication, label: "Publicering"}]
+        layout: block
         default: standard
-        required: true
         spec: level
+        choices:
+          - {value: standard, label: "Standard", description: "locked results, a data report, a full report and a report sheet"}
+          - {value: publication, label: "Publication", description: "everything in Standard, plus a comparison with conventional (random-effects) MAIHDA, a bootstrap comparison, all figures and a Stata kit for validating the results"}
       - key: analysis.report_language
-        label: "Språk på rapportbladet"
-        help: "Fullrapporten och datarapporten skrivs alltid på engelska. Ett svenskt rapportblad får det engelska bredvid sig."
+        label: "Language of the report sheet"
+        help: "The data report and the full report are always in English."
+        required: true
         type: choice
-        choices: [{value: en, label: "Engelska"}, {value: sv, label: "Svenska"}]
+        layout: inline
         default: en
-        required: true
         spec: report_language
-  - title: "2. Data"
-    fields:
-      - {key: data.publisher, label: "Utgivare", help: "Exempel: Socialstyrelsen", type: text, required: true, spec: source.publisher}
-      - {key: data.dataset, label: "Tabellens eller datamängdens namn", help: "Som utgivaren skriver det. Exempel: Väntetider till primärvård", type: text, required: true, spec: source.dataset}
-      - {key: data.url, label: "Webbadress", help: "Var tabellen eller datamängden finns.", type: text, required: false, spec: source.url}
-      - {key: data.extract_date, label: "Uttagsdatum", help: "ÅÅÅÅ-MM-DD", type: text, required: true, spec: source.extract_date}
+        choices:
+          - {value: en, label: "English"}
+          - {value: sv, label: "Swedish, with the English sheet beside it"}
+      - key: analysis.mode
+        label: "How the analysis runs"
+        required: true
+        type: choice
+        layout: block
+        default: exceptions
+        spec: mode
+        choices:
+          - {value: exceptions, label: "Without routine stops (recommended)", description: "the analysis runs to the finished package unless the data show something this form does not settle"}
+          - {value: steps, label: "With a stop at each step", description: "you approve the data report and the specification before the analysis runs"}
+
+  - heading: "3. Data"
+    note: "The hub analyses only data that are already public. Attach the data file with this form."
+    rows:
       - key: data.type
-        label: "Typ av data"
-        help: "Bara statistik som redan publicerats aggregerad, eller öppna anonymiserade enkätdata, analyseras."
-        type: choice
-        choices: [{value: aggregated, label: "Publicerad aggregerad statistik"}, {value: microdata, label: "Öppna enkätdata (mikrodata)"}]
+        label: "Type of data"
         required: true
-        spec: source.profile
-      - {key: data.file_name, label: "Datafilens namn", help: "Filen som bifogas, CSV eller Excel, som den publicerats. Exempel: Statistikdatabasen_2026-11-23.xlsx", type: text, required: true, spec: "source.files[].path"}
-      - {key: data.documents, label: "Andra filer som beskriver data", help: "Metadata, utgivarens handbok, filen över utebliven rapportering. En fil per rad: filnamn, vad den är, licens. Exempel: saknas.xlsx, utebliven rapportering, CC0", type: list, required: false, spec: source.documents}
-      - {key: data.licence, label: "Licens", help: "Exempel: CC0 1.0. Licensen avgör om filen får följa med paketet.", type: text, required: true, spec: source.licence}
-      - {key: data.codes, label: "Koder för maskade eller saknade celler", help: "En kod per rad, med betydelse. Exempel: X maskad, -- inte rapporterad. Behövs inte för Socialstyrelsens statistikdatabas.", type: list, required: false, spec: profile codes}
-      - key: data.totals
-        label: "Publicerar källan också totaler"
-        help: "Alla områden, alla kön, alla åldrar."
         type: choice
-        choices: [{value: "yes", label: "Ja"}, {value: "no", label: "Nej"}, {value: unknown, label: "Vet inte"}]
-        default: unknown
-        required: false
-        spec: margins
-      - {key: data.breaks, label: "Kända brott i rapporteringen", help: "Ett per rad: områden (eller alla), första månad eller år, vad som hände, källa. Exempel: alla, 2025-07, nytt journalsystem, utgivarens dokumentation", type: list, required: false, spec: source.breaks}
-      - {key: data.left_out, label: "Område-perioder som ska lämnas ute", help: "Ditt beslut. En per rad: område, period (eller alla, för hela området), skäl, källa. Exempel: Region Halland, 2025-12, utgivaren meddelar att siffrorna är fel, svar från utgivaren 2026-11-05", type: list, required: false, spec: exclude_area_periods}
-  - title: "3. Utfall"
-    note: "Utfallen analyseras var för sig. Använd block 2 och 3 bara om det finns fler utfall."
-    repeat: {count: 3, prefix: outcome}
-    fields:
-      - {key: name, label: "Namn", help: "Exempel: Väntan över 3 dagar", type: text, required: "first", spec: "outcomes[].label"}
-      - {key: code, label: "Kort kod", help: "2 till 3 bokstäver. Exempel: vt", type: text, required: false, spec: "outcomes[].alias"}
-      - {key: case, label: "Vad som räknas som ett fall (täljaren)", help: "Enligt källans definition, om den har en.", type: text, required: "first", spec: "outcomes[].case"}
-      - {key: denominator, label: "Nämnaren", help: "Enligt källans definition, om den har en.", type: text, required: "first", spec: "outcomes[].denominator"}
-      - {key: rows, label: "Rader i filen som hör till utfallet", help: "Om filen har flera utfall.", type: text, required: false, spec: "outcomes[].filter"}
-      - key: higher_is_worse
-        label: "Är en högre andel sämre"
-        help: "Om nej: vilken ogynnsam andel ska analyseras i stället (fältet nedan)?"
-        type: yesno
-        default: "yes"
-        required: false
-        spec: "outcomes[].higher_is_worse"
-      - {key: unfavourable, label: "Ogynnsam andel att analysera i stället", help: "Exempel: väntan över 90 dagar i stället för andelen inom 90 dagar.", type: text, required: false, spec: "outcomes[].case"}
-      - {key: case_singular, label: "Ett fall i ord, i singular", help: "Exempel: long wait", type: text, required: "first", spec: "outcomes[].case_words.singular"}
-      - {key: case_plural, label: "Pluralen, om den är oregelbunden", help: "Lämna det grå förslaget om pluralen bildas med s.", type: text, default: plural, plural_of: case_singular, required: false, spec: "outcomes[].case_words.plural"}
-      - {key: benchmark, label: "Målnivå", help: "Värde i procent, källa, och om den gäller den analyserade eller den publicerade andelen. Exempel: minst 80 % inom 90 dagar, vårdgarantin", type: text, required: false, spec: "outcomes[].benchmark"}
-  - title: "4. Områden och strata"
-    fields:
-      - {key: area.column, label: "Området i filen", help: "Kolumnens namn. Exempel: Region", type: text, required: true, spec: area.variable}
-      - {key: area.singular, label: "Området i ord, i singular", help: "Exempel: region", type: text, required: true, spec: area.label}
-      - {key: area.plural, label: "Pluralen, om den är oregelbunden", help: "Lämna det grå förslaget om pluralen bildas med s.", type: text, default: plural, plural_of: area.singular, required: false, spec: area.plural}
-      - {key: area.include, label: "Områden som ingår", help: "Alla, eller en lista, ett per rad.", type: list, default: "alla", required: false, spec: area.categories}
-      - {key: strata.dimensions, label: "Sociodemografiska dimensioner", help: "I ordning, var och en med sina kategorier i ordning, en dimension per rad. Exempel: kön: kvinnor, män", type: list, required: true, spec: sociodemographic}
-      - {key: units.singular, label: "Vad talen räknar, i singular", help: "Exempel: patient, kontakt", type: text, required: true, spec: units.singular}
-      - {key: units.plural, label: "Pluralen, om den är oregelbunden", help: "Lämna det grå förslaget om pluralen bildas med s.", type: text, default: plural, plural_of: units.singular, required: false, spec: units.plural}
-      - key: units.person
-        label: "Är enheten en person"
-        help: "Nej för en kontakt, ett besök eller en förskrivning: rapporterna säger då att talen inte räknar personer."
-        type: yesno
-        default: "yes"
+        layout: block
+        spec: "source.profile, source.legal_status"
+        choices:
+          - {value: aggregated, label: "Statistics published in aggregated form by a public source"}
+          - {value: survey, label: "Open anonymised survey microdata, used under their licence"}
+      - key: data.confirm
+        label: "Confirmation"
         required: true
-        spec: units.person
-      - {key: sv.words, label: "Svenska ord för ett svenskt rapportblad", help: "Området, varje utfall och dess fall, varje dimension och dess kategorier, enheten och perioden, i singular och plural (svenska pluraler bildas inte med en regel). Exempel: region, regioner; lång väntetid, långa väntetider", type: list, required: false, spec: "sv"}
-  - title: "5. Period"
+        type: choice
+        layout: block
+        spec: source.legal_status
+        choices:
+          - {value: "yes", label: "The data are not register microdata, pseudonymised data, unpublished tables from the systems of a region or an agency, or data covered by secrecy."}
+      - {key: data.publisher, label: "Publisher", help: "Example: Socialstyrelsen", required: true, type: text, spec: source.publisher}
+      - {key: data.dataset, label: "Table or dataset", help: "Its name as the publisher writes it. Example: Väntetider till primärvård", required: true, type: text, spec: source.dataset}
+      - {key: data.file_name, label: "Data file", help: "The attached file, CSV or Excel, as published. The hub does not download data.", required: true, type: text, placeholder: "file name", spec: "source.files[].path"}
+      - {key: data.url, label: "Web address", help: "If the data are published online.", type: text, placeholder: "https://", spec: source.url}
+      - {key: data.extract_date, label: "Extract date", help: "The date the data were downloaded. YYYY-MM-DD", required: true, type: date, spec: source.extract_date}
+      - key: data.licence
+        label: "Licence of the data"
+        alias: "Licence"
+        help: "Decides whether the data file may be included in the package."
+        required: true
+        type: choice
+        layout: inline
+        spec: source.licence
+        choices:
+          - {value: CC0-1.0, label: "CC0 1.0"}
+          - {value: CC-BY-4.0, label: "CC BY 4.0"}
+          - {value: other, label: "Other:", text: {key: data.licence_other}}
+      - {key: data.documents, label: "Files that describe the data", help: "Attached metadata, the publisher's handbook or a list of missing reporting. One per line: file name, what it is, licence.", type: list, spec: "source.documents, source.unreported_expected"}
+      - {key: data.codes, label: "Codes for masked or missing cells", alias: "Codes", help: "One per line, with its meaning. Example: X masked; .. not reported. Not needed for the statistical database of Socialstyrelsen.", type: list, spec: source.profile}
+      - {key: data.breaks, label: "Known breaks in reporting", alias: "Known breaks", help: "One per line: areas (or all), first month or year, what happened, source. Example: all, 2025-07, new record system, the publisher's documentation", type: list, spec: source.breaks}
+      - {key: data.left_out, label: "Area-periods to leave out", help: "Your decision. One per line: area, period (or all), reason, source. Example: Region Halland, 2025-12, figures reported as wrong, the publisher's reply of 2026-11-05", type: list, spec: exclude_area_periods}
+
+  - heading: "4. Areas, groups and period"
     describes: [period.pooled]
-    fields:
-      - {key: period.periods, label: "Månaderna eller åren som ingår", help: "Datafilen bör bara innehålla dessa. Perioderna slås samman i en analys; flera år som ska analyseras var för sig blir flera beställningar.", type: text, required: true, spec: period.periods}
-      - {key: period.singular, label: "Perioden i ord, i singular", help: "Exempel: månad", type: text, required: true, spec: period.label}
-      - {key: period.plural, label: "Pluralen, om den är oregelbunden", help: "Lämna det grå förslaget om pluralen bildas med s.", type: text, default: plural, plural_of: period.singular, required: false, spec: period.plural}
-  - title: "6. Val med standardvärde"
-    note: "Behåll ett standardvärde om du inte har skäl att ändra det. Huvudanalysen lämnar ute maskerade celler (det enda alternativet), och högriskstrata är de med en andel vid eller över den totala andelen (det enda alternativet)."
+    rows:
+      - key: area.level
+        label: "Geographic level"
+        required: true
+        type: choice
+        layout: inline
+        spec: "area.label, area.plural, area.variable"
+        choices:
+          - {value: region, label: "Region"}
+          - {value: municipality, label: "Municipality"}
+          - {value: care_unit, label: "Health centre or care unit"}
+          - {value: other, label: "Other:", text: {key: area.level_other}}
+      - key: area.include
+        label: "Areas included"
+        required: true
+        type: choice
+        layout: block
+        default: all
+        spec: area.categories
+        choices:
+          - {value: all, label: "All areas in the data file"}
+          - {value: listed, label: "Only these:", text: {key: area.include_list}}
+      - key: strata.dimensions
+        label: "Sociodemographic dimensions"
+        alias: "Dimensions"
+        help: "Each must be in the data file."
+        after: "Tick all that apply."
+        required: true
+        type: multi
+        layout: inline
+        spec: sociodemographic
+        choices:
+          - {value: sex, label: "Sex"}
+          - {value: age, label: "Age group"}
+          - {value: birth_country, label: "Country of birth"}
+          - {value: education, label: "Education"}
+          - {value: income, label: "Income"}
+          - {value: other, label: "Other:", text: {key: strata.dimensions_other}}
+      - {key: strata.categories, label: "Categories and their order", help: "Only if they differ from the data file. One dimension per line. Example: age group: 0–17, 18–64, 65+", type: list, spec: "sociodemographic[].categories"}
+      - key: units.type
+        label: "Unit of analysis"
+        help: "What the numbers count. A healthcare contact is a visit, a referral or another contact."
+        required: true
+        type: choice
+        layout: inline
+        spec: "units.person, units.singular, units.plural"
+        choices:
+          - {value: person, label: "Person or patient"}
+          - {value: contact, label: "Healthcare contact"}
+          - {value: other, label: "Other:", text: {key: units.other}}
+      - {key: period.periods, label: "Period", help: "The months or years in the analysis. They are analysed together; periods to be analysed separately need separate requests. Example: 2025-01 to 2025-12", required: true, type: text, spec: "period.periods, period.label, period.plural"}
+
+  - heading: "5. Outcome"
+    note: "Each outcome is analysed separately."
+    rows:
+      - key: outcomes.count
+        label: "Number of outcomes"
+        required: true
+        type: choice
+        layout: block
+        default: "1"
+        spec: outcomes
+        choices:
+          - {value: "1", label: "One"}
+          - {value: "2-3", label: "Two or three", description: "describe outcome 1 here and the others in Appendix A"}
+    outcome: {number: 1, label: "Outcome", required: true}
+
+  - heading: "6. Settings"
+    note: "Keep the grey defaults unless you have a reason to change them."
+    note_after: "Every area, stratum and outcome is shown, also beyond 25 areas, 12 strata or 2 outcomes, the sizes up to which the layout of the report sheet and the figures has been tested."
     describes: [masking.primary, settings.threshold]
-    fields:
-      - {key: settings.minn, label: "Minsta stratumstorlek (minn)", help: "Strata med färre lämnas ute ur de mått som ger varje stratum samma vikt.", type: text, default: "10", required: false, spec: settings.minn}
-      - {key: settings.small_stratum, label: "Små strata i figurerna", help: "Strata med färre ritas inte i figurerna och på rapportbladet.", type: text, default: "30", required: false, spec: settings.small_stratum}
-      - {key: masking.sensitivity, label: "Känslighetsanalyser av maskerade celler", help: "H2 till H6 prövar valet att lämna ute de maskerade cellerna; de körs bara för ett utfall med maskerade celler. Ändra bara om du har skäl. Exempel: H2, H5", type: text, default: "H2, H3, H4, H5, H6", required: false, spec: masking.sensitivity}
-      - {key: settings.bootstrap, label: "Bootstrap", help: "Antal replikat och frö.", type: text, default: "2000, 2026", required: false, spec: "settings.B, settings.seed"}
-      - key: settings.many
-        label: "Fler än 25 områden, 12 strata eller 2 utfall"
-        help: "Hur de ska visas."
-        type: choice
-        choices: [{value: show_all, label: "Visa alla"}, {value: merge, label: "Slå ihop kategorier"}, {value: separate, label: "Separata analyser för grupper av områden"}]
-        default: show_all
-        required: false
-        spec: ""
-  - title: "7. Regler för fall som bara data visar"
-    note: "Gäller i läget stoppa vid undantag. Analyschatten tillämpar regeln och skriver det i analysloggen och fullrapporten."
-    fields:
+    rows:
+      - {key: settings.minn, label: "Smallest stratum size (minn)", alias: "minn", help: "Strata with fewer are left out of the measures that weight each stratum equally.", type: text, default: "10", spec: settings.minn}
+      - {key: settings.small_stratum, label: "Small strata in figures", alias: "Small strata", help: "Strata with fewer are not drawn in the figures or on the report sheet.", type: text, default: "30", spec: settings.small_stratum}
+      - {key: settings.bootstrap, label: "Bootstrap", help: "Number of replicates, and seed.", type: text, default: "2000, 2026", spec: "settings.B, settings.seed"}
+      - {key: masking.sensitivity, label: "Sensitivity analyses of masked cells", alias: "Masked cells", help: "The main analysis leaves masked cells out; H2 to H6 test that choice, for an outcome with masked cells. Change only with a reason. Example: H2, H5", type: text, default: "H2, H3, H4, H5, H6", spec: masking.sensitivity}
+
+  - heading: "7. Rules for cases that only the data show"
+    note: "These rules apply when the analysis runs without routine stops. Each rule applied is recorded in the analysis log and the full report."
+    rows:
       - key: rules.no_stratum_reaches_minn
-        label: "Om inget stratum når minn i ett område, eller ett stratum inte når det i något område"
-        help: "Sänk minn till 1 lägger varje stratum i varje mått, till priset av mer slumpbrus."
+        label: "No stratum reaches minn"
+        help: "In an area no stratum reaches minn, or a stratum reaches it in no area."
         type: choice
-        choices: [{value: stop, label: "Stoppa och fråga"}, {value: minn_1, label: "Sänk minn till 1"}]
+        layout: block
         default: stop
-        required: false
         spec: rules.no_stratum_reaches_minn
+        choices:
+          - {value: stop, label: "Stop and ask"}
+          - {value: minn_1, label: "Lower minn to 1", description: "every stratum enters every measure, at the cost of more random noise"}
       - key: rules.outside_grid
-        label: "Om totalerna räknar enheter som inte hör till något stratum"
-        help: "Till exempel kön eller åldersgrupp utanför de publicerade kategorierna. Deklarera dem med betydelsen och källan nedan."
+        label: "Units outside the strata"
+        help: "The totals count units that belong to no stratum, for example contacts with no recorded sex."
         type: choice
-        choices: [{value: stop, label: "Stoppa och fråga"}, {value: declare, label: "Deklarera dem"}]
+        layout: block
         default: stop
-        required: false
-        spec: rules.outside_grid
-      - {key: rules.outside_grid_meaning, label: "Vad sådana enheter är", help: "Exempel: kontakter vars kön inte är registrerat", type: text, required: false, spec: "outcomes[].outside_grid.meaning"}
-      - {key: rules.outside_grid_source, label: "Var det kommer ifrån", help: "Exempel: utgivarens svar 2026-11-05", type: text, required: false, spec: "outcomes[].outside_grid.source"}
-  - title: "8. Valfria uppgifter"
-    fields:
-      - {key: report.title, label: "Rapporternas titel", help: "", type: text, required: false, spec: report.title}
-      - {key: report.case_definition, label: "En mening som definierar ett fall", help: "", type: text, required: false, spec: report.case_definition}
-      - {key: report.data_note, label: "En anmärkning om enheten och källan", help: "Om data, inte om författarna.", type: text, required: false, spec: report.data_note}
-      - {key: report.design_constants, label: "Tal som texten får ange som fasta", help: "Exempel: en lagstadgad gräns på 90 dagar", type: list, required: false, spec: design_constants}
-      - {key: figures.examples, label: "Tre exempelområden, från lågt till högt", help: "För figur 2 och tabell 3.", type: list, required: false, spec: figures.examples}
-      - {key: figures.order, label: "Kategoriernas ordning i figurerna", help: "", type: text, required: false, spec: ""}
-      - {key: area.group, label: "En grupp av områden att färga i figurerna", help: "", type: text, required: false, spec: area.group}
-      - {key: twin_dimension, label: "Dimensionen för paret av de tydligaste modifieringarna", help: "Standard: den första dimensionen med två kategorier.", type: text, required: false, spec: twin_dimension}
-      - {key: weights, label: "Vikter", help: "Bara för enkätdata.", type: text, required: false, spec: weights}
-      - {key: sensitivity_extra, label: "Fler känslighetsanalyser", help: "Var och en som en ändring av täljaren och nämnaren, en per rad.", type: list, required: false, spec: sensitivity_extra}
-      - {key: questions_extra, label: "Frågor utöver de sex i ESS-artikeln", help: "Var och en med måttet som besvarar den, en per rad.", type: list, required: false, spec: ""}
-      - {key: notes, label: "Vad hubben bör veta om källan", help: "Definitioner, undantag, svar från utgivaren.", type: list, required: false, spec: ""}
-closing:
-  title: "Det hubben inte gör"
-  text:
-    - "Analyschatten stoppar och frågar om en beställning behöver något av detta:"
-    - "rapporter på ett annat språk än engelska, eller en fullrapport på svenska (rapportbladet kan vara på svenska);"
-    - "ett utfall där en högre andel inte är sämre, om inte en ogynnsam andel analyseras i stället;"
-    - "färre än två områden;"
-    - "flera perioder som analyseras var för sig i en beställning;"
-    - "en annan huvudhantering av maskade celler än att lämna dem ute."
-    - "Andelar nära 100 % analyseras, men rapporterna behandlar inte skalans tak."
+        spec: "rules.outside_grid, outcomes[].outside_grid"
+        choices:
+          - {value: stop, label: "Stop and ask"}
+          - value: declare
+            label: "Declare them – what they are:"
+            text: {key: rules.outside_grid_meaning}
+            more: {key: rules.outside_grid_source, alias: "Units outside the strata: source", prefix: "\u2003\u2003Source: ", multiline: true}
+
+  - heading: "What the hub does not do"
+    plain: "The analysis stops and asks if a request needs any of these:"
+    bullets:
+      - "data that are not public (section 3);"
+      - "reports in a language other than English, or a full report in Swedish (the report sheet can be in Swedish);"
+      - "an outcome where a higher proportion is not worse, unless an unfavourable proportion is analysed instead;"
+      - "fewer than two areas;"
+      - "several periods analysed separately in one request;"
+      - "a main handling of masked cells other than leaving them out."
+    plain_after: "Proportions close to 100% are analysed, but the reports do not treat the ceiling of the scale."
+
+  - heading: "Before you send"
+    bullets:
+      - "The data file is attached, as published."
+      - "Any files that describe the data are attached."
+      - "Every field marked * is filled in, and one box is ticked for each choice."
+
+  - heading: "Appendix A. Further outcomes"
+    page_break: true
+    grey: "Only if you ticked “Two or three” in section 5."
+    outcomes:
+      - {number: 2, label: "Outcome 2"}
+      - {number: 3, label: "Outcome 3"}
+
+  - heading: "Appendix B. Advanced options"
+    note: "Most requests leave these empty, and the hub then uses its defaults."
+    rows:
+      - {key: report.title, label: "Report title", type: text, spec: report.title}
+      - {key: report.case_definition, label: "Definition of a case", help: "One sentence for the reports.", type: text, spec: report.case_definition}
+      - {key: report.data_note, label: "Note on the data", help: "About the unit and the source, not about the authors.", type: text, spec: report.data_note}
+      - {key: report.design_constants, label: "Fixed numbers in the text", help: "Numbers the reports may state as fixed. Example: a legal limit of 90 days", type: list, spec: design_constants}
+      - {key: figures.examples, label: "Example areas", help: "Three areas from low to high, for figure 2 and table 3.", type: list, spec: figures.examples}
+      - {key: figures.order, label: "Order of categories in the figures", type: text, spec: figures.category_order}
+      - {key: area.group, label: "Group of areas to colour in the figures", type: text, spec: "area.group, figures.colour_group"}
+      - {key: twin_dimension, label: "Dimension for the pair of clearest modifications", help: "Default: the first dimension with two categories.", type: text, spec: twin_dimension}
+      - {key: weights, label: "Weights", help: "Survey data only.", type: text, spec: weights}
+      - {key: sensitivity_extra, label: "Further sensitivity analyses", help: "Each as a change of the numerator or the denominator, one per line.", type: list, spec: sensitivity_extra}
+      - {key: notes, label: "What the hub should know about the source", help: "Definitions, exceptions, replies from the publisher.", type: text}
+
+# The fields of an outcome, for outcome 1 in section 5 and outcomes 2 and 3 in Appendix A. In section 5 the label of the
+# name is "Outcome" and the fields marked required are required; in the appendix they are required once the outcome is
+# used. The aliases are "Outcome <n>" and "Outcome <n>: <alias>".
+outcome_fields:
+  - {key: name, label: "Outcome", alias: "", help: "Example: waiting more than 90 days", required: true, type: text, spec: "outcomes[].label, outcomes[].alias, outcomes[].case_words"}
+  - {key: case, label: "What counts as a case", alias: "case", help: "The numerator, as the source defines it.", required: true, type: text, spec: "outcomes[].case"}
+  - {key: denominator, label: "Denominator", alias: "denominator", help: "As the source defines it.", required: true, type: text, spec: "outcomes[].denominator"}
+  - {key: rows, label: "Rows of the data file", alias: "rows", help: "Only if the file holds several outcomes: the rows of this one.", type: text, spec: "outcomes[].filter"}
+  - key: higher_is_worse
+    label: "Is a higher proportion worse?"
+    alias: "higher is worse"
+    help: "The hub analyses unfavourable proportions."
+    required: true
+    type: choice
+    layout: inline
+    spec: "outcomes[].higher_is_worse, outcomes[].direction"
+    choices:
+      - {value: "yes", label: "Yes"}
+      - {value: "no", label: "No – analyse instead:", text: {key: unfavourable}}
+  - {key: benchmark, label: "Target level", alias: "target level", help: "Value in per cent, its source, and whether it applies to the analysed or the published proportion. Example: at least 80% within 90 days, the care guarantee", type: text, spec: "outcomes[].benchmark"}

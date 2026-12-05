@@ -80,12 +80,16 @@ TESTS = [
      "finds a cell wider than its column; setup.sh --check installs nothing, writes environment_versions.txt and exits 0 "
      "with everything present, and exits 1 naming R with Rscript left off PATH."),
     ("request/test_request", "fast", ["tests/request/test_request.py", "--out", "{out}"],
-     "The request template in Word (v1.4.0, J4): the committed templates/request_template.docx holds the content controls "
-     "and paragraphs of a fresh generation from templates/request_fields.yaml, and two generations give the same bytes; a "
-     "filled example is parsed through the keys to the expected answers in English values, with the defaults and the "
-     "plurals of B1. Planted errors, each with the filled example as its clean control: a field missing, a broken "
-     "control, an unknown key, a value outside the choices and an empty required field each give an error that names the "
-     "field; the command line ends them with STOP and exit 1."),
+     "The request template in Word (v1.4.0, J4, rebuilt at STOP W from Johan's form): the committed "
+     "templates/request_template.docx holds the content controls and paragraphs of a fresh generation from "
+     "templates/request_fields.yaml, every tag of the source once (the key of each text field, <field>=<value> of each "
+     "check box), and two generations give the same bytes; the blank form is read with its defaults, with an error for "
+     "each required field and group; a filled example is parsed through the tags to the expected answers. Planted "
+     "errors, each with the filled example as its clean control: a field missing, a control without its tag, an unknown "
+     "tag, two boxes ticked in a group of one choice, no box ticked in a required group, Other: ticked without its text, "
+     "a text without its box, no dimension, an empty required field, a date not YYYY-MM-DD, outcome 2 with One ticked "
+     "and outcome 2 without its denominator each give an error that names the field; the command line ends them with "
+     "STOP and exit 1."),
     ("profiles/test_profiles", "fast", ["tests/profiles/test_profiles.py", "--out", "{out}"],
      "Source profiles (v1.1.0): every profile of profiles/ passes the schema of hub/profile.py; the long table of the "
      "second structure written as an Excel workbook and read with a profile file given by its path gives the same locked "
@@ -193,7 +197,8 @@ TESTS = [
      "mode in the analysis log, each rule applied in Data and strata and the log, and the registry row in thirteen "
      "columns with its mode and the review Pending; planted: the sentence or the log row of a rule removed, a sentence "
      "written where none applies (C29), and a specification in mode exceptions without the status or units.person, "
-     "refused before it is locked."),
+     "refused before it is locked. Each data report lists the words of the reports, with a Swedish column for a Swedish "
+     "sheet (B27)."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "

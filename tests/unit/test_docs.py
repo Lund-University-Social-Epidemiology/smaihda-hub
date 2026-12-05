@@ -223,13 +223,14 @@ check("defaults, planted error: the row of settings.seed removed is found",
 def request_sections(text):
     """v1.4.0, J4: each "Request, section N" of the defaults table names a section of templates/request_fields.yaml
     that holds a field informing the row's field, or names it under describes. Returns the problems."""
-    with open(os.path.join(ROOT, "templates", "request_fields.yaml"), encoding="utf-8") as f:
-        src = yaml.safe_load(f)
+    sys.path.insert(0, ROOT)
+    from hub import request_template as RT
+    src, fields = RT.load()
     secs = {}
-    for s in src["sections"]:
-        m = re.match(r"(\d+)\.", str(s["title"]))
+    for s in src["parts"]:
+        m = re.match(r"(\d+)\.", str(s["heading"]))
         if m:
-            specs = [x.strip() for fd in s["fields"] for x in str(fd.get("spec") or "").split(",")]
+            specs = [x.strip() for fd in fields if fd["part"] == s["heading"] for x in str(fd.get("spec") or "").split(",")]
             secs[int(m.group(1))] = set(specs) | set(s.get("describes") or [])
     probs, n = [], 0
     for m in re.finditer(r"^\| `([^`]+)` \|[^\n]*?Request, section (\d+)", defaults_section(text), re.M):
