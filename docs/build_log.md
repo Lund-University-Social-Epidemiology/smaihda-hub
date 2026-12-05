@@ -71,6 +71,8 @@ Asked (USER): the task `task_v1.4.0.md` (approved by Johan on 2026-12-04), with 
 | The local run of `9f5b57a` | `tests/run_tests.py all`, working tree clean, the ESS stratum table supplied: 27 of 27 passed, none skipped, the stress test run here; the scalars and arrays of the golden VT results equal those of the run of `1d63a0f` | `TEST_REPORT.md` |
 | The golden job of `9f5b57a` | Run 47580838086 of the workflow `tests`, dispatched on `build/v1.4.0` (head_sha `9f5b57a38c6c43b6168468156a4e5b74101f459a`): fast 17 passed, golden 24 passed and 3 skipped (the ESS tests, without the stratum table); the push and pull_request runs on the same commit passed | GitHub Actions |
 | The records commit of `9f5b57a` | `TEST_REPORT.md` of the local run, `docs/releases/v1.4.0_notes.md` (the tests of the tested commit `9f5b57a`) and this log, and nothing else (E2) | `git diff --name-only` against the tested commit: those three files |
+| The checklist commit of `9f5b57a` | `docs/releases/v1.4.0_checklist.md` rewritten for the target `2b5f2a8`, with the SHA-256 of the three records and the notes at the target and the golden job 47580838086; and this log. The draft pull request #7 follows the branch | New STOP B |
+
 ## Requests for later versions
 
 Minor versions or later, toward a tool for quality data in general (`task_v1.3.0.md`, section 9; USER, STOP A of v1.3.0):
@@ -88,4 +90,4 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-05, build chat 13): the eight items of the review of STOP B fixed on `build/v1.4.0`, planted errors added for items 1, 6, 7 and 8, tested at `9f5b57a`; next, the checklist commit and the new STOP B.
+State (2026-12-05, build chat 13): the eight items of the review of STOP B fixed on `build/v1.4.0`, planted errors added for items 1, 6, 7 and 8, tested at `9f5b57a`, target `2b5f2a8`; next, the new STOP B.
