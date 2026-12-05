@@ -11,13 +11,14 @@ of its answers. From it:
              per line) and a date; a group of check boxes (w14:checkbox) for a choice, each box with the tag
              "<field>=<value>". A default shows in grey (placeholder text) or as a ticked box. The generation is
              deterministic (fixed dates in the document properties, fixed times and order of the entries of the zip
-             file), so that generating again changes neither the file nor its line in MANIFEST.sha256.
+             file), so that generating again changes neither the file nor its line in MANIFEST.sha256. Its
+             compatibility mode is 15, so that Word opens it without "Compatibility Mode".
   parse      reads a filled template through its tags only, never through its labels or layout, and returns the
              answers by key: the value of a choice, a list of the values of a multiple choice, a list of lines for a
              list, a text, with the default where a field still shows it. Each of these is an error that names its
              field, and nothing is guessed: a field or a box missing from the document; a control without its tag, with
              a tag twice or with a tag the source does not know; two boxes ticked in a group of one choice; no box
-             ticked in a required group or in a group with a default; a box with a text ("Other:") ticked without its text, or the text given
+             ticked in a required group or in a group of one choice with a default; a box with a text ("Other:") ticked without its text, or the text given
              without its box; a required field empty; a date not written YYYY-MM-DD; and outcomes of Appendix A that do
              not agree with the number of outcomes, or lack a required field.
 
@@ -106,8 +107,9 @@ def load(path=FIELDS):
                 vals = [c["value"] for c in row["choices"]]
                 if len(set(vals)) != len(vals):
                     raise RequestError(f"{path}: {row['key']}: a value given twice among its choices")
-                if row.get("default") is not None and row["default"] not in vals:
-                    raise RequestError(f"{path}: {row['key']}: default {row['default']!r} is not among its choices")
+                dflt = row.get("default")
+                if dflt is not None and not set(dflt if isinstance(dflt, list) else [dflt]) <= set(vals):
+                    raise RequestError(f"{path}: {row['key']}: default {dflt!r} is not among its choices")
     keys = [f["key"] for f in fields]
     dup = sorted({k for k in keys if keys.count(k) > 1})
     if dup:
@@ -221,7 +223,8 @@ def _choice_parts(row, c, ids, inline):
     """The box of a choice, its label, its description and its text control, as runs of one paragraph. On a line of
     several choices the label is joined by no-break spaces, so that it does not break; below each other it follows an
     en space."""
-    checked = row.get("default") == c["value"]
+    d = row.get("default")
+    checked = c["value"] in d if isinstance(d, list) else d == c["value"]
     label = "\u00a0" + c["label"].replace(" ", "\u00a0") if inline else "\u2002" + c["label"]
     out = [_checkbox(f"{row['key']}={c['value']}", c["alias"], checked, ids), _run(label, size=20)]
     if c.get("description"):
@@ -409,6 +412,10 @@ def build_document(path=FIELDS):
             add(spacer())
         if part.get("note_after"):
             add(_p([_run(part["note_after"], size=19, color=GREY)], spacing_before=80))
+    from docx.oxml.ns import qn                                   # Word 2013 and later, not the compatibility mode
+    for cs in d.settings.element.iter(qn("w:compatSetting")):        # (Johan, STOP W of 2026-12-05)
+        if cs.get(qn("w:name")) == "compatibilityMode":
+            cs.set(qn("w:val"), "15")
     cp = d.core_properties
     cp.title, cp.author, cp.last_modified_by = src["title"], "SMAIHDA analysis hub", "SMAIHDA analysis hub"
     cp.created = cp.modified = datetime.datetime(*FIXED_DATE)
@@ -532,7 +539,7 @@ def parse(docx_path, path=FIELDS):
         if f["type"] not in ("choice", "multi"):
             continue
         k, vals = f["key"], ticked[f["key"]]
-        need = (f.get("required") or f.get("default") is not None
+        need = (f.get("required") or (f["type"] == "choice" and f.get("default") is not None)
                 or (f.get("used_required") and used.get(f.get("outcome"))))
         if f["type"] == "choice" and len(vals) > 1:
             errors.append(f"{_name(f)}: {len(vals)} boxes ticked ({', '.join(vals)}); tick one")

@@ -10,7 +10,9 @@ and its one source, templates/request_fields.yaml.
    "2000, 2026" and H2 to H6), and its errors are exactly the required fields and groups without a default.
 3. A filled example (two outcomes, a Swedish report sheet, a unit that is a contact, two dimensions and an "Other:"
    dimension, a list of two files, the grey defaults left alone or typed over with the same text) is parsed to the
-   expected answers: the value of each choice, the values of the dimensions, the lines of each list, the defaults.
+   expected answers: the value of each choice, the values of the dimensions and of the sensitivity analyses of masked
+   cells (one box each, all ticked by default; none ticked is an empty list), the lines of each list, the defaults.
+   The template has compatibility mode 15 (Johan, STOP W).
 4. Planted errors, each with the filled example as its clean control, each an error that names its field, and nothing
    guessed: a text field missing; a control without its tag; an unknown tag; two boxes ticked in a group of one choice
    (Johan, STOP W); no box ticked in a required group (STOP W); "Other:" ticked without its text (STOP W); a text given
@@ -51,7 +53,7 @@ TEXTS = {
 TICKS = {"analysis.purpose": "manuscript", "analysis.report_language": "sv", "data.type": "aggregated",
          "data.confirm": "yes", "data.licence": "CC0-1.0", "area.level": "region",
          "strata.dimensions": ["sex", "age", "other"], "units.type": "contact", "outcomes.count": "2-3",
-         "outcome1.higher_is_worse": "yes", "outcome2.higher_is_worse": "yes"}
+         "outcome1.higher_is_worse": "yes", "outcome2.higher_is_worse": "yes", "masking.sensitivity": ["H2", "H5"]}
 EXPECTED = {
     "requester.name": "Anna Andersson", "requester.date": "2026-12-05", "analysis.short_name": "waiting times primary care",
     "analysis.purpose": "manuscript", "analysis.purpose_other": None, "analysis.level": "standard",
@@ -67,7 +69,7 @@ EXPECTED = {
     "outcome1.unfavourable": None, "outcome1.benchmark": "at least 80% within 3 days, the care guarantee",
     "outcome2.name": "waiting more than 90 days", "outcome2.higher_is_worse": "yes", "outcome3.name": None,
     "outcome3.higher_is_worse": None, "settings.minn": "10", "settings.small_stratum": "30",
-    "settings.bootstrap": "500, 7", "masking.sensitivity": "H2, H3, H4, H5, H6",
+    "settings.bootstrap": "500, 7", "masking.sensitivity": ["H2", "H5"],
     "rules.no_stratum_reaches_minn": "stop", "rules.outside_grid": "stop", "rules.outside_grid_meaning": None,
     "notes": None,
 }
@@ -96,6 +98,11 @@ def without_sdt(x, tag):
     return x[:s] + x[e:]
 
 
+def ans_ok(path, key):
+    """No error of the parse names the key."""
+    return not any(e.startswith(key + " ") or e.startswith(key + "=") for e in RT.parse(path)[1])
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=None)
@@ -119,6 +126,15 @@ def main(argv=None):
         f"{sorted(set(want) ^ set(got))[:5]}")
     chk("two generations give the same bytes (fixed dates and zip times)",
         open(fresh, "rb").read() == open(again, "rb").read())
+    with zipfile.ZipFile(RT.TEMPLATE) as z:
+        st = z.read("word/settings.xml").decode("utf-8")
+    chk("the template has compatibility mode 15, so that Word does not open it in Compatibility Mode (Johan, STOP W)",
+        re.search(r'w:name="compatibilityMode"[^>]*w:val="15"', st) is not None)
+    x = os.path.join(out, "none_masked.docx")
+    RT.fill(fresh, x, None, {"masking.sensitivity": []})
+    a3 = RT.parse(x)[0]
+    chk("the sensitivity analyses of masked cells, all ticked by default, may be left with none ticked (an empty list)",
+        a3.get("masking.sensitivity") == [] and ans_ok(x, "masking.sensitivity"), a3.get("masking.sensitivity"))
 
     # 2. the blank template
     ans0, err0 = RT.parse(fresh)
@@ -131,7 +147,8 @@ def main(argv=None):
         named == BLANK_ERRORS and len(err0) == len(BLANK_ERRORS) and dflt == {
             "analysis.level": "standard", "analysis.mode": "exceptions", "area.include": "all", "outcomes.count": "1",
             "settings.minn": "10", "settings.small_stratum": "30", "settings.bootstrap": "2000, 2026",
-            "masking.sensitivity": "H2, H3, H4, H5, H6", "rules.no_stratum_reaches_minn": "stop", "rules.outside_grid": "stop"},
+            "masking.sensitivity": ["H2", "H3", "H4", "H5", "H6"], "rules.no_stratum_reaches_minn": "stop",
+            "rules.outside_grid": "stop"},
         f"{sorted(named ^ BLANK_ERRORS)} {dflt}")
 
     # 3. the filled example

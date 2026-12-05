@@ -9,8 +9,9 @@
 #     "Other:" text, "Only these:", "No - analyse instead:", "Declare them"): the text needs its box ticked, and the
 #     ticked box needs its text.
 # A field with a default shows it in grey (placeholder text), and a field that still shows it is read as the default.
-# A field marked required (a red * on the form) may not be left empty; a group marked required, or with a default
-# (its box ticked on the form), needs a ticked box. Outcomes 2 and 3
+# A field marked required (a red * on the form) may not be left empty; a group marked required, or a group of one
+# choice with a default (its box ticked on the form), needs a ticked box. A group of several choices with a default
+# (the sensitivity analyses of masked cells, all ticked) may be left with none. Outcomes 2 and 3
 # (Appendix A) are required as a whole once any of their fields is filled in, or once "Two or three" is ticked.
 #
 # "spec" names the field of the specification that an answer informs (several separated by commas), for the documents
@@ -205,7 +206,20 @@ parts:
       - {key: settings.minn, label: "Smallest stratum size (minn)", alias: "minn", help: "Strata with fewer are left out of the measures that weight each stratum equally.", type: text, default: "10", spec: settings.minn}
       - {key: settings.small_stratum, label: "Small strata in figures", alias: "Small strata", help: "Strata with fewer are not drawn in the figures or on the report sheet.", type: text, default: "30", spec: settings.small_stratum}
       - {key: settings.bootstrap, label: "Bootstrap", help: "Number of replicates, and seed.", type: text, default: "2000, 2026", spec: "settings.B, settings.seed"}
-      - {key: masking.sensitivity, label: "Sensitivity analyses of masked cells", alias: "Masked cells", help: "The main analysis leaves masked cells out; H2 to H6 test that choice, for an outcome with masked cells. Change only with a reason. Example: H2, H5", type: text, default: "H2, H3, H4, H5, H6", spec: masking.sensitivity}
+      - key: masking.sensitivity
+        label: "Sensitivity analyses of masked cells"
+        alias: "Masked cells"
+        help: "The main analysis leaves masked cells out. Each analysis ticked tests that choice, and runs only for an outcome with masked cells. Untick one only with a reason."
+        type: multi
+        layout: block
+        default: [H2, H3, H4, H5, H6]
+        spec: masking.sensitivity
+        choices:
+          - {value: H2, label: "H2", description: "the masked counts are shared among the strata in line with the published totals: would likely values change the results?"}
+          - {value: H3, label: "H3", description: "the masked counts go to the low-risk strata first: does an extreme allocation one way change the results?"}
+          - {value: H4, label: "H4", description: "the masked counts go to the high-risk strata first: does an extreme allocation the other way change the results?"}
+          - {value: H5, label: "H5", description: "the area-periods with masked cells are left out: do the incomplete area-periods drive the results?"}
+          - {value: H6, label: "H6", description: "the areas with any masked cell are left out: do these areas drive the results?"}
 
   - heading: "7. Rules for cases that only the data show"
     note: "These rules apply when the analysis runs without routine stops. Each rule applied is recorded in the analysis log and the full report."
