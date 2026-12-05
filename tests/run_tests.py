@@ -67,7 +67,9 @@ TESTS = [
      ".zenodo.json and the README name the same authors (J3), and the golden job of GitHub Actions runs the stress test "
      "(E5), each section of the request that the defaults table names holds or describes the field (J4), and CLAUDE.md "
      "and docs/claude/project_instructions.md share their section Rules in every chat word for word, within the 16,000 "
-     "characters of the project instructions of Claude Code (J1); each with planted errors and a clean control."),
+     "characters of the project instructions of Claude Code (J1); after the review of STOP B, step 3 of the README names "
+     "both modes and the review of the package, and the template of the release checklist pastes the project "
+     "instructions at the tag; each with planted errors and a clean control."),
     ("unit/test_workflows", "fast", ["tests/unit/test_workflows.py"],
      "The workflows of GitHub Actions (v1.4.0, E7): release_assets.yml is started only by a published release, uses "
      "actions/checkout alone, pinned to the full SHA of v7.0.1 without kept credentials, has contents: write at the top "
@@ -118,7 +120,9 @@ TESTS = [
      "cases and the share of each area-period, equal to the stratum-period table of stage 1. v1.4.0: B3, B4, B6, R2, R3 "
      "and Q1 (sections 8 to 12 of the test); after the review of STOP B, totals built from the strata with one "
      "region-month and with a region left out as a whole run end to end, and the data report names the built total and "
-     "one word for the region-periods; 'published region totals' planted and found by C27 with the area word; the rule "
+     "one word for the region-periods; 'published region totals' planted and found by C27 with the area word, the "
+     "sentence of the first STOP B on the left-out units planted and found by C27, and a second word for the "
+     "region-periods planted and found; the rule "
      "on the share does not flag a swing common to every region and flags a jump of one region beside it."),
     ("golden/malmo/test_malmo", "fast", ["tests/golden/malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "

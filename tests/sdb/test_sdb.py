@@ -55,8 +55,10 @@ layout of an export of the statistical database.
    "Published national total" and passes. Review of STOP B (items 1, 2 and 6): the same export with one region-month
    left out, and with a region left out as a whole, runs end to end; its data report names the total built from the
    strata in the reconciliation of the left-out units and in the rule on the share, and one word for the region-periods.
-   Planted error: "from the published region totals" is found by C27 with the area word of the specification (and is
-   missed by the pattern of the word area alone); the data report itself is the clean control.
+   Planted errors: "from the published region totals" is found by C27 with the area word of the specification (and is
+   missed by the pattern of the word area alone); the sentence of the first STOP B on the left-out units ("... with the
+   published total") is found by C27, as it stopped stage 1 there; "region-months" beside "region-periods" gives two
+   words for the area-periods. The data report itself is the clean control.
 9. v1.4.0, B4: with units outside the grid declared, a masked cell in a region-month whose one-way margins are all
    published builds, with the masked units of the same table without them (clean control; the planted error is the stop
    of section 4). B6: Region B left out as a whole (period all) runs end to end in English and Swedish; the stratum table
@@ -362,6 +364,10 @@ def main(argv=None):
             bad_dr != dr and bad_fr != fr and f1 >= 2 and f2 >= 1 and C.check_margin_words("strata", dr)[0] == 0
             and C.check_margin_words("strata", fr)[0] == 0, f"{f1} {f2}")
     # review of STOP B (v1.4.0), items 1, 2 and 6: built totals with left-out area-periods, over several periods
+    def area_period_words(text):
+        """Item 6: the words for the area-periods in a data report of a monthly export (one word is written)."""
+        return set(re.findall(r"\b[Rr]egion-(?:period|month)s?\b", text))
+
     lo_cases = [("one region-month left out", [{"area": "Region B", "period": "2025-03", "reason": "Reported as wrong.",
                                                  "source": "A test of the review of STOP B."}]),
                 ("a region left out as a whole", [{"area": "Region F", "period": "all", "reason": "Reported as wrong.",
@@ -378,7 +384,7 @@ def main(argv=None):
         except Exception as e:                                                                 # noqa: BLE001
             ok_, err_ = False, f"{type(e).__name__}: {str(e)[:300]}"
         dr_ = open(os.path.join(o_, f"{sp_['id']}_data_report.md"), encoding="utf-8").read() if ok_ else ""
-        words_ = set(re.findall(r"\b[Rr]egion-(?:period|month)s?\b", dr_))
+        words_ = area_period_words(dr_)
         chk(f"review of STOP B, items 1, 2 and 6: totals built from the strata (margins.generate) with {what}, six months, "
             f"run end to end with C27 passed on the data report and the full report; the data report writes the total "
             f"built from the strata in the reconciliation of the left-out units and in the rule on the share, never "
@@ -395,6 +401,17 @@ def main(argv=None):
                 "word area alone); the data report itself is clean",
                 bad_ != dr_ and C.check_margin_words("strata", bad_, sp_l)[0] == 1
                 and C.check_margin_words("strata", bad_)[0] == 0 and C.check_margin_words("strata", dr_, sp_l)[0] == 0)
+            old_ = ("counted as left out in the reconciliation with the total built from the strata, which tests nothing, "
+                    "since the total is built.")
+            bad1 = dr_.replace(old_, "counted as left out in the reconciliation with the published total.", 1)
+            bad6 = dr_.replace("region-periods", "region-months", 1)
+            chk("review of STOP B, items 1 and 6, planted errors: the sentence of the first STOP B on the left-out units "
+                "('counted as left out in the reconciliation with the published total') is found by C27, as it stopped "
+                "stage 1 there; 'region-months' beside 'region-periods' gives two words for the area-periods; the data "
+                "report itself is clean",
+                bad1 != dr_ and C.check_margin_words("strata", bad1, sp_l)[0] == 1
+                and bad6 != dr_ and len({w.lower().rstrip("s") for w in area_period_words(bad6)}) == 2
+                and len({w.lower().rstrip("s") for w in area_period_words(dr_)}) == 1)
     sm_dr = open(build_strata.run(sm, os.path.join(out, "stage_month_all"))[2]["data_report_md"], encoding="utf-8").read()
     chk("B3, clean control: the export with published totals keeps 'Published national total' and passes C27",
         "| Published national total, included periods |" in sm_dr and C.check_margin_words("published", sm_dr)[0] == 0)

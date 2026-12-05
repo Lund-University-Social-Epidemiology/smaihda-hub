@@ -44,6 +44,13 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    changelog, the registry or the ESS stratum table. Planted errors: a rule changed in either file, and a document that
    names another project file of Claude Code, are found. v1.4.0 (J4): each "Request, section N" of the defaults table
    names a section of templates/request_fields.yaml that holds or describes the field, with a planted error.
+11. v1.4.0, the review of STOP B: step 3 of "How to order an analysis" in the README names both modes of the analysis
+   chat, stop at exceptions and stop at each step, and the review of the package before the requester receives it
+   (item 7); the template of the release checklist (docs/maintenance/release_checklist.md) has the step that pastes
+   docs/claude/project_instructions.md at the tag into the instructions of the hub project, which the build chat
+   checks (item 8). Planted errors: step 3 of the first STOP B ("You approve the data report and the draft
+   specification, and receive the package.") and the template without the step of the paste are each found; the
+   README and the template of the repository are the clean controls.
 Run: python tests/unit/test_docs.py
 """
 import copy
@@ -486,6 +493,44 @@ s1 = shared_problems(CMD.replace("never merges into `main`", "never merges into 
 s2 = shared_problems(CMD, PI.replace("- Data gate:", "- Data gate, as a rule:", 1))
 check("J1, planted errors: a rule changed in CLAUDE.md, and one changed in the project instructions, are each found",
       bool(s1) and bool(s2), f"{s1} {s2}")
+
+# ---- 11. the README names both modes, and the checklist pastes the project instructions (review of STOP B, v1.4.0) ----
+def order_step3_problems(readme):
+    """Item 7: step 3 of "How to order an analysis" names both modes and the review of the package."""
+    m = re.search(r"\*\*How to order an analysis\.\*\*\n(?:.*\n)*?3\. (.*)", readme)
+    if not m:
+        return ["the README has no step 3 under How to order an analysis"]
+    step = m.group(1)
+    need = {"stop at exceptions": "the mode stop at exceptions", "stop at each step": "the mode stop at each step",
+            "reviewed before you receive it": "the review of the package before the requester receives it"}
+    return [f"step 3 of the README does not name {w}" for k, w in need.items() if k not in step.lower()]
+
+
+def paste_step_problems(template):
+    """Item 8: a step of the release checklist pastes docs/claude/project_instructions.md at the tag into the hub
+    project, and the build chat checks it."""
+    for line in re.split(r"\n(?=\d+\. )", template):
+        if ("`docs/claude/project_instructions.md`" in line and "paste" in line.lower() and "at the tag" in line
+                and "instructions of the hub project" in line and "build chat checks" in line):
+            return []
+    return ["the release checklist has no step that pastes docs/claude/project_instructions.md at the tag into the "
+            "instructions of the hub project, checked by the build chat"]
+
+
+RCL = open(os.path.join(ROOT, "docs", "maintenance", "release_checklist.md"), encoding="utf-8").read()
+o0, k0 = order_step3_problems(README), paste_step_problems(RCL)
+check("review of STOP B, items 7 and 8: step 3 of the README names both modes and the review of the package, and the "
+      "template of the release checklist has the step that pastes the project instructions at the tag (clean controls)",
+      not o0 and not k0, "; ".join(o0 + k0))
+m3 = re.search(r"(?m)^3\. .*$", README)
+o1 = order_step3_problems(README.replace(m3.group(0), "3. You approve the data report and the draft specification, and "
+                                                      "receive the package.", 1))
+m4 = re.search(r"(?m)^4\. If `docs/claude/project_instructions\.md` changed(?:.*\n)*?(?=^5\. )", RCL)
+k1 = paste_step_problems(RCL.replace(m4.group(0), "", 1)) if m4 else ["no step 4 found to remove"]
+check("review of STOP B, items 7 and 8, planted errors: step 3 of the first STOP B (one mode, no review) and the template "
+      "without the step of the paste are each found",
+      len(o1) == 3 and k1 == ["the release checklist has no step that pastes docs/claude/project_instructions.md at the tag "
+                              "into the instructions of the hub project, checked by the build chat"], f"{o1} {k1}")
 
 n_ok = sum(ok for _, ok, _ in results)
 for name, ok, d in results:

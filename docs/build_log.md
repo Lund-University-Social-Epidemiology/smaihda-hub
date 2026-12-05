@@ -66,6 +66,7 @@ Asked (USER): the task `task_v1.4.0.md` (approved by Johan on 2026-12-04), with 
 | The golden job after the review | Run 47575724475 of the workflow `tests`, dispatched on `build/v1.4.0` at `1d63a0f` (head_sha `1d63a0f5da9f4f28a6c2281e5fffe06412e8fc58`): fast 17 passed, golden 24 passed and 3 skipped (the ESS tests, without the stratum table); the push and pull_request runs on the same commit passed | GitHub Actions |
 | The records commit after the review | `TEST_REPORT.md` of the local run, `docs/releases/v1.4.0_notes.md` (the tests of the tested commit `1d63a0f`) and this log, and nothing else (E2) | `git diff --name-only` against the tested commit: those three files |
 | The checklist commit after the review | `docs/releases/v1.4.0_checklist.md` rewritten for the target `3d2a21f`, with the SHA-256 of the three records and the notes at the target, the golden job 47575724475 and step 4 (paste the project instructions at the tag); and this log. The draft pull request #7 follows the branch | New STOP B |
+| Planted errors of items 1, 6, 7 and 8 | Before the new STOP B, so that each item of the review has a planted error and a clean control in a test: `sdb/test_sdb` plants the sentence of the first STOP B on the left-out units (found by C27, as it stopped stage 1) and a second word for the region-periods (found); `unit/test_docs`, section 11, checks that step 3 of the README names both modes and the review of the package, and that the template of the release checklist pastes the project instructions at the tag, each with a planted error. The records of `1d63a0f` and the checklist of the target `3d2a21f` are replaced by those of a new tested commit | `sdb/test_sdb` 100 of 100, `unit/test_docs` 28 of 28 |
 
 ## Requests for later versions
 
@@ -84,4 +85,4 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-05, build chat 13): the eight items of the review of STOP B fixed on `build/v1.4.0`, tested at `1d63a0f`, target `3d2a21f`; next, the new STOP B.
+State (2026-12-05, build chat 13): the eight items of the review of STOP B fixed on `build/v1.4.0`, planted errors added for items 1, 6, 7 and 8; next, a new tested commit, records commit and checklist commit, and the new STOP B.
