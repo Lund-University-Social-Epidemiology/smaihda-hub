@@ -51,6 +51,7 @@ Asked (USER): the task `task_v1.4.0.md` (approved by Johan on 2026-12-04), with 
 | STOP W, round 1, tests | | In GitHub Actions run 47563644931 on `9e979c1` (`head_sha` `9e979c1`): fast 17 passed; golden 24 passed, 0 failed, 3 skipped (the ESS tests), success |
 | The tested commit | `c52aa7bd4c6c9fd74218896cc934458446d58042` ("v1.4.0: the tested commit"): `CHANGELOG.md` with the entry of v1.4.0 dated 2026-12-05, `VERSION`, `CITATION.cff` and `.zenodo.json` 1.4.0, `KEYS.md` regenerated (no change), `MANIFEST.sha256` with 177 files, 0 problems | Every test run here from it with a clean working tree and the ESS stratum table: 27 of 27 passed, none skipped, in 29 minutes, the stress test run here, since the diff from v1.3.0 touches the tables, the figures and the report sheet (`TEST_REPORT.md`). Golden job in GitHub Actions run 47565355757, dispatched while `c52aa7b` was the head of the branch, `head_sha` `c52aa7b`: fast 17 passed; golden 24 passed, 0 failed, 3 skipped (the ESS tests), the stress test 6 of 6, success |
 | The records commit | `TEST_REPORT.md` of the local run, `docs/releases/v1.4.0_notes.md` and this log, and nothing else (E2). The notes hold the sentence of the task on deliveries of v1.2.0 and v1.3.0 with `margins.generate` | `git diff --name-only` against the tested commit: those three files |
+| The checklist commit | `docs/releases/v1.4.0_checklist.md` from the template, with the SHA-256 of the three records and the notes at the target `aa18412`, and this log. The draft pull request #7 from `build/v1.4.0` into `main`, opened through the REST API | STOP B |
 
 ## Requests for later versions
 
@@ -69,7 +70,7 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-05, build chat 13): the tested commit `c52aa7b` and the records commit of v1.4.0 on `build/v1.4.0`; next, the checklist commit, the draft pull request and STOP B.
+State (2026-12-05, build chat 13): v1.4.0 is ready for its review on `build/v1.4.0`: the tested commit `c52aa7b`, the target `aa18412`, the checklist commit at the head, the draft pull request #7. STOP B reported to Johan.
 
-1. **This build chat** makes the checklist commit, opens the draft pull request and reports at STOP B.
-2. **Johan** sets the "About" box from the draft above, starts the review chat with `docs/maintenance/review_prompt.md` of the branch and the report of STOP B, and releases after its verdict.
+1. **Johan** starts the review chat with `docs/maintenance/review_prompt.md` of the branch and the report of STOP B, and releases after its verdict by the steps of `docs/releases/v1.4.0_checklist.md`; sets the "About" box from the draft above.
+2. **This build chat**, after "release done", checks the release (`docs/maintenance/release_checklist.md`, "After the release": the workflow release assets on the tag among them), and drafts the new `claude/HUB_changelog.md` and the check of the pasted project instructions.
