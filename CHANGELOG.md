@@ -5,6 +5,62 @@ reported number or of the format of the locked results file is a major or minor 
 no number is a patch. Each release names the engine it pins. Each version is headed with the date of its tested
 commit, the commit that the tests of its release ran on.
 
+## v1.4.0 (2026-12-05)
+
+A minor version: new options of the specification (`mode`, `rules`, `rules_applied`, `units.person`,
+`source.publisher`, `source.documents`, `source.unreported_expected`, `settings.anomaly_share`, `period: all` in
+`exclude_area_periods`), new keys (`build.margins`, `<o>.build.anomaly_share_flags`, `<o>.build.level_shifts`,
+`<o>.build.level_shift_flags`, `<o>.build.left_out_areas`), a request template in Word and a workflow that attaches
+the records of a release; no key renamed or removed, and no golden value changed. Engine: smaihda v1.10.0, as in
+v1.0.0. From the review of v1.3.0 and the task of v1.4.0 (2026-12-04).
+
+- Corrected (B3, a known defect of v1.2.0 and v1.3.0): where the hub built the totals (`margins.generate`, or the
+  microdata reader), the data report and Table B of the full report called them published, and the reconciliation of
+  them tested nothing. The readers record the origin of the totals (`build.margins`); the reports say that the hub
+  built them, and `check_margin_words()` refuses "published" for them in the data report and the full report. The
+  measures of an analysis cannot have been affected: they come from the strata.
+- Corrected (B4, a known defect of v1.3.0): masked cells in an area-period with units outside the stratum grid no longer
+  stop where every one-way margin of the area-period is published and the margins of each dimension add up, so that
+  the two can be told apart; otherwise the stop names the condition.
+- Corrected (B6, a known defect of v1.3.0): an area is left out as a whole with `period: all` (or an entry for each
+  period, also with one period); it leaves the stratum tables and the engine, at least two areas must remain, and an
+  example area cannot be left out as a whole. The reports name the area once.
+- Corrected: with `settings.minn: 1`, the note of Table 6 and two sentences on the figures wrote a plural after the
+  count one.
+- New: the request template in Word (`templates/request_template.docx`), in English, built from Johan's form and
+  generated deterministically from `templates/request_fields.yaml`: each text answer in a content control whose tag is
+  its key, each choice a group of check boxes tagged `<field>=<value>`, read by `python -m hub.request_template parse`,
+  which names the field of every error (two boxes in a group of one choice, none in a required group, "Other:" without
+  its text). The Markdown template is removed. The form asks for no word forms, status or totals: the analysis chat
+  writes the words of the reports in English and Swedish, and the data report lists them ("Words of the reports").
+  The sensitivity analyses of masked cells are one check box each, H2 to H6, with what each answers.
+  `units.plural`, `outcomes[].case_words.plural` and `area.plural` default to the singular with an s, as
+  `period.plural` does.
+- New: the mode of the analysis chat (`mode`: exceptions or steps; a specification without it keeps the flow of
+  v1.3.0), the rules of the request for the cases that only the data show (`rules`), and each rule applied with its
+  case (`rules_applied`), recorded in the analysis log and in "Data and strata" (`check_rules_applied()`). In mode
+  exceptions the run refuses a specification without `status` or `units.person`. The registry row has the columns
+  Mode and Review.
+- New: `units.person` (default true): where the unit is not a person, the Methods and the data line of each report
+  sheet say that the counts are not of persons (`check_person_sentence()`); stage 1 asks it.
+- New: `source.documents` (the files that describe the data, listed with SHA-256 and packaged where their licence
+  allows) and `source.unreported_expected` (the area-periods of the file of missing reporting, compared with the cells
+  coded as not reported; a difference stops stage 1).
+- New: an anomaly rule on the share of cases (`settings.anomaly_share`, 3 standard errors and 5 percentage points) and
+  the level shifts at a known break, reported and never acted on.
+- New: `inspect` reads a wide export of the statistical database with no specification. Question 2 of the report
+  sheet names its stratum after "largest for" ("largest for women aged 0–17"), and keeps "in the stratum (...)" where
+  the words of a stratum begin with a preposition.
+- New: the column Source of the registry row begins with the publisher (`source.publisher`, or that of the profile).
+- New: `CLAUDE.md` with the rules of every chat, the same text as the project instructions;
+  `docs/claude/setup_claude_code.md`; the roles of requester and maintainer in the documents; the analysis review
+  prompt 1.1 (one review of the specification and the package in mode exceptions, before delivery).
+- New: the workflow `release assets`, started only by a published release, checks the notes of the release and
+  attaches `MANIFEST.sha256`, `KEYS.md` and `TEST_REPORT.md` of the tagged commit.
+- Maintenance: build prompt 4.0 and review prompt 2.0 (packages, the golden job on the tested commit, the stress test
+  in the golden job, the review of STOP A by type of release), the history of the build log in one file per release,
+  only merge commits, a README of one screen, Juan Merlo second author of the hub.
+
 ## v1.3.0 (2026-11-24)
 
 A minor version: new options of the specification, new fields of the arrays and new keys (`KEYS.md`: `tableA.<o>` with
