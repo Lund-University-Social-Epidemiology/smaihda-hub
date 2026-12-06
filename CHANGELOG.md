@@ -5,6 +5,60 @@ reported number or of the format of the locked results file is a major or minor 
 no number is a patch. Each release names the engine it pins. Each version is headed with the date of its tested
 commit, the commit that the tests of its release ran on.
 
+## v1.5.0 (2026-12-07)
+
+A minor version: new options of the specification (`design`, `source.pdf_table`, `outcomes[].case_from`), a new
+source profile (`published_pdf_table`), new keys (`build.pdf_rows`, `build.pdf_shares_pass`, `build.pdf_total_pass`)
+and the column Designs of `KEYS.md`; no key renamed or removed, and no golden value changed. Engine: smaihda v1.10.0,
+as in v1.0.0, with no change. From the task of v1.5.0 (2026-12-06), with decision D15 of the same day, and items 11
+and 12 of the review of STOP B of v1.4.0.
+
+- New: designs with one grouping, `design: areas` (the areas alone) and `design: strata` (the sociodemographic strata
+  alone), for a source that reports one grouping and not the strata by area; `two_level`, the default, is unchanged.
+  The engine runs with no change on the groups as its cells: in design strata the strata have one internal area, in
+  design areas each area is one cell. The reports answer Questions 1, 3, 5 and 6 of the ESS preprint for the groups.
+  Questions 2 and 4, which need the strata by area, read "Not applicable: the source does not report the strata by
+  area." (on a Swedish sheet "Ej tillämplig: källan redovisar inte strata uppdelade på områden."), never a value. The
+  keys of each design are in the column Designs of `KEYS.md`. A key of Questions 2 and 4, of the level held at one
+  value or of the decomposition is not written in a design with one grouping, and `hub/build_results.py` and
+  `hub/check_report.py` refuse it (R21, C30). The full report (`ReportOne`), its tables and figures (Figures 1, 3a and
+  S9) and the report sheet, with one panel per outcome in English and Swedish, are written by design, and C32 refuses
+  a sentence about the level held at one value or the decomposition. The specification refuses a field that does not
+  apply in its design, among them the sensitivity analyses of masked cells that do not apply (V25). The layout is
+  tested for 4 to 36 groups and 1 to 3 outcomes; outside these a warning asks how the sheet should present the groups.
+- New: a table of a published article or report read from its PDF (`python -m hub.pdf_table`, `pdftotext -layout` of
+  poppler) with a table profile beside the specification (`source.pdf_table`, V26; profile `published_pdf_table`).
+  The extraction stops unless every share n/N reproduces its printed percentage and the rows sum to the printed total.
+  The CSV is written from the parsed values only, a second reading gives the same bytes, the SHA-256 of the PDF and of
+  the table profile are in the lock, and the data report shows the image of the page beside the extracted table.
+- New (D15): the analysed case as the complement of the published count (`outcomes[].case_from: complement`), for
+  every source profile. Where the source publishes only the favourable count, the hub forms the unfavourable case as
+  the denominator minus the published count, row by row from the numbers read, before the totals are reconciled and
+  before the handlings of masked cells. A masked count gives a masked complement, and a count larger than its
+  denominator stops the run. The data report shows per row the published count, the denominator and the analysed case,
+  and the full report says once, in the definition of the outcome, that the analysed case is the complement of the
+  published indicator. `higher_is_worse: true` is still required (V2); its message and the help of "Is a higher
+  proportion worse?" in the request name the complement.
+- New: the request, form version 3, with the design and the published table; a form of an earlier version is read
+  with design `two_level`.
+- New (items 11 and 12 of the review of STOP B of v1.4.0): `python -m hub.manifest --tested <commit>` checks that the
+  tree of a tested commit holds no filled checklist of its own version and that the entry of `CHANGELOG.md` carries
+  the committer date of the tested commit, and the release checklist says that a tested commit made again after a
+  review updates that date.
+- Corrected (C31, a defect of v1.1.0 to v1.4.0): the check of the report sheet compared the numbers of a date as text,
+  so that every extract date with a day from 1 to 9 failed it. The run stopped. No delivered number was affected.
+- Corrected (C33): the check of the references of the full report read a table of an article named in a quoted text
+  of the specification ("Table 2" of the source) as a reference to a table of the report. The run stopped. No
+  delivered number was affected.
+- Changed: a chat reads its prompt itself from the repository and states its version line, with pasting as the
+  fallback; the task, the plan of STOP A and the report of STOP B of a build are committed on its branch, outside
+  `MANIFEST.sha256`; the checks of a plan at STOP A.
+- Documentation: the diagram "How the parts fit together" (`docs/figures/hub_overview.svg`) in the README and
+  `docs/maintenance/README.md`, the table "When something goes wrong" of the maintenance guide, the glossary "Words
+  used here" of the user guide, and two corrections of the user guide (the Swedish words are written by the analysis
+  chat, and section 2 of the request chooses the mode).
+- Maintenance: build prompt 4.1, review prompt 2.1 and analysis review prompt 1.2.
+
 ## v1.4.0 (2026-12-06)
 
 A minor version: new options of the specification (`mode`, `rules`, `rules_applied`, `units.person`,
