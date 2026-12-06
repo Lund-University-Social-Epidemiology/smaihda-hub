@@ -4,7 +4,9 @@
 #   1. checks that the body of the release equals docs/releases/<tag>_notes.md of the tagged commit, line endings and
 #      trailing blank lines aside (the web form stores CRLF);
 #   2. attaches MANIFEST.sha256, KEYS.md and TEST_REPORT.md of the tagged commit to the release. A file already attached
-#      is downloaded and compared byte for byte, never replaced.
+#      is downloaded and compared byte for byte, never replaced. The names of the attached files are read whole before
+#      they are searched: under pipefail, gh piped into grep -q can fail with a broken pipe when grep stops at the
+#      first match, and the file would be taken for missing (review of STOP B of v1.4.0, item 9).
 # It is started only by a published release, and it has the permission contents: write, which no other workflow of the
 # repository has. It uses no action but actions/checkout, pinned to the full SHA of v7.0.1, and gh, which the runner
 # image of GitHub holds. It never pushes, creates or moves a tag, or creates, edits or deletes a release. While the
@@ -58,7 +60,8 @@ jobs:
               echo "::error::the tagged commit has no $f"
               exit 1
             fi
-            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$f"; then
+            names=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+            if grep -qxF "$f" <<< "$names"; then
               gh release download "$TAG" --pattern "$f" --dir "$RUNNER_TEMP/assets"
               if ! cmp -s "$f" "$RUNNER_TEMP/assets/$f"; then
                 echo "::error::the attached $f differs from the file of the tagged commit; it is not replaced"

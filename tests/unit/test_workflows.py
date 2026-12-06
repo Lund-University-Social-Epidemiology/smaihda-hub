@@ -11,8 +11,17 @@
      notes stored by the web form (CRLF, no final newline) pass, and the three files are attached; run again, the files
      already attached are compared and not attached again; notes that differ, a file attached that differs from the
      file of the commit, and a tag with no notes file each stop the step with exit 1, and nothing is replaced.
+     The stand-in writes the names of the attached files one at a time, each flushed and followed by a pause, and stops
+     with exit 141 on a broken pipe, as gh may when its reader closes the pipe early; it refuses to attach a name
+     already attached, as gh release upload without --clobber does.
+  4. No command of a workflow pipes its output into a reader that stops early (grep -q, --quiet or --silent, grep -m
+     or -l, head): under pipefail the writer can then fail with a broken pipe, and the condition is false although the
+     line was found (review of STOP B of v1.4.0, item 9).
 Planted errors, each against the file itself as the clean control: a push trigger added, the checkout pinned to the tag
-@v4, a second action, a git push, permissions at the level of the job, and contents: write in tests.yml.
+@v4, a second action, a git push, permissions at the level of the job, and contents: write in tests.yml; the line of
+release_assets.yml of the first STOP B of v1.4.0 (gh release view piped into grep -qxF), and | head -1 in tests.yml,
+are each found by 4; and the second step with that line, run on a release with the three files attached, takes a file
+attached for missing and stops when gh refuses to attach it again (the race of item 9, reproduced by the stand-in).
 Run: python tests/unit/test_workflows.py
 """
 import copy
@@ -33,6 +42,10 @@ PIN = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"            # v
 FORBIDDEN = [(r"\bgit\s+push\b", "git push"), (r"\bgit\s+tag\b", "git tag"),
              (r"\bgh\s+release\s+(create|edit|delete)\b", "gh release create, edit or delete"),
              (r"\bgh\s+api\b", "gh api"), (r"--clobber", "--clobber"), (r"\b(curl|wget)\b", "curl or wget")]
+OLD_LINE = """            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$f"; then"""
+NEW_LINES = ("""            names=$(gh release view "$TAG" --json assets --jq '.assets[].name')\n"""
+             """            if grep -qxF "$f" <<< "$names"; then""")
+EARLY = re.compile(r"(?<!\|)\|(?!\|)[ \t]*(?:\\\n[ \t]*)?(?P<cmd>(?:grep|egrep|fgrep|head)\b[^\n;&|)]*)")
 results = []
 
 
@@ -72,6 +85,32 @@ def release_problems(wf):
     return p
 
 
+def early_reader(cmd):
+    """True if the command stops reading before the end of its input: grep -q, --quiet or --silent, grep -m or -l
+    (--max-count, --files-with-matches), and head."""
+    w = cmd.split()
+    if w[0] == "head":
+        return True
+    for t in w[1:]:
+        if t in ("--quiet", "--silent", "--max-count", "--files-with-matches") or t.startswith("--max-count="):
+            return True
+        if re.fullmatch(r"-[A-Za-z]*[qml][A-Za-z0-9]*", t):
+            return True
+    return False
+
+
+def pipe_problems(wf, name):
+    """Item 9 of the review of STOP B of v1.4.0: a command whose output is piped into a reader that stops early."""
+    p = []
+    for jn, job in (wf.get("jobs") or {}).items():
+        for st in job.get("steps") or []:
+            for m in EARLY.finditer(str(st.get("run") or "")):
+                if early_reader(m.group("cmd")):
+                    p.append(f"{name}, job {jn}, step {st.get('name', '?')!r}: output piped into "
+                             f"'{m.group('cmd').strip()}', which stops reading early")
+    return p
+
+
 def read_problems(wf, name):
     """The problems of another workflow: any permission other than read."""
     p = []
@@ -101,6 +140,10 @@ check("release_assets.yml: started only by a published release, actions/checkout
 others = [f for f in sorted(os.listdir(WF)) if f.endswith((".yml", ".yaml")) and f != "release_assets.yml"]
 p1 = [x for f in others for x in read_problems(yaml.safe_load(load(os.path.join(WF, f))), f)]
 check(f"every other workflow ({', '.join(others)}) has read permissions only (clean control)", others and not p1, "; ".join(p1))
+allwf = ["release_assets.yml"] + others
+p9 = [x for f in allwf for x in pipe_problems(yaml.safe_load(load(os.path.join(WF, f))), f)]
+check(f"no workflow ({', '.join(allwf)}) pipes the output of a command into a reader that stops early, such as "
+      "grep -q (clean control)", NEW_LINES in rel_text and OLD_LINE not in rel_text and not p9, "; ".join(p9))
 
 # ---- planted errors ---------------------------------------------------------------------------------------------------
 plants = []
@@ -126,11 +169,20 @@ t = yaml.safe_load(load(os.path.join(WF, "tests.yml")))
 t["permissions"] = {"contents": "write"}
 p = read_problems(t, "tests.yml")
 check("planted in tests.yml: contents: write is found", any("other than read" in s for s in p), "; ".join(p) or "not found")
+x = yaml.safe_load(rel_text.replace(NEW_LINES, OLD_LINE, 1))
+p = pipe_problems(x, "release_assets.yml")
+check("planted in release_assets.yml: the line of the first STOP B, gh release view piped into grep -qxF, is found",
+      len(p) == 1 and "grep -qxF" in p[0], "; ".join(p) or "not found")
+t = yaml.safe_load(load(os.path.join(WF, "tests.yml")))
+st0 = next(s_ for j in t["jobs"].values() for s_ in j["steps"] if "run" in s_)
+st0["run"] = "ls tests | head -1\n" + st0["run"]
+p = pipe_problems(t, "tests.yml")
+check("planted in tests.yml: ls piped into head -1 is found", len(p) == 1 and "head -1" in p[0], "; ".join(p) or "not found")
 
 # ---- the two steps, run with a stand-in for gh -----------------------------------------------------------------------
 GH = r'''#!/usr/bin/env python3
 """A stand-in for gh in tests/unit/test_workflows.py: the release lives in the folder $FAKE_RELEASE."""
-import os, shutil, sys
+import os, shutil, sys, time
 a, rel = sys.argv[1:], os.environ["FAKE_RELEASE"]
 assets = os.path.join(rel, "assets")
 os.makedirs(assets, exist_ok=True)
@@ -138,11 +190,19 @@ if a[:2] == ["release", "view"] and "body" in a:
     with open(os.path.join(rel, "body.md"), encoding="utf-8", newline="") as f:
         sys.stdout.write(f.read() + "\n")                     # gh --jq prints the string with a newline
 elif a[:2] == ["release", "view"] and "assets" in a:
-    for n in sorted(os.listdir(assets)):
-        print(n)
+    try:
+        for n in sorted(os.listdir(assets)):                  # one name at a time, as a reader may close the pipe
+            sys.stdout.write(n + "\n")
+            sys.stdout.flush()
+            time.sleep(0.1)
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(141)                                         # as a writer killed by SIGPIPE
 elif a[:2] == ["release", "download"]:
     shutil.copy(os.path.join(assets, a[a.index("--pattern") + 1]), a[a.index("--dir") + 1])
 elif a[:2] == ["release", "upload"]:
+    if os.path.exists(os.path.join(assets, os.path.basename(a[3]))):
+        sys.exit("asset under the same name already exists: " + os.path.basename(a[3]))   # gh without --clobber
     shutil.copy(a[3], assets)
     with open(os.path.join(rel, "uploaded"), "a", encoding="utf-8") as f:
         f.write(os.path.basename(a[3]) + "\n")
@@ -168,10 +228,10 @@ try:
             f.write(f"the file {n} of the tagged commit\n")
     rel_dir = os.path.join(work, "release")
 
-    def run(i, tag="v9.9.9"):
+    def run(i, tag="v9.9.9", script=None):
         tmp = tempfile.mkdtemp(dir=work)
         env = dict(os.environ, TAG=tag, RUNNER_TEMP=tmp, FAKE_RELEASE=rel_dir, PATH=binp + os.pathsep + os.environ["PATH"])
-        r = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", steps[i]], cwd=repo, env=env,
+        r = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script or steps[i]], cwd=repo, env=env,
                            capture_output=True, text=True)
         return r.returncode, r.stdout + r.stderr
 
@@ -193,6 +253,12 @@ try:
     c3, o3 = run(1)
     check("run again: the files already attached are compared byte for byte and not attached again", c3 == 0
           and len(uploaded()) == 3 and o3.count("byte-equal") == 3, o3[-300:])
+    old_rel = yaml.safe_load(rel_text.replace(NEW_LINES, OLD_LINE, 1))
+    old_step = [s_["run"] for s_ in old_rel["jobs"]["assets"]["steps"] if "run" in s_][1]
+    c7, o7 = run(1, script=old_step) if old_step != steps[1] else (None, "the new lines are not in the step")
+    check("planted: the second step with the line of the first STOP B, run again on a release with the three files "
+          "attached, takes a file attached for missing and stops when gh refuses to attach it again; nothing is replaced",
+          c7 == 1 and "already exists" in o7 and o7.count("byte-equal") < 3 and len(uploaded()) == 3, f"{c7} {o7[-300:]}")
     set_body(notes.replace("The notes of a test release.", "Other notes."))
     c4, o4 = run(0)
     check("planted: notes of the release that differ from the notes file stop the first step", c4 == 1

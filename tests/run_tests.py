@@ -76,8 +76,10 @@ TESTS = [
      "only and never pushes, tags, calls the API or changes a release; every other workflow reads only. Its two steps, "
      "run with bash and a stand-in for gh: notes stored with CRLF pass and the three files are attached, attached files "
      "are compared and never replaced, and differing notes, a differing attached file and a missing notes file stop it. "
-     "Planted: a push trigger, a checkout pinned to @v4, a second action, a git push, permissions of the job, and "
-     "contents: write in tests.yml."),
+     "No workflow pipes output into a reader that stops early, such as grep -q (review of STOP B, item 9). Planted: a "
+     "push trigger, a checkout pinned to @v4, a second action, a git push, permissions of the job, contents: write in "
+     "tests.yml, the line of the first STOP B that piped gh into grep -qxF, | head -1 in tests.yml, and that line run "
+     "with a stand-in for gh that writes one name at a time, which reproduces the race."),
     ("unit/test_review_tools", "fast", ["tests/unit/test_review_tools.py"],
      "The tools of a review (v1.3.0): hub/compare_results.py finds equal two locked results files that differ only in the "
      "times of creation and locking, and reports one scalar changed, a key removed, an array changed and another field of "
