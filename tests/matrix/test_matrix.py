@@ -16,10 +16,14 @@ product:
   status       preliminary, final (S1)
   breaks       known breaks in the reporting (source.breaks), none (Q3)
   left_out     area-periods left out on the user's decision (exclude_area_periods), none (Q4)
-A3: the pair "masked cells" x "units outside the grid" stops by the known defect B4 (an open request), so no run of the
-design has it; one more run has it, expects the stop of hub/build_strata.py and checks its message. The pair "one period"
-x "left-out area-periods" leaves an area without units, and validation refuses it (hub/spec.py V15) with its question;
-no run of the design has it, and one more specification checks the refusal. coverage() checks that the eight runs hold
+A3: until v1.3.0 the pair "masked cells" x "units outside the grid" stopped by the known defect B4, and no run of the
+design had it. From v1.4.0 (B4) an area-period with a masked cell and every one-way margin published holds no unit
+outside the grid, so runs 5 and 7 hold the pair (their masked cells and their units outside the grid lie in different
+region-months), and each lists those region-months in its data report; one more export puts a masked cell in a
+region-month with units outside the grid, and expects the stop and its message (planted error). The pair "one period"
+x "left-out area-periods" left an area without units until v1.3.0, and validation refused it; from v1.4.0 (B6) the
+area is left out as a whole, run 7 holds the pair, and one more specification checks that leaving out all areas but one
+is refused. coverage() checks that the eight runs hold
 every other pair.
 
 The data (T2): synthetic monthly exports of the statistical database (tests/synthetic/make_sdb.py), in the layout of the
@@ -72,19 +76,30 @@ from hub import build_strata, check_report as C, keys as K, spec as specmod  # n
 FACTORS = {"level": ["standard", "publication"], "examples": ["with", "without"],
            "masked": ["none", "masked", "masked_no_sens"], "outside": ["with", "without"], "periods": ["one", "several"],
            "status": ["preliminary", "final"], "breaks": ["with", "without"], "left_out": ["with", "without"]}
-RUNS = [  # a pairwise design (every allowed pair of values in at least one run), without the pairs of A3 and V15
+RUNS = [  # a pairwise design (every pair of values in at least one run; v1.4.0: with the pairs of A3 and V15)
     dict(level="publication", examples="with", masked="masked", outside="without", periods="several", status="final", breaks="without", left_out="with"),
     dict(level="standard", examples="without", masked="none", outside="without", periods="one", status="preliminary", breaks="with", left_out="without"),
     dict(level="publication", examples="with", masked="none", outside="with", periods="one", status="preliminary", breaks="without", left_out="without"),
     dict(level="standard", examples="without", masked="none", outside="with", periods="several", status="final", breaks="with", left_out="with"),
-    dict(level="standard", examples="with", masked="masked_no_sens", outside="without", periods="several", status="preliminary", breaks="without", left_out="with"),
+    dict(level="standard", examples="with", masked="masked_no_sens", outside="with", periods="several", status="preliminary", breaks="without", left_out="with"),
     dict(level="publication", examples="without", masked="masked_no_sens", outside="without", periods="one", status="final", breaks="with", left_out="without"),
-    dict(level="standard", examples="without", masked="masked", outside="without", periods="one", status="preliminary", breaks="without", left_out="without"),
+    dict(level="standard", examples="without", masked="masked", outside="with", periods="one", status="preliminary", breaks="without", left_out="with"),
     dict(level="publication", examples="with", masked="masked", outside="without", periods="several", status="preliminary", breaks="with", left_out="without"),
 ]
 SV_RUNS = {2, 4, 6, 8}
-EXCLUDED_PAIR = lambda r: ((r.get("masked", "none") != "none" and r.get("outside") == "with")      # A3, the known defect B4
-                           or (r.get("periods") == "one" and r.get("left_out") == "with"))         # V15: the area would be empty
+# v1.4.0, J5: the mode of the analysis chat and the rules of the request. Not an axis of the pairwise design: a rule
+# applies only where its case is in the data (outside_grid with units outside the grid), so that the runs in mode
+# exceptions are chosen. Run 4 applies the rule outside_grid, run 6 the rule no_stratum_reaches_minn (minn 1), run 2
+# applies none; the other runs have no mode (steps, DEFAULT).
+EXCEPTIONS = {
+    2: dict(rules={}, applied=[]),
+    4: dict(rules={"outside_grid": "declare"},
+            applied=[{"rule": "outside_grid", "case": "The published totals of Region B and Region C count contacts that "
+                                                      "belong to no stratum."}]),
+    6: dict(rules={"no_stratum_reaches_minn": "minn_1"},
+            applied=[{"rule": "no_stratum_reaches_minn", "case": "A synthetic case of the tests, in which a stratum is "
+                                                                 "below the minimum size in every region."}])}
+EXCLUDED_PAIR = lambda r: False              # v1.4.0: no pair is excluded (B4 and B6 of v1.3.0 removed the two exclusions)
 SEVERAL, ONE = M.MONTHS[1:5], ["2025-03"]
 OUTSIDE = {("Region B", "2025-02"): {"sex": {"0–17": (5, 1), "18–64": (7, 2)}},
            ("Region B", "2025-03"): {"sex": {"65+": (4, 0)}},
@@ -139,19 +154,35 @@ def make_spec(d, i, r):
         if sv:
             sp["source"]["breaks"][0]["sv"] = {"event": "Regionerna började rapportera till en ny nationell databas."}
             sp["source"]["breaks"][1]["sv"] = {"event": "Ett nytt journalsystem i dessa regioner."}
+    if i == 8:                                    # v1.4.0, review of STOP B: rules in mode steps, logged as not applied
+        sp["rules"] = {"no_stratum_reaches_minn": "minn_1", "outside_grid": "stop"}
+    if i in EXCEPTIONS:                                                  # v1.4.0, J5
+        e_ = EXCEPTIONS[i]
+        sp.update(mode="exceptions", rules=dict(e_["rules"]), rules_applied=copy.deepcopy(e_["applied"]))
+        sp["units"]["person"] = False if i == 4 else True                # the request answers the unit in advance
+        if "no_stratum_reaches_minn" in e_["rules"]:
+            sp.setdefault("settings", {})["minn"] = 1
     if r["left_out"] == "with":
-        x = dict(area="Region B", period="2025-04",
-                 reason="The publisher reports that the figures of the month are wrong.",
-                 source="An invented answer of the publisher, in the tests.")
+        if r["periods"] == "one":                                    # v1.4.0, B6: an area left out as a whole
+            x = dict(area="Region F", period="all", reason="The publisher reports that the figures of the region are wrong.",
+                     source="An invented answer of the publisher, in the tests.")
+        else:
+            x = dict(area="Region B", period="2025-04",
+                     reason="The publisher reports that the figures of the month are wrong.",
+                     source="An invented answer of the publisher, in the tests.")
         if sv:
             x["sv"] = {"reason": "Utgivaren meddelar att månadens siffror är fel."}
         sp["exclude_area_periods"] = [x]
     p = M.write_spec(sp, os.path.join(d, "spec.yaml"))
     if r["outside"] == "with":                                         # n and cases from the draft of stage 1, as the guide says
+        ra = sp.pop("rules_applied", None)                             # J5: the chat applies the rule after stage 1 shows it
+        p = M.write_spec(sp, p)
         _, res, files = run_analysis.stage1(p, os.path.join(d, "stage1"))
         with open(files["spec_draft"], encoding="utf-8") as f:
             draft = yaml.safe_load(f)
         sp["outcomes"][0]["outside_grid"] = draft["outcomes"][0]["outside_grid"]
+        if ra is not None:
+            sp["rules_applied"] = ra
         M.write_spec(sp, p)
     return p
 
@@ -181,8 +212,8 @@ def main(argv=None):
         print(("PASS " if ok else "FAIL ") + name + (f": {det}" if det and not ok else ""), flush=True)
 
     miss = coverage()
-    chk("design: every allowed pair of values of the eight axes is in at least one of the 8 runs, and no run has the pair "
-        "masked cells x units outside the grid (A3) or one period x left-out area-periods (V15)",
+    chk("design: every pair of values of the eight axes is in at least one of the 8 runs (from v1.4.0, masked cells x "
+        "units outside the grid, B4, and one period x left-out area-periods, B6, among them)",
         not miss and not any(EXCLUDED_PAIR(r) for r in RUNS), "; ".join(miss))
 
     runs = {}
@@ -231,8 +262,31 @@ def main(argv=None):
         lo = r["left_out"] == "with"
         st.append(("left-out area-periods in the Analysis summary, Data and strata, Table A and the sheet",
                    (full.count("Left out on the decision of the user:") >= 2 and "| left out |" in full.replace("left out |", "left out |")
-                    and "The publisher reports that the figures of the month are wrong." in st_en) == lo))
+                    and "The publisher reports that the figures of the " in st_en) == lo))
         st.append(("Table A with its panel of the share of long waits", "*Share of long waits (%)*" in full))
+        log_ = read(os.path.join(o, f"{pid}_analysis_log.md"))                                    # v1.4.0, J5
+        exc = i in EXCEPTIONS
+        st.append(("the mode in the analysis log", ("| Mode | stop at exceptions (USER) |" in log_) if exc
+                   else ("| Mode | stop at each step (DEFAULT) |" in log_)))
+        st.append(("the rules of the request in mode steps logged as not applied (run 8), and no rule row in the other "
+                   "runs in mode steps", ("| Rules of the request | no_stratum_reaches_minn minn_1, outside_grid stop "
+                                          "(USER), not applied (mode steps) |" in log_) if i == 8
+                   else (exc or "| Rules of the request |" not in log_)))
+        na = len(EXCEPTIONS[i]["applied"]) if exc else 0
+        st.append(("each rule of the request applied, in Data and strata and in the analysis log",
+                   re.sub(r"\s+", " ", full).count(C.RULE_SENTENCE) == na and log_.count("| Rule of the request applied |") == na
+                   and all(x["case"] in re.sub(r"\s+", " ", full) for x in (EXCEPTIONS[i]["applied"] if exc else []))))
+        dr = read(os.path.join(o, f"{pid}_data_report.md"))                                       # v1.4.0, B27
+        u_ = spec["units"]
+        st.append(("the words of the reports in the data report, with a Swedish column for a Swedish sheet",
+                   "## Words of the reports" in dr and f"| The unit of the counts | {u_['singular']}, {u_['plural']} |" in dr
+                   and (("| Words | English | Swedish |" in dr and f"{u_['sv']['singular']}, {u_['sv']['plural']} |" in dr)
+                        if i in SV_RUNS else "| Words | English |\n" in dr)
+                   and f"| Counts of persons (units.person) | {'yes' if specmod.unit_is_person(spec) else 'no'} |" in dr))
+        rr = read(run_analysis.registry_row(spec, o)).splitlines()
+        st.append(("the registry row in thirteen columns, with the mode and the review Pending",
+                   len(rr) == 3 and rr[0].count("|") == 14 and rr[2].count("|") == 14 and rr[2].endswith(
+                       f"| {'Stop at exceptions' if exc else 'Stop at each step'} | Pending |")))
         if r["level"] == "publication":
             kit = os.path.join(o, f"{pid}_stata_kit", f"{pid}_rebuild_check.do")
             st.append(("the rebuild do-file of the Stata kit with the index columns of the reader (A4)", os.path.exists(kit)))
@@ -288,6 +342,25 @@ def main(argv=None):
     chk(f"planted A2 (run {i}, masked cells, masking.sensitivity []): the sentence of v1.2.0 'allocated or dropped in the "
         f"sensitivity analyses' is found; the run itself is clean", bad != full and fa >= 1 and
         C.check_sensitivity_text(R, spec, full)[0] == 0)
+    # J5 (C29): the sentence of a rule applied removed, and one written in a run that applies none
+    if 4 in runs and 2 in runs:
+        r, sp_path, o, spec, full, R, rows, sheet_en = runs[4]
+        log4 = [tuple(c.strip() for c in ln.strip("|").split("|")) for ln in read(os.path.join(o, f"{spec['id']}_analysis_log.md")).splitlines()
+                if ln.startswith("| Stage")]
+        clean4 = C.check_rules_applied(spec, full, log4)[0]
+        cut = re.sub(re.escape(C.RULE_SENTENCE) + r"[^\n]*?The case: [^\n]*?stratum\.", "", full, count=1)
+        f_cut = C.check_rules_applied(spec, cut, log4)[0]
+        f_log = C.check_rules_applied(spec, full, [x for x in log4 if x[1] != "Rule of the request applied"])[0]
+        r2, _, o2, spec2, full2, *_ = runs[2]
+        extra = full2.replace("## Methods", C.RULE_SENTENCE + ", the minimum stratum size of the engine was set to minn = "
+                              "1. The case: none.\n\n## Methods", 1)
+        clean2, f_extra = C.check_rules_applied(spec2, full2)[0], C.check_rules_applied(spec2, extra)[0]
+        chk("planted J5 (C29, runs 4 and 2): the sentence of the rule applied removed from the full report, its row removed "
+            "from the analysis log, and a sentence of a rule written where the specification records none, are each found; "
+            "the runs themselves are clean", (clean4, clean2) == (0, 0) and cut != full and min(f_cut, f_log, f_extra) >= 1
+            and extra != full2, f"{clean4} {clean2} {f_cut} {f_log} {f_extra}")
+    else:
+        chk("planted J5: runs 2 and 4 in mode exceptions", False, "a run failed")
     # D3: a passage whose key follows a URL longer than the window of the context: clean, and with the date moved
     i = 1
     r, sp_path, o, spec, full, R, rows, sheet_en = runs[i]
@@ -320,11 +393,19 @@ def main(argv=None):
             chk(f"planted D4 (run {i}, {'English' if lang == 'en' else 'Swedish'} sheet): the label '"
                 f"{LABEL if lang == 'en' else LABEL_SV}' passes without a design constant, and a stray 90 outside it is "
                 f"found", fc == 0 and fp >= 1 and any("'90'" in x for x in lp), f"clean {fc}, planted {fp}")
-    # A3: masked cells beside units outside the grid stop with the message of B18
+    # A3 and B4 (v1.4.0): masked cells beside units outside the grid run where the masked region-month has every one-way
+    # margin (runs 5 and 7, clean control), and stop where the masked cell lies in a region-month with units outside the
+    # grid (planted error)
+    both = [i for i, (r, *_) in runs.items() if r["masked"] != "none" and r["outside"] == "with"]
+    dr_ok = [i for i in both if "whose one-way margins are all published" in
+             read(os.path.join(runs[i][2], f"{runs[i][3]['id']}_data_report.md"))]
+    chk(f"B4: the runs {both} with masked cells and units outside the grid run with every check passed, and their data "
+        f"reports list the region-months with masked cells whose one-way margins are all published",
+        len(both) == 2 and dr_ok == both, str(dr_ok))
     d = os.path.join(out, "a3")
     os.makedirs(d, exist_ok=True)
     data = os.path.join(d, "export.xlsx")
-    M.write_export(data, outside=OUTSIDE, masked=MASKED)
+    M.write_export(data, outside=OUTSIDE, masked=MASKED | {("Region B", "2025-02", "Kvinnor", "65+")})
     sp = M.spec(data, SEVERAL, "socialstyrelsen_sdb", sid="SYN-20261124-matrix-a3", sv=False, outside_grid=copy.deepcopy(OG))
     p = M.write_spec(sp, os.path.join(d, "spec.yaml"))
     try:
@@ -332,8 +413,9 @@ def main(argv=None):
         stop = "; ".join(res["stop"])
     except Exception as e:                                                             # noqa: BLE001
         stop = str(e)
-    chk("A3: masked cells beside units outside the grid (the known defect B4) stop with the message that the masked units "
-        "and the units outside the grid cannot be told apart", "cannot be told apart" in stop, stop[:200])
+    chk("A3, B4 planted error: a masked cell in a region-month with units outside the grid stops with the message that the "
+        "masked units and the units outside the grid cannot be told apart, and names the condition of the one-way margins",
+        "cannot be told apart" in stop and "Region B 2025-02" in stop and "every one-way margin" in stop, stop[:300])
 
     # B5: with one period, Table SI-3 shows H5 and H6 once; with several periods both rows (clean control)
     def si3(i):
@@ -348,8 +430,8 @@ def main(argv=None):
         f"several periods (run {i2}) both rows (clean control)", a1 == (1, 0, True) and a2 == (1, 1, False), f"{a1} {a2}")
 
     # S1 and A6 (review of STOP V): the draft writes the status as a commented line, and the log gives USER only where the
-    # specification holds the field
-    i = 2
+    # specification holds the field (a run in mode steps; v1.4.0: run 2 is in mode exceptions)
+    i = 8
     r, sp_path, o, spec, full, R, rows, sheet_en = runs[i]
     log_user = read(os.path.join(o, f"{spec['id']}_analysis_log.md"))
     with open(sp_path, encoding="utf-8") as f:
@@ -368,17 +450,45 @@ def main(argv=None):
         "field, and the analysis log records the default as DEFAULT; with status written, the log records USER",
         "\n# status: final   # QUESTION" in dr and "status" not in (yaml.safe_load(dr) or {})
         and "| Stage 1 | Status | final (DEFAULT) |" in log_def and f"| Stage 1 | Status | {r['status']} (USER) |" in log_user)
+    # J5: in mode exceptions the run refuses a specification without the status, or without units.person, before it
+    # locks anything (run 2 is the clean control)
+    with open(runs[2][1], encoding="utf-8") as f:
+        raw2 = yaml.safe_load(f)
+    msgs = []
+    for drop in ("status", "person"):
+        x = copy.deepcopy(raw2)
+        (x if drop == "status" else x["units"]).pop(drop)
+        dd = os.path.join(out, f"exceptions_no_{drop}")
+        shutil.rmtree(dd, ignore_errors=True)
+        os.makedirs(dd)
+        shutil.copy(os.path.join(os.path.dirname(runs[2][1]), "export.xlsx"), os.path.join(dd, "export.xlsx"))
+        px = M.write_spec(x, os.path.join(dd, "spec.yaml"))
+        try:
+            run_analysis.run(px, os.path.join(dd, "out"), pdf=False, package=False, skip_manifest=True)
+            msgs.append("")
+        except run_analysis.RunError as e:
+            msgs.append(str(e) if not os.path.exists(specmod.lock_path(px, os.path.join(dd, "out"))) else "locked")
+    chk("planted J5: in mode exceptions a specification without the status, and one without units.person, is refused "
+        "before it is locked, with its question; run 2, with both, is the clean control",
+        2 in runs and "status. Question for the user: is the analysis preliminary or final?" in msgs[0]
+        and "units.person. Question for the user: is the unit of the counts a person?" in msgs[1], " / ".join(msgs)[:300])
 
-    # V15: with one period, an area-period left out would leave its area without units, and validation refuses it
+    # V15 and B6 (v1.4.0): with one period an area-period left out leaves its area out as a whole (run 7); leaving out
+    # all areas but one is refused with its question
     sp = M.spec(data, ONE, "socialstyrelsen_sdb", sid="SYN-20261124-matrix-v15", sv=False)
-    sp["exclude_area_periods"] = [dict(area="F", period=ONE[0], reason="A reason.", source="A source.")]
+    sp["figures"]["examples"] = []
+    sp["exclude_area_periods"] = [dict(area=a, period=ONE[0], reason="A reason.", source="A source.")
+                                  for a in ("B", "C", "D", "E", "F")]
     try:
         specmod.validate(specmod.with_defaults(sp), d)
         msg = ""
     except specmod.SpecError as e:
         msg = str(e)
-    chk("V15: with one period, an area-period left out (every period of its area) is refused with its question",
-        "would hold no units" in msg, msg[:200])
+    i7 = pick(periods="one", left_out="with")
+    full7 = runs[i7][4] if i7 else ""
+    chk(f"B6: with one period, an area left out (run {i7}) runs end to end, and the full report names it with its reason; "
+        f"leaving out five of the six areas is refused, since one area would remain",
+        bool(i7) and "Left out on the decision of the user: Region F" in full7 and "1 area remains" in msg, msg[:200])
 
     npass = sum(ok for _, ok, _ in res_)
     print(f"matrix/test_matrix: {npass} of {len(res_)} checks passed (8 runs; output in {out})")

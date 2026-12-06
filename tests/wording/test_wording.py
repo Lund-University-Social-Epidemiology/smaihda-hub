@@ -67,6 +67,18 @@ found. The sentences on the units outside the grid are checked by check_wording(
 count 1 (a count of one, and with one period the areas, not a combination of the area and the period).
 
 The planted errors of the four patterns, with a clean control, are in tests/planted_errors/test_planted_errors.py.
+v1.4.0 (F2 of the review of v1.3.0): an eighth base, the monthly export of v1.2.0 with the fields of S1, S2, Q3 and Q4 of
+v1.3.0 (make_sdb.record_fields(): status preliminary, rerun_of, two known breaks and a left-out region-month), so that
+their sentences are rendered with every word set and every count 1, as build prompt 3.1 asks of a rule that takes words
+from the specification; until v1.3.0 they were rendered only with the words of the matrix test.
+v1.4.0 (W1): Question 2 of the sheet of the second_long base reads "largest for <stratum>", and, with the words of its
+top stratum replaced by "with high income", "largest in the stratum (with high income)"; both pass check_wording(), and the
+planted "largest for with high income" is found.
+v1.4.0 (W2): the eighth base has units.person false, so that the sentence that the counts are not of persons is
+rendered with every word set and every count 1; check_person_sentence() passes on it and on second_long (units.person
+true), and finds the sentence removed from the first and planted in the second.
+v1.4.0 (J5): the eighth base is in mode exceptions with both rules of the request applied (minn 1, and the units outside
+the grid declared), so that their sentences in "Data and strata" are rendered with every word set and every count 1.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
 import argparse
@@ -156,10 +168,11 @@ SDB_OUT = {("Region B", "2025-02"): {"sex": {"0–17": (5, 1), "18–64": (7, 2)
            ("Region C", "2025-04"): {"age": {"Kvinnor": (3, 1)}}}
 
 
-def sdb_spec(d, yearly):
+def sdb_spec(d, yearly, record=False):
     """v1.2.0: a synthetic export of the statistical database with units outside the stratum grid declared, the monthly
     export analysed for February to May (four of its six months) or its annual twin; the spec is the draft of stage 1,
-    which gives the declared totals."""
+    which gives the declared totals. v1.4.0 (F2): with record, the monthly spec also carries the status preliminary,
+    rerun_of, two known breaks and a left-out region-month (make_sdb.record_fields())."""
     os.makedirs(d, exist_ok=True)
     name = "sdb_year" if yearly else "sdb_month"
     x = make_sdb.write_export(os.path.join(d, f"{name}.xlsx"), monthly=not yearly, outside=SDB_OUT)
@@ -176,6 +189,8 @@ def sdb_spec(d, yearly):
     og = {"meaning": "Contacts whose sex or age group falls outside the published categories.",
           "source": "Units planted by the tests"}
     sp = make_sdb.spec(x, periods, prof, sid=f"SYN-20261124-{name.replace('_', '-')}", outside_grid=og, sv=False)
+    if record:                                                                                 # v1.4.0, F2
+        sp = make_sdb.record_fields(sp)
     path = make_sdb.write_spec(sp, os.path.join(d, f"{name}.yaml"))
     _, res, files = run_analysis.stage1(path, os.path.join(d, "stage1"))
     with open(files["spec_draft"], encoding="utf-8") as f:
@@ -315,7 +330,9 @@ def main(argv=None):
              ("minn", minn.write_inputs(d)),
              ("second_long, one period", one_period_spec(os.path.join(out, "specs", "second_long_one"))),   # v1.0.1
              ("statistical database, months 2 to 5 of 6", sdb_spec(os.path.join(out, "specs", "sdb_month"), False)),  # v1.2.0
-             ("statistical database, one year", sdb_spec(os.path.join(out, "specs", "sdb_year"), True))]
+             ("statistical database, one year", sdb_spec(os.path.join(out, "specs", "sdb_year"), True)),
+             ("statistical database, months 2 to 5, with the record fields",                              # v1.4.0, F2
+              sdb_spec(os.path.join(out, "specs", "sdb_record"), False, record=True))]
     n_one, n_one_texts = 0, 0
     total, texts = 0, 0
     sheet_files = []
@@ -332,6 +349,40 @@ def main(argv=None):
             res_json = json.load(f)
         R0 = K.Results(res_json, spec)
         strata = list(R0.words.values())
+        if bname in ("second_long", "statistical database, months 2 to 5, with the record fields"):   # W2 (v1.4.0)
+            full_ = open(os.path.join(bo, f"{pid}_full_report.md"), encoding="utf-8").read()
+            sh_ = open(os.path.join(bo, f"{pid}_report_sheet.html"), encoding="utf-8").read()
+            person = specmod.unit_is_person(spec)
+            sent = f"The counts are of {spec['units']['plural']}, not of persons"
+            clean = C.check_person_sentence(spec, full_)[0] + C.check_person_sentence(spec, sh_)[0]
+            planted = (full_.replace(sent, "The counts", 1) if not person else
+                       full_.replace("Methods\n\n", f"Methods\n\n{sent}. ", 1))
+            chk(f"W2 ({bname}, units.person {person}): the sentence that the counts are not of persons stands in the full "
+                f"report and the sheet {'only where the unit is not a person' if person else 'where the unit is not a person'}"
+                f" (clean control), and the planted {'sentence' if person else 'removal'} is found",
+                clean == 0 and (sent in full_) == (not person) and planted != full_
+                and C.check_person_sentence(spec, planted)[0] == 1, f"{clean}")
+        if bname == "statistical database, months 2 to 5, with the record fields":                  # J5 (v1.4.0)
+            full_ = open(os.path.join(bo, f"{pid}_full_report.md"), encoding="utf-8").read()
+            n_ra = len(spec["rules_applied"])
+            chk(f"J5 ({bname}): both rules of the request applied stand in Data and strata with their cases (C29 passes, "
+                f"{n_ra} rules), and pass check_wording() above",
+                n_ra == 2 and C.check_rules_applied(spec, full_)[0] == 0 and re.sub(r"\s+", " ", full_).count(C.RULE_SENTENCE) == 2)
+        if bname == "second_long":                       # W1 (v1.4.0): the guard of Question 2, and its planted error
+            al = spec["outcomes"][0]["alias"]
+            shw = report_sheet.Sheet(R0, spec, spec["outcomes"][:3])
+            sid = int(R0.S[al + ".d.gamma_msq_top_sd"]["value"])
+            q_plain = re.sub(r"<[^>]+>", "", shw.q2(al))
+            shw.words[sid] = "with high income"
+            q_prep = re.sub(r"<[^>]+>", "", shw.q2(al))
+            g_ok = C.check_wording(spec, q_prep, ["with high income"])[0]
+            g_bad = C.check_wording(spec, q_prep.replace("largest in the stratum (with high income).",
+                                                         "largest for with high income."), ["with high income"])[0]
+            g_for = C.check_wording(spec, q_plain, [R0.words[sid]])[0]
+            chk("W1: Question 2 reads 'largest for <stratum>' (no finding), and 'largest in the stratum (<stratum>)' where "
+                "the words begin with a preposition (no finding); the planted 'largest for with high income' is found",
+                "The departures were largest for " in q_plain and q_prep.endswith("largest in the stratum (with high income).")
+                and g_ok == 0 and g_for == 0 and g_bad >= 1, f"{q_plain[-60:]} / {q_prep[-60:]} / {g_ok} {g_for} {g_bad}")
         figs = []
         for fn in sorted(os.listdir(bo)):                        # the figures of the run, for the captions
             m = re.fullmatch(re.escape(pid) + r"_(fig\w+?)(?:_(\w+))?\.png", fn)
@@ -410,7 +461,7 @@ def main(argv=None):
         npr, lpr = C.check_period_range(R0, spec, texts0, key_rows(bo, pid))
         chk(f"base {bname}: the report sheet, the full report with its captions and Figure 1 name the periods of the "
             f"analysis, and no report writes periods.first or periods.last (clean control)", npr == 0, "; ".join(lpr))
-        if bname.startswith("statistical database, months"):         # v1.2.0, item 5: planted errors on the sheet
+        if bname == "statistical database, months 2 to 5 of 6":       # v1.2.0, item 5: planted errors on the sheet
             a_, b_ = R0.render("periods.analysis_first", "period")[0], R0.render("periods.analysis_last", "period")[0]
             sf, sl = R0.render("periods.first", "period")[0], R0.render("periods.last", "period")[0]
             n_a, n_s = R0.S["periods.analysis_n"]["value"], R0.S["periods.n"]["value"]

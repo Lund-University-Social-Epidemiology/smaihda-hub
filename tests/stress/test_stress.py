@@ -88,7 +88,7 @@ def make(out, n_min=10, tag=""):
                              for i, x in enumerate(AGE)]),
             dict(variable="edu", name="edu", label="education", margin="All",
                  categories=[dict(label=x, text=f"with {x.lower()} education", code=i + 1) for i, x in enumerate(EDU)])],
-        period=dict(variable="none", label="table", periods=["cross-section"], pooled=True),
+        period=dict(variable="none", label="table", plural="tables", periods=["cross-section"], pooled=True),
         settings=dict(B=200), masking=dict(primary="complete_case", sensitivity=[]), sensitivity_extra=[],
         design_constants=[], figures=dict(examples=["A17", "A30", "A46"]), report=dict(title="Stress case"), toolkit={})
     sp = os.path.join(out, f"stress_spec{tag}.yaml")

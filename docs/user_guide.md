@@ -2,6 +2,8 @@
 
 How to get an S-MAIHDA analysis from smaihda-hub, by one of three routes: with an AI assistant, by hand with Python, or with R or Stata alone. The pipeline, the defaults, the keys and the checks are described in `docs/how_the_hub_works.md`, which this guide does not repeat.
 
+You are the **requester**: you make the choices of an analysis, in the request and at each stop. The **maintainer**, Johan Öberg, decides the data gate where the status of the data is unclear, receives the gaps of the toolkit, and makes its releases.
+
 ## 1. What goes in and what comes out
 
 **What goes in.** A binary outcome, a share of cases, by area and by sociodemographic stratum, from one of two kinds of data:
@@ -20,7 +22,7 @@ Register microdata, pseudonymised data, unpublished tables from the systems of a
 
 ## 2. The request
 
-Copy `templates/request_template.md`, fill in what you know, and leave a field empty if you are unsure. The sections are the analysis (name, purpose, level, language of the report sheet), the data, the outcomes, the areas and strata, the period, the choices with a default, and optional details. An empty field is not an error: the analysis chat proposes a value in the draft specification, or asks you, before the specification is locked. Keep a default unless you have a reason to change it. The section "What the hub does not do" lists what stops an analysis, so that it can be settled before it starts.
+Copy `templates/request_template.docx`, the request in Word (Windows or Mac), in English, and fill in what you know: type in the grey fields and tick the boxes, one box for each choice unless the question says otherwise. Each answer stands in a field with a fixed tag, through which the analysis chat reads it (`python -m hub.request_template parse <file>`). The sections are the requester (not written in any report), the analysis (short name, purpose, package, language of the report sheet, how the analysis runs), the data (with the data file, which is always attached, and the files that describe the data), the areas, groups and period (with the geographic level and the unit of analysis), the outcome, the settings with their grey defaults, and the rules for cases that only the data show; Appendix A holds outcomes 2 and 3, and Appendix B the advanced options. The form asks for no word forms: the analysis chat writes the words of the reports in English and Swedish from the request and the data, and the data report lists them. An empty field is not an error: the analysis chat proposes a value in the draft specification, or asks you, before the specification is locked. Keep a default unless you have a reason to change it. The section "What the hub does not do" lists what stops an analysis, so that it can be settled before it starts.
 
 For a Swedish report sheet, give the Swedish words of section 4: the area, the name and the case of each outcome, the dimensions and their categories, the counts and the period, each in singular and plural, and a Swedish title, definition and note where you give the English ones. A Swedish name of the dataset and of each area is optional; by default the published name is used.
 
@@ -46,11 +48,15 @@ A table of counts must publish its totals (the area totals and the national tota
 - paste `docs/claude/project_instructions.md` as the instructions of the project;
 - keep two documents in the project: `claude/HUB_changelog.md`, which names the release in force (its tag and commit, the engine, the known defects), and `claude/HUB_registry.md`, a row per analysis delivered. A build chat writes the first after each release, and the analysis chat adds a row to the second.
 
-**An analysis chat.** For each analysis, start a new chat in the project, attach the filled request and the data file, and write: "This is an analysis chat. The filled request template and the data file are attached." The assistant follows `docs/claude/analysis_guide.md` of the release in force. It clones the release, checks it against its manifest, reads the data with a profile (or drafts one with you), runs stage 1, and asks about each empty field of the request.
+With Claude Code, a project of Claude Code of your own does the same: `docs/claude/setup_claude_code.md` sets it up, and `CLAUDE.md` of the repository holds the rules of the project instructions.
 
-**The two STOPs.**
-1. After stage 1 it shows you the data report and the draft specification (and a new profile, if one is needed). You approve them or change them. The approved specification is locked before any measure is estimated.
-2. After the analysis it delivers the package, once every check has passed, and adds a row to the registry.
+**An analysis chat.** For each analysis, start a new chat in the project, attach the filled request, the data file and the files that describe it, and write: "This is an analysis chat. The filled request template and the data file are attached." The assistant follows `docs/claude/analysis_guide.md` of the release in force. It clones the release, checks it against its manifest, reads the request and the data with a profile (or drafts one with you), asks about each empty field of the request, and runs stage 1.
+
+**The mode.** Section 1 of the request chooses how the assistant stops:
+- **Stop at exceptions** (the default). The request answers in advance what the stops would ask: the status, whether the unit is a person, the known breaks, the area-periods to leave out, and a rule for each case that only the data show (section 7 of the request: an area or a stratum below the minimum size, units outside the stratum grid). The assistant checks that the request is complete and agrees with the data, runs stage 1, and where the data report shows nothing that the request leaves open, locks the specification and runs to the package without stopping. It stops where the status of the data is unclear, where a check fails or the toolkit refuses, and where the data show a case that the request does not settle. Each rule that it applies stands with its case in the analysis log and in the full report.
+- **Stop at each step.** After stage 1 the assistant shows you the data report and the draft specification (and a new profile, if one is needed). You approve them or change them. The approved specification is locked before any measure is estimated.
+
+In both modes, once every check has passed, the package is reviewed in a review chat (`docs/maintenance/analysis_review_prompt.md`) before it is delivered to you, and the assistant then adds a row to the registry, with the mode and the outcome of the review.
 
 **What the assistant may and may not do.** It may read and inspect your data, draft the specification and a profile, run the toolkit of the release in force, and write its own observations in the section "Analyst notes" of the full report, with keys. It may not edit or patch the toolkit, commit to either repository, compute a reported measure with code of its own, type a number by hand, or work around a refusal. A gap (something the toolkit cannot do) is described to you as the text of a GitHub issue, and a build chat fixes it in a new release.
 
@@ -67,7 +73,7 @@ The hub's own pipeline, with R for the twin of the engine and the random-effects
    bash setup.sh
    ```
    `setup.sh` installs what is missing (R with lme4, the Python packages, Chromium for the PDF of the report sheet) and records the versions.
-2. `python run_analysis.py inspect --data <file> --profile <name or path>` lists the columns of the file and their values, to draft a specification.
+2. `python run_analysis.py inspect --data <file> --profile <name or path>` lists the columns of the file and their values, to draft a specification; for a wide export of the statistical database, its title, index columns with their values, periods, measures, codes and footer.
 3. Copy `templates/spec_template.yaml`, which explains every field, and fill it in. The specs under `tests/` are complete examples (`tests/golden/vt/spec.yaml`).
 4. `python run_analysis.py stage1 --spec <spec.yaml> --out <folder>` reads the data, builds the stratum tables and writes the data report and a draft specification `<ID>_spec_draft.yaml`, with the published totals as checksums. It estimates nothing.
 5. Read the data report. Edit the draft where it needs it, check every field against the data report, and save it as `<ID>_spec.yaml`: that is your approval.
@@ -88,4 +94,4 @@ At level publication, the package of the hub holds a Stata validation kit: the s
 - The defaults of the specification: `docs/how_the_hub_works.md`, section "Defaults of the specification".
 - The rules of the reports (numbers, terms, content, style, and the Swedish glossary of the report sheet): `docs/reporting_rules.md`.
 - The method: the S-MAIHDA preprint (doi:10.64898/2026.08.17.26360592) and the ESS preprint (doi:10.64898/2026.10.20.26366006), cited in `README.md`.
-- A gap, something the hub cannot do: it is recorded in the analysis log, described as the text of a GitHub issue, and fixed by a build chat in a new release (`docs/claude/analysis_guide.md`, section 7; `docs/maintenance/README.md`).
+- A gap, something the hub cannot do: it is recorded in the analysis log, described as the text of a GitHub issue, and fixed by a build chat in a new release (`docs/claude/analysis_guide.md`, section 7, "A gap"; `docs/maintenance/README.md`).

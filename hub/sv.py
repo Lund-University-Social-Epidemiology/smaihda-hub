@@ -136,6 +136,8 @@ PHRASES = {
     "q1_bm_not": " Målnivån, högst {x}, uppnåddes inte totalt men i {n} av {N} {Aw}.",
     "q2": ("I {n} av {K} {Sw} avvek den lokala skillnaden efter {dimp} från den gemensamma skillnaden för alla {Ap} med "
            "mer än 1,96 standardfel, medan {x} kunde väntas av slumpen. Avvikelserna var störst för {s1}"),
+    "q2_prep": ("I {n} av {K} {Sw} avvek den lokala skillnaden efter {dimp} från den gemensamma skillnaden för alla {Ap} "   # W1
+                "med mer än 1,96 standardfel, medan {x} kunde väntas av slumpen. Avvikelserna var störst i stratumet {s1}"),
     "q3_same": ("Den kontextuella struktureringen var {bs}: coAUC* {x} för strata och {y} med {Ap} som enda kontext. Strata "
                 "stod för {z} av variansen mellan {Up} (VPC*)."),
     "q3_diff": ("Den kontextuella struktureringen var {bs} för strata och {br} med {Ap} som enda kontext: coAUC* {x} "
@@ -174,6 +176,8 @@ PHRASES = {
     "breaks_head": "Kända brott i rapporteringen:",                                   # v1.3.0, Q3
     "break_item": "Från {period}, i {where}: {event}",
     "every_area": "alla {Ap}",
+    "every_period": "alla {Pp}",                                                        # v1.4.0, B6
+    "not_person": "Talen räknar {Up}, inte personer.",                                  # v1.4.0, W2
 }
 MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november",
           "december"]

@@ -19,14 +19,15 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `build.period_count_test_pass` | flag | The periods of the analysis equal those of the spec | data report | `hub/build_strata.py (SI-7)` |
 | `build.extract_date` | date | Extract date of the source (spec source.extract_date) | spec | `hub/build_results.py` |
 | `build.source_title` | text | Title of the source file | data report | `hub/build_strata.py (SI-7)` |
+| `build.margins` | text | Origin of the totals and margins of the build: published (by the source), strata (built by the hub as sums of the strata, margins.generate of the profile) or records (built from the records by the microdata reader); with strata or records the keys and fields named published hold the built totals (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
 | `build.cells_count` | count | Cells of the source file holding a count, all rows and periods | data report | `hub/build_strata.py (SI-7)` |
 | `build.cells_masked` | count | Cells of the source file masked by the publisher (code of the profile) | data report | `hub/build_strata.py (SI-7)` |
 | `build.cells_unreported` | count | Cells of the source file not reported (code of the profile) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.K_n_gt_0` | count | Strata with at least one individual after complete case | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.N` | count | Individuals analysed (complete case) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.cases` | count | Cases analysed (complete case) | data report | `hub/build_strata.py (SI-7)` |
-| `<o>.build.published_national_total` | count | Published national total of the included periods | data report | `hub/build_strata.py (SI-7)` |
-| `<o>.build.published_national_cases` | count | Published national cases of the included periods | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.published_national_total` | count | Published national total of the included periods; the total built by the hub where build.margins is strata or records | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.published_national_cases` | count | Published national cases of the included periods; the cases built by the hub where build.margins is strata or records | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.area_periods` | count | Area-periods of the analysis (areas times periods) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.area_periods_nonreported` | count | Area-periods not reported by the area | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.area_periods_reported` | count | Area-periods reported | data report | `hub/build_strata.py (SI-7)` |
@@ -56,6 +57,10 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `<o>.build.left_out_cases` | count | Cases of the area-periods left out on the user's decision | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.left_out_share` | percent | Individuals left out on the user's decision as a share of the published national total | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.left_out_area_periods` | count | Area-periods left out on the user's decision | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.anomaly_share_flags` | count | Area-periods flagged by the rule on the share of cases: the difference from the national share of the period, against its median for the area (settings.anomaly_share), with more than one period (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.level_shifts` | count | Areas with periods on both sides of a known break, whose level shift of the difference from the national share is reported (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.level_shift_flags` | count | Of these, the level shifts flagged by the limits of settings.anomaly_share (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
+| `<o>.build.left_out_areas` | count | Areas left out as a whole on the user's decision, every period (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.build.left_out_list` | periods | The area-periods left out on the user's decision, as 'area period, ...' ('area, ...' with one period) | data report | `hub/build_results.py` |
 | `<o>.build.anomaly_flags` | count | Area-periods flagged by the anomaly rule of the data report (reported, not acted on) | data report | `hub/build_strata.py (SI-7)` |
 | `<o>.VPC_A` | percent | VPC of the area, crude, with its interval | engine 'VPC_A, crude'; B.3 | `hub/run_engine.py (SI-2)` |
@@ -306,7 +311,7 @@ An array value is written `{arrays.<array>[<selection>].<field>|spec}`, for exam
 | `tableA.<o>` | `area` | area_name, periods.<period>.n, periods.<period>.cases, periods.<period>.share, periods.<period>.unreported, periods.<period>.masked, periods.<period>.left_out (with exclude_area_periods), total, total_cases, total_share | Table A: individuals, cases and the share of cases analysed by area and period, whether the area-period was reported or left out on the user's decision, and the number of masked cells | `hub/build_results.py` |
 | `left_out` | `area;period` | area_name, index | The area-periods left out on the user's decision, with the index of their entry in exclude_area_periods of the spec (present only with exclude_area_periods) | `hub/build_results.py` |
 | `breaks` | `index` | period, areas | The known breaks in the reporting (source.breaks of the spec): the first period and the areas, all or a list of labels; the event and its source are texts of the spec (present only with source.breaks) | `hub/build_results.py` |
-| `series.<o>` | `period` | n, cases, share, n_published, share_published | The series by period: individuals and cases analysed and published, with their shares | `hub/build_results.py` |
+| `series.<o>` | `period` | n, cases, share, n_published, share_published | The series by period: individuals and cases analysed and published (built by the hub where build.margins is strata or records), with their shares | `hub/build_results.py` |
 | `flags.<o>` | `area;period` | area_name, ratio, direction | The anomaly flags of the data report: the area-period, its share of the national total of the period against the median share of the area (ratio), and the direction (reported, not acted on) | `hub/build_results.py` |
 | `sensitivity` | `outcome;tag` | version, kind, N, K, and the measures prevalence, VPC_ASD_crude, CCI_crude, VPC_ASD_std_uncorr, VPC_ASD_std_corr, VPC_A_std_corr, CCI_std_corr, AUC, AUC_area, AUC_s, AUC_area_ear, decomp_CCI, decomp_G, decomp_CMI | The sensitivity analyses as printed (percent to 2 decimals, decomposition to 1); H1 is the main analysis | `hub/sensitivity.py (SI-3)` |
 | `bootstrap` | `outcome;key` | measure, estimate, within_recentred_lo, within_recentred_hi, shift, within_raw_lo, within_raw_hi, cluster_lo, cluster_hi | The comparison of intervals of SI-5 (level publication), as printed | `hub/bootstrap_compare.py (SI-5)` |

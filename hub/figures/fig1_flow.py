@@ -31,7 +31,7 @@ def draw(R, spec, outdir, log):
     F = Fig(R, spec, "fig1", log)
     outs = spec["outcomes"]
     P = spec["period"].get("label", "period")
-    Pp = spec["period"].get("plural", P + "s")                                     # L6
+    Pp = specmod.period_words(spec)[1]                                     # L6
     (AP, APp), (SP, SPp) = specmod.area_period(spec), specmod.stratum_period(spec)   # L6, V8, V9
     al0 = outs[0]["alias"]
     L = F.lab
@@ -68,7 +68,8 @@ def draw(R, spec, outdir, log):
                    f"{AP if R.S[al + '.build.area_periods']['value'] == 1 else APp} reported")
     box(X, 89, W, 3.0 + 2.05 * len(src), src, fs=7.4, bold=(0,))
     arrow(X, 89 - (3.0 + 2.05 * len(src)) / 2, X, 76.5)
-    tot = ["Published national totals"] + [f"{o['label']} N = {L(o['alias'] + '.build.published_national_total', 'n')}" for o in outs]
+    built = R.S.get("build.margins", {}).get("value", "published") != "published"       # v1.4.0, B3
+    tot = ["Published national totals" if not built else "National totals built by the hub"] + [f"{o['label']} N = {L(o['alias'] + '.build.published_national_total', 'n')}" for o in outs]
     box(X, 72.5, W, 2.6 + 2.05 * len(tot), tot, bold=(0,))
     arrow(X, 72.5 - (2.6 + 2.05 * len(tot)) / 2, X, 57.5)
     arrow(X, 63, XR - WR / 2, 63)

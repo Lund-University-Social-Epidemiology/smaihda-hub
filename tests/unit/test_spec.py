@@ -77,6 +77,95 @@ for bad_spec, what, word in (
         check(f"refused: {what}", False, "no error")
     except S.SpecError as e:
         check(f"refused: {what}", word in str(e), str(e))
+# v1.4.0, J5 (V24): the mode, the rules of the request and the rules applied; B1: the English plurals by default
+import copy as _copy
+d = os.path.dirname(src)
+check("J5: a specification without mode has mode steps and the rules stop (the flow of v1.3.0)",
+      sp["mode"] == "steps" and sp["rules"] == {"no_stratum_reaches_minn": "stop", "outside_grid": "stop"}
+      and sp["rules_applied"] == [])
+ok_x = _copy.deepcopy(sp)
+ok_x.update(mode="exceptions", rules={"no_stratum_reaches_minn": "minn_1"},
+            rules_applied=[{"rule": "no_stratum_reaches_minn", "case": "A stratum reaches the minimum size in no region."}])
+ok_x["settings"] = dict(sp["settings"], minn=1)
+S.validate(S.with_defaults(ok_x), d)
+check("J5: mode exceptions with the rule minn_1 applied and settings.minn 1 accepted (clean control)", True)
+for mut, what, word in (
+        (lambda x: x.update(mode="fast"), "a mode other than exceptions or steps", "mode"),
+        (lambda x: x.update(rules={"no_stratum_reaches_minn": "drop"}), "a value of a rule outside its choices", "minn_1"),
+        (lambda x: x.update(rules={"masked": "stop"}), "a rule the hub does not have", "rules.masked"),
+        (lambda x: x["settings"].update(minn=10), "the rule minn_1 applied with settings.minn 10", "settings.minn"),
+        (lambda x: x.update(rules={}), "a rule applied that the request left at stop", "is stop in the request"),
+        (lambda x: x.update(mode="steps"), "a rule applied in mode steps", "only in mode exceptions"),
+        (lambda x: x["rules_applied"][0].update(case=""), "a rule applied without its case", "case"),
+        (lambda x: x.update(rules={"outside_grid": "declare"}, rules_applied=[{"rule": "outside_grid", "case": "Units."}]),
+         "the rule outside_grid applied with no outcome declaring the units", "no outcome declares")):
+    bad = _copy.deepcopy(ok_x)
+    mut(bad)
+    try:
+        S.validate(S.with_defaults(bad), d)
+        check(f"J5 refused: {what}", False, "no error")
+    except S.SpecError as e:
+        check(f"J5 refused: {what}", word in str(e), str(e))
+# v1.4.0, V23 after the review of STOP B (Johan, 2026-12-05): the code forms no plural
+import yaml as _yaml
+raw = _yaml.safe_load(open(src, encoding="utf-8"))
+
+
+def v23(mut):
+    """The errors of validation of the golden VT spec changed by mut, or "" where it validates."""
+    x = _copy.deepcopy(raw)
+    mut(x)
+    try:
+        S.validate(S.with_defaults(x), d)
+        return ""
+    except S.SpecError as ex:
+        return str(ex)
+
+
+def setw(path_, val):
+    def f(x):
+        node = x
+        for k_ in path_[:-1]:
+            node = node[k_]
+        if val is None:
+            node.pop(path_[-1], None)
+        else:
+            node[path_[-1]] = val
+    return f
+
+
+clean = [("county, counties", lambda x: x["area"].update(label="county", plural="counties")),
+         ("child, children", lambda x: x["units"].update(singular="child", plural="children")),
+         ("census, censuses", lambda x: x["period"].update(label="census", plural="censuses")),
+         ("no period word at all (period, periods)", lambda x: [x["period"].pop(k_) for k_ in ("label", "plural")])]
+for what, mut in clean:
+    err = v23(mut)
+    check(f"V23 clean control: {what} validates", err == "", err[:200])
+planted = [("units.plural missing", setw(["units", "plural"], None), "units.plural missing"),
+           ("area.plural missing", setw(["area", "plural"], None), "area.plural missing"),
+           ("period.plural missing beside its label", setw(["period", "plural"], None), "period.plural missing"),
+           ("a case_words.plural missing", lambda x: x["outcomes"][0].update(case_words={"singular": "long wait"}),
+            "case_words.plural missing"),
+           ("area.plural 'countys'", lambda x: x["area"].update(label="county", plural="countys"),
+            "area.plural 'countys' is 'county' with an s"),
+           ("period.plural 'censuss'", lambda x: x["period"].update(label="census", plural="censuss"),
+            "period.plural 'censuss' is 'census' with an s"),
+           ("units.plural 'contacts within 90 days', a number in the words of the unit",
+            setw(["units", "plural"], "contacts within 90 days"), "units.plural 'contacts within 90 days' holds a number")]
+for what, mut, word in planted:
+    err = v23(mut)
+    check(f"V23 refused with its question: {what}", word in err and "Question for the user" in err, err[:300])
+x_ = _copy.deepcopy(raw)
+x_["units"]["plural"] = "contacts within ninety days"
+tp = S.text_problems(S.with_defaults(x_))
+tp0 = S.text_problems(S.with_defaults(raw))
+check("C1 after the review of STOP B: a number word in units.plural ('contacts within ninety days') is refused at locking "
+      "(quoted_texts holds the words of the unit, the area, the group and the period); the golden spec is clean",
+      any(p_.startswith("units.plural: a number word 'ninety'") for p_ in tp) and not tp0, f"{tp} {tp0}")
+check("quoted_texts holds the words of the unit, the area, the group and the period in English, and not the category "
+      "labels of the dimensions", {"units.singular", "units.plural", "area.label", "area.plural", "area.group.label",
+                                   "period.label", "period.plural"} <= {q[0] for q in S.quoted_texts(S.with_defaults(raw))}
+      and not any(q[0].startswith("sociodemographic") for q in S.quoted_texts(S.with_defaults(raw))))
 # locking: a copy beside the data path so that relative paths still resolve
 tmpd = tempfile.mkdtemp(dir=os.path.dirname(src))
 try:

@@ -54,6 +54,7 @@ sociodemographic:
 period:
   variable: year
   label: year
+  plural: years
   periods: ["2026"]
   pooled: true
 settings: {B: 200}

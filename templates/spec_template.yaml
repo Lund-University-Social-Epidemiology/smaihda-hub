@@ -14,6 +14,15 @@ status: preliminary                    # preliminary | final (default final): th
                                        # commented line with its question; written by the user's decision, the log
                                        # records it as USER, and a preliminary analysis says so on the report sheet,
                                        # in the full report, in the analysis log and in the registry row
+mode: exceptions                       # exceptions | steps (v1.4.0): how the analysis chat stops, from section 1 of the
+                                       # request; a specification without it has steps, the flow of v1.3.0
+rules:                                 # (mode exceptions) the rule of the request for each case that only the data show
+  no_stratum_reaches_minn: stop        # stop | minn_1 (then settings.minn: 1): an area in which no stratum reaches
+                                       # minn, or a stratum that reaches it in no area
+  outside_grid: stop                   # stop | declare (then outcomes[].outside_grid with the meaning and the source
+                                       # of the request): units outside the stratum grid
+rules_applied: []                      # written by the analysis chat: each rule applied, {rule: ..., case: <the case in
+                                       # words>}; the run records it in the analysis log and "Data and strata" (C29)
 # rerun_of:                            # (only for a rerun, docs/claude/analysis_guide.md section 8) the delivery replaced
 #   spec_sha256: <SHA-256 of its locked specification>
 #   release: v1.2.0                    # the toolkit release of that delivery
@@ -29,6 +38,8 @@ source:
                                        # socialstyrelsen_sdb_year (periods: ["2025"]). Without its totals, a copy of the
                                        # profile with margins: {generate: true}, where no cell is masked
   dataset: "Name of the dataset as the publisher gives it"
+# publisher: "The publisher"           # (optional) first in the column Source of the registry row; default the
+                                       # publisher of the source profile, where the profile names one
   title_startswith: "Title row of the export"      # (optional) checked against the file
   url: https://...
   extract_date: YYYY-MM-DD
@@ -49,8 +60,18 @@ source:
 #     event: The regions report to the national waiting-time database from this month.
 #     source: The publisher's documentation, in words.
 #     sv: {event: Regionerna rapporterar till den nationella väntetidsdatabasen från denna månad.}   # with sv
+# documents:                           # (optional) the files that describe the data (metadata, the publisher's handbook,
+#   - path: metadata.xlsx              # the file of missing reporting), from the folder of this spec; listed with their
+#     description: The metadata of the table.   # SHA-256 in the data report and the analysis log, and copied into
+#     licence: CC0 1.0                 # the package where the licence allows, otherwise referenced (url, optional)
+# unreported_expected:                 # (optional) the area-periods that the source says are not reported, from its file
+#   - area: Region Halland             # of missing reporting; compared in both directions with the area-periods coded
+#     periods: [2025-12]               # as not reported in every cell, and a difference stops stage 1 (a list, or all)
+#     source: The file of missing reporting of the publisher, in words.
 
-units: {singular: individual, plural: individuals}       # (optional) the unit of the published counts
+units: {singular: individual, plural: individuals}       # (optional) the unit of the published counts, both words
+                                                         # (v1.4.0: the hub forms no plural); person: false
+                                                         # (default true) where the unit is not a person (a contact)
 #  sv: {singular: individ, plural: individer}              # with report_language sv: the Swedish words
 
 outcomes:                              # analysed apart, never pooled
@@ -73,7 +94,7 @@ outcomes:                              # analysed apart, never pooled
       source: The publisher's documentation, or the user's reading, in words    # not analysed. meaning: what they are,
       n: 0                             #   a sentence; source: where that comes from. n and cases: their totals over the
       cases: 0                         #   periods, from the draft of stage 1; required at locking (hub/spec.py V13)
-    case_words: {singular: case, plural: cases}         # (optional) the case in running text
+    case_words: {singular: case, plural: cases}         # (optional) the case in running text, both words
 #     sv: {singular: fall, plural: fall}                  # with report_language sv: the Swedish words
 #   microdata:                         # survey microdata only (profile microdata_csv): the column of the outcome, the
 #     variable: poorhealth             # values that make a case, and the values counted in the denominator (optional;
@@ -89,7 +110,7 @@ outcomes:                              # analysed apart, never pooled
 area:
   variable: Region                     # the column of the source
   label: region                        # the area in running text (region, country, municipality)
-  plural: regions
+  plural: regions                      # required: the hub forms no plural (v1.4.0)
 # sv: {label: region, plural: regioner}   # with report_language sv: the Swedish words
   margin: All regions                  # the label of the margin row of the source
   categories:                          # the areas to keep, in the order of the tables
@@ -113,8 +134,8 @@ sociodemographic:                      # the order of dimensions and categories 
 
 period:
   variable: year_month
-  label: month                         # (optional) the word for a period
-  plural: months                       # (optional) its plural; default the label with an s
+  label: month                         # (optional, with its plural) the word for a period; neither: period, periods
+  plural: months                       # its plural, required with the label: the hub forms no plural (v1.4.0)
 # sv: {label: månad, plural: månader}  # with report_language sv
   periods: [YYYY-MM]
   pooled: true                         # the only option of the hub
@@ -130,7 +151,9 @@ settings: {}                           # (optional) minn, B, seed, small_stratum
 
 exclude_area_periods: []               # (optional) area-periods left out on the user's explicit decision only, each with
 #   - area: Region Halland             # an area of the spec (label, code or short)
-#     period: 2025-12                  # a period of the spec
+#     period: 2025-12                  # a period of the spec, or all: the area left out as a whole, as one entry for
+                                       # each period (also with one period); at least two areas must remain, and an
+                                       # example area of figures.examples cannot be left out as a whole
 #     reason: Why it is left out, in a sentence.
 #     source: Where the decision and its ground come from, in words.
 #     sv: {reason: Varför den utelämnas.}   # with report_language sv

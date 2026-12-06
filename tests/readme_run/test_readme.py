@@ -1,5 +1,5 @@
 """
-Without Claude (build prompt, step 3, test 9): the command of the README, run as a subprocess in a fresh folder,
+Without Claude (build prompt, step 3, test 9): the command of docs/how_the_hub_works.md ("Running an analysis"), run as a subprocess in a fresh folder,
   python run_analysis.py run --spec tests/golden/vt/spec.yaml --out <folder>
 must end with every check passed and a package, and its locked results must equal those of the golden VT test
 (tests/golden/vt/test_results.py, which checks them against the VT file): every scalar and every array identical, the
@@ -8,7 +8,7 @@ sheet (PDF and HTML), the keys files, the analysis log and MANIFEST.sha256. The 
 the glmer values (PRINTED of tests/golden/vt/re_tolerance.py, rule (1) of decision a) must be that of the keys files of
 this run: every glmer key written in the full report with the spec of PRINTED, every key of PRINTED written, and no
 glmer key on the report sheet. In GitHub Actions the same command runs
-after the README's setup commands, with no Claude taking part, which is the standing proof.
+after the setup commands of docs/how_the_hub_works.md, with no Claude taking part, which is the standing proof.
 
 v1.3.0 (task of 2026-11-24; D6, S2, V1 and V2, and A5 of the review of STOP A):
 - D6: the check command of HANDOFF.md (python -m hub.check_report ... --full-report) runs in the unpacked README
@@ -20,6 +20,9 @@ v1.3.0 (task of 2026-11-24; D6, S2, V1 and V2, and A5 of the review of STOP A):
   control of the comparison of a package with its own rerun).
 - S2: the same specification with rerun_of gives the package <ID>_r2_package.zip and the registry row
   <ID>_r2_registry_row.md, and its analysis log holds the row of the rerun; the first run gives <ID>_package.zip.
+- F3 of the review of v1.3.0 (v1.4.0): the column Source of the registry row begins with the publisher, from the profile
+  of the golden VT case and from source.publisher of the rerun; the generic profile of the first run gives the dataset
+  alone.
 Run: python tests/readme_run/test_readme.py --reference <folder of the golden VT results test> [--out <folder>]
      [--no-pdf] [--no-manifest]
 Without --reference, the results are checked for the package only.
@@ -59,7 +62,7 @@ def main(argv=None):
     cmd += ["--no-pdf"] if a.no_pdf else []
     cmd += ["--no-manifest"] if a.no_manifest else []
     p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
-    chk("the README command ends with every check passed", p.returncode == 0,
+    chk("the command of docs/how_the_hub_works.md ends with every check passed", p.returncode == 0,
         (p.stdout + p.stderr).strip().splitlines()[-1][:300] if (p.stdout + p.stderr).strip() else "")
     pkg = os.path.join(out, f"{PID}_package.zip")
     if p.returncode == 0 and os.path.exists(pkg):
@@ -71,6 +74,10 @@ def main(argv=None):
             f"{len(names)} files" + (f"; missing {missing}" if missing else ""))
     else:
         chk("the package holds the full report, the sheet, the keys, the log and the manifest", False, "no package")
+    row = os.path.join(out, f"{PID}_registry_row.md")                  # v1.4.0, F3: the publisher first
+    cell = open(row, encoding="utf-8").read().splitlines()[2].split(" | ")[2] if os.path.exists(row) else ""
+    chk("F3: the column Source of the registry row of the golden VT case begins with the publisher of its profile",
+        cell.startswith("Socialstyrelsen (National Board of Health and Welfare), "), cell)
     if p.returncode == 0:                                  # PRINTED against the keys files of this run
         with open(os.path.join(out, f"{PID}_keys.csv"), encoding="utf-8") as f:
             rows = [r for r in csv.DictReader(f) if RT.GLMER.match(r["key"])]
@@ -177,6 +184,7 @@ def rerun_checks(out, chk, extra=()):
     sp["rerun_of"] = dict(spec_sha256=sha, release=f"v{ver}", delivered="2026-11-24", run=1,
                           changes="The status, final after the answer of the publisher.")
     sp["status"] = "final"
+    sp["source"]["publisher"] = "An invented publisher of the hub tests"                     # v1.4.0, F3
     spec2 = os.path.join(d, "second_rerun.yaml")
     with open(spec2, "w", encoding="utf-8") as f:
         yaml.safe_dump(sp, f, sort_keys=False, allow_unicode=True)
@@ -188,6 +196,11 @@ def rerun_checks(out, chk, extra=()):
     chk("S2: the specification with rerun_of gives <ID>_r2_package.zip and <ID>_r2_registry_row.md, and its analysis log "
         "holds the row of the rerun", r3.returncode == 0 and names == [f"{pid}_r2_package.zip", f"{pid}_r2_registry_row.md"]
         and "| Stage 1 | Rerun | Run 2 of" in log, f"{names}; {r3.stderr.strip()[-200:]}")
+    src = lambda f: open(f, encoding="utf-8").read().splitlines()[2].split(" | ")[2] if os.path.exists(f) else ""
+    c1, c3 = src(os.path.join(d, "run1", f"{pid}_registry_row.md")), src(os.path.join(o3, f"{pid}_r2_registry_row.md"))
+    chk("F3: the column Source names source.publisher of the spec first; a profile whose publisher is to be stated "
+        "gives the dataset alone (clean control)", c3.startswith("An invented publisher of the hub tests, Synthetic long")
+        and c1.startswith("Synthetic long table of the hub tests ("), f"{c1} / {c3}")
 
 
 if __name__ == "__main__":

@@ -47,6 +47,40 @@ layout of an export of the statistical database.
    index columns used, from the profile, and the three of the year row (planted). Q2: Table A of the locked results
    holds, for every region-month, the cases and the share of the stratum-period table of stage 1, and for every region
    its total cases and share (a run of the monthly export).
+8. v1.4.0, B3 (the known defect "Published" with generated margins): the monthly export without totals, read with
+   margins.generate, runs end to end with C27 on its data report and full report passed; the data report gives the
+   built national total and the reconciliation as not tested, and Table B heads the series "total". Planted errors:
+   the lines of v1.3.0 in its data report ("Published national total", "Published total = analysed + masked: yes") and
+   "published n" in Table B are found by check_margin_words(). Clean control: the export with published totals keeps
+   "Published national total" and passes. Review of STOP B (items 1, 2 and 6): the same export with one region-month
+   left out, and with a region left out as a whole, runs end to end; its data report names the total built from the
+   strata in the reconciliation of the left-out units and in the rule on the share, and one word for the region-periods.
+   Planted errors: "from the published region totals" is found by C27 with the area word of the specification (and is
+   missed by the pattern of the word area alone); the sentence of the first STOP B on the left-out units ("... with the
+   published total") is found by C27, as it stopped stage 1 there; "region-months" beside "region-periods" gives two
+   words for the area-periods. The data report itself is the clean control.
+9. v1.4.0, B4: with units outside the grid declared, a masked cell in a region-month whose one-way margins are all
+   published builds, with the masked units of the same table without them (clean control; the planted error is the stop
+   of section 4). B6: Region B left out as a whole (period all) runs end to end in English and Swedish; the stratum table
+   holds no row of Region B and equals the other rows of the export with no area left out; the full report and both
+   sheets name it once. Planted errors: an example area left out as a whole, and five of six regions left out.
+10. v1.4.0, R2: inspect on the monthly and the annual export, with three and with four index columns (a fourth, Fas),
+   lists, with no specification, the title, the index columns counted from the year row with their values and margin
+   labels, the periods, the measures, the codes with their counts and the footer (clean controls); an export without
+   its footer and one with an empty year row stop with STOP and exit 1, no traceback (planted errors). Section 3: inspect
+   with a wide profile, a STOP until v1.3.0, now lists the export.
+11. v1.4.0, R3: an export with three files that describe it (source.documents: two under CC0, a handbook under all rights
+   reserved) and the expected non-reporting (source.unreported_expected) runs end to end; the data report and the analysis
+   log list the files with their SHA-256, the package holds the two under CC0 in documents/ and references the handbook,
+   and the expected non-reporting equals the source (clean control). Planted errors: an area-period expected but
+   reported, one not reported but not expected (each stops, naming both lists), and a file that does not exist.
+12. v1.4.0, Q1: the rule on the share of cases and the level shifts at a known break (Region D and E from April). Clean
+   control: the export as drawn, no flag of the share and no level shift flagged. Planted errors: the share of Region A
+   in March raised at constant counts (make_sdb share_jump) is flagged by the rule on the share and by no rule of the
+   counts; the share of Region D raised from April (share_level) gives a flagged level shift, and Region E under the
+   same break is not flagged. After the review of STOP B the rule compares each region-month with the national share of
+   the same month: a planted swing common to every region in May, which departs from each region's median by more than
+   5 percentage points, is not flagged, and a jump of Region A alone in March, beside the same swing, is.
 Run: python tests/sdb/test_sdb.py [--out <folder>]
 """
 import argparse
@@ -301,6 +335,87 @@ def main(argv=None):
     chk("2 B10: an export with no totals names both the region totals and the national totals",
         "no region total for 36 region-periods" in msg and "no national total for 6 periods" in msg, msg[:300])
 
+    # ---- B3 (v1.4.0): totals built by the hub are not called published -----------------------------------------------
+    from hub import check_report as C
+    s_b3 = case(d, "month_built", M.MONTHS, pmg, margins=False)
+    o_b3 = os.path.join(out, "run_built")
+    try:
+        run_analysis.run(s_b3, o_b3, pdf=False, package=False, skip_manifest=True)
+        ok = True
+    except Exception as e:                                                                     # noqa: BLE001
+        ok, err = False, f"{type(e).__name__}: {str(e)[:300]}"
+    chk("B3: the monthly export without totals, read with margins.generate, runs end to end with every check passed, "
+        "C27 on its data report and its full report among them", ok, "" if ok else err)
+    if ok:
+        pid = "SYN-20261124-month-built"
+        dr = open(os.path.join(o_b3, f"{pid}_data_report.md"), encoding="utf-8").read()
+        fr = open(os.path.join(o_b3, f"{pid}_full_report.md"), encoding="utf-8").read()
+        chk("B3: the data report gives the built national total and the reconciliation as not tested, and Table B of the "
+            "full report heads the series total",
+            "| Built national total, included periods |" in dr and "| Total = analysed + masked | not tested" in dr
+            and ", total n |" in fr and "published n" not in fr, "")
+        bad_dr = (dr.replace("| Built national total, included periods |", "| Published national total, included periods |")
+                  .replace("| Total = analysed + masked | not tested: the total is built from the strata |",
+                           "| Published total = analysed + masked | yes |"))
+        bad_fr = fr.replace(", total n |", ", published n |")
+        f1, f2 = C.check_margin_words("strata", bad_dr)[0], C.check_margin_words("strata", bad_fr)[0]
+        chk("B3, planted errors: the lines of v1.3.0 in the data report (published national total, published total = "
+            "analysed + masked: yes) and 'published n' in Table B are found; the run itself is clean",
+            bad_dr != dr and bad_fr != fr and f1 >= 2 and f2 >= 1 and C.check_margin_words("strata", dr)[0] == 0
+            and C.check_margin_words("strata", fr)[0] == 0, f"{f1} {f2}")
+    # review of STOP B (v1.4.0), items 1, 2 and 6: built totals with left-out area-periods, over several periods
+    def area_period_words(text):
+        """Item 6: the words for the area-periods in a data report of a monthly export (one word is written)."""
+        return set(re.findall(r"\b[Rr]egion-(?:period|month)s?\b", text))
+
+    lo_cases = [("one region-month left out", [{"area": "Region B", "period": "2025-03", "reason": "Reported as wrong.",
+                                                 "source": "A test of the review of STOP B."}]),
+                ("a region left out as a whole", [{"area": "Region F", "period": "all", "reason": "Reported as wrong.",
+                                                    "source": "A test of the review of STOP B."}])]
+    for j, (what, lo) in enumerate(lo_cases):
+        sp_ = yaml.safe_load(open(s_b3, encoding="utf-8"))
+        sp_["id"] = f"SYN-20261124-month-built-lo{j + 1}"
+        sp_["exclude_area_periods"] = lo
+        p_ = M.write_spec(sp_, os.path.join(d, f"month_built_lo{j + 1}.yaml"))
+        o_ = os.path.join(out, f"run_built_lo{j + 1}")
+        try:
+            run_analysis.run(p_, o_, pdf=False, package=False, skip_manifest=True)
+            ok_, err_ = True, ""
+        except Exception as e:                                                                 # noqa: BLE001
+            ok_, err_ = False, f"{type(e).__name__}: {str(e)[:300]}"
+        dr_ = open(os.path.join(o_, f"{sp_['id']}_data_report.md"), encoding="utf-8").read() if ok_ else ""
+        words_ = area_period_words(dr_)
+        chk(f"review of STOP B, items 1, 2 and 6: totals built from the strata (margins.generate) with {what}, six months, "
+            f"run end to end with C27 passed on the data report and the full report; the data report writes the total "
+            f"built from the strata in the reconciliation of the left-out units and in the rule on the share, never "
+            f"'published', and one word for the region-periods",
+            ok_ and "the reconciliation with the total built from the strata" in dr_
+            and "from the region totals built from the strata" in dr_ and "published region" not in dr_
+            and words_ <= {"region-period", "region-periods", "Region-period", "Region-periods"} and words_,
+            err_ or str(sorted(words_)))
+        if j == 0 and ok_:
+            bad_ = dr_.replace("from the region totals built from the strata", "from the published region totals", 1)
+            sp_l = specmod.with_defaults(sp_)
+            chk("review of STOP B, item 2, planted error: 'from the published region totals' in the data report of built "
+                "totals is found by C27 with the area word of the specification (and was missed by the pattern of the "
+                "word area alone); the data report itself is clean",
+                bad_ != dr_ and C.check_margin_words("strata", bad_, sp_l)[0] == 1
+                and C.check_margin_words("strata", bad_)[0] == 0 and C.check_margin_words("strata", dr_, sp_l)[0] == 0)
+            old_ = ("counted as left out in the reconciliation with the total built from the strata, which tests nothing, "
+                    "since the total is built.")
+            bad1 = dr_.replace(old_, "counted as left out in the reconciliation with the published total.", 1)
+            bad6 = dr_.replace("region-periods", "region-months", 1)
+            chk("review of STOP B, items 1 and 6, planted errors: the sentence of the first STOP B on the left-out units "
+                "('counted as left out in the reconciliation with the published total') is found by C27, as it stopped "
+                "stage 1 there; 'region-months' beside 'region-periods' gives two words for the area-periods; the data "
+                "report itself is clean",
+                bad1 != dr_ and C.check_margin_words("strata", bad1, sp_l)[0] == 1
+                and bad6 != dr_ and len({w.lower().rstrip("s") for w in area_period_words(bad6)}) == 2
+                and len({w.lower().rstrip("s") for w in area_period_words(dr_)}) == 1)
+    sm_dr = open(build_strata.run(sm, os.path.join(out, "stage_month_all"))[2]["data_report_md"], encoding="utf-8").read()
+    chk("B3, clean control: the export with published totals keeps 'Published national total' and passes C27",
+        "| Published national total, included periods |" in sm_dr and C.check_margin_words("published", sm_dr)[0] == 0)
+
     # ---- 3. inspect and STOP --------------------------------------------------------------------------------------------
     for data, prof in (("second_long.csv", "long_table"), ("second_microdata.csv", "microdata_csv")):
         path = os.path.join(ROOT, "tests", "synthetic", "data", data)
@@ -312,9 +427,9 @@ def main(argv=None):
             code == 0 and lines[0] == f"{data}: {len(rows) - 1} rows, {len(rows[0])} columns (profile {prof})"
             and [x.split(":")[0].strip() for x in lines[1:]] == rows[0], (se or so)[:200])
     code, so, se = cli("inspect", "--data", os.path.join(d, "month_all.xlsx"), "--profile", "socialstyrelsen_sdb")
-    chk("3 inspect with a wide profile: STOP, it lists long tables and microdata only, exit 1, no traceback",
-        code == 1 and "STOP: inspect lists the columns of long tables and microdata only" in se and "Traceback" not in se,
-        se[-300:])
+    chk("3 inspect with a wide profile: from v1.4.0 (R2) it lists the export, exit 0 (until v1.3.0 a STOP)",
+        code == 0 and so.startswith("month_all.xlsx: a wide export read with the reader wide_xlsx") and "Traceback" not in se,
+        (se or so)[-300:])
     bad = os.path.join(d, "month_empty_cell.xlsx")
     M.write_export(bad)
     wb = openpyxl.load_workbook(bad)
@@ -358,6 +473,18 @@ def main(argv=None):
     _, _, rmc = build(case(d, "month_masked", ANALYSED, pm, masked={("Region B", "2025-02", "Kvinnor", "65+")}))
     chk("4 clean control: the masked cell without units outside the grid and without the declaration builds as before",
         not rmc.get("stop") and rmc["checks"]["wt"]["masked_n"] > 0, str(rmc.get("stop"))[:200])
+    # B4 (v1.4.0): declared, with a masked cell in a region-month whose one-way margins are all published and add up to
+    # its total (no unit outside the grid there): builds, with the masked units of the same export without them
+    mk4 = {("Region D", "2025-03", "Män", "0–17")}
+    _, _, rb4 = build(case(d, "og_month_masked_apart", ANALYSED, pm, og=OG, outside=OUT, masked=mk4))
+    _, _, rb4t = build(case(d, "month_masked_apart", ANALYSED, pm, masked=mk4))
+    ok4 = not rb4.get("stop")
+    c4 = rb4["checks"]["wt"] if ok4 else {}
+    chk("B4: declared, with a masked cell in a region-month whose one-way margins are all published (no unit outside the "
+        "grid there), builds; its masked units and cases equal those of the same table read without the declaration, and "
+        "the region-month is listed", ok4 and c4.get("outside_grid_masked_complete") == ["Region D 2025-03"]
+        and (c4["masked_n"], c4["masked_cases"]) == (rb4t["checks"]["wt"]["masked_n"], rb4t["checks"]["wt"]["masked_cases"])
+        if ok4 else False, str(rb4.get("stop"))[:300])
     s_wrong = case(d, "og_month_wrong", ANALYSED, pm, og=dict(OG, n=nm + 1, cases=cm_), outside=OUT)
     _, _, rw = build(s_wrong)
     msg = " ".join(rw.get("stop") or [])
@@ -612,6 +739,205 @@ def main(argv=None):
             "the stratum-period table of stage 1", not bad and len(tA) == len(M.REGIONS), "; ".join(bad[:5]))
     except Exception as e:                                                             # noqa: BLE001
         chk("7 Q2: the run of the monthly export", False, f"{type(e).__name__}: {e}")
+
+    # ---- R2 (v1.4.0): inspect for a wide export ------------------------------------------------------------------------
+    d2 = os.path.join(out, "r2")
+    os.makedirs(d2, exist_ok=True)
+    mk2, un2 = {("Region D", "2025-03", "Män", "0–17")}, {("Region C", "2025-05")}
+    for name, monthly, fourth in (("month3", True, None), ("year3", False, None), ("month4", True, ("Fas", "Behandling")),
+                                  ("year4", False, ("Fas", "Behandling"))):
+        x = M.write_export(os.path.join(d2, f"{name}.xlsx"), monthly=monthly, masked=mk2, unreported=un2, fourth=fourth)
+        prof = "socialstyrelsen_sdb" if monthly else "socialstyrelsen_sdb_year"
+        code, so, se = cli("inspect", "--data", x, "--profile", prof)
+        nidx = 4 if fourth else 3
+        want = [f"index columns: {nidx} (counted from the year row)", "Region: 7 values:", "'Alla regioner' (",
+                "Kön: 3 values:", "Ålder: 4 values:", "'Alla åldrar' (",
+                ("periods: 6: 2025-01, 2025-02, 2025-03, 2025-04, 2025-05, 2025-06" if monthly else "periods: 1: 2025"),
+                "measures of every period block (3): Antal med väntetid inom 3 dagar", "'X' ("] + (["'--' ("] if monthly else []) + [
+                "footer (row ", "Socialstyrelsens statistikdatabas"] + (["Fas: 1 values: 'Behandling'"] if fourth else [])
+        miss = [w for w in want if w not in so]
+        chk(f"R2 inspect, {'monthly' if monthly else 'annual'} export with {nidx} index columns: the title, the index "
+            f"columns counted from the year row with their values and margin labels, the periods, the measures, the codes "
+            f"with their counts and the footer, with no specification", code == 0 and not miss, f"{miss} {se[-200:]}")
+    x = M.write_export(os.path.join(d2, "no_footer.xlsx"))
+    wb = openpyxl.load_workbook(x)
+    wb.active.delete_rows(wb.active.max_row)
+    wb.save(x)
+    code, so, se = cli("inspect", "--data", x, "--profile", "socialstyrelsen_sdb")
+    chk("R2 planted error: an export without its footer stops inspect with STOP and exit 1, no traceback",
+        code == 1 and "STOP:" in se and "footer" in se and "Traceback" not in se, se[-200:])
+    x = M.write_export(os.path.join(d2, "no_year.xlsx"))
+    wb = openpyxl.load_workbook(x)
+    ws = wb.active
+    for rng in list(ws.merged_cells.ranges):
+        if rng.min_row == 2:
+            ws.unmerge_cells(str(rng))
+    for c in range(1, ws.max_column + 1):
+        ws.cell(2, c).value = None
+    wb.save(x)
+    code, so, se = cli("inspect", "--data", x, "--profile", "socialstyrelsen_sdb")
+    chk("R2 planted error: an export with an empty year row stops inspect, naming the year row, exit 1, no traceback",
+        code == 1 and "year row" in se and "Traceback" not in se, se[-200:])
+
+    # ---- R3 (v1.4.0): the files that describe the data, and the expected non-reporting ---------------------------------
+    d3 = os.path.join(out, "r3")
+    os.makedirs(d3, exist_ok=True)
+    x3 = M.write_export(os.path.join(d3, "export.xlsx"), unreported={("Region C", "2025-05")})
+    with open(os.path.join(d3, "metadata.txt"), "w", encoding="utf-8") as f:
+        f.write("Synthetic metadata of the hub tests.\n")
+    with open(os.path.join(d3, "handbook.txt"), "w", encoding="utf-8") as f:
+        f.write("A synthetic handbook of the publisher, not to be redistributed.\n")
+    with open(os.path.join(d3, "missing.txt"), "w", encoding="utf-8") as f:
+        f.write("Region C did not report May 2025.\n")
+    sp3 = M.spec(x3, ANALYSED, "socialstyrelsen_sdb", sid="SYN-20261124-r3", sv=False)
+    sp3["source"]["documents"] = [
+        dict(path="metadata.txt", description="The metadata of the table.", licence="CC0 1.0"),
+        dict(path="handbook.txt", description="The handbook of the publisher.", licence="All rights reserved",
+             url="https://example.org/handbook"),
+        dict(path="missing.txt", description="The file of missing reporting.", licence="CC0 1.0")]
+    sp3["source"]["unreported_expected"] = [dict(area="Region C", periods=["2025-05"], source="missing.txt of the publisher")]
+    p3 = M.write_spec(sp3, os.path.join(d3, "spec.yaml"))
+    o3 = os.path.join(out, "run_r3")
+    try:
+        run_analysis.run(p3, o3, pdf=False, package=True, skip_manifest=True)
+        ok3 = True
+    except Exception as e:                                                             # noqa: BLE001
+        ok3, err3 = False, f"{type(e).__name__}: {str(e)[:300]}"
+    chk("R3: an export with three files that describe it and the expected non-reporting runs end to end", ok3,
+        "" if ok3 else err3)
+    if ok3:
+        pid3 = "SYN-20261124-r3"
+        dr3 = open(os.path.join(o3, f"{pid3}_data_report.md"), encoding="utf-8").read()
+        lg3 = open(os.path.join(o3, f"{pid3}_analysis_log.md"), encoding="utf-8").read()
+        zn = zipfile.ZipFile(os.path.join(o3, f"{pid3}_package.zip")).namelist()
+        shas = [hashlib.sha256(open(os.path.join(d3, n_), "rb").read()).hexdigest()
+                for n_ in ("metadata.txt", "handbook.txt", "missing.txt")]
+        chk("R3: the data report and the analysis log list the three files with their SHA-256; the package holds the two "
+            "under CC0 and references the handbook; the expected non-reporting equals the source",
+            all(s in dr3 and s in lg3 for s in shas) and any(z.endswith("documents/metadata.txt") for z in zn)
+            and any(z.endswith("documents/missing.txt") for z in zn) and not any(z.endswith("handbook.txt") for z in zn)
+            and "against source.unreported_expected (1 expected) | equal |" in dr3, "")
+    for name, ue, needle in (
+            ("expected but reported", [dict(area="Region C", periods=["2025-05"], source="s"),
+                                       dict(area="D", periods=["2025-03"], source="s")],
+             "expected as not reported but reported: Region D 2025-03"),
+            ("not reported but not expected", [dict(area="Region A", periods=["2025-02"], source="s")],
+             "not reported but not expected: Region C 2025-05")):
+        sp_ = copy.deepcopy(sp3)
+        sp_["source"]["unreported_expected"] = ue
+        _, _, r_ = build(M.write_spec(sp_, os.path.join(d3, "spec_bad.yaml")))
+        msg = " ".join(r_.get("stop") or [])
+        chk(f"R3 planted error: an area-period {name} stops, naming both lists",
+            "differ from source.unreported_expected" in msg and needle in msg, msg[:300])
+    sp_ = copy.deepcopy(sp3)
+    sp_["source"]["documents"] = [dict(path="absent.txt", description="A file.", licence="CC0 1.0")]
+    try:
+        specmod.load(M.write_spec(sp_, os.path.join(d3, "spec_absent.yaml")))
+        msg = ""
+    except specmod.SpecError as e:
+        msg = str(e)
+    chk("R3 planted error: a file of source.documents that does not exist is refused, naming it",
+        "source.documents[0]: file not found: absent.txt" in msg, msg[:200])
+
+    # ---- Q1 (v1.4.0): the anomaly rule on the share of cases, and the level shifts at a known break ------------------
+    dq = os.path.join(out, "q1")
+    os.makedirs(dq, exist_ok=True)
+    brk = [dict(areas=["Region D", "Region E"], first_period="2025-04", event="A new record system in these regions.",
+                source="An invented note of the hub tests.")]
+
+    def q1(name, **kw):
+        x = M.write_export(os.path.join(dq, f"{name}.xlsx"), **kw)
+        sp_ = M.spec(x, M.MONTHS, "socialstyrelsen_sdb", sid=f"SYN-20261124-{name.replace('_', '-')}", sv=False)
+        sp_["source"]["breaks"] = copy.deepcopy(brk)
+        _, _, r_ = build(M.write_spec(sp_, os.path.join(dq, f"{name}.yaml")))
+        return r_
+    rq0, rq1, rq2 = q1("q1_clean"), q1("q1_jump", share_jump={("Region A", "2025-03"): 1.6}), \
+        q1("q1_level", share_level={("Region D", "2025-04"): 1.4})
+    sf = lambda r_: [(f["area_label"], f["period"]) for f in r_.get("share_flags") or []]
+    lf = lambda r_: [(x["area_label"], x["flagged"]) for x in r_.get("level_shifts") or []]
+    cf = lambda r_: [(f["area_label"], f["period"]) for f in r_.get("flags") or []]
+    chk("Q1 clean control: the export with no change of the share gives no flag of the share of cases and no level shift "
+        "flagged at the break of Region D and E", not rq0.get("stop") and sf(rq0) == []
+        and lf(rq0) == [("Region D", False), ("Region E", False)], f"{sf(rq0)} {lf(rq0)}")
+    chk("Q1 planted error: a jump of the share of Region A in March at constant counts is flagged by the rule on the share "
+        "of cases and by no rule of the counts", sf(rq1) == [("Region A", "2025-03")] and cf(rq1) == cf(rq0),
+        f"{sf(rq1)} {cf(rq1)}")
+    chk("Q1 planted error: a level shift of the share of Region D from April, at its known break, is flagged; Region E, "
+        "under the same break without a shift, is not (clean control)",
+        lf(rq2) == [("Region D", True), ("Region E", False)], str(lf(rq2)))
+    # the review of STOP B (Johan, 2026-12-05): the rule compares each region-month with the nation in the same month
+    season = {(r_, "2025-05"): 12 for r_ in M.REGIONS}
+    rq3 = q1("q1_season", share_add=season)
+    rq4 = q1("q1_season_jump", share_add=season, share_jump={("Region A", "2025-03"): 1.6})
+    rows3 = rq3["checks"]["wt"]["share_by_area_period"]
+    dep = []
+    for r_ in M.REGIONS:
+        s_ = {x["period"]: x["cases"] / x["n"] for x in rows3 if x["area_label"] == r_}
+        med_ = sorted(s_.values())[len(s_) // 2 - 1: len(s_) // 2 + 1]
+        dep.append(100 * (s_["2025-05"] - sum(med_) / 2))
+    chk("Q1 after the review of STOP B: a seasonal swing common to every region (the share of cases of every region "
+        "raised by 12 percentage points in May, at constant counts) is not flagged by the rule on the share of cases, although "
+        "the share of each region departs from its own median by more than 5 percentage points in May (planted common "
+        "swing; the rule of STOP B flagged it)",
+        not rq3.get("stop") and sf(rq3) == [] and min(dep) > 5, f"{sf(rq3)} {[round(x, 1) for x in dep]}")
+    chk("Q1 after the review of STOP B: with the same common swing, a jump of the share of Region A alone in March is "
+        "flagged, and nothing else (planted single-area error)", sf(rq4) == [("Region A", "2025-03")], str(sf(rq4)))
+
+    # ---- B6 (v1.4.0): an area left out as a whole --------------------------------------------------------------------
+    lo_b = dict(area="Region B", period="all", reason="The publisher reports that the figures of the region are wrong.",
+                source="An invented answer of the publisher, in the tests.",
+                sv={"reason": "Utgivaren meddelar att regionens siffror är fel."})
+    d6 = os.path.join(out, "b6")
+    os.makedirs(d6, exist_ok=True)
+    x6 = M.write_export(os.path.join(d6, "export.xlsx"))
+    sp6 = M.spec(x6, ANALYSED, "socialstyrelsen_sdb", sid="SYN-20261124-b6", sv=True)
+    sp6["exclude_area_periods"] = [lo_b]
+    p6 = M.write_spec(sp6, os.path.join(d6, "spec_examples_b.yaml"))
+    try:
+        specmod.load(p6)
+        msg = ""
+    except specmod.SpecError as e:
+        msg = str(e)
+    chk("B6 planted error: an example area of Figure 2 left out as a whole is refused with its question",
+        "the example area B is left out as a whole" in msg, msg[:200])
+    sp6["figures"]["examples"] = ["C", "D", "E"]
+    p6 = M.write_spec(sp6, os.path.join(d6, "spec.yaml"))
+    o6 = os.path.join(out, "run_b6")
+    try:
+        run_analysis.run(p6, o6, pdf=False, package=True, skip_manifest=True)
+        ok6 = True
+    except Exception as e:                                                             # noqa: BLE001
+        ok6, err6 = False, f"{type(e).__name__}: {str(e)[:300]}"
+    chk("B6: the monthly export with Region B left out as a whole (period all) runs end to end with every check passed, "
+        "in English and Swedish", ok6, "" if ok6 else err6)
+    if ok6:
+        sp_all = copy.deepcopy(sp6)
+        sp_all.pop("exclude_area_periods")
+        _, _, r_all = build(M.write_spec(sp_all, os.path.join(d6, "spec_all.yaml")))
+        _, _, r_b6 = build(p6)
+        t_all = {k_: v for k_, v in table(r_all).items() if k_[0] != 2}
+        chk("B6: the stratum table of the run holds no row of Region B, and its other rows equal those of the same export "
+            "with no area left out (what the engine analyses)", table(r_b6) == t_all and all(k_[0] != 2 for k_ in table(r_b6)),
+            f"{len(table(r_b6))} rows, {len(t_all)} expected")
+        pid6 = "SYN-20261124-b6"
+        fr6 = open(os.path.join(o6, f"{pid6}_full_report.md"), encoding="utf-8").read()
+        sh_en = text_of_sheet(os.path.join(o6, f"{pid6}_report_sheet_en.html"))
+        sh_sv = text_of_sheet(os.path.join(o6, f"{pid6}_report_sheet.html"))
+        chk("B6: the full report names Region B left out as a whole, every month, once in the Analysis summary, and both "
+            "sheets name it once with its reason",
+            "Region B, every month, as a whole. Reason: The publisher reports" in fr6
+            and sh_en.count("Region B, every month.") == 1 and sh_sv.count("Region B, alla månader.") == 1,
+            f"{sh_en.count('Region B')} {sh_sv.count('Region B')}")
+        p7 = copy.deepcopy(sp6)
+        p7["exclude_area_periods"] = [dict(lo_b, area=a) for a in ("A", "B", "C", "D", "E")]
+        p7["figures"]["examples"] = []
+        try:
+            specmod.load(M.write_spec(p7, os.path.join(d6, "spec_five.yaml")))
+            msg = ""
+        except specmod.SpecError as e:
+            msg = str(e)
+        chk("B6 planted error: five of the six regions left out as a whole is refused, since one region would remain",
+            "1 area remains" in msg, msg[:200])
 
     n_ok = sum(1 for _, ok, _ in res_ if ok)
     for name, ok, det in res_:

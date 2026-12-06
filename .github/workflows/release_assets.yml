@@ -1,0 +1,75 @@
+# Release assets of smaihda-hub (v1.4.0, E7 of the review of v1.3.0; task of v1.4.0, package d).
+# Johan creates and publishes every release in the GitHub web interface (docs/maintenance/release_checklist.md). When a
+# release is published, this workflow, and nothing else:
+#   1. checks that the body of the release equals docs/releases/<tag>_notes.md of the tagged commit, line endings and
+#      trailing blank lines aside (the web form stores CRLF);
+#   2. attaches MANIFEST.sha256, KEYS.md and TEST_REPORT.md of the tagged commit to the release. A file already attached
+#      is downloaded and compared byte for byte, never replaced. The names of the attached files are read whole before
+#      they are searched: under pipefail, gh piped into grep -q can fail with a broken pipe when grep stops at the
+#      first match, and the file would be taken for missing (review of STOP B of v1.4.0, item 9).
+# It is started only by a published release, and it has the permission contents: write, which no other workflow of the
+# repository has. It uses no action but actions/checkout, pinned to the full SHA of v7.0.1, and gh, which the runner
+# image of GitHub holds. It never pushes, creates or moves a tag, or creates, edits or deletes a release. While the
+# repository has no rulesets (docs/maintenance/github_settings.md), main and the tags are protected from its token only by
+# these lines, which tests/unit/test_workflows.py checks.
+name: release assets
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          submodules: false
+          persist-credentials: false
+      - name: Check the notes of the release against the notes file of the tagged commit
+        run: |
+          set -euo pipefail
+          notes="docs/releases/${TAG}_notes.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error::the tagged commit has no notes file $notes"
+            exit 1
+          fi
+          norm() { tr -d '\r' < "$1" | awk '{ l[NR] = $0 } END { n = NR; while (n > 0 && l[n] == "") n--; for (i = 1; i <= n; i++) print l[i] }'; }
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/body.md"
+          if ! diff <(norm "$RUNNER_TEMP/body.md") <(norm "$notes") > "$RUNNER_TEMP/notes.diff"; then
+            echo "::error::the notes of the release differ from $notes (release_checklist.md: delete the release and create it again from the same tag)"
+            cat "$RUNNER_TEMP/notes.diff"
+            exit 1
+          fi
+          echo "The notes of the release equal $notes."
+      - name: Attach MANIFEST.sha256, KEYS.md and TEST_REPORT.md of the tagged commit
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/assets"
+          for f in MANIFEST.sha256 KEYS.md TEST_REPORT.md; do
+            if [ ! -f "$f" ]; then
+              echo "::error::the tagged commit has no $f"
+              exit 1
+            fi
+            names=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+            if grep -qxF "$f" <<< "$names"; then
+              gh release download "$TAG" --pattern "$f" --dir "$RUNNER_TEMP/assets"
+              if ! cmp -s "$f" "$RUNNER_TEMP/assets/$f"; then
+                echo "::error::the attached $f differs from the file of the tagged commit; it is not replaced"
+                exit 1
+              fi
+              echo "$f: attached already, byte-equal to the tagged commit."
+            else
+              gh release upload "$TAG" "$f"
+              echo "$f: attached."
+            fi
+          done

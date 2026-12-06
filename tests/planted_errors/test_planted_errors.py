@@ -92,7 +92,7 @@ def benchmark_errors(out):
                         categories=[dict(label=f"Area {x}", code=i + 1, short=x) for i, x in enumerate("ABC")]),
               sociodemographic=[dict(variable="grp", name="grp", label="group", margin="All",
                                      categories=[dict(label=f"Group {i}", text=f"in group {i}", code=i) for i in (1, 2)])],
-              period=dict(variable="none", label="table", periods=["cross-section"], pooled=True),
+              period=dict(variable="none", label="table", plural="tables", periods=["cross-section"], pooled=True),
               settings=dict(B=200), masking=dict(primary="complete_case", sensitivity=[]), report=dict(title="Benchmark"))
     spec_path = os.path.join(d, "spec.yaml")
     with open(spec_path, "w", encoding="utf-8") as f:

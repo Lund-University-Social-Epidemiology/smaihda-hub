@@ -66,6 +66,8 @@ Adaptations (each change from the VT program):
   R20. v1.3.0, Q4 and A8: the area-periods left out on the user's decision (spec exclude_area_periods): their units,
       cases, share of the published national total, number and list (<o>.build.left_out_*), the array left_out (area,
       area_name, period, index of the entry of the spec), and in Table A periods.<period>.left_out; absent without them.
+      v1.4.0 (B6): an area left out as a whole is listed once in <o>.build.left_out_list ("every <period> of <area>"), and
+      <o>.build.left_out_areas counts such areas.
       Q3: the array breaks (index of the entry of the spec, period, areas: all or the area labels). S1 and S2: the
       provenance records the status (meta.status) and the delivery that a rerun replaces (meta.rerun_of), fields of
       meta, not keys.
@@ -179,6 +181,7 @@ def build(spec_path, outdir):
     put("build.period_count_test_pass", 1 if bc["period_count_test"]["passed"] else 0, "flag", "data report, period count test")
     put("build.extract_date", str(spec["source"]["extract_date"]), "date", "spec source.extract_date")
     put("build.source_title", bc["workbook"]["title"], "text", "data report")
+    put("build.margins", bc.get("margins_built") or "published", "text", "data report, origin of the margins")   # v1.4.0, B3
     codes = build_strata.load_profile(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path))).get("codes", {})
     by_status = collections.Counter()
     for sym, n in bc["symbols_all_cells"].items():
@@ -196,6 +199,11 @@ def build(spec_path, outdir):
             put(f"{al}.build.{k}", c[src], "count", "data report")
         if "checksum_pass" in c:
             put(f"{al}.build.checksum_pass", 1 if c["checksum_pass"] else 0, "flag", "data report, checksums of the spec")
+        if not specmod.single_period(spec):                                                             # v1.4.0, Q1
+            put(f"{al}.build.anomaly_share_flags", c["anomaly_share_flags"], "count", "data report, the rule on the share of cases")
+            if c.get("level_shifts"):
+                put(f"{al}.build.level_shifts", c["level_shifts"], "count", "data report, area-breaks with periods on both sides")
+                put(f"{al}.build.level_shift_flags", c["level_shift_flags"], "count", "data report, level shifts flagged")
         put(f"{al}.build.area_periods_reported", c["area_periods"] - c["area_periods_nonreported"], "count", "data report")
         put(f"{al}.build.masked_share", 100 * c["masked_n"] / c["published_national_total"], "percent", "data report")
         put(f"{al}.build.nonreported_list", ", ".join(f"{a} {b}" for a, b in c["area_periods_nonreported_list"]), "periods", "data report")
@@ -223,8 +231,19 @@ def build(spec_path, outdir):
             put(f"{al}.build.left_out_cases", c["left_out_cases"], "count", src_lo)
             put(f"{al}.build.left_out_share", c["left_out_share_pct"], "percent", src_lo)
             put(f"{al}.build.left_out_area_periods", c["left_out_area_periods"], "count", src_lo)
-            put(f"{al}.build.left_out_list", ", ".join(r["area_label"] if one else f"{r['area_label']} {r['period']}"
-                                                       for r in c["left_out"]), "periods", src_lo)
+            whole = specmod.left_out_areas(spec)                                                       # v1.4.0, B6
+            P_ = spec["period"].get("label", "period")
+            items, done = [], set()
+            for r in c["left_out"]:
+                if r["area_label"] in whole and not one:
+                    if r["area_label"] not in done:
+                        items.append(f"every {P_} of {r['area_label']}")
+                        done.add(r["area_label"])
+                else:
+                    items.append(r["area_label"] if one else f"{r['area_label']} {r['period']}")
+            put(f"{al}.build.left_out_list", ", ".join(items), "periods", src_lo)
+            if whole:
+                put(f"{al}.build.left_out_areas", len(whole), "count", src_lo + "; areas left out as a whole (B6)")
 
     # ---- SI-2: the engine estimates with their intervals ----------------------------------------------------------------
     est = J("engine_estimates.json")
@@ -555,7 +574,8 @@ def build(spec_path, outdir):
                             r_sha256=specmod.sha256_file(rfile) if os.path.exists(rfile) else None),
                 settings=dict(minn=est["minn"], B=est["B"], seed=est["seed"], small_stratum=spec["settings"]["small_stratum"],
                               bootstrap=spec["settings"]["bootstrap"], interval=spec["settings"]["interval"],
-                              threshold=spec["settings"]["threshold"]),
+                              threshold=spec["settings"]["threshold"],
+                              anomaly_share=dict(spec["settings"]["anomaly_share"])),                   # v1.4.0, Q1
                 python=est["python"], numpy=est["numpy"], R=_r_version(outdir, pid),
                 status=spec["status"])                                                                  # R20 (S1)
     if spec.get("rerun_of"):                                                                            # R20 (S2)

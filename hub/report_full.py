@@ -111,6 +111,16 @@ Adaptations (each change from the VT program):
       and its first period, reported and not acted on) and the area-periods left out, with their reason and source and,
       for each outcome, their units and cases; the Provenance names the delivery replaced. Every text comes from the
       specification through a key.
+  F20. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: where the hub built the totals (build.margins strata or
+      records: margins.generate, or the microdata reader), "Data and strata" says so in place of the sentence on the
+      additivity with the published margin, which then tests nothing, and the left-out area-periods are counted against
+      the built totals, not called published.
+  F21. v1.4.0, Q1: "Data and strata" gives, after the rule of the counts, the count of area-periods flagged by the rule on
+      the share of cases with its limits (meta.settings.anomaly_share), and the level shifts flagged at the known breaks.
+  F22. v1.4.0, W2: with units.person false, the first paragraph of the Methods says that the counts are of the unit,
+      not of persons.
+  F23. v1.4.0, J5: "Data and strata" gives each default rule of the request that the analysis chat applied
+      (rules_applied), with what it did and its case quoted from the specification (C29).
 Unchanged: the order of the tables and figures within each part (Table 1, Figure 1, Figure 2, Tables 2 to 6,
 Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
 
@@ -125,7 +135,7 @@ import os
 import re
 import sys
 
-from hub import keys as K, spec as specmod, tables as T, write_with_keys as W
+from hub import check_report, keys as K, spec as specmod, tables as T, write_with_keys as W
 from hub.figures.common import minn_sentence, small_sentence
 
 SENS_NAMES = {"prevalence": "the overall share", "VPC_ASD_crude": "the crude VPC of the A-SD strata",
@@ -170,7 +180,7 @@ class Report:
         self.A, self.Ap = spec["area"]["label"], spec["area"]["plural"]
         self.U = spec["units"]["plural"]
         self.P = spec["period"].get("label", "period")
-        self.Pp = spec["period"].get("plural", self.P + "s")                  # F11: the plural of the spec (V7)
+        self.Pp = specmod.period_words(spec)[1]                  # F11: the plural of the spec (V7)
         self.Usg = spec["units"]["singular"]
         self.AP, self.APp = specmod.area_period(spec)                         # F12: region-month(s), V8
         self.SP, self.SPp = specmod.stratum_period(spec)                      # stratum-month(s)
@@ -189,6 +199,29 @@ class Report:
 
     def v(self, key):
         return self.S[key]["value"]
+
+    def share_rule_text(self, b):
+        """Q1 (v1.4.0): the rule on the share of cases and the level shifts at the known breaks, with the limits from the
+        locked file; the share is compared with the national share of the same period (the review of STOP B)."""
+        sa = self.R.res["meta"]["settings"].get("anomaly_share") or {}
+        fz = "n" if float(sa.get("z", 0)).is_integer() else "1"
+        fm = "n" if float(sa.get("min_pp", 0)).is_integer() else "1"
+        t = (f"The rule on the share of cases flags {k(b + 'anomaly_share_flags', 'n')} "
+             f"{self.pl(b + 'anomaly_share_flags', self.AP, self.APp)} whose share of {self.cw(b.split('.')[0])}, "
+             f"compared with the national share of the same {self.P}, departs from the median of that comparison for the "
+             f"{self.A} by more than {k('meta.settings.anomaly_share.z', fz)} standard errors and "
+             f"{k('meta.settings.anomaly_share.min_pp', fm)} percentage points, so that a change common to all "
+             f"{self.Ap} is not flagged")
+        if self.has(b + "level_shifts"):
+            t += (f", and {k(b + 'level_shift_flags', 'n')} of the {k(b + 'level_shifts', 'n')} level shifts of that "
+                  f"comparison at the known breaks by the same limits")
+        return t + ". These flags are reported in the data report, not acted on."
+
+    def built(self):
+        """v1.4.0, B3: the origin of the totals where the hub built them ("strata" or "records"), or None where the
+        source published them (build.margins)."""
+        m = self.S.get("build.margins", {}).get("value", "published")
+        return None if m == "published" else m
 
     def has(self, key):
         return key in self.S and self.S[key]["value"] is not None
@@ -277,15 +310,36 @@ class Report:
         """F19 (Q4): each area-period left out on the user's decision, with its reason and source."""
         out = []
         one = specmod.single_period(self.spec)
+        whole, done = set(specmod.left_out_areas(self.spec)), set()                           # v1.4.0, B6
         for r in self.R.A.get("left_out") or []:
             sel = f"arrays.left_out[area={r['area']};period={r['period']}]"
             i = r["index"]
             src_ = str(self.spec["exclude_area_periods"][i]["source"]).rstrip()
-            out.append(f"Left out on the decision of the user: {k(sel + '.area_name', 't')}"
-                       + ("" if one else f" {k(sel + '.period', 'period')}")
+            if r["area_name"] in whole and not one:
+                if r["area_name"] in done:
+                    continue
+                done.add(r["area_name"])
+                when = f", every {self.spec['period'].get('label', 'period')}, as a whole"
+            else:
+                when = "" if one else f" {k(sel + '.period', 'period')}"
+            out.append(f"Left out on the decision of the user: {k(sel + '.area_name', 't')}" + when
                        + f". Reason: {k(f'spec.exclude_area_periods.{i}.reason', 't')} Source: "
                        f"{k(f'spec.exclude_area_periods.{i}.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'}")
         return out
+
+    def rules_text(self):
+        """F23 (v1.4.0, J5): each default rule of the request that the analysis chat applied (rules_applied), with its
+        case, quoted from the specification (C29)."""
+        parts = []
+        for i, x in enumerate(self.spec.get("rules_applied") or []):
+            what = {"no_stratum_reaches_minn": f"the minimum stratum size of the engine was set to minn = "
+                                               f"{k('meta.settings.minn', 'n')}",
+                    "outside_grid": f"the {self.U} outside the stratum grid were declared with the meaning and the source "
+                                    f"that the request gives"}[x["rule"]]
+            case_ = str(x["case"]).rstrip()
+            parts.append(f"{check_report.RULE_SENTENCE}, {what}. The case: {k(f'spec.rules_applied.{i}.case', 't')}"
+                         f"{'' if case_.endswith(('.', '!', '?')) else '.'}")
+        return " ".join(parts)
 
     def breaks_text(self):
         """F19 (Q3): the known breaks in the reporting of the source."""
@@ -323,6 +377,9 @@ class Report:
         lo = self.left_out_items()                                                                  # F19, Q4
         if lo:
             self.add("p", sec, " ".join(lo) + f" The analysis treats {'it' if len(lo) == 1 else 'them'} as not reported.")
+        rt = self.rules_text()                                                                      # F23, J5
+        if rt:
+            self.add("p", sec, rt)
         for o in self.outs:
             al = o["alias"]
             b = f"{al}.build."
@@ -375,17 +432,24 @@ class Report:
                       f"specification describes {self.pl(nk, 'it', 'them')} as follows: "
                       f"{k(f'spec.outcomes.{i_}.outside_grid.meaning', 't')} Source: "
                       f"{k(f'spec.outcomes.{i_}.outside_grid.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'} ")
+            built = self.built()                                                                    # v1.4.0, B3
             if self.has(b + "left_out_n"):                                                         # F19, Q4
                 nk = b + "left_out_n"
                 t += (f"The {self.c(b + 'left_out_area_periods', self.AP, self.APp)} left out "
                       f"({k(b + 'left_out_list', 'aplist')}) held {self.c(nk, self.Usg, U)} "
-                      f"({k(b + 'left_out_share', '2%')} of the published total) and "
-                      f"{self.c(b + 'left_out_cases', self.cw(al, 'singular'), self.cw(al))} by the published "
-                      f"{A} {self.pl(b + 'left_out_area_periods', 'total', 'totals')}, which are not analysed. ")
-            t += (f"The strata added up to the published margin in {k(b + 'additivity_pass', 'n')} of the "          # F11, F14
-                  f"{self.c(b + 'additivity_checked', self.AP, self.APp)} where every cell was visible"
-                  + (f", and the margin of the other {self.c(b + 'additivity_outside_grid', self.AP, self.APp)} also "
-                     f"counts the {U} outside the stratum grid. " if og and self.v(b + "additivity_outside_grid") else ". "))
+                      f"({k(b + 'left_out_share', '2%')} of the {'published total' if not built else 'total'}) and "
+                      f"{self.c(b + 'left_out_cases', self.cw(al, 'singular'), self.cw(al))} by the "
+                      f"{'published ' if not built else ''}{A} {self.pl(b + 'left_out_area_periods', 'total', 'totals')}"
+                      f"{'' if not built else ' built from the ' + built}, which are not analysed. ")
+            if built:                                                                               # v1.4.0, B3
+                t += (f"The source publishes no totals: the hub builds the totals and margins as sums of the "
+                      f"{'strata' if built == 'strata' else 'records'}, so that their reconciliation with the analysed "
+                      f"{U} and their additivity test nothing. ")
+            else:
+                t += (f"The strata added up to the published margin in {k(b + 'additivity_pass', 'n')} of the "      # F11, F14
+                      f"{self.c(b + 'additivity_checked', self.AP, self.APp)} where every cell was visible"
+                      + (f", and the margin of the other {self.c(b + 'additivity_outside_grid', self.AP, self.APp)} also "
+                         f"counts the {U} outside the stratum grid. " if og and self.v(b + "additivity_outside_grid") else ". "))
             if self.v(b + "empty_strata"):
                 t += (f"{k(b + 'empty_strata', 'n')} {self.pl(b + 'empty_strata', 'stratum holds', 'strata hold')} no {U} once the "
                       f"masked cells are left out. ")
@@ -435,6 +499,7 @@ class Report:
                                  f"{k(s_ + '.ratio', '2')} times the median share)")
                 ft += ": " + (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0])
             ft += ". The flags are reported, not acted on (Table B)."
+            ft += " " + self.share_rule_text(b)                                               # v1.4.0, Q1
             self.add("p", sec, ft)
 
     # ---- methods -----------------------------------------------------------------------------------------------------
@@ -450,7 +515,10 @@ class Report:
                  f"in S2 Text of the ESS preprint (SI-B). The {A} is the context, and the strata are the combinations of "
                  f"{self.adim}, kept intact. Every measure is computed from the observed shares of the {specmod.asd_words(self.spec)} "
                  f"(A-SD) strata, and no model is fitted for the main results. The engine is smaihda {k('meta.engine.version', 't')} "
-                 f"in Python. Its R version recomputes every point estimate as an independent check.")
+                 f"in Python. Its R version recomputes every point estimate as an independent check."
+                 + ("" if specmod.unit_is_person(self.spec) else                                        # v1.4.0, W2
+                    f" The counts are of {U}, not of persons: a person can be counted more than once, so that the "
+                    f"measures describe {U}."))
         self.add("p", sec,
                  f"Specific contextual effects (Table 2). The reference, p*, is the plain mean of the stratum shares. The {A} EAR, "
                  f"p*<sub>{A}</sub>, is the share of the {A} standardised for composition, the plain mean of its stratum shares, and "
@@ -765,7 +833,7 @@ class Report:
         grp = (f" Blue, {k('spec.area.group.label', 't')}. Orange, other {Ap}." if g else "")
         src = f" Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}."
         minn = self.spec["settings"]["minn"]
-        hatch = lambda al, what: (f" Hatched: strata with fewer than {minn} {U}, which have no {what} (minn)."
+        hatch = lambda al, what: (f" Hatched: strata with fewer than {minn} {self.Usg if minn == 1 else U}, which have no {what} (minn)."
                                   if self.v(al + ".d.n_below_minn") else "")                                         # F7
         cap = {}
         cap["fig1"] = lambda al: f"Figure 1. Flow into the analytical sample. The counts are those of the locked file.{src}"

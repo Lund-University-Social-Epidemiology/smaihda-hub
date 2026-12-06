@@ -55,7 +55,7 @@ KNOWN = {"area": {"variable": "area", "label": "area", "plural": "areas", "margi
              {"variable": "age", "name": "age", "label": "age group", "margin": "All",
               "categories": [{"label": x, "display": x.replace("-", "–"), "text": "aged " + x.replace("-", "–")}
                              for x in ("18-34", "35-49", "50-64", "65+")]}],
-         "period": {"variable": "year", "label": "year", "periods": ["2026"], "pooled": True},
+         "period": {"variable": "year", "label": "year", "plural": "years", "periods": ["2026"], "pooled": True},
          "settings": {"B": 200}, "masking": {"primary": "complete_case", "sensitivity": []}, "sensitivity_extra": [],
          "design_constants": [], "figures": {"examples": ["A1", "A4", "A8"]}, "units": {"singular": "person", "plural": "persons"},
          "outcomes": [{"alias": "kn", "label": "Known", "case": "cases", "denominator": "total",

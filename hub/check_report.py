@@ -119,6 +119,16 @@ Adaptations (each change from the VT program):
       write (hub/spec.py quoted_texts()) are set aside as whole spans before the numbers are counted, in check() and in
       both number checks of check_sheet(), so that their numbers are accepted inside them only (D4: "Wait over 90 days"
       as an outcome label without a design constant).
+  C27. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0 (with the area word of the specification after the review of
+      STOP B): check_margin_words() refuses, where the hub built the totals
+      (the key build.margins strata or records), a total, margin, n, cases, share or series called published, in the
+      full report and in the data report. Run by run_analysis.py on both (stage1 on the data report).
+  C28. v1.4.0, W2: check_person_sentence() requires the sentence that the counts are not of persons where
+      units.person is false, and refuses it elsewhere, on the full report and on each report sheet. Run by
+      run_analysis.py.
+  C29. v1.4.0, J5: check_rules_applied() requires, for each rule of the request that the analysis chat applied
+      (rules_applied), its sentence with its case in the full report and its row in the analysis log, and refuses a
+      sentence of a rule that the specification does not record. Run by run_analysis.py.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -153,8 +163,7 @@ def spec_words(spec):
     """The words of the spec for the period, the unit and the area, singular and plural (C14): a period word such as
     "quarter" is not a number word."""
     w = set()
-    per = (spec.get("period") or {}).get("label", "period")
-    w |= {per, per + "s", (spec.get("period") or {}).get("plural", per + "s")}          # C18: the plural of the spec (V7)
+    w |= set(specmod.period_words(spec))                                            # C18: the plural of the spec (V7, V23)
     for d in ((spec.get("units") or {}), ):
         w |= {str(x) for x in d.values()}
     w |= {spec["area"]["label"], spec["area"]["plural"]}
@@ -464,6 +473,71 @@ def _expand(items):
             ids.append(nxt)
         i += 2
     return ids
+
+
+def published_total(spec=None):
+    """The pattern of C27: "published" before a total, margin, n, cases, share or series, alone or after "national",
+    "area" or the area word of the specification in the singular or the plural ("published region totals"), and
+    "Published total = "."""
+    words = {"national", "area"}
+    ar = (spec or {}).get("area") or {}
+    words |= {str(w).strip().lower() for w in (ar.get("label"), ar.get("plural")) if w}
+    alt = "|".join(re.escape(w) + " " for w in sorted(words, key=len, reverse=True))
+    return re.compile(rf"\b[Pp]ublished (?:{alt}|)(?:totals?|margins?|n|cases|shares?|series)\b|\bPublished total = ",
+                      re.IGNORECASE)
+
+
+PUBLISHED_TOTAL = published_total()
+
+
+def check_margin_words(margins, text, spec=None):
+    """C27 (v1.4.0, B3): where the hub built the totals (margins, the value of the key build.margins, is "strata" or
+    "records"), no total, margin, n, cases, share or series may be called published, also after the area word of the
+    specification (spec, where given). Returns (failures, lines)."""
+    out, bad = [], 0
+    if margins in ("strata", "records"):
+        for m in published_total(spec).finditer(text):
+            ctx = re.sub(r"\s+", " ", text[max(0, m.start() - 40):m.end() + 40])
+            out.append(f"   PUBLISHED '{m.group(0).strip()}' where the totals are built from the {margins}: ...{ctx}...")
+            bad += 1
+    out.append(f"totals called published where the hub built them: {bad} findings")
+    return bad, out
+
+
+def check_person_sentence(spec, text, lang="en"):
+    """C28 (v1.4.0, W2): the sentence that the counts are of the unit and not of persons stands in a text (the full
+    report, a report sheet) if and only if units.person is false. Returns (failures, lines)."""
+    flat = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(text)))
+    has = ("not of persons" if lang == "en" else "inte personer") in flat
+    want = not specmod.unit_is_person(spec)
+    out = [] if has == want else [f"   PERSON the sentence that the counts are not of persons is "
+                                  f"{'missing' if want else 'written'}, and units.person is {not want}"]
+    out.append(f"unit sentence: {len(out)} findings")
+    return len(out) - 1, out
+
+
+RULE_SENTENCE = "By a rule that the request chose before the data were seen"
+
+
+def check_rules_applied(spec, text, log=None):
+    """C29 (v1.4.0, J5): each rule of the request that the analysis chat applied (rules_applied) stands in the full
+    report with its case, once, and in the analysis log (the rows of the log as (stage, step, decision, check)), and the
+    full report writes no such sentence beyond them. Returns (failures, lines)."""
+    flat = re.sub(r"\s+", " ", text)
+    ra = [x for x in spec.get("rules_applied") or [] if isinstance(x, dict)]
+    out = []
+    if flat.count(RULE_SENTENCE) != len(ra):
+        out.append(f"   RULE the full report writes {flat.count(RULE_SENTENCE)} sentence(s) of a rule of the request, and "
+                   f"the specification records {len(ra)} (rules_applied)")
+    for i, x in enumerate(ra):
+        case = re.sub(r"\s+", " ", str(x.get("case") or "")).strip()
+        if case and case not in flat:
+            out.append(f"   RULE rules_applied[{i}] ({x.get('rule')}): its case is not in the full report")
+        if log is not None and not any(r[1] == "Rule of the request applied" and str(x.get("rule")) in r[2]
+                                       and case in re.sub(r"\s+", " ", r[2]) for r in log):
+            out.append(f"   RULE rules_applied[{i}] ({x.get('rule')}): no row of the analysis log records it")
+    out.append(f"rules of the request: {len(out)} findings")
+    return len(out) - 1, out
 
 
 def check_references(text_raw):
@@ -885,7 +959,7 @@ def wording_words(spec):
         out += [(cw.get("singular"), "case word"), (cw.get("plural"), "case word")]
     out += [(spec["area"]["label"], "area"), (spec["area"]["plural"], "area")]
     per = spec.get("period") or {}
-    out += [(per.get("label", "period"), "period"), (per.get("plural", per.get("label", "period") + "s"), "period")]
+    out += [(w_, "period") for w_ in specmod.period_words(spec)]
     dl = [d.get("label", d.get("name")) for d in spec.get("sociodemographic") or []]
     out += [(x, "dimension") for x in dl] + [("-".join(dl), "dimension")]
     seen, res = set(), []
@@ -915,8 +989,7 @@ def plural_words(spec):
     is left out."""
     out = dict(FIXED_PLURALS)
     per = spec.get("period") or {}
-    P = per.get("label", "period")
-    Pp = per.get("plural", P + "s")
+    P, Pp = specmod.period_words(spec)
     pairs = [((spec.get("units") or {}).get("singular"), (spec.get("units") or {}).get("plural")),
              (spec["area"]["label"], spec["area"]["plural"]), (P, Pp)]
     pairs += [((o.get("case_words") or {}).get("singular"), (o.get("case_words") or {}).get("plural"))
@@ -934,8 +1007,7 @@ def cross_section_patterns(spec):
     """C19: with one period, the words for the combination of the area or a stratum with the period, and the anomaly
     rule, as (pattern, what)."""
     per = spec.get("period") or {}
-    P = per.get("label", "period")
-    Pp = per.get("plural", P + "s")
+    P, Pp = specmod.period_words(spec)
     pw = "|".join(re.escape(x) for x in sorted({P, Pp, "period", "periods"}, key=len, reverse=True))
     out = []
     for first in (spec["area"]["label"], "stratum"):
@@ -956,7 +1028,9 @@ def check_wording(spec, text, strata=(), set_aside=()):
                    "without a <case word>" under ARTICLE) and the verbs that presuppose an event or a person (arose,
                    occurred, lived, happened); and "<units> with <case words>", "<units> were <case words>";
       STRATUM      a preposition or a verb directly before the words of a stratum (strata: the words of every
-                   stratum, R.words), which stand in parentheses or after a comma ("largest for in group 1");
+                   stratum, R.words), which stand in parentheses or after a comma ("largest for in group 1"); from
+                   v1.4.0 (W1) "for" may stand before words that do not begin with a preposition ("largest for women
+                   aged 0–17"), and no preposition before words that do ("largest for with high income");
       PLURAL       a plural formed from a word of the spec by adding an s where the spec gives another plural
                    ("censuss"), and "every <plural>";
       LABEL        an outcome label lower-cased where it holds a capital after its first letter ("private gp choice");
@@ -1003,13 +1077,15 @@ def check_wording(spec, text, strata=(), set_aside=()):
                 hit("PATTERN", m, "<units> with <case words>")
             for m in re.finditer(r"\b" + re.escape(u) + r"\s+(?:were|was|are|is)\s+(?:an?\s+)?" + re.escape(c) + r"\b", flat, re.I):
                 hit("PATTERN", m, "<units> were <case words>")
+    from hub.report_sheet import starts_with_preposition                                 # W1 (v1.4.0)
     for s in sorted({str(x) for x in strata}, key=len, reverse=True):
-        for m in re.finditer(r"\b(?:in|among|for|is|was|were|of|by|to|from|at|with)\s+" + re.escape(s) + r"(?![\w–-])", flat):
+        before = (r"(?:in|among|for|is|was|were|of|by|to|from|at|with)" if starts_with_preposition(s, "en")
+                  else r"(?:in|among|is|was|were|of|by|to|from|at|with)")         # "for <women aged 0–17>" (W1)
+        for m in re.finditer(r"\b" + before + r"\s+" + re.escape(s) + r"(?![\w–-])", flat):
             hit("STRATUM", m, f"'{s}'")
     pairs = [((spec.get("units") or {}).get("singular"), (spec.get("units") or {}).get("plural")),
              (spec["area"]["label"], spec["area"]["plural"]),
-             ((spec.get("period") or {}).get("label", "period"),
-              (spec.get("period") or {}).get("plural", (spec.get("period") or {}).get("label", "period") + "s"))]
+             specmod.period_words(spec)]
     pairs += [((o.get("case_words") or {}).get("singular"), (o.get("case_words") or {}).get("plural"))
               for o in spec.get("outcomes") or []]
     for sg, pl in pairs:
@@ -1120,7 +1196,7 @@ def check_period_count(R, spec, text):
     "(13 months)". Fails on any other count, as v1.0.1 wrote "(4 quarters)" for one analysed quarter of four. Run by
     tests/wording/test_wording.py, with a planted error and a clean control. Returns (failures, lines)."""
     per = spec.get("period") or {}
-    P, Pp = per.get("label", "period"), per.get("plural", per.get("label", "period") + "s")
+    P, Pp = specmod.period_words(spec)
     n = int(R.S[f"{spec['outcomes'][0]['alias']}.build.n_periods_in_analysis"]["value"])
     ns = int(R.S["periods.n"]["value"])
     flat = re.sub(r"\s+", " ", text)
@@ -1144,7 +1220,7 @@ def check_period_range(R, spec, texts, key_rows=()):
     source outside the analysis named in the text, and on a key periods.first or periods.last written in a report, or
     periods.n outside the section Checks. Returns (failures, lines)."""
     per = spec.get("period") or {}
-    words = {per.get("label", "period"), per.get("plural", per.get("label", "period") + "s")}
+    words = set(specmod.period_words(spec))
     for x in ((per.get("sv") or {}).get("label"), (per.get("sv") or {}).get("plural")):
         if x:
             words.add(x)

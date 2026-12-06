@@ -30,6 +30,9 @@ The locked results must equal those of the study repository (they carry the SHA-
 
 Every command ends a refusal, a reading error of the source (hub/ingest.py IngestError) and a stop of the build
 (hub/build_strata.py BuildError) with "STOP: <message>" and exit status 1, never with a traceback (v1.2.0, item 3).
+
+v1.4.0: stage1 and run check the data report, and run the full report, with C27 of hub/check_report.py (no total
+called published where the hub built it); the column Source of the registry row begins with the publisher (F3).
 """
 import argparse
 import csv
@@ -110,11 +113,22 @@ def check_toolkit(skip_manifest=False, engine_dir=None, manifest_root=None, mani
 
 
 # ---- stage 1 ------------------------------------------------------------------------------------------------------------
+def check_data_report(res, path, spec=None):
+    """C27 (v1.4.0, B3): the data report calls no total published where the hub built the totals, also after the area
+    word of the specification. A finding stops."""
+    from hub import check_report as C
+    with open(path, encoding="utf-8") as f:
+        n, lines = C.check_margin_words(res["checks"].get("margins_built") or "published", f.read(), spec)
+    if n:
+        raise RunError("data report: " + "; ".join(x.strip() for x in lines[:-1]))
+
+
 def stage1(spec_path, out):
     from hub import build_strata
     import yaml
     os.makedirs(out, exist_ok=True)
     spec, res, files = build_strata.run(spec_path, out)
+    check_data_report(res, files["data_report_md"], spec)                              # v1.4.0, B3 (C27)
     with open(spec_path, encoding="utf-8") as f:
         draft = yaml.safe_load(f)
     for o in draft["outcomes"]:
@@ -135,6 +149,10 @@ def stage1(spec_path, out):
         for w in specmod.scope_warnings(spec):     # V5: the question is asked before the spec is locked
             print(f"WARNING {w}", file=sys.stderr)
             f.write(f"# WARNING {w}\n")
+        for m in exceptions_missing(spec_path):    # v1.4.0, J5: the run refuses until the request answers it
+            w = f"mode exceptions: the specification does not give {m}, which the request answers in advance"
+            print(f"WARNING {w}", file=sys.stderr)
+            f.write(f"# WARNING {w}\n")
         for w in texts:
             print(f"WARNING {w}", file=sys.stderr)
             f.write(f"# WARNING {w}\n")
@@ -150,6 +168,15 @@ def stage1(spec_path, out):
             lines = body.split("\n")
             at = next((i + 1 for i, x in enumerate(lines) if x.startswith(("report_language:", "level:"))), 0)
             body = "\n".join(lines[:at] + [q] + lines[at:])
+        if "person" not in (draft.get("units") or {}):
+            # v1.4.0, W2: whether the unit is a person, as a commented line with its question, as the status
+            q = ("# QUESTION units.person: is the unit of the counts a person (a patient, a respondent), or something else "
+                 "(a contact, a visit)? For something else, write person: false under units (default true).")
+            print("QUESTION units.person: is the unit of the counts a person? The user decides (the commented line of the "
+                  "draft).", file=sys.stderr)
+            lines = body.split("\n")
+            at = next((i + 1 for i, x in enumerate(lines) if x.startswith("units:")), 0)
+            body = "\n".join(lines[:at] + [("  " if at else "") + q] + lines[at:])
         f.write(body)
     files["spec_draft"] = p
     return spec, res, files
@@ -157,16 +184,20 @@ def stage1(spec_path, out):
 
 def inspect(data, profile_name, limit=30):
     """The columns of a long table (CSV or Excel) or of microdata with their values, read as the profile (a name of
-    profiles/ or the path of a profile file) says (v1.1.0: Excel, and a profile from a path)."""
+    profiles/ or the path of a profile file) says (v1.1.0: Excel, and a profile from a path). v1.4.0 (R2): a wide export
+    (reader wide_xlsx), with no specification: hub/ingest.py inspect_wide()."""
     from hub import build_strata, ingest
     try:
         prof = build_strata.load_profile(profile_name, os.getcwd())
     except build_strata.BuildError as e:
         raise RunError(str(e))
-    if prof["reader"] not in ("long_csv", "microdata_csv"):          # v1.2.0, item 3: no traceback for a wide export
-        raise RunError(f"inspect lists the columns of long tables and microdata only, and the profile {profile_name} has "
-                       f"the reader {prof['reader']}. A wide export is read with its profile by stage1, which writes the "
-                       f"data report with the areas, categories, periods and measures that it found")
+    if prof["reader"] == "wide_xlsx":                                  # v1.4.0, R2 (v1.2.0: refused, with no traceback)
+        for line in ingest.inspect_wide(data, prof, limit):
+            print(line)
+        return
+    if prof["reader"] not in ("long_csv", "microdata_csv"):
+        raise RunError(f"inspect reads long tables, microdata and wide exports, and the profile {profile_name} has the "
+                       f"reader {prof['reader']}")
     lay = dict(prof.get("layout", {}))
     if prof["reader"] == "microdata_csv":
         lay.setdefault("encoding", "utf-8")
@@ -227,6 +258,12 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         print(f"WARNING {w}", file=sys.stderr)
         L("Stage 1", "Scope warning", "Outside the tested ranges of this release; the question is asked before the spec is "
           "locked, and the user's choice is recorded in this log (USER)", f"WARNING {w}")
+    miss = exceptions_missing(spec_path)                                                  # v1.4.0, J5
+    if miss:
+        raise RunError("mode exceptions: the request answers in advance what a STOP asks, and the specification does not "
+                       "give " + " or ".join(miss) + ". Question for the user: " +
+                       "; ".join({"status": "is the analysis preliminary or final?",
+                                  "units.person": "is the unit of the counts a person?"}[m] for m in miss))
     lp = specmod.lock_path(spec_path, out)
     if os.path.exists(lp):
         rec = specmod.check_lock(spec_path, out)
@@ -239,14 +276,39 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     with open(spec_path, encoding="utf-8") as f:
         raw = _yaml.safe_load(f) or {}
     L("Stage 1", "Status", f"{spec['status']} ({'USER' if 'status' in raw else 'DEFAULT'})", "")       # v1.3.0, S1, A6
+    L("Stage 1", "Mode", f"{MODE_WORDS[spec['mode']]} ({'USER' if 'mode' in raw else 'DEFAULT'})", "")    # v1.4.0, J5
+    if spec["mode"] == "exceptions":
+        L("Stage 1", "Rules of the request", ", ".join(f"{k_} {v_}" for k_, v_ in spec["rules"].items())
+          + f" ({'USER' if raw.get('rules') else 'DEFAULT'})", "")
+    elif raw.get("rules"):                         # v1.4.0, review of STOP B: the form gives the rules in either mode
+        L("Stage 1", "Rules of the request", ", ".join(f"{k_} {v_}" for k_, v_ in spec["rules"].items())
+          + " (USER), not applied (mode steps)", "the user decides each case at the STOP of stage 1")
+    for x in spec["rules_applied"]:                                                                  # J5 (C29)
+        if x["rule"] == "no_stratum_reaches_minn":
+            ck = f"settings.minn {spec['settings']['minn']}"
+        else:
+            ck = "outside the stratum grid declared for " + ", ".join(o["alias"] for o in spec["outcomes"] if o.get("outside_grid"))
+        L("Stage 1", "Rule of the request applied", f"{x['rule']}: {specmod.RULE_WORDS[x['rule']]}. The case: "
+          f"{' '.join(str(x['case']).split())} (USER, a rule of the request)", ck)
     if spec.get("rerun_of"):                                                                         # v1.3.0, S2
         r_ = spec["rerun_of"]
         L("Stage 1", "Rerun", f"Run {specmod.run_number(spec)} of {pid}. It replaces run {r_['run']}, delivered "
           f"{r_['delivered']} with smaihda-hub {r_['release']} from the specification of SHA-256 {r_['spec_sha256']}. "
           f"What changed: {r_['changes']} (USER)", f"The package is {specmod.package_stem(spec)}.zip")
-    _, res, _ = build_strata.run(spec_path, out)
+    _, res, bfiles = build_strata.run(spec_path, out)
     if res["stop"]:
         raise RunError("build: " + "; ".join(res["stop"]))
+    check_data_report(res, bfiles["data_report_md"], spec)                             # v1.4.0, B3 (C27)
+    for x in res["checks"].get("documents") or []:                                       # v1.4.0, R3 (V19)
+        L("Stage 1", "File that describes the data", f"{x['name']}: {x['description']} Licence {x['licence']} (USER)",
+          f"SHA-256 {x['sha256']}; " + ("copied into the package" if x["redistribute"] else
+                                        "referenced, not copied" + (f": {x['url']}" if x["url"] else "")))
+    for o in spec["outcomes"]:                                                           # v1.4.0, R3 (V20)
+        c_ = res["checks"][o["alias"]]
+        if "unreported_expected_pass" in c_:
+            L("Stage 1", f"Expected non-reporting, {o['alias']}", f"source.unreported_expected, "
+              f"{c_['unreported_expected_n']} {specmod.area_period(spec, generic=True)[1]} (USER)",
+              "equal to the area-periods not reported in the source" if c_["unreported_expected_pass"] else "DIFFERENT")
     for b in res["checks"].get("breaks") or []:                                                      # v1.3.0, Q3
         at = [f"{f['area_label']} {f['period']}" for f in res["flags"] if f.get("at_break")
               and f["period"] == b["first_period"] and (b["areas"] == "all" or f["area_label"] in b["areas"])]
@@ -271,9 +333,13 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
           f"K {c['K_n_gt_0']} of {c['K_grid']}, N {c['N']}, cases {c['cases']}; checksums "
           f"{('passed' if c.get('checksum_pass') else 'FAILED') if 'checksum_pass' in c else 'none given'}"
           + ("" if specmod.single_period(spec) else       # v1.0.1, request 1: no anomaly rule with one period (V9 rule a)
-             f"; anomaly flags {c['anomaly_flags']} (reported, not acted on)"))
+             f"; anomaly flags {c['anomaly_flags']}, of the share of cases {c['anomaly_share_flags']}"     # v1.4.0, Q1
+             + (f", level shifts at the known breaks {c['level_shift_flags']} of {c['level_shifts']}" if c.get("level_shifts") else "")
+             + " (reported, not acted on)"))
     dim, src = specmod.twin_dimension(spec)
     L("Stage 1", "Twin dimension (rule D5)", f"{dim or 'none, no pair is formed'} ({src})", "")
+    L("Stage 1", "Unit", f"units.person {'true' if specmod.unit_is_person(spec) else 'false'} "                       # W2
+      f"({'USER' if 'person' in spec['units'] else 'DEFAULT'})", "")
     for o in spec["outcomes"]:                     # V6: the benchmark, and its conversion from the published direction
         bm = o.get("benchmark")
         if bm:
@@ -304,7 +370,9 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         L("Stage 1", f"Outside the stratum grid {o['alias']}", f"Declared: {og['meaning']} Source: {og['source']} (USER)",
           f"{c['outside_grid_n']} {w(c['outside_grid_n'])} and {c['outside_grid_cases']} "
           f"{'case' if c['outside_grid_cases'] == 1 else 'cases'} in {k_} {AP[0 if k_ == 1 else 1]}, the declared totals; "
-          f"published total = analysed + masked + outside the stratum grid: yes; reported, not analysed")
+          + ("published total = analysed + masked + outside the stratum grid: yes" if not res["checks"].get("margins_built")
+             else "total = analysed + masked + outside the stratum grid: not tested, the total is built")    # v1.4.0, B3
+          + "; reported, not analysed")
         dims = {d["name"]: d["label"] for d in spec["sociodemographic"]}
         parts = []
         for r in c["outside_grid"]:
@@ -346,7 +414,10 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     with open(os.path.join(out, f"{pid}_keys.csv"), encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     fails_t, lines_t = C.check(R, spec, text, rows, formulas=report_full.formula_strings(R, spec))
-    for fl_, ln_ in (C.check_references(text), C.check_sensitivity_text(R, spec, text)):     # v1.3.0, D1 and D2
+    for fl_, ln_ in (C.check_references(text), C.check_sensitivity_text(R, spec, text),     # v1.3.0, D1 and D2
+                     C.check_margin_words(R.S["build.margins"]["value"], text, spec),       # v1.4.0, B3 (C27)
+                     C.check_person_sentence(spec, text),                                   # v1.4.0, W2 (C28)
+                     C.check_rules_applied(spec, text, log)):                               # v1.4.0, J5 (C29)
         fails_t += fl_
         lines_t = [x for x in lines_t if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails_t == 0 else f"FAIL ({fails_t})")]
     fails_f, lines_f = C.check_figures(R, fig_keys, spec, text)
@@ -357,6 +428,10 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         # P2 and P2, text: the labels and every word of the text of the sheet inside their column and the page; required
         # with the PDF, and also run without it where the browser is installed (every run of the tests; review of f447220)
         fl_, ln_ = C.check_sheet_layout(htmls, required=pdf)
+        for h_ in htmls:                                                                       # v1.4.0, W2 (C28)
+            with open(h_, encoding="utf-8") as f:
+                fp_, lp_ = C.check_person_sentence(spec, f.read(), lang)
+            fl_, ln_ = fl_ + fp_, ln_ + lp_
         fails_s += fs_ + fl_
         lines_s += ([f"## {'Swedish' if lang == 'sv' else 'English'} sheet"] if len(sheet_files["sheets"]) > 1 else []) + \
             [x for x in ls_ if not x.startswith("RESULT")] + ln_
@@ -408,6 +483,21 @@ def sensitivity_log(spec, spec_path, sens_out):
     return "Versions of the specification: " + "; ".join(parts), "; ".join(chk)
 
 
+MODE_WORDS = {"exceptions": "stop at exceptions", "steps": "stop at each step"}             # v1.4.0, J5
+
+
+def exceptions_missing(spec_path):
+    """v1.4.0, J5: in mode exceptions the request answers in advance what a STOP asks, so that the specification gives
+    the status and whether the unit is a person. Returns the fields missing (none in mode steps)."""
+    import yaml
+    with open(spec_path, encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+    if raw.get("mode") != "exceptions":
+        return []
+    return [m for m, has in (("status", "status" in raw), ("units.person", "person" in (raw.get("units") or {})))
+            if not has]
+
+
 def yaml_settings(spec_path):
     """The settings written in the spec file itself, before the defaults (the source of a decision: USER or DEFAULT)."""
     import yaml
@@ -441,9 +531,28 @@ def handoff(spec, out):
     return p
 
 
-def registry_row(spec, out):
-    """v1.3.0, S3 (answer 8 of STOP A): the row of claude/HUB_registry.md in its eleven columns, with the status and no
-    result, written as <ID>_registry_row.md (<ID>_r<n>_registry_row.md for a rerun) beside the package and in it."""
+def publisher(spec, base=None):
+    """v1.4.0, F3 of the review of v1.3.0: the publisher of the source, from source.publisher of the spec, or else from
+    the publisher of its source profile where the profile names one (not the placeholder "to be stated ..." of a generic
+    profile); None where neither does."""
+    p = str(spec["source"].get("publisher") or "").strip()
+    if p:
+        return p
+    try:
+        prof = build_strata.load_profile(spec["source"]["profile"], base)
+    except Exception:                                                                    # noqa: BLE001
+        return None
+    p = str(prof.get("publisher") or "").strip()
+    return p if p and not p.lower().startswith("to be ") else None
+
+
+def registry_row(spec, out, base=None):
+    """v1.3.0, S3 (answer 8 of STOP A): the row of claude/HUB_registry.md, with the status and no result, written as
+    <ID>_registry_row.md (<ID>_r<n>_registry_row.md for a rerun) beside the package and in it.
+    v1.4.0, F3: the column Source begins with the publisher (publisher()), where it is known.
+    v1.4.0, J5: thirteen columns, with the mode of the analysis chat and the review, Pending until the review of the
+    package; the analysis chat writes the outcome of the review in its place when it adds the row to the registry. The
+    rows of earlier releases keep their eleven columns."""
     pid = spec["id"]
     with open(os.path.join(out, f"{pid}_results_locked.json"), encoding="utf-8") as f:
         meta = json.load(f)["meta"]
@@ -457,14 +566,17 @@ def registry_row(spec, out):
         r_ = spec["rerun_of"]
         status += (f", run {specmod.run_number(spec)}, replaces run {r_['run']} delivered {r_['delivered']} "
                    f"(smaihda-hub {r_['release']})")
-    cells = [pid, datetime.date.today().isoformat(), f"{spec['source']['dataset']} ({when})", str(spec["source"]["extract_date"]),
+    pub = publisher(spec, base)                                                                  # v1.4.0, F3
+    src = f"{pub + ', ' if pub else ''}{spec['source']['dataset']} ({when})"
+    cells = [pid, datetime.date.today().isoformat(), src, str(spec["source"]["extract_date"]),
              spec["source"]["licence"], data_sha, meta["spec"]["sha256"], f"v{meta['toolkit']['version']}",
-             f"v{meta['engine']['version']}", spec["level"], status]
+             f"v{meta['engine']['version']}", spec["level"], status,
+             MODE_WORDS[spec["mode"]].capitalize(), "Pending"]                                  # v1.4.0, J5
     stem = specmod.package_stem(spec)[:-len("_package")]
     p = os.path.join(out, f"{stem}_registry_row.md")
     with open(p, "w", encoding="utf-8") as f:
         f.write("| ID | Date | Source | Extract date | Licence | SHA-256 of data | SHA-256 of spec | Hub tag | Engine tag | Level "
-                "| Status |\n|---|---|---|---|---|---|---|---|---|---|---|\n")
+                "| Status | Mode | Review |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
         f.write("| " + " | ".join(str(c).replace("|", "/") for c in cells) + " |\n")
     return p
 
@@ -479,7 +591,7 @@ def build_package(spec, spec_path, out, log, decisions=None):
              f"{pid}_full_report.md", f"{pid}_full_report.docx", f"{pid}_keys.csv", f"{pid}_figures_keys.csv",
              f"{pid}_report_sheet_keys.csv", f"{pid}_data_report.md", f"{pid}_data_report.json", f"{pid}_checks.txt",
              f"{pid}_report_sheet_en_keys.csv", "HANDOFF.md", os.path.basename(specmod.lock_path(spec_path, out)),
-             os.path.basename(registry_row(spec, out))]                                    # v1.3.0, S3
+             os.path.basename(registry_row(spec, out, os.path.dirname(os.path.abspath(spec_path))))]   # v1.3.0, S3; F3
     names += sorted(x for x in os.listdir(out) if x.startswith(f"{pid}_report_sheet") and x.endswith((".pdf", ".html")))
     names += sorted(x for x in os.listdir(out) if x.startswith(f"{pid}_fig") and x.endswith(".png"))
     if spec["level"] == "publication":
@@ -506,6 +618,17 @@ def build_package(spec, spec_path, out, log, decisions=None):
             files += [os.path.relpath(os.path.join(dp, f), pk) for dp, _, fs in os.walk(os.path.join(pk, kit)) for f in fs]
     lic = spec["source"]["licence"]
     base = os.path.dirname(os.path.abspath(spec_path))
+    for x in build_strata.documents(spec, base):                                         # v1.4.0, R3 (V19)
+        if x["redistribute"]:
+            os.makedirs(os.path.join(pk, "documents"), exist_ok=True)
+            p_ = x["path"] if os.path.isabs(x["path"]) else os.path.join(base, x["path"])
+            shutil.copy2(p_, os.path.join(pk, "documents", x["name"]))
+            files.append(os.path.join("documents", x["name"]))
+            log.append(("Stage 3", "Package", f"File that describes the data copied: {x['name']}, licence {x['licence']} "
+                        f"allows redistribution (DEFAULT)", ""))
+        else:
+            log.append(("Stage 3", "Package", f"File that describes the data referenced, not copied: {x['name']}, licence "
+                        f"{x['licence']} (DEFAULT)", x["url"] or "the source named in the specification"))
     if redistributable(lic):
         os.makedirs(os.path.join(pk, "data"), exist_ok=True)
         for fd in spec["source"]["files"]:

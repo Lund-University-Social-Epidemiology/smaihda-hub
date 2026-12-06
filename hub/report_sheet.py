@@ -95,6 +95,11 @@ Adaptations (each change from the VT program):
       subtitle with "Preliminary analysis." ("Preliminär analys."); the data line names, after the missing cells, each
       area-period left out on the user's decision with its reason, and each known break of the source (its first period,
       its areas and its event), in English and in Swedish from the sv words of the spec.
+  S21. v1.4.0, W1: Question 2 names its stratum by one rule in both languages, "largest for women aged 0–17" and "störst
+      för kvinnor 0–17 år"; where the words of the stratum begin with a preposition (starts_with_preposition()), "largest
+      in the stratum (with high income)" and "störst i stratumet (med hög inkomst)". B6: an area left out as a whole is
+      named once on the data line, "every <period>" ("alla <periods>"). W2: with units.person false, the data line ends
+      "The counts are of <units>, not of persons." ("Talen räknar <enheter>, inte personer.").
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -140,6 +145,19 @@ def f3(x):
 def akey(arr, p, sel, field):
     return f"arrays.{arr}.{p}[{';'.join(f'{k}={x}' for k, x in sel.items())}].{field}"
 
+
+
+PREPOSITIONS = {"en": ("with", "without", "in", "among", "for", "of", "by", "to", "from", "at", "on", "under", "over",
+                       "aged", "within", "between"),
+                "sv": ("i", "bland", "för", "av", "med", "utan", "hos", "till", "från", "på", "vid", "om", "under",
+                       "över", "mellan", "inom")}
+
+
+def starts_with_preposition(words, lang):
+    """W1 (v1.4.0): whether the words of a stratum begin with a preposition, so that "largest for" or "störst för" cannot
+    stand before them ("largest for with high income")."""
+    first = str(words).strip().split(" ")[0].lower() if str(words).strip() else ""
+    return first in PREPOSITIONS[lang]
 
 class Scale:
     def __init__(self, d0, d1, r0, r1):
@@ -285,7 +303,7 @@ class Sheet:
         self.level = f"the share of {self.cases}" if len({o["case_words"]["plural"] for o in outcomes}) == 1 \
             else "the level of the outcome"
         self.P = spec["period"].get("label", "period")
-        self.Pp = spec["period"].get("plural", self.P + "s")                  # S12, V7
+        self.Pp = specmod.period_words(spec)[1]                  # S12, V7
         self.AP, self.APp = specmod.area_period(spec)                         # S13, V8
         self.words, self.labels = self.R.words, self.R.labels                 # S17: the strata in words and in tables
 
@@ -403,7 +421,14 @@ class Sheet:
                 f"the difference by {self.dimp} in "
                 f"the {self.A} departed from the shared difference by more than 1.96 standard errors, against "
                 f"{self.dec(p + '.d.gamma_sig_chance')} expected by chance. "
-                f"The departures were largest in the stratum {self.stratum(p + '.d.gamma_msq_top_sd', '(', ').')}")
+                + self.largest(p + ".d.gamma_msq_top_sd"))
+
+    def largest(self, key):
+        """W1 (v1.4.0): the stratum of Question 2 named after "largest for", "largest for women aged 0–17"; where its words
+        begin with a preposition ("with high income"), in the stratum and in parentheses, as until v1.3.0."""
+        if starts_with_preposition(self.words[int(self.v(key))], "en"):
+            return f"The departures were largest in the stratum {self.stratum(key, '(', ').')}"
+        return f"The departures were largest for {self.stratum(key, '', '.')}"
 
     def q3(self, p):
         bs, br = self.txt(p + ".band.AUC_s"), self.txt(p + ".band.AUC_area_s")
@@ -706,9 +731,16 @@ class Sheet:
         out = ""
         one = specmod.single_period(self.spec)
         items = []
+        whole, done = set(specmod.left_out_areas(self.spec)), set()                            # v1.4.0, B6
         for r in self.R.A.get("left_out") or []:
             sel = f"arrays.left_out[area={r['area']};period={r['period']}]"
-            nm = self.area_word(r["area_name"]) + ("" if one else " " + self.period(sel + ".period"))
+            if r["area_name"] in whole and not one:
+                if r["area_name"] in done:
+                    continue
+                done.add(r["area_name"])
+                nm = self.area_word(r["area_name"]) + ", " + self.every_period()
+            else:
+                nm = self.area_word(r["area_name"]) + ("" if one else " " + self.period(sel + ".period"))
             items.append(f"{nm}. {self.dot(self.lo_reason(r['index']))}")
         if items:
             out += f" {self.lo_head()} " + " ".join(items)
@@ -735,6 +767,14 @@ class Sheet:
 
     def every_area(self):
         return f"every {self.A}"
+
+    def every_period(self):                                                             # v1.4.0, B6
+        return f"every {self.P}"
+
+    def not_person(self):                                                               # v1.4.0, W2
+        if specmod.unit_is_person(self.spec):
+            return ""
+        return f" The counts are of {self.U['plural']}, not of persons."
 
     def lo_head(self):
         return "Left out on the decision of the user:"
@@ -787,7 +827,8 @@ class Sheet:
         pooled = ("" if len(self.spec["period"]["periods"]) == 1 else                                 # S8, V7, S16
                   f"{self.cnt('periods.analysis_n')} {self.pl('periods.analysis_n', self.P, self.Pp)} pooled, ")   # S18
         data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
-                f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}{self.records()}")
+                f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}{self.records()}"
+                + self.not_person())                                                                  # v1.4.0, W2
         method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "
                   f"stratum the same size and rates the general contextual effect. coAUC counts {self.U['plural']} "
                   f"and rates the discriminatory accuracy. Both are rated by the bands absent, very small, small, moderate, "
@@ -890,9 +931,11 @@ class SheetSV(Sheet):
                        Aw=self.pl(p + ".d.n_areas", self.A, self.Ap))
 
     def q2(self, p):
-        return self.ph("q2", n=self.cnt(p + ".d.gamma_sig"), K=self.cnt(p + ".d.K_std"), Sw=self.Sw(p + ".d.K_std"),
-                       dimp=self.dimp, Ap=self.Ap, x=self.dec(p + ".d.gamma_sig_chance"),
-                       s1=self.stratum(p + ".d.gamma_msq_top_sd", "", "."))           # STOP S: no parentheses
+        k_ = p + ".d.gamma_msq_top_sd"                                                   # W1 (v1.4.0): the guard
+        prep = starts_with_preposition(self.words[int(self.v(k_))], "sv")
+        return self.ph("q2_prep" if prep else "q2", n=self.cnt(p + ".d.gamma_sig"), K=self.cnt(p + ".d.K_std"),
+                       Sw=self.Sw(p + ".d.K_std"), dimp=self.dimp, Ap=self.Ap, x=self.dec(p + ".d.gamma_sig_chance"),
+                       s1=self.stratum(k_, "(", ").") if prep else self.stratum(k_, "", "."))   # STOP S: no parentheses
 
     def q3(self, p):
         bs, br = self.band(p + ".band.AUC_s"), self.band(p + ".band.AUC_area_s")
@@ -995,6 +1038,14 @@ class SheetSV(Sheet):
     def every_area(self):
         return self.ph("every_area", Ap=self.Ap)
 
+    def every_period(self):                                                             # v1.4.0, B6
+        return self.ph("every_period", Pp=self.Pp)
+
+    def not_person(self):                                                               # v1.4.0, W2
+        if specmod.unit_is_person(self.spec):
+            return ""
+        return " " + self.ph("not_person", Up=self.U["plural"])
+
     def lo_head(self):
         return svmod.PHRASES["left_out_head"]
 
@@ -1039,7 +1090,8 @@ class SheetSV(Sheet):
         ds = self.spectext("source.sv.dataset") if (self.spec["source"].get("sv") or {}).get("dataset") else \
             self.spectext("source.dataset")                                    # STOP S: an optional Swedish name
         data = self.ph("data", dataset=ds, date=self.day("build.extract_date"), pooled=pooled,
-                       lic=self.spectext("source.licence"), note=note, missing=self.missing()) + self.records()   # S20
+                       lic=self.spectext("source.licence"), note=note, missing=self.missing()) + self.records() \
+            + self.not_person()                                                                       # S20; W2
         method = self.ph("method", ver=self.meta("engine.version"), Up=self.U["plural"], cases=self.cases)
         prov = self.ph("prov", id=self.meta("id"), ver=self.meta("toolkit.version"),
                        date=self._log("meta.spec.locked_at", str(self.R.lookup("meta.spec.locked_at")[0])[:10]))

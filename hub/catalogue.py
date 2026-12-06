@@ -70,14 +70,18 @@ ENTRIES = [
     ("build.period_count_test_pass", "flag", "The periods of the analysis equal those of the spec", "data report", BLD),
     ("build.extract_date", "date", "Extract date of the source (spec source.extract_date)", "spec", RES),
     ("build.source_title", "text", "Title of the source file", "data report", BLD),
+    ("build.margins", "text", "Origin of the totals and margins of the build: published (by the source), strata (built "
+     "by the hub as sums of the strata, margins.generate of the profile) or records (built from the records by the "
+     "microdata reader); with strata or records the keys and fields named published hold the built totals (v1.4.0)",
+     "data report", BLD),
     ("build.cells_count", "count", "Cells of the source file holding a count, all rows and periods", "data report", BLD),
     ("build.cells_masked", "count", "Cells of the source file masked by the publisher (code of the profile)", "data report", BLD),
     ("build.cells_unreported", "count", "Cells of the source file not reported (code of the profile)", "data report", BLD),
     ("<o>.build.K_n_gt_0", "count", "Strata with at least one individual after complete case", "data report", BLD),
     ("<o>.build.N", "count", "Individuals analysed (complete case)", "data report", BLD),
     ("<o>.build.cases", "count", "Cases analysed (complete case)", "data report", BLD),
-    ("<o>.build.published_national_total", "count", "Published national total of the included periods", "data report", BLD),
-    ("<o>.build.published_national_cases", "count", "Published national cases of the included periods", "data report", BLD),
+    ("<o>.build.published_national_total", "count", "Published national total of the included periods; the total built by the hub where build.margins is strata or records", "data report", BLD),
+    ("<o>.build.published_national_cases", "count", "Published national cases of the included periods; the cases built by the hub where build.margins is strata or records", "data report", BLD),
     ("<o>.build.area_periods", "count", "{A}-periods of the analysis ({Ap} times periods)", "data report", BLD),
     ("<o>.build.area_periods_nonreported", "count", "{A}-periods not reported by the {A}", "data report", BLD),
     ("<o>.build.area_periods_reported", "count", "{A}-periods reported", "data report", BLD),
@@ -107,6 +111,10 @@ ENTRIES = [
     ("<o>.build.left_out_cases", "count", "Cases of the {A}-periods left out on the user's decision", "data report", BLD),
     ("<o>.build.left_out_share", "percent", "Individuals left out on the user's decision as a share of the published national total", "data report", BLD),
     ("<o>.build.left_out_area_periods", "count", "{A}-periods left out on the user's decision", "data report", BLD),
+    ("<o>.build.anomaly_share_flags", "count", "{A}-periods flagged by the rule on the share of cases: the difference from the national share of the period, against its median for the {A} (settings.anomaly_share), with more than one period (v1.4.0)", "data report", BLD),
+    ("<o>.build.level_shifts", "count", "{Ap} with periods on both sides of a known break, whose level shift of the difference from the national share is reported (v1.4.0)", "data report", BLD),
+    ("<o>.build.level_shift_flags", "count", "Of these, the level shifts flagged by the limits of settings.anomaly_share (v1.4.0)", "data report", BLD),
+    ("<o>.build.left_out_areas", "count", "{Ap} left out as a whole on the user's decision, every period (v1.4.0)", "data report", BLD),
     ("<o>.build.left_out_list", "periods", "The {A}-periods left out on the user's decision, as '{A} period, ...' ('{A}, ...' with one period)", "data report", RES),
     ("<o>.build.anomaly_flags", "count", "{A}-periods flagged by the anomaly rule of the data report (reported, not acted on)", "data report", BLD),
     # ---- engine (SI-2) -------------------------------------------------------------------------------------------
@@ -378,7 +386,8 @@ ARRAYS = [
      "The known breaks in the reporting (source.breaks of the spec): the first period and the areas, all or a list of "
      "labels; the event and its source are texts of the spec (present only with source.breaks)", RES),
     ("series.<o>", "period", "n, cases, share, n_published, share_published",
-     "The series by period: individuals and cases analysed and published, with their shares", RES),
+     "The series by period: individuals and cases analysed and published (built by the hub where build.margins is "
+     "strata or records), with their shares", RES),
     ("flags.<o>", "area;period", "area_name, ratio, direction",
      "The anomaly flags of the data report: the {A}-period, its share of the national total of the period against the median "
      "share of the {A} (ratio), and the direction (reported, not acted on)", RES),

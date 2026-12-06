@@ -33,6 +33,12 @@ approved by Johan at STOP A, 2026-11-23).
    closed vocabulary. On every run the Swedish sheet names the periods of the analysis (check_period_range(), lang sv,
    clean control); planted errors on the monthly sheet: the range of the source ("januari 2025 till juni 2025") and its
    count ("6 månader sammanslagna") are found.
+7. v1.4.0 (F2 of the review of v1.3.0): a sixth run, the monthly export with the fields of S1, S2, Q3 and Q4 of v1.3.0 and
+   their Swedish words (make_sdb.record_fields(sv=True)), through the grammar with every word set and every count 1, and the
+   closed vocabulary; its package is named as a rerun, <ID>_r2_package.zip.
+8. v1.4.0 (W1): Question 2 of the Swedish VT sheet reads "störst för <stratum>", and, with the words of its top stratum
+   replaced by "med hög inkomst", "störst i stratumet (med hög inkomst)", which passes check_wording_sv(); the planted
+   "störst för med hög inkomst" is found.
 Run: python tests/swedish/test_swedish.py [--out <folder>]
 """
 import argparse
@@ -63,7 +69,8 @@ CASES = [("golden VT", os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"))
          ("golden Malmö", os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")),
          ("second_long", os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")),
          ("statistical database, months 2 to 5 of 6", None),                               # v1.2.0, made by sdb_spec()
-         ("statistical database, one year", None)]
+         ("statistical database, one year", None),
+         ("statistical database, months 2 to 5, with the record fields", None)]                       # v1.4.0, F2
 SDB_OUT = {("Region B", "2025-02"): {"sex": {"0–17": (5, 1), "18–64": (7, 2)}},
            ("Region C", "2025-04"): {"age": {"Kvinnor": (3, 1)}}}
 
@@ -86,7 +93,11 @@ def sdb_spec(name, d):
         prof, periods = "sdb_month_profile.yaml", make_sdb.MONTHS[1:5]
     og = {"meaning": "Contacts whose sex or age group falls outside the published categories.",
           "source": "Units planted by the tests"}
-    sp = make_sdb.spec(x, periods, prof, sid=f"SYN-20261124-sdb-{'year' if yearly else 'month'}-sv", outside_grid=og, sv=True)
+    record = name.endswith("record fields")                                                  # v1.4.0, F2
+    sp = make_sdb.spec(x, periods, prof, sid=f"SYN-20261124-sdb-{'year' if yearly else 'record' if record else 'month'}-sv",
+                       outside_grid=og, sv=True)
+    if record:
+        sp = make_sdb.record_fields(sp, sv=True)
     path = make_sdb.write_spec(sp, os.path.join(d, "spec_sv.yaml"))
     _, res, files = run_analysis.stage1(path, os.path.join(d, "stage1"))
     with open(files["spec_draft"], encoding="utf-8") as f:
@@ -182,7 +193,7 @@ def main(argv=None):
         chk(f"{name}: the run passes every check; the Swedish sheet: "
             + "; ".join(x.strip() for x in sv_part.splitlines() if x.strip().startswith(("1. keys", "3. strict", "8a.", "8b.", "7. layout"))),
             "## Swedish sheet" in checks and "## English sheet" in checks and "RESULT: PASS" in checks)
-        z = zipfile.ZipFile(os.path.join(o, f"{pid}_package.zip")).namelist()
+        z = zipfile.ZipFile(os.path.join(o, specmod.package_stem(sp) + ".zip")).namelist()
         want = [f"{pid}_report_sheet.pdf", f"{pid}_report_sheet_en.pdf", f"{pid}_report_sheet_keys.csv",
                 f"{pid}_report_sheet_en_keys.csv", f"{pid}_report_sheet.html", f"{pid}_report_sheet_en.html"]
         miss = [w for w in want if not any(n.endswith("/" + w) for n in z)]
@@ -211,7 +222,7 @@ def main(argv=None):
         tsv = visible(hsv, False)
         npr, lpr = C.check_period_range(R, sp, [("Swedish sheet", tsv, "sv")])
         chk(f"{name}: the Swedish sheet names the periods of the analysis (clean control)", npr == 0, "; ".join(lpr))
-        if name.startswith("statistical database, months"):
+        if name == "statistical database, months 2 to 5 of 6":
             a_, b_ = R.render("periods.analysis_first", "period", "sv")[0], R.render("periods.analysis_last", "period", "sv")[0]
             sf, sl = R.render("periods.first", "period", "sv")[0], R.render("periods.last", "period", "sv")[0]
             na, ns = R.S["periods.analysis_n"]["value"], R.S["periods.n"]["value"]
@@ -248,9 +259,12 @@ def main(argv=None):
                 with open(hp, "w", encoding="utf-8") as f:
                     f.write(h)
                 sheets.append(hp)
+                # v1.4.0, F2: every text of the spec that the sheet quotes (spec.quoted_spans(), as the matrix test
+                # does), not only those of the report, since the user writes them (the event of a break, a reason)
                 nf, lines = C.check_wording_sv(s2, visible(re.sub(r"<svg.*?</svg>", " ", h, flags=re.S), False), strata,
                                                set_aside=[s2["report"].get("sv", {}).get(k, "") for k in
-                                                          ("title", "case_definition", "data_note")])
+                                                          ("title", "case_definition", "data_note")]
+                                               + specmod.quoted_spans(s2))
                 n_texts += 1
                 n_find += nf
                 if nf:
@@ -266,6 +280,26 @@ def main(argv=None):
     chk(f"layout: {len(sheets)} Swedish sheets ({len(runs)} runs x 7 word sets), every label and every word of the text inside its "
         f"column and the page ({nlines} lines of text)", nfl == 0 and len(lay) == len(sheets),
         "; ".join(x.strip() for x in lay if not x.endswith(" 0 outside"))[:600])
+
+    # W1 (v1.4.0): Question 2 names its stratum after "störst för", and, where the words of the stratum begin with a
+    # preposition, "i stratumet (...)": the guard rendered on the VT sheet with the words of its top stratum replaced,
+    # and the planted "störst för med hög inkomst" found by check_wording_sv()
+    if "golden VT" in runs:
+        sp_path, sp, o, rj = runs["golden VT"]
+        R = K.Results(rj, sp)
+        al = sp["outcomes"][0]["alias"]
+        sh = RS.SheetSV(R, sp, sp["outcomes"][:3])
+        sid = int(R.S[al + ".d.gamma_msq_top_sd"]["value"])
+        q_plain = re.sub(r"<[^>]+>", "", sh.q2(al))
+        sh.words[sid] = "med hög inkomst"
+        q_prep = re.sub(r"<[^>]+>", "", sh.q2(al))
+        g_ok = C.check_wording_sv(sp, q_prep, ["med hög inkomst"])[0]
+        g_bad = C.check_wording_sv(sp, q_prep.replace("störst i stratumet (med hög inkomst).", "störst för med hög inkomst."),
+                                   ["med hög inkomst"])[0]
+        chk("W1: Question 2 of the Swedish sheet reads 'störst för <stratum>', and 'störst i stratumet (<stratum>)' where "
+            "the words begin with a preposition, which passes check_wording_sv(); the planted 'störst för med hög inkomst' "
+            "is found", "Avvikelserna var störst för " in q_plain and q_prep.endswith("störst i stratumet (med hög inkomst).")
+            and g_ok == 0 and g_bad >= 1, f"{q_plain[-60:]} / {q_prep[-60:]} / {g_ok} {g_bad}")
 
     # 4. planted errors
     if "golden VT" in runs:

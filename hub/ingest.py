@@ -25,6 +25,9 @@ Adaptations (each change from the VT program):
       columns used, whether it came from the profile or the year row, and the number that the year row counts.
   A9. v1.2.0, item 2: with margins.generate, the margins of each area and of the nation are built as sums of the strata,
       by _margins() as in read_long_csv.
+  A10. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: the source records whether its margins were published or
+      built by the hub, margins_built = "strata" (margins.generate, in both readers) or "records" (the microdata
+      reader), so that the data report, the full report and Figure 1 no longer call built totals published.
 Unchanged: the carry-forward of the merged year and month cells, the footer check, the use of year
 and month together as the key (Juli occurs in two years), and the rejection of any other value.
 
@@ -109,6 +112,81 @@ def wide_index_columns(ws, lay):
     return first - 1
 
 
+def inspect_wide(path, profile, limit=30):
+    """R2 (v1.4.0): what a wide export holds, read with its profile and no specification, for the command inspect: the
+    title row, the index columns counted from the year row (or layout.index_columns) with their values (the areas, the
+    categories and the margin labels), the period rows and the periods, the measures of each period block, the codes
+    found with their counts and their meaning in the profile, and the footer. Returns the lines to print. A file that the
+    reader cannot read (no year in the year row, a footer that the profile does not name, a row after the footer) stops
+    with IngestError, as stage1 would."""
+    lay = profile["layout"]
+    wb = openpyxl.load_workbook(path, data_only=True)
+    ws = wb.active
+    yearly = lay.get("period_format", "year_month") == "year"
+    nidx = wide_index_columns(ws, lay)
+    src_n = "layout.index_columns of the profile" if lay.get("index_columns") is not None else "counted from the year row"
+    yr_row = lay["period_rows"]["year"]
+    mo_row = None if yearly else lay["period_rows"]["month"]
+    mrow, ncol, last = lay["measure_row"], ws.max_column, ws.max_row
+    footer = ws.cell(last, 1).value
+    if not str(footer).startswith(lay["footer"]["startswith"]):
+        raise IngestError(f"the last row holds {footer!r}, not the footer that the profile names "
+                          f"({lay['footer']['startswith']!r} ...)")
+    if any(ws.cell(last, c).value is not None for c in range(2, ncol + 1)):
+        raise IngestError(f"the footer row ({last}) has values beyond its first cell: a row after the footer, or the "
+                          f"footer read as data")
+    names = [ws.cell(mrow, c).value for c in range(1, nidx + 1)]
+    blocks, cur_y, cur_m = collections.OrderedDict(), None, None
+    for c in range(nidx + 1, ncol + 1):
+        if ws.cell(yr_row, c).value is not None:
+            cur_y = str(ws.cell(yr_row, c).value)
+        if mo_row is not None and ws.cell(mo_row, c).value is not None:
+            cur_m = str(ws.cell(mo_row, c).value)
+        blocks.setdefault((cur_y, cur_m), []).append(ws.cell(mrow, c).value)
+
+    def per(y, m):
+        if yearly:
+            return y
+        try:
+            return period_iso(y, m, lay.get("month_names"))
+        except IngestError:
+            return f"{y} {m}"
+    rules = profile.get("label_normalisation", {})
+    vals = [collections.OrderedDict() for _ in range(nidx)]
+    codes = collections.Counter()
+    n_rows = 0
+    for r in range(lay["first_data_row"], last):
+        n_rows += 1
+        for i in range(nidx):
+            v = normalise_label(ws.cell(r, i + 1).value, rules)
+            vals[i][v] = vals[i].get(v, 0) + 1
+        for c in range(nidx + 1, ncol + 1):
+            v = ws.cell(r, c).value
+            if v is not None and not isinstance(v, (int, float)):
+                codes[str(v).strip()] += 1
+    known = profile.get("codes") or {}
+    L = [f"{os.path.basename(path)}: a wide export read with the reader wide_xlsx, {n_rows} data rows, {ncol} columns",
+         f"  title (row {lay['title_row']}): {ws.cell(lay['title_row'], 1).value!r}",
+         f"  index columns: {nidx} ({src_n}), named in the measure row (row {mrow})"]
+    for i, nm in enumerate(names):
+        d = vals[i]
+        more = " ..." if len(d) > limit else ""
+        L.append(f"    {nm}: {len(d)} values: " + ", ".join(f"{k!r} ({v})" for k, v in list(d.items())[:limit]) + more)
+    L.append(f"  period rows: the year in row {yr_row}" + ("" if yearly else f", the month in row {mo_row}"))
+    L.append(f"  periods: {len(blocks)}: " + ", ".join(per(y, m) for (y, m) in blocks))
+    ms = list(blocks.values())
+    if all(m == ms[0] for m in ms):
+        L.append(f"  measures of every period block ({len(ms[0])}): " + "; ".join(map(str, ms[0])))
+    else:
+        for (y, m), v in blocks.items():
+            L.append(f"  measures of {per(y, m)} ({len(v)}): " + "; ".join(map(str, v)))
+    L.append("  codes found in the data cells: " + (", ".join(
+        f"{k!r} ({v}{', ' + known[k]['meaning'] if k in known else ', not a code of the profile'})" for k, v in codes.most_common())
+        or "none"))
+    L.append(f"  footer (row {last}): {footer!r}")
+    return L
+
+
 def read_wide_xlsx(path, profile, spec):
     lay = profile["layout"]
     wb = openpyxl.load_workbook(path, data_only=True)
@@ -181,7 +259,8 @@ def read_wide_xlsx(path, profile, spec):
         filt_vars = [c for c in index_names if c != spec["area"]["variable"] and c not in dims]
         cells += _margins(spec, cells, filt_vars, expected, [], profile.get("codes", {}))
     return dict(title=str(title), footer=str(footer), index_names=index_names, measures=expected,
-                periods=periods, cells=cells, n_data_rows=last - lay["first_data_row"], n_cols=ncol)
+                periods=periods, cells=cells, n_data_rows=last - lay["first_data_row"], n_cols=ncol,
+                margins_built="strata" if profile.get("margins", {}).get("generate") else None)       # v1.4.0, B3
 
 
 def _count(v, codes):
@@ -300,7 +379,8 @@ def read_long_csv(path, profile, spec):
     if profile.get("margins", {}).get("generate"):
         cells += _margins(spec, cells, filt_vars, measures, wcols, codes)                  # v1.2.0, item 2: codes
     return dict(title=os.path.basename(path), footer="", index_names=index_names, measures=measures, periods=periods,
-                cells=cells, n_data_rows=len(rows), n_cols=len(header))
+                cells=cells, n_data_rows=len(rows), n_cols=len(header),
+                margins_built="strata" if profile.get("margins", {}).get("generate") else None)       # v1.4.0, B3
 
 
 def _margins(spec, cells, filt_vars, measures, wcols, codes=None):
@@ -488,7 +568,7 @@ def read_microdata_csv(path, profile, spec):
         emit(am, tuple(dmarg), per, nat)
     return dict(title=os.path.basename(path), footer="", index_names=[area_var] + [d["variable"] for d in dims],
                 measures=measures, periods=periods_spec, cells=cells, n_data_rows=len(rows), n_cols=len(header),
-                records_excluded=dict(excluded))
+                records_excluded=dict(excluded), margins_built="records")                               # v1.4.0, B3
 
 
 READERS = {"wide_xlsx": read_wide_xlsx, "long_csv": read_long_csv, "microdata_csv": read_microdata_csv}

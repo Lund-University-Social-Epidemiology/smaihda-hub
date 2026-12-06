@@ -72,6 +72,11 @@ Adaptations (each change from the VT program):
   T19. v1.3.0, Q2 and Q4: Table A has two panels, the individuals and the share of cases by area and period (tableA.<o>
       share and total_share, the analysed share), and marks an area-period left out on the user's decision ("left out"),
       named in its note.
+  T20. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: where the hub built the totals (build.margins strata or
+      records), Table B heads the national series "total", not "published", and its note says that the hub built it;
+      the note of Table A says "the margins of the <area>", not "the published margins".
+  T21. v1.4.0, Q1: the note of Table B gives the count of area-periods flagged by the rule on the share of cases, for
+      each outcome.
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -367,7 +372,8 @@ class Builder:
         chance = " and ".join(f"about {k(o['alias'] + '.d.gamma_sig_chance', '0')} of the {k(o['alias'] + '.d.K_std', 'n')} "
                               f"{self.pl(o['alias'] + '.d.K_std', 'stratum', 'strata')} ({o['label']})" for o in self.outs)
         below = any(self.R.S[o["alias"] + ".d.n_below_minn"]["value"] for o in self.outs)             # T9
-        kdef = (f"K, the number of A-SD strata with at least {self.spec['settings']['minn']} {self.U}, those of the "
+        mn = self.spec["settings"]["minn"]                          # v1.4.0, J5: minn 1 by a rule of the request
+        kdef = (f"K, the number of A-SD strata with at least {mn} {self.U1 if mn == 1 else self.U}, those of the "
                 f"size-standardised decomposition" if below else "K, the number of occupied A-SD strata")
         note = (f"Q1 to Q6, the question of Section 2.3.2 of the ESS preprint that each row answers. An asterisk marks a measure "
                 f"computed as if all contexts had the same size, that is, all A-SD strata or, for the coAUC* of the {A}, all "
@@ -392,7 +398,7 @@ class Builder:
     # ---- Table A ---------------------------------------------------------------------------------------------------
     def tableA(self):
         A, P = self.A, self.spec["period"].get("label", "period")
-        Pp = self.spec["period"].get("plural", P + "s")                                              # T11
+        Pp = specmod.period_words(self.spec)[1]                                              # T11
         AP, APp = specmod.area_period(self.spec)                                                     # T12, V8
         SP, SPp = specmod.stratum_period(self.spec)
         periods = [str(p) for p in self.spec["period"]["periods"]]
@@ -450,7 +456,9 @@ class Builder:
                      f"in the analytical sample ({k(b + 'stratum_periods_masked', 'n')} "
                      f"{self.pl(b + 'stratum_periods_masked', SP, SPp)} in {k(b + 'area_periods_masking', 'n')} "
                      f"{self.pl(b + 'area_periods_masking', AP, APp)}, {k(b + 'masked_n', 'n')} "
-                     f"{self.pl(b + 'masked_n', self.U1, self.U)} derived from the published margins of the {A}).")
+                     f"{self.pl(b + 'masked_n', self.U1, self.U)} derived from the "
+                     f"{'published ' if self.R.S.get('build.margins', {}).get('value', 'published') == 'published' else ''}"
+                     f"margins of the {A}).")                                                       # v1.4.0, B3
             if not one:
                 note += (f" The pooled design treats the {Pp} as repeated observations of the same {self.Ap} and does not "
                          f"model change over time.")
@@ -462,8 +470,10 @@ class Builder:
         P = self.spec["period"].get("label", "period")
         if len(self.spec["period"]["periods"]) < 2:
             return
+        bm = self.R.S.get("build.margins", {}).get("value", "published")                     # v1.4.0, B3
+        pw = "published" if bm == "published" else "total"
         head = [[(cap(P), 1)] + [(f"{o['label']}, {w}", 1) for o in self.outs for w in
-                                 ("published n", "published share (%)", "analysed n", "analysed share (%)")]]
+                                 (f"{pw} n", f"{pw} share (%)", "analysed n", "analysed share (%)")]]
         pers = [s_["period"] for s_ in self.R.A["series"][self.outs[0]["alias"]]]
         body = []
         for p in pers:
@@ -475,15 +485,25 @@ class Builder:
                 else:
                     row += ["--"] * 4
             body.append(row)
-        title = f"Table B (SI-A). The national series by {P}: published and analysed {self.U} and the share of cases."
+        title = (f"Table B (SI-A). The national series by {P}: {'published' if bm == 'published' else 'total'} and "
+                 f"analysed {self.U} and the share of cases.")
         ogs = [o for o in self.outs if f"{o['alias']}.build.outside_grid_n" in self.R.S]                    # T16
         incl = f"the masked {self.U}" + ("" if not ogs else f" and the {self.U} outside the stratum grid"
                                          + ("" if len(ogs) == len(self.outs) else
                                             f" ({self.andlist(o['label'] for o in ogs)})"))
-        note = (f"Published = the national margin of the source for the {P}, which includes {incl}. Analysed = the "
+        note = ((f"Published = the national margin of the source for the {P}, which includes {incl}. " if bm == "published" else
+                 f"Total = the national total of the {P}, built by the hub as the sum of the "
+                 f"{'strata' if bm == 'strata' else 'records'}, since the source publishes none. ") + f"Analysed = the "
                 f"complete-case strata of the {P}. The anomaly rule of the data report compares the share of each {self.A} in "
                 f"the national total of the {P} with its median share, so that a change common to all {self.Ap} in this series "
                 f"is not flagged. -- = the {P} is not in the analysis.")
+        AP_, APp_ = specmod.area_period(self.spec)
+        note += (" The rule on the share of cases flags " + ", ".join(                                        # v1.4.0, Q1
+            f"{k(o['alias'] + '.build.anomaly_share_flags', 'n')} {self.pl(o['alias'] + '.build.anomaly_share_flags', AP_, APp_)}"
+            + (f" ({o['label']})" if len(self.outs) > 1 else "") for o in self.outs)
+            + " whose difference from the national share of the same " + P + " departs from its median by the limits of "
+              "the data report, so that a change common to all " + self.Ap + " is not flagged either. These flags are "
+              "reported, not acted on.")
         self.table("TableB", title, head, body, note, part="SI-A")
 
     # ---- Table SI-3 ------------------------------------------------------------------------------------------------

@@ -280,7 +280,7 @@ def masking_tables(spec, res, al, handlings):
 def handling_label(spec, h, n_masked_areas):
     A, Ap = spec["area"]["label"], spec["area"]["plural"]
     P = spec["period"].get("label", "period")
-    Pp = spec["period"].get("plural", P + "s")                                     # M7, V7
+    Pp = specmod.period_words(spec)[1]                                     # M7, V7
     APp = specmod.area_period(spec)[1]                                             # M7, V8, M9 (V9)
     return {"H2": "H2 margin allocation",
             "H3": "H3 margins, low-risk strata first",

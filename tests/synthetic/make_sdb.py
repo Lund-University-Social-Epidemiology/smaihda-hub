@@ -119,9 +119,26 @@ def sum_(xs):
 
 
 def write_export(path, monthly=True, margins=True, outside=None, masked=(), unreported=(), partial=(), seed=11,
-                 title=TITLE, months=MONTHS, national=True):
-    """Writes the export; returns the path."""
+                 title=TITLE, months=MONTHS, national=True, fourth=None, share_jump=None, share_level=None,
+                 share_add=None):
+    """Writes the export; returns the path. fourth (v1.4.0, R2): (name, value) of a fourth index column after the three,
+    with one value in every row, as the phase of the export of specialised care. share_jump and share_level (v1.4.0,
+    Q1): {(region, month): factor} multiplies the cases of every stratum of the region in that month, or in that month
+    and every later one, by the factor, at the same counts, so that the share of cases jumps or shifts in level while
+    the units do not change. share_add (v1.4.0, the review of STOP B): {(region, month): percentage points} adds the
+    points to the share of cases of every stratum of the region in that month, at the same counts, so that a swing in
+    percentage points common to all regions can be planted."""
+    index = list(INDEX) + ([fourth[0]] if fourth else [])
     S = strata_counts(seed)
+    for (r_, m_), f_ in list((share_jump or {}).items()) + list((share_level or {}).items()):
+        later = (r_, m_) in (share_level or {})
+        for (r2, m2, s2, a2), (n2, c2) in list(S.items()):
+            if r2 == r_ and (m2 == m_ or (later and m2 > m_)):
+                S[(r2, m2, s2, a2)] = (n2, max(1, min(n2 - 1, round(c2 * f_))))
+    for (r_, m_), pp in (share_add or {}).items():
+        for (r2, m2, s2, a2), (n2, c2) in list(S.items()):
+            if r2 == r_ and m2 == m_:
+                S[(r2, m2, s2, a2)] = (n2, max(1, min(n2 - 1, round(c2 + pp / 100 * n2))))
     outside, masked, unreported, partial = outside or {}, set(masked), set(unreported), set(partial)
     per_month = {m: rows_of(m, S, outside, masked, unreported, partial, margins, national) for m in months}
     keys = list(per_month[months[0]])
@@ -144,9 +161,9 @@ def write_export(path, monthly=True, margins=True, outside=None, masked=(), unre
     ws.title = "Tabell"
     ws.cell(1, 1, title)
     mrow = 4 if monthly else 3
-    for i, name in enumerate(INDEX):
+    for i, name in enumerate(index):
         ws.cell(mrow, i + 1, name)
-    col = len(INDEX) + 1
+    col = len(index) + 1
     for b, (y, mname, _) in enumerate(blocks):
         c0 = col + b * len(MEASURES)
         ws.cell(2, c0, y)
@@ -163,7 +180,7 @@ def write_export(path, monthly=True, margins=True, outside=None, masked=(), unre
         ws.merge_cells(start_row=2, start_column=col, end_row=2, end_column=col + len(MEASURES) - 1)
     r = mrow + 1
     for k in keys:
-        for i, x in enumerate(k):
+        for i, x in enumerate(tuple(k) + ((fourth[1],) if fourth else ())):
             ws.cell(r, i + 1, x)
         for b, (_, _, rows) in enumerate(blocks):
             for j, v in enumerate(rows[k]):
@@ -219,7 +236,8 @@ def spec(path, periods, profile, sid="SYN-20261124-sdb-month", outside_grid=None
                            dict(label="18-64", display="18–64", text="aged 18–64"),
                            dict(label="65+", display="65+", text="aged 65 and over")])
     yearly = len(periods) == 1 and len(str(periods[0])) == 4
-    per = dict(variable="period", label="year" if yearly else "month", periods=list(periods), pooled=True)
+    per = dict(variable="period", label="year" if yearly else "month", plural="years" if yearly else "months",
+               periods=list(periods), pooled=True)
     s = dict(id=sid, purpose=purpose, level=level, report_language="sv" if sv else "en",
              source=dict(profile=profile, dataset="Synthetic waiting times of the hub tests", title_startswith=TITLE,
                          url="https://github.com/Lund-University-Social-Epidemiology/smaihda-hub",
@@ -241,6 +259,43 @@ def spec(path, periods, profile, sid="SYN-20261124-sdb-month", outside_grid=None
             c["sv"] = {"display": c["display"], "text": t}
         per["sv"] = {"label": "år", "plural": "år"} if yearly else {"label": "månad", "plural": "månader"}
         s["report"]["sv"] = {"title": "Lång väntan efter region, kön och åldersgrupp (syntetiska data)"}
+    return s
+
+
+def record_fields(s, sv=False):
+    """v1.4.0 (F2 of the review of v1.3.0): the fields of S1, S2, Q3 and Q4 of v1.3.0 on a spec of a monthly export
+    analysed for February to May: status preliminary, rerun_of, two known breaks (every region, and two regions) and a
+    left-out region-month, with their Swedish words where the spec has them. v1.4.0 (W2): also units.person false, since
+    a contact is not a person. v1.4.0 (J5): mode exceptions, with both rules of the request applied (minn 1, and the
+    units outside the grid declared where the spec declares them), so that their sentences are rendered with every
+    word set. Returns the spec."""
+    periods = [str(p) for p in s["period"]["periods"]]
+    s["status"] = "preliminary"
+    s["units"] = dict(s["units"], person=False)
+    s["mode"] = "exceptions"
+    s["rules"] = {"no_stratum_reaches_minn": "minn_1"}
+    s.setdefault("settings", {})["minn"] = 1
+    s["rules_applied"] = [{"rule": "no_stratum_reaches_minn",
+                           "case": "An invented case of the tests, in which a stratum is below the minimum size in every "
+                                   "region."}]
+    if any(o.get("outside_grid") for o in s["outcomes"]):
+        s["rules"]["outside_grid"] = "declare"
+        s["rules_applied"].append({"rule": "outside_grid", "case": "The published totals count contacts that belong to "
+                                                                   "no stratum, in an invented case of the tests."})
+    s["rerun_of"] = dict(spec_sha256="0" * 64, release="v1.3.0", delivered="2026-11-24", run=1,
+                         changes="The status and the left-out month, after an invented answer of the publisher.")
+    s["source"]["breaks"] = [
+        dict(areas="all", first_period=periods[-1], event="The regions began to report to a new national database.",
+             source="An invented note of the hub tests."),
+        dict(areas=["Region D", "Region E"], first_period=periods[0], event="A new record system in these regions.",
+             source="An invented note of the hub tests.")]
+    x = dict(area="Region B", period=periods[2], reason="The publisher reports that the figures of the month are wrong.",
+             source="An invented answer of the publisher, in the tests.")
+    if sv:
+        s["source"]["breaks"][0]["sv"] = {"event": "Regionerna började rapportera till en ny nationell databas."}
+        s["source"]["breaks"][1]["sv"] = {"event": "Ett nytt journalsystem i dessa regioner."}
+        x["sv"] = {"reason": "Utgivaren meddelar att månadens siffror är fel."}
+    s["exclude_area_periods"] = [x]
     return s
 
 

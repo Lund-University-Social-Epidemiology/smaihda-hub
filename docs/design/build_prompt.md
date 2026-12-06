@@ -10,7 +10,7 @@ Version 2.3 (2026-11-20): version 2, revised after the first build chat stopped 
 I, Johan, allow you to attach `Lund-University-Social-Epidemiology/smaihda-hub` with push access in this chat. You commit on `build/v1.0.0` only. `Lund-University-Social-Epidemiology/smaihda` is public and its releases are done, so it is read without attaching it. A change to the engine is a new release, prepared in a build chat that asks for push access to `smaihda` first. I perform every merge into `main`, every tag and every release myself, in the GitHub web interface: the merges through pull requests, the tags through releases. You prepare them (Johan, 2026-11-20).
 
 ## Situation
-1. The GitHub organisation of the Unit for Social Epidemiology, `Lund-University-Social-Epidemiology`, exists, with Johan as owner and Juan Merlo invited as the second owner. Only owners can change the visibility of a repository or delete or transfer one. Before publication: Raquel Perez Vicente as a member, and two-factor authentication required for members.
+1. The GitHub organisation of the Unit for Social Epidemiology, `Lund-University-Social-Epidemiology`, exists, with Johan as owner and Juan Merlo invited as the second owner. Only owners can change the visibility of a repository or delete or transfer one. Before publication: two-factor authentication required for members.
 2. Two repositories exist in the organisation:
    - `smaihda` (the engine): public since 2026-11-20 (Johan). `main` holds the merged `build/v1.0.0` (pull request #1, merge commit). The releases `v1.9.0` (commit `6daa022`) and `v1.10.0` (commit `1ec2dc4`) are archived on Zenodo: concept DOI 10.5281/zenodo.24404837 (all versions), v1.9.0 10.5281/zenodo.24404838, v1.10.0 10.5281/zenodo.24404839. Anyone, GitHub Actions and the analysis chats included, fetches it without a credential, so no token or repository secret is needed for the submodule.
    - `smaihda-hub` (the pipeline): private. The branch `build/v1.0.0` with the design documents in `docs/design/`, `LICENSE` (MIT for the code), `LICENSE-docs` (the full CC BY 4.0 legal code for the README and `docs/`), a README and the build log.
@@ -192,7 +192,7 @@ STOP: Johan approves the layout and the wording rules.
 ## Going public (later, by Johan's decision)
 `smaihda` became public on 2026-11-20, with its two releases archived on Zenodo. A checklist in `docs/publication_checklist.md`, to be worked through before `smaihda-hub` becomes public:
 - The waiting-time study, the first publication that mentions the repositories, is submitted or posted as a preprint. The S-MAIHDA and ESS preprints are already public (version 2 of each, CC BY 4.0).
-- Juan Merlo and Raquel Perez Vicente agree to the publication. The licence files are final (2026-11-20).
+- The co-authors of the waiting-time study agree to the publication. The licence files are final (2026-11-20).
 - Every data file has its source, licence and attribution in `data/LICENSES.md`, no file holds personal data, and the ESS stratum table is in no commit of the history.
 - README, CITATION.cff and `.zenodo.json` are complete, and the AI-use statement matches the build log.
 - The Zenodo GitHub integration is switched on for `smaihda-hub` before its first public release, so that the release gets a DOI, as the releases of `smaihda` did.

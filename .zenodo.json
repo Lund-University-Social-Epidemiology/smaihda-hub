@@ -1,12 +1,17 @@
 {
   "title": "smaihda-hub: an analysis hub for Simple-Means MAIHDA",
   "upload_type": "software",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "smaihda-hub runs Simple-Means MAIHDA with the smaihda engine on published aggregated statistics and open survey microdata, and delivers a locked results file, a full analysis report and a two-page report sheet in which every number is written from the locked results file through a key and checked against it before delivery. The engine, smaihda v1.10.0, is pinned as a submodule.",
   "creators": [
     {
       "name": "Öberg, Johan",
       "orcid": "0000-0002-0701-5155",
+      "affiliation": "Unit for Social Epidemiology, Faculty of Medicine, Lund University"
+    },
+    {
+      "name": "Merlo, Juan",
+      "orcid": "0000-0001-8379-9708",
       "affiliation": "Unit for Social Epidemiology, Faculty of Medicine, Lund University"
     }
   ],

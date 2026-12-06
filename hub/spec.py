@@ -19,7 +19,7 @@ sums per stratum (<prefix>_sum, _cases, _sq_cases, _sq_noncases; ESS SI-3). The 
 
 Words of the reports (optional; hub/report_sheet.py and hub/report_full.py write every sentence by rule from them):
 units (singular, plural; default individual, individuals), outcomes[].case_words (singular, plural; default case,
-cases), period.label and period.plural (the period in words; default period, and the label with an s; V7),
+cases), period.label and period.plural (the period in words; default period, periods; both or neither; V7, V23),
 sociodemographic[].label (the dimension in words; default its name), area categories and sociodemographic
 categories (display: label in tables; text: words in running text), report.title, report.case_definition (one
 sentence that defines a case), report.data_note (sentences on the unit and the source), figures.category_order (the
@@ -46,9 +46,9 @@ refuses it with a message that names the question for the user, and run_analysis
       is converted by the analysis chat to the case (at most 20% long waits) and recorded with published: value (the
       stated share, 0 to 100) and wording (the statement in words); value must then be 100 minus published.value.
       Anything else is refused at locking with its question.
-  V7. period.plural (optional; Johan's review of 65c3feb, 2026-11-22): the plural of the period word, as units and the
-      area have theirs, so that no sentence forms it by adding an s to the label ("census", "censuses"). The default is
-      the label with an s, which every spec of the tests uses, so that no earlier output changes.
+  V7. period.plural (Johan's review of 65c3feb, 2026-11-22): the plural of the period word, as units and the area have
+      theirs, so that no sentence forms it by adding an s to the label ("census", "censuses"). Required with the label
+      from v1.4.0 (V23); a specification without either has period, periods.
   V8. combination() (Johan's review of f447220, 2026-11-22): the words for a combination of two words of the spec, the
       hyphenated compound where both are single words ("region-month", "region-months", "stratum-months"), and
       "combination of <first> and <second>" where either has more than one word ("combinations of European country and
@@ -71,7 +71,10 @@ refuses it with a message that names the question for the user, and run_analysis
   V15. exclude_area_periods (v1.3.0, Q4 and A8; Johan, STOP A of 2026-11-24): area-periods left out of the analysis on
       the user's explicit decision, each {area, period, reason, source}, with sv: {reason} for a Swedish sheet; the area
       and the period of the spec, a reason and a source in words, each pair once. The build treats a left-out area-period
-      as one that the publisher did not report, and the reports name it apart, with its reason and source.
+      as one that the publisher did not report, and the reports name it apart, with its reason and source. v1.4.0 (B6,
+      the known defect of v1.3.0): period all leaves an area out as a whole, as one entry for each period does, also
+      with one period; the area leaves the stratum tables and the engine (left_out_areas()). Fewer than two areas left
+      is refused with its question.
   V16. status (v1.3.0, S1 and A6): preliminary or final, default final; the draft of stage 1 writes it as a commented
       line with its question, so that the field enters the spec only when the user writes it (review of STOP V).
   V17. rerun_of (v1.3.0, S2): the delivery that a rerun replaces, {spec_sha256, release, delivered, run, changes}: the
@@ -80,6 +83,27 @@ refuses it with a message that names the question for the user, and run_analysis
   V18. quoted_texts() (v1.3.0, D4 and C1): every text of the spec that a report may write, with its path. Their numbers
       are accepted inside their span only (hub/check_numbers.py, hub/check_report.py), and lock() refuses a text that
       the style checks of the reports refuse (hub/check_report.py text_style()), naming the field and the word.
+  V19. source.documents (v1.4.0, R3): the files that describe the data, each {path, description, licence} with an
+      optional sha256 and url; listed with their SHA-256 in the data report and the analysis log, and copied into the
+      package where their licence allows redistribution, otherwise referenced.
+  V24. mode, rules and rules_applied (v1.4.0, J5): the mode of the analysis chat (exceptions or steps; a specification
+      without it has the flow of v1.3.0, steps), the default rule of the request for each case that only the data show
+      (rules.no_stratum_reaches_minn: stop or minn_1; rules.outside_grid: stop or declare; default stop), and each rule
+      that the chat applied with its case (rules_applied), recorded in the analysis log and the full report.
+  V23. v1.4.0, after the review of STOP B (Johan, 2026-12-05): the code forms no plural. units, area, period and each
+      outcomes[].case_words give the singular and the plural (units, case words and period may be left out as a whole:
+      individual, individuals; case, cases; period, periods). A missing plural is refused with its question, and so is
+      an English plural that is the singular with an s where the singular ends in a consonant and y, or in s, x, z, ch or
+      sh ("countys", "censuss"). The analysis chat writes the singular and the plural of every word, as it writes the
+      Swedish words, which keep both forms (kontakt, kontakter; region, regioner).
+  V22. units.person (v1.4.0, W2): true or false, default true; false writes one sentence in the Methods of the full
+      report and on the data line of the report sheets, that the counts are of the unit and not of persons.
+  V21. settings.anomaly_share (v1.4.0, Q1): {z, min_pp}, default {z: 3, min_pp: 5}, the limits of the anomaly rule on
+      the share of cases (hub/build_strata.py share_flags(): the difference from the national share of the period,
+      against its median for the area).
+  V20. source.unreported_expected (v1.4.0, R3): the area-periods that the source says are not reported, each {area,
+      periods (a list or all), source}; the build compares them in both directions with the area-periods coded as not
+      reported in every cell, and a difference stops (hub/build_strata.py B25).
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -109,8 +133,16 @@ DEFAULT_SETTINGS = {
     "threshold": "crude overall share",
     "small_stratum": 30,            # strata below this size are left out of the figures and of the ranges of the text (ESS)
     "anomaly": {"rule": "national_share", "low": 0.5, "high": 2.0},
+    "anomaly_share": {"z": 3, "min_pp": 5},     # v1.4.0, Q1 (Johan, STOP A of 2026-12-04)
 }
 DEFAULT_MASKING = {"primary": "complete_case", "sensitivity": ["H2", "H3", "H4", "H5", "H6"]}
+MODES = ("exceptions", "steps")                                   # V24 (v1.4.0, J5)
+RULES = {"no_stratum_reaches_minn": ("stop", "minn_1"), "outside_grid": ("stop", "declare")}
+DEFAULT_RULES = {"no_stratum_reaches_minn": "stop", "outside_grid": "stop"}
+RULE_WORDS = {"no_stratum_reaches_minn": "minn set to 1, by the rule of the request for an area or a stratum that "
+                                         "reaches minn in no stratum or area",
+              "outside_grid": "the units outside the stratum grid declared with the meaning and the source of the request, "
+                              "by its rule"}
 MASKING_HANDLINGS = ("H2", "H3", "H4", "H5", "H6")     # hub/sensitivity.py (VT SI-3a)
 TAG_RE = re.compile(r"^[A-Z][A-Z0-9]{1,5}$")
 
@@ -161,16 +193,18 @@ def with_defaults(spec):
     s.setdefault("design_constants", [])
     s["figures"] = s.get("figures") or {}
     s["report"] = s.get("report") or {}
-    s["units"] = s.get("units") or {"singular": "individual", "plural": "individuals"}
+    s["units"] = s.get("units") or {"singular": "individual", "plural": "individuals"}       # both words, or neither
     for o in s.get("outcomes") or []:
         o.setdefault("case_words", {"singular": "case", "plural": "cases"})
     for d in s.get("sociodemographic") or []:
         d.setdefault("label", d.get("name"))
-    if isinstance(s.get("period"), dict):                       # V7: the plural of the period word comes from the spec
-        s["period"].setdefault("label", "period")
-        s["period"].setdefault("plural", s["period"]["label"] + "s")
+    if isinstance(s.get("period"), dict) and "label" not in s["period"] and "plural" not in s["period"]:
+        s["period"].update(label="period", plural="periods")       # V7: neither word given; no plural is formed (V23)
     s.setdefault("toolkit", {})
     s.setdefault("status", "final")                             # V16 (v1.3.0, S1): default final, its source in the log
+    s.setdefault("mode", "steps")                               # V24 (v1.4.0, J5): a spec without it, the flow of v1.3.0
+    s["rules"] = dict(DEFAULT_RULES, **(s.get("rules") or {})) if isinstance(s.get("rules") or {}, dict) else s.get("rules")
+    s.setdefault("rules_applied", [])
     if isinstance(s.get("source"), dict):
         s["source"]["breaks"] = s["source"].get("breaks") or []     # V14
     s["exclude_area_periods"] = s.get("exclude_area_periods") or []   # V15
@@ -324,8 +358,10 @@ def record_problems(spec):
         c = area_of(spec, x.get("area"))
         if c is None:
             e.append(f"{pre}.area {x.get('area')!r} is not an area of the specification (area.categories, label, code or short)")
-        if str(x.get("period")) not in periods:
-            e.append(f"{pre}.period {x.get('period')!r} is not a period of the specification (period.periods)")
+        whole = str(x.get("period")) == "all"                                                   # v1.4.0, B6
+        if not whole and str(x.get("period")) not in periods:
+            e.append(f"{pre}.period {x.get('period')!r} is not a period of the specification (period.periods), nor all "
+                     f"(the area left out as a whole)")
         for k_, what in (("reason", "why the area-period is left out, in a sentence"),
                          ("source", "where the decision and its ground come from, in words")):
             if not _text(x.get(k_)):
@@ -333,19 +369,25 @@ def record_problems(spec):
                          f"reason and a source")
         if sv and not _text((x.get("sv") or {}).get("reason")):
             e.append(f"{pre}.sv.reason: the Swedish words of the reason are required for a Swedish report sheet")
-        key = (c["label"] if c else x.get("area"), str(x.get("period")))
-        if key in seen:
-            e.append(f"{pre}: the area-period {key[0]} {key[1]} is left out twice")
-        seen.add(key)
+        for p_ in (periods if whole else [str(x.get("period"))]):
+            key = (c["label"] if c else x.get("area"), p_)
+            if key in seen:
+                e.append(f"{pre}: the area-period {key[0]} {key[1]} is left out twice")
+            seen.add(key)
     by_area = {}
     for a_, p_ in seen:
         by_area.setdefault(a_, set()).add(p_)
-    for a_, ps in by_area.items():
-        if periods and set(periods) <= ps:
-            e.append(f"exclude_area_periods: every period of the analysis of {a_} is left out"
-                     + (", the only period" if len(periods) == 1 else "") + ", so that the area would hold no units. "
-                     f"Question for the user: should {a_} be left out of the analysis as an area? Leaving out an area-period "
-                     f"keeps the area in its other periods; leaving out an area is a request for a later version")
+    whole_areas = sorted(a_ for a_, ps in by_area.items() if periods and set(periods) <= ps)      # v1.4.0, B6
+    n_areas = len((spec.get("area") or {}).get("categories") or [])
+    for ex in ((spec.get("figures") or {}).get("examples") or []):                             # v1.4.0, B6
+        c_ = area_of(spec, ex)
+        if c_ is not None and c_["label"] in whole_areas:
+            e.append(f"figures.examples: the example area {ex} is left out as a whole (exclude_area_periods). Question for "
+                     f"the user: which of the analysed areas should be the examples of Figure 2 and Table 3?")
+    if whole_areas and n_areas - len(whole_areas) < 2:
+        e.append(f"exclude_area_periods: every period of {', '.join(map(str, whole_areas))} is left out, so that "
+                 f"{n_areas - len(whole_areas)} {'area remains' if n_areas - len(whole_areas) == 1 else 'areas remain'}; "
+                 f"S-MAIHDA needs at least two areas. Question for the user: which areas should the analysis keep?")
     if spec.get("status") not in STATUSES:
         e.append(f"status {spec.get('status')!r} must be preliminary or final. Question for the user: is the analysis "
                  f"preliminary or final?")
@@ -378,8 +420,186 @@ def left_out(spec):
     for i, x in enumerate(spec.get("exclude_area_periods") or []):
         c = area_of(spec, x.get("area"))
         if c is not None:
-            out[(c["label"], str(x["period"]))] = (i, x)
+            for p_ in ([str(p) for p in spec["period"]["periods"]] if str(x.get("period")) == "all" else [str(x["period"])]):
+                out[(c["label"], p_)] = (i, x)                                                  # v1.4.0, B6: all
     return out
+
+
+def document_problems(spec, base_dir=".", data=True):
+    """V19 (v1.4.0, R3): source.documents, the files that describe the data (metadata, the publisher's handbook, the file
+    of missing reporting), each {path, description, licence} with an optional sha256 and url. The path must exist (where
+    the data are read), and a given SHA-256 must match. Returns the problems."""
+    e = []
+    docs = (spec.get("source") or {}).get("documents")
+    if docs is None:
+        return e
+    if not isinstance(docs, list):
+        return ["source.documents must be a list of the files that describe the data, each with path, description and "
+                "licence"]
+    for i, d in enumerate(docs):
+        pre = f"source.documents[{i}]"
+        if not isinstance(d, dict):
+            e.append(f"{pre} must be a mapping with path, description and licence"); continue
+        extra = sorted(set(d) - {"path", "description", "licence", "sha256", "url"})
+        if extra:
+            e.append(f"{pre}: unknown field(s) {extra}; the fields are path, description, licence, sha256 and url")
+        for k_, what in (("path", "the path of the file, from the folder of the specification"),
+                         ("description", "what the file is, in words"),
+                         ("licence", "the licence of the file, which decides whether the package may hold it")):
+            if not _text(d.get(k_)):
+                e.append(f"{pre}.{k_} must give {what}")
+        if data and _text(d.get("path")):
+            p = d["path"] if os.path.isabs(d["path"]) else os.path.join(base_dir, d["path"])
+            if not os.path.exists(p):
+                e.append(f"{pre}: file not found: {d['path']}")
+            elif d.get("sha256") and sha256_file(p) != d["sha256"]:
+                e.append(f"{pre} {d['path']}: SHA-256 differs from the spec")
+    return e
+
+
+def unreported_expected(spec):
+    """V20 (v1.4.0, R3): the area-periods that the source says are not reported (source.unreported_expected, for example
+    from the publisher's file of missing reporting), as {(area label, period)} within the periods of the analysis, or None
+    where the specification gives no list."""
+    ue = (spec.get("source") or {}).get("unreported_expected")
+    if ue is None:
+        return None
+    periods = [str(p) for p in spec["period"]["periods"]]
+    out = set()
+    for x in ue:
+        c = area_of(spec, x.get("area"))
+        ps = x.get("periods", [])
+        for p_ in (periods if ps == "all" else [str(y) for y in (ps if isinstance(ps, list) else [ps])]):
+            if c is not None and p_ in periods:
+                out.add((c["label"], p_))
+    return out
+
+
+def unreported_expected_problems(spec):
+    """V20 (v1.4.0, R3): each entry of source.unreported_expected is {area, periods, source}: an area of the spec, a list
+    of its periods (or all), and the source in words. Returns the problems."""
+    e = []
+    ue = (spec.get("source") or {}).get("unreported_expected")
+    if ue is None:
+        return e
+    if not isinstance(ue, list):
+        return ["source.unreported_expected must be a list of {area, periods, source}, from the file of missing reporting"]
+    periods = [str(p) for p in spec["period"]["periods"]]
+    for i, x in enumerate(ue):
+        pre = f"source.unreported_expected[{i}]"
+        if not isinstance(x, dict):
+            e.append(f"{pre} must be a mapping with area, periods and source"); continue
+        extra = sorted(set(x) - {"area", "periods", "source"})
+        if extra:
+            e.append(f"{pre}: unknown field(s) {extra}; the fields are area, periods and source")
+        if area_of(spec, x.get("area")) is None:
+            e.append(f"{pre}.area {x.get('area')!r} is not an area of the specification (area.categories, label, code or short)")
+        ps = x.get("periods")
+        if ps != "all":
+            bad = [p for p in (ps if isinstance(ps, list) else [ps]) if str(p) not in periods]
+            if bad or not ps:
+                e.append(f"{pre}.periods must be a list of periods of the specification (period.periods), or all; "
+                         f"{bad or 'none given'}")
+        if not _text(x.get("source")):
+            e.append(f"{pre}.source must say where the list comes from (the file of missing reporting), in words")
+    return e
+
+
+NAIVE_PLURAL = re.compile(r"(?:[^aeiou\W\d_]y|s|x|z|ch|sh)$", re.IGNORECASE)
+
+
+def plural_problems(spec):
+    """V23 (v1.4.0, after the review of STOP B): each English word of the reports with its plural given, and no plural
+    that is the singular with an s where the singular ends in a consonant and y, or in s, x, z, ch or sh; no digit in
+    the words of the unit, the area and the period, in English or Swedish (a number word in them is refused by C1,
+    since quoted_texts() holds them). Returns the problems, each with its question."""
+    e = []
+    pairs = [("units", spec.get("units") or {}, "singular"), ("area", spec.get("area") or {}, "label"),
+             ("period", spec.get("period") or {}, "label")]
+    pairs += [(f"outcomes[{o.get('alias', i)}].case_words", o.get("case_words") or {}, "singular")
+              for i, o in enumerate(spec.get("outcomes") or [])]
+    for where, node, sg_key in pairs:
+        if not isinstance(node, dict):
+            continue
+        sg, pl = node.get(sg_key), node.get("plural")
+        if not _text(sg):
+            if _text(pl):
+                e.append(f"{where}.{sg_key} missing beside {where}.plural {pl!r}. Question for the user: the singular of "
+                         f"{pl!r}?")
+            continue
+        if not _text(pl):
+            e.append(f"{where}.plural missing: the hub forms no plural. Question for the user: the plural of {sg!r}?")
+        elif str(pl).strip() == str(sg).strip() + "s" and NAIVE_PLURAL.search(str(sg).strip()):
+            e.append(f"{where}.plural {pl!r} is {sg!r} with an s, which is not the English plural of a word ending as "
+                     f"{sg!r} does. Question for the user: the plural of {sg!r}?")
+    for blk, keys in (("units", ("singular", "plural")), ("area", ("label", "plural")), ("period", ("label", "plural"))):
+        node = spec.get(blk) or {}
+        if not isinstance(node, dict):
+            continue
+        for path, x in [(f"{blk}.{k}", node.get(k)) for k in keys] + \
+                       [(f"{blk}.sv.{k}", (node.get("sv") or {}).get(k)) for k in keys]:
+            if _text(x) and re.search(r"\d", str(x)):
+                e.append(f"{path} {x!r} holds a number: the words of the unit, the area and the period are written into "
+                         f"every count of the reports. Question for the user: the word alone, as in {blk}?")
+    return e
+
+
+def mode_problems(spec):
+    """V24 (v1.4.0, J5): mode (exceptions or steps), rules (the default rule for each case that only the data show: stop,
+    or minn_1 and declare) and rules_applied (each {rule, case}: a rule that the analysis chat applied, with the case in
+    words; only a rule that the request chose, not stop). Returns the problems."""
+    e = []
+    if spec.get("mode") not in MODES:
+        e.append(f"mode {spec.get('mode')!r} must be exceptions or steps. Question for the user: should the analysis stop "
+                 f"at exceptions only, or at each step?")
+    rules = spec.get("rules")
+    if not isinstance(rules, dict):
+        return e + ["rules must be a mapping of each case that only the data show to its rule"]
+    for k_, v_ in rules.items():
+        if k_ not in RULES:
+            e.append(f"rules.{k_}: not a rule of the hub; the rules are {', '.join(RULES)}")
+        elif v_ not in RULES[k_]:
+            e.append(f"rules.{k_} {v_!r} must be {' or '.join(RULES[k_])}")
+    ra = spec.get("rules_applied")
+    if not isinstance(ra, list):
+        return e + ["rules_applied must be a list of {rule, case}"]
+    for i, x in enumerate(ra):
+        pre = f"rules_applied[{i}]"
+        if not isinstance(x, dict) or set(x) - {"rule", "case"}:
+            e.append(f"{pre} must be a mapping with rule and case"); continue
+        if x.get("rule") not in RULES:
+            e.append(f"{pre}.rule {x.get('rule')!r} is not a rule of the hub")
+        elif rules.get(x["rule"]) == "stop":
+            e.append(f"{pre}: the rule {x['rule']} is stop in the request (rules.{x['rule']}); a rule is applied only "
+                     f"where the request chose it")
+        if not _text(x.get("case")):
+            e.append(f"{pre}.case must say the case that the data showed, in words")
+    applied = {x.get("rule") for x in ra if isinstance(x, dict)}
+    if applied and spec.get("mode") != "exceptions":
+        e.append("rules_applied: a rule of the request is applied only in mode exceptions; in mode steps the user decides "
+                 "each case at the STOP of stage 1")
+    if "no_stratum_reaches_minn" in applied and (spec.get("settings") or {}).get("minn") != 1:
+        e.append("rules_applied: the rule no_stratum_reaches_minn sets settings.minn to 1, and settings.minn is "
+                 f"{(spec.get('settings') or {}).get('minn')!r}")
+    if "outside_grid" in applied and not any(o.get("outside_grid") for o in spec.get("outcomes") or []):
+        e.append("rules_applied: the rule outside_grid declares the units outside the stratum grid in "
+                 "outcomes[].outside_grid, and no outcome declares them")
+    return e
+
+
+def unit_is_person(spec):
+    """V22 (v1.4.0, W2): whether the unit of the counts is a person (units.person, default true). With false, the full
+    report and the report sheets say in one sentence that the counts are of the unit, not of persons."""
+    return (spec.get("units") or {}).get("person", True) is not False
+
+
+def left_out_areas(spec):
+    """B6 (v1.4.0, the known defect of v1.3.0): the labels of the areas left out as a whole, every period of the analysis
+    left out (an entry with period all, or one entry for each period), in the order of the spec. They leave the stratum
+    tables and the engine; the reports name them with their reason and source."""
+    lo = left_out(spec)
+    periods = [str(p) for p in spec["period"]["periods"]]
+    return [c["label"] for c in spec["area"]["categories"] if all((c["label"], p) in lo for p in periods)]
 
 
 def break_areas(spec, b):
@@ -407,7 +627,10 @@ def quoted_texts(spec, lang=None):
     direction, outside_grid.meaning and .source (Data and strata), report.* and the breaks and left-out area-periods;
     the report sheets the outcome label, the case words, the dataset, report.* and the short breaks and left-out
     area-periods; the tables and figures the outcome label; the data report and the analysis log the outside_grid
-    texts, the benchmark source and wording, the breaks and the left-out area-periods. lang: en, sv or None (both)."""
+    texts, the benchmark source and wording, the breaks and the left-out area-periods. v1.4.0, after the review of
+    STOP B: also the words of the unit, the area, the group of areas and the period, in English and Swedish, which
+    every report writes; the category labels of the dimensions stay outside, since they hold numbers by design (age
+    groups). lang: en, sv or None (both)."""
     out = []
 
     def add(path, t, lg):
@@ -415,6 +638,17 @@ def quoted_texts(spec, lang=None):
             out.append((path, str(t), lg))
     src = spec.get("source") or {}
     add("purpose", spec.get("purpose"), "en")
+    for blk, keys in (("units", ("singular", "plural")), ("area", ("label", "plural")),     # v1.4.0, review of STOP B
+                      ("period", ("label", "plural"))):
+        node = spec.get(blk) or {}
+        if isinstance(node, dict):
+            for k_ in keys:
+                add(f"{blk}.{k_}", node.get(k_), "en")
+                add(f"{blk}.sv.{k_}", (node.get("sv") or {}).get(k_), "sv")
+    grp = (spec.get("area") or {}).get("group") if isinstance(spec.get("area"), dict) else None
+    if isinstance(grp, dict):
+        add("area.group.label", grp.get("label"), "en")
+        add("area.group.sv.label", (grp.get("sv") or {}).get("label"), "sv")
     for k_ in ("dataset", "url", "legal_status", "licence"):
         add(f"source.{k_}", src.get(k_), "en")
     add("source.sv.dataset", (src.get("sv") or {}).get("dataset"), "sv")
@@ -448,12 +682,22 @@ def quoted_texts(spec, lang=None):
             add(f"exclude_area_periods[{i}].sv.reason", (x.get("sv") or {}).get("reason"), "sv")
     if isinstance(spec.get("rerun_of"), dict):
         add("rerun_of.changes", spec["rerun_of"].get("changes"), "en")
+    for i, x in enumerate(spec.get("rules_applied") or []):                         # v1.4.0, J5: the full report writes it
+        if isinstance(x, dict):
+            add(f"rules_applied[{i}].case", x.get("case"), "en")
     return out
 
 
+WORD_PATHS = re.compile(r"^(?:units\.|area\.(?:label|plural|sv\.|group\.)|period\.)")
+
+
 def quoted_spans(spec):
-    """D4: the quoted texts as spans, whitespace collapsed, longest first."""
-    return sorted({re.sub(r"\s+", " ", t).strip() for _, t, _ in quoted_texts(spec)}, key=len, reverse=True)
+    """D4: the quoted texts as spans, whitespace collapsed, longest first, which the number checks set aside so that a
+    digit inside a text of the user is accepted there. The words of the unit, the area, the group and the period are
+    left out (v1.4.0, review of STOP B): they hold no digit (V23), and the number checks read them beside the numbers
+    ("fewer than 30 individuals")."""
+    return sorted({re.sub(r"\s+", " ", t).strip() for p, t, _ in quoted_texts(spec) if not WORD_PATHS.match(p)},
+                  key=len, reverse=True)
 
 
 def text_problems(spec):
@@ -506,6 +750,16 @@ def validate(spec, base_dir=".", data=True):
             _err(e, f"source file not found: {f['path']}")
         elif f.get("sha256") and sha256_file(p) != f["sha256"]:
             _err(e, f"source file {f['path']}: SHA-256 differs from the spec")
+    for x in document_problems(spec, base_dir, data) + unreported_expected_problems(spec):     # v1.4.0, R3 (V19, V20)
+        _err(e, x)
+    for x in plural_problems(spec):                                                         # v1.4.0, V23
+        _err(e, x)
+    for x in mode_problems(spec):                                                           # v1.4.0, J5 (V24)
+        _err(e, x)
+    up = (spec.get("units") or {}).get("person")                                            # v1.4.0, W2 (V22)
+    if up is not None and not isinstance(up, bool):
+        _err(e, f"units.person {up!r} must be true or false. Question for the user: is the unit of the counts a person "
+                f"(a patient, a respondent), or something else (a contact, a visit, a prescription)?")
     aliases = [o.get("alias") for o in spec["outcomes"]]
     if len(set(aliases)) != len(aliases):
         _err(e, "outcome aliases are not unique")
@@ -583,6 +837,13 @@ def validate(spec, base_dir=".", data=True):
         _err(e, "settings.anomaly.rule must be national_share or own_median")
     if not (0 < an["low"] < 1 < an["high"]):
         _err(e, "settings.anomaly thresholds must satisfy 0 < low < 1 < high")
+    sh = st["anomaly_share"]                                                                # v1.4.0, Q1 (V21)
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    if not (isinstance(sh, dict) and set(sh) == {"z", "min_pp"} and num(sh["z"]) and num(sh["min_pp"])
+            and sh["z"] > 0 and 0 <= sh["min_pp"] < 100):
+        _err(e, "settings.anomaly_share must be {z, min_pp}: the number of standard errors (above 0) and the smallest "
+                "difference in percentage points (0 to 100) by which the difference between the share of cases of an "
+                "area-period and the national share must depart from its median for the area to be flagged")
     for dc in spec["design_constants"]:
         if "value" not in dc or "meaning" not in dc:
             _err(e, "design_constants entries need value and meaning")
@@ -637,13 +898,22 @@ def validate(spec, base_dir=".", data=True):
 
 
 # ---------------------------------------------------------------- the pair of the most evident modifications
-def combination(first, second, second_plural=None):
+def period_words(spec):
+    """V7, V23: (label, plural) of the period word of the spec, both given by it; (period, periods) where it gives
+    neither. The code forms no plural."""
+    per = spec.get("period") or {}
+    if "label" not in per and "plural" not in per:
+        return "period", "periods"
+    return per["label"], per["plural"]
+
+
+def combination(first, second, second_plural):
     """V8: (singular, plural) of a combination of two words of the spec: ("region-month", "region-months") where both
     are single words, else ("combination of European country and census", "combinations of European country and
     census")."""
     if " " in first.strip() or " " in second.strip():
         return f"combination of {first} and {second}", f"combinations of {first} and {second}"
-    return f"{first}-{second}", f"{first}-{second_plural or second + 's'}"
+    return f"{first}-{second}", f"{first}-{second_plural}"
 
 
 def single_period(spec):
@@ -655,10 +925,8 @@ def area_period(spec, generic=False):
     """V8: (singular, plural) of the combination of the area and the period of the spec; generic=True uses the word
     "period" for the period (the data report). V9: with one period, the area itself ("area", "areas")."""
     if single_period(spec):
-        return spec["area"]["label"], spec["area"].get("plural", spec["area"]["label"] + "s")
-    per = spec.get("period") or {}
-    P = "period" if generic else per.get("label", "period")
-    Pp = "periods" if generic else per.get("plural", P + "s")
+        return spec["area"]["label"], spec["area"]["plural"]
+    P, Pp = ("period", "periods") if generic else period_words(spec)
     return combination(spec["area"]["label"], P, Pp)
 
 
@@ -669,9 +937,7 @@ def stratum_period(spec, generic=False):
         return "stratum", "strata"
     if generic:
         return "stratum-period", "stratum-periods"
-    per = spec.get("period") or {}
-    P = per.get("label", "period")
-    return combination("stratum", P, per.get("plural", P + "s"))
+    return combination("stratum", *period_words(spec))
 
 
 def asd_words(spec):

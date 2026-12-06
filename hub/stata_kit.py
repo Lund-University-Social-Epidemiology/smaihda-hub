@@ -11,7 +11,8 @@ Writes the folder <ID>_stata_kit/ in the output folder:
   README.md                         the validation guide: what to run, what to compare, what to report back
 
 Starts from SI-1_Stata/make_SI-1_do_VT.py, VALIDATION_GUIDE_Stata.md and hub_extras/RPV_rebuild_check_reconstructed.do
-(VT package v1.9.1; the last is Raquel Perez Vicente's rebuild check of 2026-10-20, reconstructed from its log).
+(VT package v1.9.1; the last is the rebuild check in Stata of 2026-10-20 of the waiting-time study, Öberg J,
+Perez Vicente R, Midlöv P, Merlo J, reconstructed from its log).
 
 Adaptations (each change from the VT programs):
   T1. The expected values are read from <ID>_results_locked.json and written with hub/keys.py (no number typed by
@@ -23,8 +24,8 @@ Adaptations (each change from the VT programs):
       the variable names of the index columns (ASCII, lower case), the column range from the number of periods and
       measures, the positions of the case and denominator measures, the identities of the spec as assertions, the
       periods of the spec, the margin labels, the area codes, the category positions and the formula of
-      strata_sociodem_id of hub/spec.py, and one comparison per outcome with its filter. RPV's comparison (merge 1:1
-      on area and strata_sociodem_id, count of differences, sums) is kept.
+      strata_sociodem_id of hub/spec.py, and one comparison per outcome with its filter. The comparison of that
+      rebuild check (merge 1:1 on area and strata_sociodem_id, count of differences, sums) is kept.
   T4. The guide (README.md) is generated with the totals of the locked file; the VT-specific notes (Gävleborg,
       patient-chosen columns, version history of 1.8.x) are left out.
   T5. The comment of the do-file names the rows "<area>-by-sociodemographic" where the area label is a single word,
@@ -143,7 +144,7 @@ log close
 
 
 def rebuild_do(spec, profile, periods_in_source, index_columns_found=None):
-    """T3: the rebuild of the stratum tables from a wide export, after RPV's rebuild check. T6 (v1.3.0, A4): the number
+    """T3: the rebuild of the stratum tables from a wide export, after the rebuild check of the waiting-time study. T6 (v1.3.0, A4): the number
     of index columns is the one the reader found (the data report, checks.index_columns_found), which the profile gives or
     the year row counts, and the index columns that the spec names must equal it. T7 (v1.3.0, Q4): the area-periods left
     out on the user's decision are dropped, as the build drops them."""
@@ -168,7 +169,7 @@ def rebuild_do(spec, profile, periods_in_source, index_columns_found=None):
     src = os.path.basename(spec["source"]["files"][0]["path"])
     keep = [periods_in_source.index(str(p)) + 1 for p in spec["period"]["periods"]]
     L = [f"* {pid}: rebuild of the stratum tables from the source file, compared stratum by stratum.",
-         "* Written by hub/stata_kit.py, after the rebuild check of Raquel Perez Vicente (2026-10-20).",
+         "* Written by hub/stata_kit.py, after the rebuild check in Stata of the waiting-time study.",
          "* Put the source file in this folder (or change the local source), and run from this folder.", "",
          "capture log close", "clear all", "set more off", f'log using "{pid}_rebuild_check.log", replace text', "",
          f'local source "{src}"',
