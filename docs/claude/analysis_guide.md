@@ -6,7 +6,7 @@ What an analysis chat needs beyond the project instructions of the hub project (
 
 ## 1. Clone and check
 
-These steps come first in every analysis chat, before stage 1. The tag and the commits are those that `claude/HUB_changelog.md` of the hub project names for the release in force.
+These steps come first in every analysis chat, before stage 1. The tag and the commits are those that `claude/HUB_changelog.md` of the hub project names for the release in force. The chat reads this guide in the clone of that tag, and states in its first answer the tag and its commit, which the person who started the chat compares with the release on GitHub.
 
 1. Attach `Lund-University-Social-Epidemiology/smaihda-hub` to the session with read access (tool `add_repo`). While the repository is private, the clone needs a GitHub account with access to it (the maintainer's) connected to Claude and the Claude GitHub App on the organisation. The engine repository `smaihda` is public and is fetched without a credential.
 2. Clone the tag with its submodule, in a folder of its own:

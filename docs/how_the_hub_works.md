@@ -99,6 +99,8 @@ A number is written as `{key|spec}`: the key names a value of the locked file, t
 
 Before a run, `run_analysis.py` checks that the engine is at the pinned commit and that every file of the toolkit matches `MANIFEST.sha256`.
 
+For a release: `python -m hub.manifest --tested <SHA>` checks the tested commit named, that its tree holds no filled checklist of its own version and that its `CHANGELOG.md` entry carries the date of the commit (`docs/maintenance/release_checklist.md`, step 1).
+
 For a review: `python -m hub.compare_results <a> <b>` compares two locked results files (keys, scalars, arrays and the metadata, of which only the times of creation and locking may differ), `python -m hub.measure_sheet <html>` measures every text block of a report sheet against its column, and `bash setup.sh --check` reports what the environment lacks without installing anything.
 
 ## Tests

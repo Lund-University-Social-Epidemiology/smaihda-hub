@@ -15,6 +15,10 @@
 
 **How to cite.** The hub through [`CITATION.cff`](CITATION.cff). The method with Merlo J, Bashir NZ, Rodriguez-Lopez M, Khalaf K, Öberg J, Perez-Vicente R. Describing health inequalities without distortion: Simple-Means MAIHDA vs Random-Effects MAIHDA. Version 2. medRxiv. 2026. doi:10.64898/2026.08.17.26360592. The engine with Merlo J, Bashir NZ, Rodriguez-Lopez M, Khalaf K, Öberg J, Perez-Vicente R. smaihda: Simple-Means MAIHDA for binary outcomes in Stata, Python and R. Version 1.10.0. Zenodo. 2026. doi:10.5281/zenodo.24404839. The hub follows the measures and the six questions of Merlo J, Öberg J, Rodriguez-Lopez M, Perez-Vicente R. Inequalities in self-rated health across European Union countries: a Simple-Means MAIHDA demonstration using the European Social Survey. Version 2. medRxiv. 2026. doi:10.64898/2026.10.20.26366006.
 
+## How the parts fit together
+
+![How the parts fit together: GitHub with the hub and the engine; route A, the hub project with the analysis chat, the build chat and the review chat; routes B and C without AI; the requester and the maintainer](docs/figures/hub_overview.svg)
+
 ## Authors
 Johan Öberg (ORCID 0000-0002-0701-5155) and Juan Merlo (ORCID 0000-0001-8379-9708), Unit for Social Epidemiology, Faculty of Medicine, Lund University. See `CITATION.cff`.
 

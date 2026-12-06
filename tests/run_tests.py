@@ -69,7 +69,11 @@ TESTS = [
      "and docs/claude/project_instructions.md share their section Rules in every chat word for word, within the 16,000 "
      "characters of the project instructions of Claude Code (J1); after the review of STOP B, step 3 of the README names "
      "both modes and the review of the package, and the template of the release checklist pastes the project "
-     "instructions at the tag; each with planted errors and a clean control."),
+     "instructions at the tag; v1.5.0: the records of the stops stay outside the manifest, the sections of the request "
+     "named in the documents exist and the one of the mode holds it (g), the diagram and its links (i.1), the table of "
+     "mistakes (i.2), the glossary (i.4), a chat reads its prompt itself with pasting as the fallback, the stops committed "
+     "on the branch and the version line of each prompt (j), the checks for a plan at STOP A (k), and the check of the "
+     "tested commit in the release checklist (f); each with planted errors and a clean control."),
     ("unit/test_workflows", "fast", ["tests/unit/test_workflows.py"],
      "The workflows of GitHub Actions (v1.4.0, E7): release_assets.yml is started only by a published release, uses "
      "actions/checkout alone, pinned to the full SHA of v7.0.1 without kept credentials, has contents: write at the top "
@@ -86,6 +90,12 @@ TESTS = [
      "meta changed, with exit status 1; hub/measure_sheet.py gives 0 text blocks beyond their column on a clean page and "
      "finds a cell wider than its column; setup.sh --check installs nothing, writes environment_versions.txt and exits 0 "
      "with everything present, and exits 1 naming R with Rscript left off PATH."),
+    ("unit/test_release", "fast", ["tests/unit/test_release.py"],
+     "The check of the tested commit, python -m hub.manifest --tested <SHA> (v1.5.0, item f), on a git repository built "
+     "by the test: the checklist of an earlier version in the tree and the CHANGELOG.md entry dated with the committer "
+     "date in the commit's own time zone pass (clean controls); the checklist of its own version in the tree, an entry "
+     "dated one day before the commit, a CHANGELOG.md without the heading of the version and a SHA that names no commit "
+     "are each found (planted)."),
     ("request/test_request", "fast", ["tests/request/test_request.py", "--out", "{out}"],
      "The request template in Word (v1.4.0, J4, rebuilt at STOP W from Johan's form): the committed "
      "templates/request_template.docx holds the content controls and paragraphs of a fresh generation from "

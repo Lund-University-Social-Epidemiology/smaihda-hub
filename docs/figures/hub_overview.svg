@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 860" width="1400" height="860" role="img" aria-labelledby="hub-overview-title hub-overview-desc">
+  <title id="hub-overview-title">How the parts fit together</title>
+  <desc id="hub-overview-desc">GitHub holds the two repositories, smaihda-hub and smaihda. Route A is the hub project, with the analysis chat, the build chat and the review chat. Routes B and C run without AI. The requester orders analyses and approves their stops. The maintainer starts builds and reviews, approves STOP A and STOP B, and merges and releases in GitHub.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 0 0 L 12 6 L 0 12 z" fill="#b8b4aa"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #222222; }
+    .h1 { font-size: 24px; font-weight: 600; }
+    .h2 { font-size: 19px; font-weight: 600; }
+    .h3 { font-size: 18px; font-weight: 600; }
+    .body { font-size: 15px; }
+    .grey { font-size: 15px; fill: #6b6b6b; }
+    .faint { font-size: 15px; fill: #9a9a9a; }
+    .label { font-size: 15px; fill: #6b6b6b; }
+    .box { fill: #ffffff; stroke: #d6d3cc; stroke-width: 1.5; }
+    .role { fill: #e8f0fb; stroke: #2f6fd6; stroke-width: 2; }
+    .arrow { stroke: #b8b4aa; stroke-width: 3; fill: none; }
+  </style>
+
+  <rect width="1400" height="860" fill="#ffffff"/>
+  <text class="h1" x="40" y="52">How the parts fit together</text>
+
+  <!-- GitHub -->
+  <rect class="box" x="40" y="92" width="1320" height="106" rx="12"/>
+  <text class="h2" x="70" y="132">GitHub: smaihda-hub (the hub) and smaihda (the engine)</text>
+  <text class="grey" x="70" y="168">main: the code of the last release · build/v…: the branch of a build · Releases: the versions and their assets · Actions: the tests</text>
+
+  <!-- Arrows between GitHub and the chats -->
+  <line class="arrow" x1="210" y1="198" x2="210" y2="298" marker-end="url(#arrow)"/>
+  <text class="label" x="225" y="258">clones the release in force</text>
+  <line class="arrow" x1="520" y1="300" x2="520" y2="201" marker-end="url(#arrow)"/>
+  <text class="label" x="535" y="258">pushes to build/v…</text>
+  <line class="arrow" x1="830" y1="198" x2="830" y2="298" marker-end="url(#arrow)"/>
+  <text class="label" x="845" y="258">reads the repository, reruns tests</text>
+  <line class="arrow" x1="1205" y1="198" x2="1205" y2="298" marker-end="url(#arrow)"/>
+  <text class="label" x="1220" y="248">clones a release</text>
+
+  <!-- Route A -->
+  <rect class="box" x="40" y="300" width="960" height="276" rx="12"/>
+  <text class="h2" x="70" y="530">Route A: an AI assistant in the hub project</text>
+  <text class="grey" x="70" y="556">with the project instructions, the changelog and the registry</text>
+
+  <rect class="box" x="66" y="320" width="290" height="176" rx="10"/>
+  <text class="h3" x="211" y="352" text-anchor="middle">Analysis chat</text>
+  <text class="body" x="211" y="384" text-anchor="middle">Runs one analysis</text>
+  <text class="body" x="211" y="406" text-anchor="middle">with the release in force</text>
+  <text class="body" x="211" y="428" text-anchor="middle">Stops for the requester's choices</text>
+  <text class="faint" x="211" y="450" text-anchor="middle">Never changes the toolkit</text>
+
+  <rect class="box" x="375" y="320" width="290" height="176" rx="10"/>
+  <text class="h3" x="520" y="352" text-anchor="middle">Build chat</text>
+  <text class="body" x="520" y="384" text-anchor="middle">Changes the toolkit</text>
+  <text class="body" x="520" y="406" text-anchor="middle">on a branch build/v…</text>
+  <text class="body" x="520" y="428" text-anchor="middle">STOP A: the plan, STOP B: the report</text>
+  <text class="faint" x="520" y="450" text-anchor="middle">Never merges or releases</text>
+
+  <rect class="box" x="684" y="320" width="290" height="176" rx="10"/>
+  <text class="h3" x="829" y="352" text-anchor="middle">Review chat</text>
+  <text class="body" x="829" y="384" text-anchor="middle">Took no part in the work</text>
+  <text class="body" x="829" y="406" text-anchor="middle">Checks an analysis or a build</text>
+  <text class="body" x="829" y="428" text-anchor="middle">At STOP B: reads the golden job,</text>
+  <text class="body" x="829" y="450" text-anchor="middle">reruns selected tests</text>
+  <text class="faint" x="829" y="472" text-anchor="middle">Read access only</text>
+
+  <!-- Routes B and C -->
+  <rect class="box" x="1050" y="300" width="310" height="276" rx="12"/>
+  <text class="h2" x="1205" y="342" text-anchor="middle">Routes B and C</text>
+  <text class="body" x="1205" y="378" text-anchor="middle">Without AI, on your own</text>
+  <text class="body" x="1205" y="400" text-anchor="middle">computer or in the cloud</text>
+  <text class="body" x="1205" y="440" text-anchor="middle">B: the hub in Python,</text>
+  <text class="body" x="1205" y="462" text-anchor="middle">the whole package</text>
+  <text class="body" x="1205" y="502" text-anchor="middle">C: the engine alone,</text>
+  <text class="body" x="1205" y="524" text-anchor="middle">in R or Stata</text>
+
+  <!-- Arrows from the roles -->
+  <line class="arrow" x1="210" y1="680" x2="210" y2="580" marker-end="url(#arrow)"/>
+  <text class="label" x="225" y="634">sends the request, approves the stops</text>
+  <line class="arrow" x1="630" y1="680" x2="630" y2="498" marker-end="url(#arrow)"/>
+  <text class="label" x="645" y="634">starts the build</text>
+  <line class="arrow" x1="900" y1="680" x2="900" y2="498" marker-end="url(#arrow)"/>
+  <text class="label" x="915" y="634">starts the review, brings back its reply</text>
+  <polyline class="arrow" points="1160,755 1385,755 1385,145 1362,145" marker-end="url(#arrow)"/>
+  <text class="label" x="1190" y="740">merges, releases</text>
+
+  <!-- Requester -->
+  <rect class="role" x="66" y="680" width="470" height="150" rx="12"/>
+  <text class="h2" x="301" y="722" text-anchor="middle">Requester</text>
+  <text class="body" x="301" y="758" text-anchor="middle">Fills in the request and attaches the data</text>
+  <text class="body" x="301" y="782" text-anchor="middle">Makes the choices and approves the stops of the analysis</text>
+  <text class="body" x="301" y="806" text-anchor="middle">Receives the package after its review</text>
+
+  <!-- Maintainer -->
+  <rect class="role" x="600" y="680" width="560" height="150" rx="12"/>
+  <text class="h2" x="880" y="722" text-anchor="middle">Maintainer</text>
+  <text class="body" x="880" y="758" text-anchor="middle">Decides the data gate where the status of the data is unclear</text>
+  <text class="body" x="880" y="782" text-anchor="middle">Starts the builds and approves STOP A and STOP B</text>
+  <text class="body" x="880" y="806" text-anchor="middle">The only one who merges and releases in GitHub</text>
+</svg>

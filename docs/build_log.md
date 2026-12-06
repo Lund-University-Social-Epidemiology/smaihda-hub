@@ -10,6 +10,8 @@ The checks of the release of v1.4.0 (build prompt, "After Johan's release", step
 
 Decisions (USER, 2026-12-06): D1 to D14 of the plan, with decisions 1 to 5 of round 1 and the adjustments 1 to 7 of round 2. The map base of BMC Fig. 2 is Lantmäteriet open data under CC0 (D14).
 
+Package a (items f, g, i, j, k; USER): `python -m hub.manifest --tested <SHA>` with `tests/unit/test_release.py` (6 checks on a git repository of the test). Run on the history of v1.4.0 it finds both items of the review of STOP B on the first tested commit `1e3ebc8` (the checklist of v1.4.0 in its tree, CHANGELOG dated 2026-12-05 on a commit of 2026-12-06) and none on the tested commit `f39713e`. The user guide corrected (g) with its glossary (i.4). The diagram `docs/figures/hub_overview.svg` in `README.md` and `docs/maintenance/README.md` (i.1), the table "When something goes wrong" (i.2). A chat reads its prompt itself, with pasting as the fallback; build prompt 4.1, review prompt 2.1, analysis review prompt 1.2; the task, the plan and the report of STOP B committed on the branch (j); the checks for a plan at STOP A (k). `tests/unit/test_docs.py`: 15 new checks, each with planted errors and a clean control (43 of 43). The check that a file of the stops outside `docs/releases/` is listed by the manifest is in `tests/unit/test_docs.py` (section 2 holds the records), not in `tests/unit/test_review_tools.py` as the plan said. Fast tests 18 of 18.
+
 ## Requests for later versions
 
 v1.5.0: a design with one grouping (areas alone or strata alone) from published one-way tables, with a checked route from a table in a PDF; Johan gives the task in a new build chat after the release of v1.4.0.
@@ -33,4 +35,4 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-06, build chat 13): items 11 and 12 of the review of STOP B fixed in the tested commit `f39713e`, target `af5bac5`; next, the new STOP B.
+State (2026-12-06, build chat 14): package a committed; next, package b (specification, request and guides).

@@ -24,8 +24,6 @@ Register microdata, pseudonymised data, unpublished tables from the systems of a
 
 Copy `templates/request_template.docx`, the request in Word (Windows or Mac), in English, and fill in what you know: type in the grey fields and tick the boxes, one box for each choice unless the question says otherwise. Each answer stands in a field with a fixed tag, through which the analysis chat reads it (`python -m hub.request_template parse <file>`). The sections are the requester (not written in any report), the analysis (short name, purpose, package, language of the report sheet, how the analysis runs), the data (with the data file, which is always attached, and the files that describe the data), the areas, groups and period (with the geographic level and the unit of analysis), the outcome, the settings with their grey defaults, and the rules for cases that only the data show; Appendix A holds outcomes 2 and 3, and Appendix B the advanced options. The form asks for no word forms: the analysis chat writes the words of the reports in English and Swedish from the request and the data, and the data report lists them. An empty field is not an error: the analysis chat proposes a value in the draft specification, or asks you, before the specification is locked. Keep a default unless you have a reason to change it. The section "What the hub does not do" lists what stops an analysis, so that it can be settled before it starts.
 
-For a Swedish report sheet, give the Swedish words of section 4: the area, the name and the case of each outcome, the dimensions and their categories, the counts and the period, each in singular and plural, and a Swedish title, definition and note where you give the English ones. A Swedish name of the dataset and of each area is optional; by default the published name is used.
-
 ## 3. The data file
 
 **Tables that work as published.** The profiles of `profiles/` read:
@@ -50,9 +48,9 @@ A table of counts must publish its totals (the area totals and the national tota
 
 With Claude Code, a project of Claude Code of your own does the same: `docs/claude/setup_claude_code.md` sets it up, and `CLAUDE.md` of the repository holds the rules of the project instructions.
 
-**An analysis chat.** For each analysis, start a new chat in the project, attach the filled request, the data file and the files that describe it, and write: "This is an analysis chat. The filled request template and the data file are attached." The assistant follows `docs/claude/analysis_guide.md` of the release in force. It clones the release, checks it against its manifest, reads the request and the data with a profile (or drafts one with you), asks about each empty field of the request, and runs stage 1.
+**An analysis chat.** For each analysis, start a new chat in the project, attach the filled request, the data file and the files that describe it, and write: "This is an analysis chat. The filled request template and the data file are attached." The assistant follows `docs/claude/analysis_guide.md` of the release in force, and states in its first answer the tag and the commit of the release, which you can compare with the release on GitHub. It clones the release, checks it against its manifest, reads the request and the data with a profile (or drafts one with you), asks about each empty field of the request, and runs stage 1.
 
-**The mode.** Section 1 of the request chooses how the assistant stops:
+**The mode.** Section 2 of the request chooses how the assistant stops:
 - **Stop at exceptions** (the default). The request answers in advance what the stops would ask: the status, whether the unit is a person, the known breaks, the area-periods to leave out, and a rule for each case that only the data show (section 7 of the request: an area or a stratum below the minimum size, units outside the stratum grid). The assistant checks that the request is complete and agrees with the data, runs stage 1, and where the data report shows nothing that the request leaves open, locks the specification and runs to the package without stopping. It stops where the status of the data is unclear, where a check fails or the toolkit refuses, and where the data show a case that the request does not settle. Each rule that it applies stands with its case in the analysis log and in the full report.
 - **Stop at each step.** After stage 1 the assistant shows you the data report and the draft specification (and a new profile, if one is needed). You approve them or change them. The approved specification is locked before any measure is estimated.
 
@@ -95,3 +93,44 @@ At level publication, the package of the hub holds a Stata validation kit: the s
 - The rules of the reports (numbers, terms, content, style, and the Swedish glossary of the report sheet): `docs/reporting_rules.md`.
 - The method: the S-MAIHDA preprint (doi:10.64898/2026.08.17.26360592) and the ESS preprint (doi:10.64898/2026.10.20.26366006), cited in `README.md`.
 - A gap, something the hub cannot do: it is recorded in the analysis log, described as the text of a GitHub issue, and fixed by a build chat in a new release (`docs/claude/analysis_guide.md`, section 7, "A gap"; `docs/maintenance/README.md`).
+
+## 8. Words used here
+
+One line per word, as this guide and the documents of the hub use it.
+
+**The words of the hub**
+- **stratum**: a group of individuals defined by a category of each sociodemographic dimension (for example women aged 65 to 80 with a high income, born in Sweden), within an area or across all areas.
+- **masked cell**: a count that the publisher does not show, usually because it is small (marked "X" or another code).
+- **request**: the form in Word (`templates/request_template.docx`) in which the requester orders an analysis.
+- **source profile**: a short YAML file that says how a data file is read: the reader, the layout, the codes and the published totals.
+- **specification**: the YAML file that states every choice of an analysis (the data, the areas and strata, the outcome, the settings, the words of the reports).
+- **lock**: the step that fixes the specification and its files by their SHA-256 before any measure is estimated. A locked specification cannot change.
+- **stage 1 and stage 2**: stage 1 reads the data, checks them and writes the data report and a draft specification; stage 2 (`run`) runs the analysis from the locked specification.
+- **data report**: the report of stage 1 on the data: what was read, the checks, the strata and the words of the reports.
+- **locked results**: the file of every measure of an analysis with its interval and provenance, from which every number of the reports is written.
+- **key**: the name of one number in the locked results, such as `<outcome>.AUC_s`. A report writes a number only through its key.
+- **package**: what an analysis delivers: the locked results, the full report, the report sheet, the data report, the specification and the log.
+- **STOP**: a point at which a chat waits for a person's approval: the requester in an analysis, the maintainer in a build (STOP A, the plan; STOP B, the report).
+- **release in force**: the release of the hub that analyses use, named in `claude/HUB_changelog.md`.
+- **workflow**: a set of automatic steps that GitHub runs, here the tests of each commit and the attachments of a release.
+- **golden test**: a test that compares the hub with results published or computed independently, such as the waiting-time study.
+- **data gate**: the rule of the hub on which data may enter: only statistics published in aggregated form and open anonymised survey microdata.
+- **route (A, B, C)**: the way an analysis is run: A with an AI assistant in a project, B by hand with Python, C with the engine alone in R or Stata.
+- **mode (exceptions, steps)**: how an analysis chat stops: only where the data show something that the request does not settle (exceptions), or at each step (steps).
+- **requester**: the person who orders an analysis, makes its choices and receives its package.
+- **maintainer**: the person who decides the data gate where it is unclear, starts the builds and does every merge, tag and release.
+
+**The words of GitHub**
+- **repository**: the folder of files and its history on GitHub, here `smaihda-hub` and `smaihda`.
+- **main**: the main branch, which holds the code of the last release.
+- **branch**: a line of commits beside `main`, such as `build/v<version>` of a build.
+- **commit**: one saved change of the repository, with its message.
+- **SHA**: the identifier of a commit, 40 characters, often shortened to the first 7.
+- **pull request**: a request to merge a branch into `main`, which shows its changes.
+- **merge commit**: the commit that joins a branch into `main` and keeps its commits, the only way the repository allows.
+- **tag**: a fixed name for one commit, such as `v1.5.0`.
+- **release**: a tag with its notes and attachments, published on GitHub.
+- **assets**: the files attached to a release (`MANIFEST.sha256`, `KEYS.md`, `TEST_REPORT.md`).
+- **Actions**: the service of GitHub that runs the workflows.
+- **raw file**: the text of a file as it is stored, which "Copy raw file" copies.
+- **issue**: a note on GitHub that describes a problem or a request.
