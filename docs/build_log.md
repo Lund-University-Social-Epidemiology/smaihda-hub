@@ -85,6 +85,8 @@ Asked (USER): the task `task_v1.4.0.md` (approved by Johan on 2026-12-04), with 
 | The local run of `f39713e` | `tests/run_tests.py all`, working tree clean, the ESS stratum table supplied: 27 of 27 passed, none skipped, the stress test run here | `TEST_REPORT.md` |
 | The golden job of `f39713e` | Run 47625541787 of the workflow `tests`, dispatched on `build/v1.4.0` (head_sha `f39713ee6ec9ef1d64d21b356453905753032e62`): fast 17 passed, golden 24 passed and 3 skipped (the ESS tests, without the stratum table); the push and pull_request runs on the same commit passed | GitHub Actions |
 | The records commit of `f39713e` | `TEST_REPORT.md` of the local run, `docs/releases/v1.4.0_notes.md` (the tests of the tested commit `f39713e`) and this log, with the rows of `dbed511` and `eff5489`, and nothing else (E2) | `git diff --name-only` against the tested commit: those three files |
+| The checklist commit of `f39713e` | `docs/releases/v1.4.0_checklist.md` added again for the target `af5bac5`, with the SHA-256 of the three records and the notes at the target and the golden job 47625541787; and this log. The draft pull request #7 follows the branch | New STOP B |
+
 ## Requests for later versions
 
 v1.5.0: a design with one grouping (areas alone or strata alone) from published one-way tables, with a checked route from a table in a PDF; Johan gives the task in a new build chat after the release of v1.4.0.
@@ -108,4 +110,4 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-06, build chat 13): items 11 and 12 of the review of STOP B fixed in the tested commit `f39713e`; next, the checklist commit and a new STOP B.
+State (2026-12-06, build chat 13): items 11 and 12 of the review of STOP B fixed in the tested commit `f39713e`, target `af5bac5`; next, the new STOP B.
