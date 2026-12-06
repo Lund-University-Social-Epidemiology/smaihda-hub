@@ -82,11 +82,12 @@ One YAML file per analysis, `<ID>_spec.yaml`, validated and locked by `hub/spec.
 | `period.plural` | `periods` | The plural of the period, where neither word is given. With a label it is required: the hub forms no plural (v1.4.0), and an English plural that is the singular with an s after a consonant and y, or after s, x, z, ch or sh ("censuss"), is refused with its question |
 | `units` | `{singular: individual, plural: individuals}` | The unit of the counts in running text, both words or neither (the plural is required with the singular, v1.4.0) |
 | `units.person` | `true` | Whether the unit of the counts is a person. With `false` (a contact, a visit), the Methods of the full report and the data line of the report sheets say that the counts are of the unit, not of persons. The analysis chat writes it from the unit of analysis of the request (true only for a person or patient); without it, the draft of stage 1 writes the question as a commented line under `units`. Request, section 4 |
+| `outcomes[].case_from` | `published` | How the analysed case is formed: `published`, the count of `case` as the source publishes it, or `complement`, the denominator minus it, for a published share where a higher share is better (V27, v1.5.0). Request, section 5 |
 | `outcomes[].case_words` | `{singular: case, plural: cases}` | The case in running text, both words or neither (the plural is required with the singular, v1.4.0) |
 | `sociodemographic[].label` | the name of the dimension | The dimension in running text |
 | `twin_dimension` | the first dimension when it has two categories, otherwise none | The pair of the most evident modification components (rule D5 of `hub/derived.py`) |
 
-Required without a default: `id`, `purpose`, `level`, `report_language`, `source`, `outcomes`, `area`, `sociodemographic`, `period`. Design strata has no area, and design areas no sociodemographic block (V25). `report_language` is `en` or `sv`, the language of the report sheet (request, section 2), every outcome needs `higher_is_worse: true` (section 5), and the area at least two categories in designs `two_level` and `areas` (section 4).
+Required without a default: `id`, `purpose`, `level`, `report_language`, `source`, `outcomes`, `area`, `sociodemographic`, `period`. Design strata has no area, and design areas no sociodemographic block (V25). `report_language` is `en` or `sv`, the language of the report sheet (request, section 2), every outcome needs `higher_is_worse: true` (section 5; a favourable published count is analysed as its complement, `outcomes[].case_from`), and the area at least two categories in designs `two_level` and `areas` (section 4).
 
 ## Keys
 

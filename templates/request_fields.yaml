@@ -323,11 +323,11 @@ outcome_fields:
   - key: higher_is_worse
     label: "Is a higher proportion worse?"
     alias: "higher is worse"
-    help: "The hub analyses unfavourable proportions."
+    help: "The hub analyses unfavourable proportions. With No, name the unfavourable case, the state to be prevented. Where the source publishes only the favourable count, the hub forms the unfavourable case itself, as the denominator minus the published count, row by row."
     required: true
     type: choice
     layout: inline
-    spec: "outcomes[].higher_is_worse, outcomes[].direction"
+    spec: "outcomes[].higher_is_worse, outcomes[].direction, outcomes[].case_from"
     choices:
       - {value: "yes", label: "Yes"}
       - {value: "no", label: "No – analyse instead:", text: {key: unfavourable}}

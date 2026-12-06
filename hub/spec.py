@@ -122,6 +122,11 @@ refuses it with a message that names the question for the user, and run_analysis
       (locked with the spec), the table profile (its SHA-256 locked with the spec by lock()), the record of the
       extraction, and the DOI, the page and the number of the table, which must equal those of the table profile.
       stage1 and run read the table again and stop where the CSV differs from it (hub/build_strata.py B28).
+  V27. outcomes[].case_from (v1.5.0, D15; Johan, 2026-12-06): published (default), the count of outcomes[].case as the
+      source publishes it, or complement, the denominator minus that count, which the reader forms row by row
+      (hub/ingest.py complement(); case_measure() names it), for a published share where a higher share is better: the
+      analysed case stays the unfavourable one (V2). A complement needs the denominator and a case other than it, both in
+      source.measures where the spec lists them; each refusal names its question.
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -929,7 +934,9 @@ def validate(spec, base_dir=".", data=True):
                     "words its reports (Rose's prevention paradox, the strata below the overall share) for a share where "
                     "a higher share is worse. Question for the user: is a higher share worse? If not, which unfavourable "
                     "case is analysed instead (as the waiting-time study counts waits over 90 days instead of the "
-                    "published share within 90 days)?")
+                    "published share within 90 days)? Where the source publishes only the favourable count, the hub forms "
+                    "the unfavourable case as the denominator minus it: outcomes[].case_from: complement (V27)")
+        e.extend(case_from_problems(o, spec["source"].get("measures")))                     # V27 (v1.5.0, D15)
         bm = o.get("benchmark")                                                             # V6
         if bm is not None:
             pre = f"outcome {o.get('alias')}: benchmark"
@@ -1089,6 +1096,45 @@ def area_period(spec, generic=False):
         return spec["area"]["label"], spec["area"]["plural"]
     P, Pp = ("period", "periods") if generic else period_words(spec)
     return combination(spec["area"]["label"], P, Pp)
+
+
+CASE_FROM = ("published", "complement")                     # V27 (v1.5.0, D15)
+
+
+def case_from(o):
+    """V27: how the analysed case of an outcome is formed, published (default) or complement."""
+    return (o or {}).get("case_from") or "published"
+
+
+def case_measure(o):
+    """V27: the measure of the analysed case of an outcome: outcomes[].case as published, or, with case_from complement,
+    <denominator>_minus_<case>, the measure that hub/ingest.py complement() forms from the two."""
+    if case_from(o) == "complement":
+        return f"{o['denominator']}_minus_{o['case']}"
+    return o["case"]
+
+
+def case_from_problems(o, measures=None):
+    """V27: a case_from that is not published or complement, or a complement without its denominator, with the
+    denominator as its case, or with a measure that the source does not list."""
+    al, cf, e = o.get("alias"), o.get("case_from"), []
+    if cf is None or cf == "published":
+        return e
+    if cf not in CASE_FROM:
+        return [f"outcome {al}: case_from {cf!r} must be published (the count as the source publishes it) or complement "
+                f"(the denominator minus it). Question for the user: is the published share the unfavourable one?"]
+    if not o.get("denominator"):
+        e.append(f"outcome {al}: case_from complement needs outcomes[].denominator, the count from which the published "
+                 f"count is subtracted. Question for the user: which measure of the source is the denominator?")
+    elif o.get("case") == o.get("denominator"):
+        e.append(f"outcome {al}: case_from complement with the denominator {o['case']!r} as its case would analyse "
+                 f"nothing. Question for the user: which measure counts the published (favourable) cases?")
+    elif measures:
+        miss = [m for m in (o.get("case"), o["denominator"]) if m not in measures]
+        if miss:
+            e.append(f"outcome {al}: case_from complement needs {miss} among source.measures, so that the reader can form "
+                     f"the denominator minus the published count. Question for the user: which columns hold them?")
+    return e
 
 
 def group_words(spec):

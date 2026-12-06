@@ -84,6 +84,11 @@ Adaptations (each change from the VT program):
       names no area. The data report words the groups of the design (hub/spec.py group_words()), and leaves out what does
       not exist there: in areas the additivity of the area margins and the strata masked, in strata the area, the
       anomaly flags and the shares by area.
+  B30. v1.5.0 (D15; Johan, 2026-12-06): an outcome with case_from complement (hub/spec.py V27) is built on the measure of
+      its analysed case, the denominator minus the published count that hub/ingest.py complement() formed for every cell
+      and margin, so that the stratum table, the totals, the missing-data pattern and the published margins of the
+      masking handlings hold the analysed case. The data report says so, and lists the rows of the stratum table with
+      the published count, the denominator and the analysed case (complement_md()).
   B28. v1.5.0 (task item d; V26): a data file read from a table of a published PDF (source.pdf_table) is read again
       from the PDF with hub/pdf_table.py, and a CSV that differs from it stops the run (the versions of poppler named);
       the data report shows the extracted table beside the image of its page, with each row's printed strings, its
@@ -193,7 +198,7 @@ def build(spec, profile, src):
         raise BuildError("; ".join(stop))
 
     for o in spec["outcomes"]:
-        al, case_m, den_m = o["alias"], o["case"], o["denominator"]
+        al, case_m, den_m = o["alias"], specmod.case_measure(o), o["denominator"]                 # B30 (V27)
         oc = [c for c in cells if matches(c, o.get("filter"))]
         strat = [c for c in oc if not is_margin_row(c)]
         n_grid = len(areas) * len(sd_index)
@@ -581,7 +586,7 @@ def build(spec, profile, src):
                                        area=code_of.get(c["index"][area_var], 0),
                                        **{d["name"]: c["index"][d["variable"]] for d in dims},
                                        period=c["period"], n=c["values"][o["denominator"]],
-                                       cases=c["values"][o["case"]]))
+                                       cases=c["values"][specmod.case_measure(o)]))                       # B30
     out["checks"] = checks
     out["stop"] = stop
     return out
@@ -796,7 +801,9 @@ def data_report(spec, res):
                                        for k, v in spec["source"].items()},
                 settings=spec["settings"], checks=res["checks"], stop=res["stop"],
                 flags=res["flags"], series=res["series"], pattern=res["pattern"],
-                share_flags=res.get("share_flags", []), level_shifts=res.get("level_shifts", []))   # v1.4.0, Q1
+                share_flags=res.get("share_flags", []), level_shifts=res.get("level_shifts", []),   # v1.4.0, Q1
+                complement={o["alias"]: res["tables"].get(o["alias"]) or [] for o in spec["outcomes"]    # B30 (V27)
+                            if specmod.case_from(o) == "complement"})
 
 
 def outside_grid_md(spec, o, c, one):
@@ -951,8 +958,13 @@ def data_report_md(spec, rep):
         og = c.get("outside_grid_declared")                                             # B18
         lo = bool(c.get("left_out"))                                                    # B19
         start = len(L)
+        cpl = specmod.case_from(o) == "complement"                                     # B30 (V27)
         L += [f"## Outcome {o['alias']}: {o['label']}", "",
-              f"Case: {o['case']}. Denominator: {o['denominator']}. Direction: {o['direction'].strip()}", "",
+              (f"Case: {o['case']}. " if not cpl else
+               f"Case: {o['denominator']} minus {o['case']}, the complement of the published indicator "
+               f"(case_from complement): the published count is {o['case']}, and the hub forms the analysed case, the "
+               f"unfavourable one, as the denominator minus it, row by row. ")
+              + f"Denominator: {o['denominator']}. Direction: {o['direction'].strip()}", "",
               "| Item | Value |", "|---|---|",
               f"| {cap(Up)} (denominator), analysed | {c['N']} |",
               f"| Cases, analysed | {c['cases']} |",
@@ -1086,6 +1098,8 @@ def data_report_md(spec, rep):
                     cells.append(x + ("*" if (a["label"], p_) in los else ""))
                 L.append(f"| {a['label']} | " + " | ".join(cells) + " |")
             L.append("")
+        if cpl:                                                                                         # B30
+            L += complement_md(spec, o, rep)
         L += ["National series by period", "", f"| Period | {Pub} n | {Pub} cases | Analysed n | Analysed cases |"
               + (" Outside the stratum grid n | Outside the stratum grid cases |" if og else ""),
               "|---|---|---|---|---|" + ("---|---|" if og else "")]
@@ -1094,6 +1108,26 @@ def data_report_md(spec, rep):
               for s in rep["series"] if s["outcome"] == o["alias"]]
         L.append("")
     return "\n".join(L) + "\n"
+
+
+def complement_md(spec, o, rep):
+    """B30 (V27): the rows of the stratum table of an outcome with case_from complement, with the published count, the
+    denominator and the analysed case, the denominator minus the published count."""
+    dz = specmod.design(spec)
+    dims = spec["sociodemographic"]
+    lab = {d["name"]: {str(c.get("code", j + 1)): str(c.get("display", c["label"])) for j, c in enumerate(d["categories"])}
+           for d in dims}
+    head = ([] if dz == "strata" else [spec["area"]["label"][:1].upper() + spec["area"]["label"][1:]]) + \
+        [d["label"][:1].upper() + d["label"][1:] for d in dims]
+    L = [f"The analysed case of {o['alias']} is the complement of the published indicator: {o['denominator']} minus "
+         f"{o['case']}, row by row, from the numbers read (case_from complement). The rows of the stratum table:", "",
+         "| " + " | ".join(head + [f"Published count ({o['case']})", f"Denominator ({o['denominator']})",
+                                  "Analysed case"]) + " |",
+         "|" + "---|" * (len(head) + 3)]
+    for t in (rep.get("complement") or {}).get(o["alias"]) or []:
+        cells = ([] if dz == "strata" else [t["area_label"]]) + [lab[d["name"]][str(t[d["name"]])] for d in dims]
+        L.append("| " + " | ".join(cells + [str(t["n"] - t["cases"]), str(t["n"]), str(t["cases"])]) + " |")
+    return L + [""]
 
 
 def load_and_build(spec_path):

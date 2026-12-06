@@ -136,6 +136,16 @@ TESTS = [
      "sentence of the first STOP B on the left-out units planted and found by C27, and a second word for the "
      "region-periods planted and found; the rule "
      "on the share does not flag a swing common to every region and flags a jump of one region beside it."),
+    ("unit/test_complement", "fast", ["tests/unit/test_complement.py", "--out", "{out}"],
+     "Decision D15 (v1.5.0): the analysed case formed as the denominator minus the published count (outcomes[].case_from: "
+     "complement, hub/spec.py V27, hub/ingest.py complement()). Planted: a complement without a denominator, with the "
+     "denominator as its case, an unknown case_from, a count not in source.measures, a favourable share without the "
+     "complement (the message of V2), a count larger than its denominator. Clean controls: the synthetic long table with "
+     "masked cells read with the complement equals it with the unfavourable count published (stratum table, margins, "
+     "pattern, masked units, reconciliation, H2 to H6); microdata with the complement equal the unfavourable value named; "
+     "the BMJ tables as no use of statins and the BMC tables as published, through the build; with the pinned engine on "
+     "BMJ Table 2 the VPC, VPC*, coAUC and coAUC* and their bootstrap intervals equal for the share and its complement, "
+     "the flagged groups not."),
     ("golden/pdf/test_extract", "fast", ["tests/golden/pdf/test_extract.py", "--out", "{out}"],
      "The route from a table of a published PDF (v1.5.0, task items d and e), hub/pdf_table.py on the two articles of "
      "tests/golden/pdf/input/ (CC BY 4.0): BMJ Open 2023 Tables 2 and 3 and BMC Health Serv Res 2025 Tables 5 and 6 "

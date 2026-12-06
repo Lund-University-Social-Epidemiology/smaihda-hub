@@ -2,7 +2,7 @@
 # Serv Res 2025;25:1144, doi:10.1186/s12913-025-13335-y, CC BY 4.0, read from the PDF by hub/pdf_table.py. test_auc.py
 # lays out a work folder with the PDF in input/, the table profile, and the CSV and record of the extraction, and runs
 # stage 1 and the run from this file there (v1.5.0, task item e).
-id: PDF-20251006-bmc-t5
+id: PDF-20261206-bmc-t5
 design: areas
 purpose: >-
   Golden test of the hub, design areas. Potentially inappropriate medication among individuals aged 75 and older in
@@ -15,7 +15,7 @@ source:
   profile: published_pdf_table
   dataset: "Table 5 of Öberg et al., BMC Health Serv Res 2025, 25:1144"
   url: https://doi.org/10.1186/s12913-025-13335-y
-  extract_date: 2025-10-06
+  extract_date: 2026-12-06
   legal_status: Aggregated table printed in a published open-access article
   licence: CC BY 4.0
   publisher: BioMed Central (Springer Nature)

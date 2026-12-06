@@ -6,7 +6,7 @@ You are the **requester**: you make the choices of an analysis, in the request a
 
 ## 1. What goes in and what comes out
 
-**What goes in.** A binary outcome, a share of cases, by area and by sociodemographic stratum, from one of two kinds of data:
+**What goes in.** A binary outcome, a share of cases where a higher share is worse, by area and by sociodemographic stratum, from one of two kinds of data. Where the published share is favourable (a higher share is better), answer No to "Is a higher proportion worse?" in the request and name the unfavourable case: where the source publishes only the favourable count, the hub forms the unfavourable case as the denominator minus the published count, row by row, from the numbers read. The kinds of data:
 - statistics already published in aggregated form by a public source, as counts by area, stratum and period (for example the statistical databases of Socialstyrelsen or SCB, or Kolada);
 - openly available anonymised survey microdata, one row per respondent, used under their licence (for example the European Social Survey).
 

@@ -83,13 +83,16 @@ outcomes:                              # analysed apart, never pooled
 #   sv: {label: Utfallets namn}        # with report_language sv: the label on the Swedish sheet
     filter: {Column: value}            # (optional) the rows of the outcome
     case: Measure of the numerator
+    # case_from: complement            # (optional, v1.5.0) the analysed case is the denominator minus the count of case,
+                                       #   for a source that publishes only the favourable count; default published
     denominator: Measure of the denominator
     direction: >-
       A case is ... A higher share is worse.
     higher_is_worse: true              # required, and must be true: the hub classifies high-risk strata and words its
                                        # reports for a share where a higher share is worse. If a higher published share
                                        # is better, analyse the unfavourable case instead (VT: waits over 90 days
-                                       # instead of the share within 90 days); anything else is refused
+                                       # instead of the share within 90 days, or case_from: complement); anything else
+                                       # is refused
     checksums: {K: 0, N: 0, cases: 0, share_pct: 0.0}    # (optional) published totals that the build must reproduce
     outside_grid:                      # (optional) units in the published totals that belong to no stratum, such as a
       meaning: >-                      #   sex or an age group outside the published categories; derived where no cell

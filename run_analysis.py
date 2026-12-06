@@ -343,6 +343,12 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
              f"; anomaly flags {c['anomaly_flags']}, of the share of cases {c['anomaly_share_flags']}"     # v1.4.0, Q1
              + (f", level shifts at the known breaks {c['level_shift_flags']} of {c['level_shifts']}" if c.get("level_shifts") else "")
              + " (reported, not acted on)"))
+    for o in spec["outcomes"]:                                                                  # v1.5.0, V27 (D15)
+        if specmod.case_from(o) == "complement":
+            L("Stage 1", f"Analysed case {o['alias']}", f"{o['denominator']} minus {o['case']}, the complement of the "
+              f"published indicator, formed by the hub row by row from the numbers read (case_from complement, USER)",
+              "The stratum table, the totals and the masking handlings hold the analysed case; the data report lists the "
+              "published count, the denominator and the analysed case of each row")
     dz = specmod.design(spec)                                                                   # v1.5.0, V25 (D1)
     L("Stage 1", "Design", {"two_level": f"two_level: the {spec['area']['plural']} crossed with the sociodemographic strata",
                             "areas": f"areas: the {spec['area']['plural']} alone, each one cell of the engine",

@@ -38,6 +38,8 @@ Adaptations (each change from the VT programs):
       which smaihda reports as its A-SD strata (VPC crude and standardised and corrected, coAUC and coAUC*), and the
       header says which measures of the log are not results of the analysis; the rebuild do-file is written for two_level
       only.
+  T9. v1.5.0 (D15): for an outcome with case_from complement the rebuild do-file forms the analysed case as the
+      denominator minus the published count, as hub/ingest.py does, before the comparison with the stratum table.
 Unchanged: the import of the stratum table, `drop if n == 0` before the call (the Python engine skips those cells),
 the optional `compare` call, and what to report back.
 
@@ -213,10 +215,16 @@ def rebuild_do(spec, profile, periods_in_source, index_columns_found=None):
     den = measures.index(spec["outcomes"][0]["denominator"]) + 1
     L += [f"gen n     = real(x{den}_)                 // {measures[den - 1]}"]
     cases_by = {}
-    for o in spec["outcomes"]:
-        cases_by.setdefault(o["case"], measures.index(o["case"]) + 1)
-    for j, (m, k) in enumerate(cases_by.items()):
-        L.append(f"gen cases{'' if j == 0 else j + 1} = real(x{k}_) if !missing(n)   // {m}")
+    for o in spec["outcomes"]:                                                                          # T9 (V27)
+        k = measures.index(o["case"]) + 1
+        if specmod.case_from(o) == "complement":
+            d_ = measures.index(o["denominator"]) + 1
+            cases_by.setdefault(specmod.case_measure(o), (f"real(x{d_}_) - real(x{k}_)",
+                                                          f"{o['denominator']} minus {o['case']}, the analysed case"))
+        else:
+            cases_by.setdefault(o["case"], (f"real(x{k}_)", o["case"]))
+    for j, (m, (expr, what)) in enumerate(cases_by.items()):
+        L.append(f"gen cases{'' if j == 0 else j + 1} = {expr} if !missing(n)   // {what}")
     for t in spec["source"].get("identities", []):
         parts, total = build_strata.parse_identity(t)
         lhs = " + ".join(f"real(x{measures.index(p) + 1}_)" for p in parts)
@@ -237,7 +245,8 @@ def rebuild_do(spec, profile, periods_in_source, index_columns_found=None):
         terms.append(f"{ascii_name(d['name'])}_i*{mult}" if mult > 1 else f"{ascii_name(d['name'])}_i")
     L += [f"gen strata_sociodem_id = 1 + {' + '.join(terms)}", "assert !missing(area) & !missing(strata_sociodem_id)", ""]
     for j, o in enumerate(spec["outcomes"]):
-        cv = "cases" if list(cases_by).index(o["case"]) == 0 else f"cases{list(cases_by).index(o['case']) + 1}"
+        ix_ = list(cases_by).index(specmod.case_measure(o))
+        cv = "cases" if ix_ == 0 else f"cases{ix_ + 1}"
         cond = " & ".join(f"{v[k]} == {q(val)}" for k, val in (o.get("filter") or {}).items()) or "1"
         L += [f"* outcome {o['alias']}: {o['label']}", "preserve",
               f"    keep if {cond}",

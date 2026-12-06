@@ -16,6 +16,8 @@ The table profiles are `bmj_table2.yaml`, `bmj_table3.yaml`, `bmc_table5.yaml` a
 n is the number of cases and N the number of individuals. The separator of thousands is a space in the BMJ tables and
 in BMC Table 5, a comma in BMC Table 6 and in the heading of BMC Table 4; numbers of four digits have none.
 
+The specifications of the four analyses are in `specs/`, one per table. The BMJ tables count the patients who used statins, where a higher share is better, so their analysed case is the complement, the patients who did not (`case_from: complement`, decision D15 of v1.5.0); the BMC tables count the individuals with potentially inappropriate medication, the unfavourable case as published. A specification names its files in a work folder that holds the PDF in `input/`, the table profile, and the CSV and record of the extraction.
+
 `test_extract.py` checks the four tables against their printed percentages and totals, with planted errors (a changed
 digit, a missing row, a row from the wrong table, a decimal comma, the separator of thousands, a stratum twice or
 missing, a CSV changed after the extraction, a changed PDF). `test_auc.py` runs the four analyses with one grouping and

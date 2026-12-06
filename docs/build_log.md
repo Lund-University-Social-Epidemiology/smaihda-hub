@@ -20,6 +20,8 @@ Package d (task items b and c; D2 to D4, adjustment 2; USER): the build, the eng
 
 Decision D15 (USER, 2026-12-06 23:15, `docs/releases/v1.5.0_task.md` section 6, during package d): the BMJ tables count the users of statins, where a higher share is better. Johan chose B of the three options put to him: the analysed case stays the unfavourable one (V2), and the hub forms it, for every source, as the denominator minus the published count (`outcomes[].case_from: complement`), with the requirements 1 to 8 of the decision. Built as package f, before package e; recorded as D15 in the plan, and checked at STOP B.
 
+Package f (D15; USER): `outcomes[].case_from` (V27) with `case_measure()` in `hub/spec.py`, and a message of V2 that names it; the complement formed in `hub/ingest.py` `complement()` for every reader, after the counts of the file and before the totals and the masking handlings, with masked codes kept, the survey-weight sums of cases and non-cases swapped, and a stop where a count exceeds its denominator; the build on the analysed case with a section of the data report per outcome (B30); the rebuild do-file of the Stata kit (T9); the analysis log; the help of "Is a higher proportion worse?" in the request form (form regenerated), the analysis guide, the reporting rules, the scope, the user guide, `docs/how_the_hub_works.md` and the specification template. Microdata: naming the unfavourable values in `case_values` gives the same counts, and the complement gives them too (tested). The golden specifications of the four PDF analyses in `tests/golden/pdf/specs/`, the BMJ ones as no use of statins. `tests/unit/test_complement.py` in the fast group (28 of 28): 6 planted errors, the clean controls of D15 on the synthetic long table with masked cells (H2 to H6 included), the golden VT export, the golden Malmö stratum table, the microdata and the four PDF tables, and requirement 5 on BMJ Table 2 with the pinned engine (equal to 1e-12, flagged groups not equal). The sentence in the definition of the outcome in the reports is written in package e. Fast tests 20 of 20.
+
 ## Requests for later versions
 
 v1.5.0: a design with one grouping (areas alone or strata alone) from published one-way tables, with a checked route from a table in a PDF; Johan gives the task in a new build chat after the release of v1.4.0.
@@ -43,4 +45,4 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-06, build chat 14): packages a to d committed; next, package f (D15, the analysed case as the complement of the published count; Johan, 2026-12-06), then package e.
+State (2026-12-06, build chat 14): packages a to d and f committed; next, package e (the reports, the report sheet and the golden AUC test).

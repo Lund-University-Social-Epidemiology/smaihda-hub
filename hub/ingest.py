@@ -71,6 +71,51 @@ from hub import spec as specmod
 warnings.filterwarnings("ignore", message="Workbook contains no default style", category=UserWarning)
 
 
+def complement(spec, src, codes):
+    """V27 (v1.5.0, D15; Johan, 2026-12-06): for each outcome with case_from complement, the analysed case of every cell,
+    margins included, as the denominator minus the published count, under the measure that hub/spec.py case_measure()
+    names. A code (masked, not reported) of either stays a code: the complement of a masked count is masked. A published
+    total becomes the total of the denominator minus the total of the count, so that the totals reconcile on the analysed
+    case. A count larger than its denominator stops, with the cell named. Formed for every reader, before the statuses,
+    the totals and the masking handlings; the counts of the cells by status are those of the file. The survey-weight
+    sums of the outcome (microdata, or the weight columns of a stratum table) are those of the analysed case: the sums of
+    the cases and of the non-cases swap. In microdata, naming the unfavourable values in case_values gives the same
+    counts, since a record with a missing or invalid outcome is left out of both."""
+    for o in spec["outcomes"]:
+        if specmod.case_from(o) != "complement":
+            continue
+        name, den, cas = specmod.case_measure(o), o["denominator"], o["case"]
+        flt = o.get("filter") or {}
+        for c in src["cells"]:
+            v = c["values"]
+            if name in v or den not in v or cas not in v or any(c["index"].get(k) != x for k, x in flt.items()):
+                continue
+            d_, c_ = v[den], v[cas]
+            if cell_status(c_, codes) != "int":
+                v[name] = c_
+            elif cell_status(d_, codes) != "int":
+                v[name] = d_
+            else:
+                if int(c_) > int(d_):
+                    idx = ", ".join(f"{k if k is not None else 'area'} {x}" for k, x in c["index"].items())
+                    raise IngestError(f"outcome {o['alias']}: the published count {cas} {c_} is larger than its "
+                                      f"denominator {den} {d_} in the row {idx}, period {c['period']}, so the complement "
+                                      f"(case_from complement) would be negative. Question for the user: are the "
+                                      f"columns of the count and of the denominator the right ones?")
+                v[name] = int(d_) - int(c_)
+            if "status" in c:
+                c["status"][name] = cell_status(v[name], codes)
+            w = (c.get("weights") or {}).get(o["alias"])
+            if w:                                     # the weight sums of the analysed case: cases and non-cases swap
+                sw = dict(w)                          # <prefix>_cases with _noncases, <prefix>_sq_cases with _sq_noncases
+                for k in [k for k in w if k.endswith("_cases") and not k.endswith("_noncases")]:
+                    sw[k], sw[k[:-6] + "_noncases"] = w[k[:-6] + "_noncases"], w[k]
+                c["weights"][o["alias"]] = sw
+        if name not in src["measures"]:
+            src["measures"] = list(src["measures"]) + [name]
+    return src
+
+
 def internal(spec, cells, generated):
     """V25 (v1.5.0, D2): the single area of design strata, which no source holds. Every cell of the source gets it, and,
     where the source publishes its margins, each margin row is also the national margin of its kind, so that the build
@@ -634,4 +679,5 @@ def read_source(path, profile, spec):
             by_symbol["int" if cell_status(v, codes) == "int" else v] += 1
     out["status_counts"] = dict(sym)
     out["symbol_counts"] = dict(by_symbol)
+    complement(spec, out, codes)              # V27 (v1.5.0, D15): after the counts of the file, before the totals
     return out

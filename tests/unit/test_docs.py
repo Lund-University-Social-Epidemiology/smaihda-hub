@@ -192,6 +192,9 @@ def check_defaults(text):
                 raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
                 raw.pop("design", None)
                 want = S.with_defaults(raw)["design"]
+            elif field == "outcomes[].case_from":                              # v1.5.0, V27 (D15)
+                raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
+                want = S.case_from(S.with_defaults(raw)["outcomes"][0])
             elif field == "status":                                            # v1.3.0, S1
                 raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
                 raw.pop("status", None)
