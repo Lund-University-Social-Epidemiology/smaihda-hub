@@ -1,0 +1,34 @@
+# Source profile: the long CSV that hub/pdf_table.py reads from a table of a published article or report (v1.5.0)
+# One row per group of the table, the areas (design areas) or the sociodemographic strata (design strata), and one
+# row of the printed total; one column per measure, n (the cases) and N (the units), as the table profile names them.
+# No period column: one period, the single period of the spec. The CSV is written by the command from the parsed values
+# only, and the spec names the PDF, its table profile and the record of the extraction (source.pdf_table, V26), so
+# that stage 1 and the run read the table again and stop where the CSV differs (hub/build_strata.py B28).
+#
+# The columns are those the spec names: area.variable in design areas, sociodemographic[].variable in design strata,
+# and the measures of source.measures. The printed total is the published national margin: in design areas the row
+# whose area is area.margin, in design strata the row whose every dimension is at its margin label. The build
+# reconciles the groups with it, as a second check beside the check of the command.
+profile: published_pdf_table
+profile_version: 1
+description: Long CSV read from a table of a published PDF by hub/pdf_table.py, one row per group and one of the total, one period
+publisher: to be stated in the spec (source.publisher), the publisher of the article or report
+licence: to be stated in the spec (source.licence), the licence of the publication
+
+reader: long_csv
+layout:
+  delimiter: ","
+  encoding: utf-8
+  period_column: none           # one period, the single period of the spec
+
+codes: {}                       # counts only: a printed table that masks a cell needs a profile of its own
+
+label_normalisation:
+  dash_to_hyphen: true
+  strip: true
+
+margins:
+  # The printed total is the national margin. In design areas each area row is its own cell and the margin of its
+  # area; in design strata the national row is the margin of the single area of the analysis.
+  area_total_row: "all sociodemographic columns at their margin label"
+  national_total_row: "every index column at its margin label"

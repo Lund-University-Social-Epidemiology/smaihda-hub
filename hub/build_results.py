@@ -182,6 +182,11 @@ def build(spec_path, outdir):
     put("build.extract_date", str(spec["source"]["extract_date"]), "date", "spec source.extract_date")
     put("build.source_title", bc["workbook"]["title"], "text", "data report")
     put("build.margins", bc.get("margins_built") or "published", "text", "data report, origin of the margins")   # v1.4.0, B3
+    if bc.get("pdf_table"):                                                                          # v1.5.0, B28 (V26)
+        pt = bc["pdf_table"]
+        put("build.pdf_rows", pt["rows"], "count", "data report, the published table")
+        put("build.pdf_shares_pass", 1 if pt["shares_pass"] else 0, "flag", "data report, the published table")
+        put("build.pdf_total_pass", 1 if pt["total_pass"] else 0, "flag", "data report, the published table")
     codes = build_strata.load_profile(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path))).get("codes", {})
     by_status = collections.Counter()
     for sym, n in bc["symbols_all_cells"].items():

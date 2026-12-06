@@ -136,6 +136,15 @@ TESTS = [
      "sentence of the first STOP B on the left-out units planted and found by C27, and a second word for the "
      "region-periods planted and found; the rule "
      "on the share does not flag a swing common to every region and flags a jump of one region beside it."),
+    ("golden/pdf/test_extract", "fast", ["tests/golden/pdf/test_extract.py", "--out", "{out}"],
+     "The route from a table of a published PDF (v1.5.0, task items d and e), hub/pdf_table.py on the two articles of "
+     "tests/golden/pdf/input/ (CC BY 4.0): BMJ Open 2023 Tables 2 and 3 and BMC Health Serv Res 2025 Tables 5 and 6 "
+     "give 21, 24, 21 and 36 rows, every share reproduces its printed percentage, the rows sum to the printed total "
+     "(BMC from Table 4 and its heading), the strata form the full grids of 2 x 2 x 3 x 2 and 2 x 3 x 3 x 2, the "
+     "characters U+2003 and BEL are replaced and recorded, the CSV does not depend on the spacing of the text layer, "
+     "and read again it gives the same bytes (clean controls). Planted: a changed digit, a missing row, a row from the "
+     "wrong table (two), a decimal comma, a separator of thousands below its digits and none above, a stratum twice and "
+     "one missing, a CSV changed after the extraction, a changed PDF, an unknown field of the table profile."),
     ("golden/malmo/test_malmo", "fast", ["tests/golden/malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
      "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "

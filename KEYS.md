@@ -19,6 +19,9 @@ References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 t
 | `build.period_count_test_pass` | flag | The periods of the analysis equal those of the spec | data report | `hub/build_strata.py (SI-7)` |
 | `build.extract_date` | date | Extract date of the source (spec source.extract_date) | spec | `hub/build_results.py` |
 | `build.source_title` | text | Title of the source file | data report | `hub/build_strata.py (SI-7)` |
+| `build.pdf_rows` | count | Rows read from the table of the published PDF (spec source.pdf_table; hub/pdf_table.py, v1.5.0) | data report | `hub/build_strata.py (SI-7)` |
+| `build.pdf_shares_pass` | flag | Every row's share n/N reproduces its printed percentage at the printed precision (v1.5.0) | data report | `hub/build_strata.py (SI-7)` |
+| `build.pdf_total_pass` | flag | The rows of the published table sum to its printed total, n and N, and its printed percentage is reproduced (v1.5.0) | data report | `hub/build_strata.py (SI-7)` |
 | `build.margins` | text | Origin of the totals and margins of the build: published (by the source), strata (built by the hub as sums of the strata, margins.generate of the profile) or records (built from the records by the microdata reader); with strata or records the keys and fields named published hold the built totals (v1.4.0) | data report | `hub/build_strata.py (SI-7)` |
 | `build.cells_count` | count | Cells of the source file holding a count, all rows and periods | data report | `hub/build_strata.py (SI-7)` |
 | `build.cells_masked` | count | Cells of the source file masked by the publisher (code of the profile) | data report | `hub/build_strata.py (SI-7)` |

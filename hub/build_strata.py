@@ -77,6 +77,10 @@ Adaptations (each change from the VT program):
        out (spec.left_out_areas(), exclude_area_periods with period all or an entry for each period) leave the
        stratum tables, so that the engine analyses the other areas; their area totals are counted as left out in
        the reconciliation, as for any left-out area-period, and the data report names them.
+  B28. v1.5.0 (task item d; V26): a data file read from a table of a published PDF (source.pdf_table) is read again
+      from the PDF with hub/pdf_table.py, and a CSV that differs from it stops the run (the versions of poppler named);
+      the data report shows the extracted table beside the image of its page, with each row's printed strings, its
+      share and its check (published_table(), published_table_md()).
   B25. v1.4.0, R3: the files that describe the data (source.documents) are listed in the data report with their
        SHA-256 and whether the package holds them; the area-periods not reported in every cell are compared in both
        directions with source.unreported_expected, and a difference stops with both lists and its question.
@@ -101,7 +105,9 @@ Run: python -m hub.build_strata --spec <spec.yaml> --out <folder>
 import argparse
 import collections
 import csv
+import html
 import json
+import shutil
 import os
 import re
 import math
@@ -888,6 +894,8 @@ def data_report_md(spec, rep):
                 "nothing, and is reported as not tested.", ""]
     APs = specmod.area_period(spec, generic=True)[0]
     L += words_md(spec)                                                                                 # v1.4.0, B27
+    if ch.get("pdf_table"):                                                                             # v1.5.0, B28
+        L += published_table_md(ch["pdf_table"])
     if ch.get("documents"):                                                                             # v1.4.0, R3
         L += ["## Files that describe the data", "",
               "From the specification (source.documents), read in stage 1.", "",
@@ -1049,6 +1057,42 @@ def load_and_build(spec_path):
     return spec, src, build(spec, profile, src)
 
 
+def published_table_md(pt):
+    """B28 (v1.5.0, task item d): the extracted table beside the image of its page, for the requester."""
+    rec = pt["record"]
+    esc = lambda x: html.escape(str(x))
+    strata = rec.get("grouping") == "strata"
+    head = ("<tr><th>Line</th>" + ("<th>Stratum</th>" if strata else "<th>Label</th>")
+            + "<th>n</th><th>N</th><th>P printed</th><th>100·n/N</th><th>Check</th></tr>")
+    body = []
+    for e in rec["rows"]:
+        lab = " / ".join(e["categories"].values()) if strata else e["printed"]["label"]
+        nd = len(e["printed"]["P"].split(".")[1]) if "." in e["printed"]["P"] else 0
+        body.append(f"<tr><td>{e['line']}</td><td>{esc(lab)}</td><td>{esc(e['printed']['n'])}</td>"
+                    f"<td>{esc(e['printed']['N'])}</td><td>{esc(e['printed']['P'])}</td>"
+                    f"<td>{e['share']:.{nd}f}</td><td>{'passed' if e['share_check'] else 'FAILED'}</td></tr>")
+    t = rec["total"]
+    body.append(f"<tr><td>{t.get('line', '')}</td><td>{esc(t['label'])} (total)</td><td>{esc(t['printed'].get('n', t['n']))}"
+                f"</td><td>{esc(t['printed'].get('N', t['N']))}</td><td>{esc(t['printed'].get('P', ''))}</td><td></td>"
+                f"<td>{'passed' if pt['total_pass'] else 'FAILED'}</td></tr>")
+    table = "<table>" + head + "".join(body) + "</table>"
+    img = f'<img src="{esc(pt["image"])}" alt="Page {pt["page"]} of {esc(pt["pdf"])}" width="460">' if pt["image"] else ""
+    c = rec["checks"]
+    L = ["## Published table", "",
+         f"The data file was read from Table {pt['table']} on page {pt['page']} of {pt['pdf']} (doi:{pt['doi']}, SHA-256 "
+         f"{pt['pdf_sha256']}) by `python -m hub.pdf_table` with poppler {rec.get('poppler')}, and read again from the PDF "
+         f"in this run with the same bytes. Nothing was corrected by hand. {pt['rows']} rows. Every share n/N reproduces "
+         f"its printed percentage at the printed precision: {'passed' if pt['shares_pass'] else 'FAILED'}. The rows sum to "
+         f"the printed total, n and N: {'passed' if pt['total_pass'] else 'FAILED'}"
+         + (f". The strata form the full grid, each combination once: {'passed' if c.get('grid') else 'FAILED'}"
+            if "grid" in c else "")
+         + f". Invisible characters replaced before reading: {len(rec.get('characters_replaced') or [])}. The printed "
+           f"intervals are not read.", "",
+         "The extracted table beside the page it was read from:", "",
+         f"<table><tr><td valign=\"top\">{img}</td><td valign=\"top\">{table}</td></tr></table>", ""]
+    return L
+
+
 def documents(spec, base):
     """V19 (v1.4.0, R3): the files that describe the data, with their SHA-256 and whether their licence allows the
     package to hold them (run_analysis.redistributable(), the rule of the data files)."""
@@ -1064,10 +1108,44 @@ def documents(spec, base):
     return out
 
 
+def published_table(spec, base, outdir):
+    """B28 (v1.5.0, task item d; V26): the table read again from its PDF gives the bytes of the data file (stops
+    otherwise), and the record of the extraction for the data report, with the image of the page copied as
+    <ID>_published_table.png. Returns (checks, stops)."""
+    t = (spec.get("source") or {}).get("pdf_table")
+    if not t:
+        return None, []
+    from hub import pdf_table
+    path = lambda x: x if os.path.isabs(x) else os.path.join(base, x)
+    f0 = spec["source"]["files"][0]["path"]
+    work = os.path.join(outdir, f"{spec['id']}_published_table_reread")
+    stops = pdf_table.reread(path(t["pdf"]), path(t["profile"]), path(f0), path(t["record"]), work)
+    with open(path(t["record"]), encoding="utf-8") as f:
+        rec = json.load(f)
+    img = os.path.join(work, "reread_page.png")
+    out_img = os.path.join(outdir, f"{spec['id']}_published_table.png")
+    if os.path.exists(img):
+        shutil.copy2(img, out_img)
+    shutil.rmtree(work, ignore_errors=True)
+    return dict(doi=t["doi"], page=t["page"], table=t["table"], pdf=os.path.basename(t["pdf"]), pdf_sha256=t["sha256"],
+                record=rec, image=os.path.basename(out_img) if os.path.exists(out_img) else None,
+                rows=len(rec["rows"]), shares_pass=bool(rec["checks"].get("shares")),
+                total_pass=bool(rec["checks"].get("sum_n") and rec["checks"].get("sum_N")
+                                and rec["checks"].get("total_P", True))), stops
+
+
 def run(spec_path, outdir):
+    os.makedirs(outdir, exist_ok=True)
     spec, _, res = load_and_build(spec_path)
-    res["checks"]["documents"] = documents(spec, os.path.dirname(os.path.abspath(spec_path)))   # v1.4.0, R3
+    base = os.path.dirname(os.path.abspath(spec_path))
+    res["checks"]["documents"] = documents(spec, base)                                          # v1.4.0, R3
+    pt, stops = published_table(spec, base, outdir)                                             # v1.5.0, B28
+    if pt:
+        res["checks"]["pdf_table"] = pt
+        res["stop"] += stops
     files = write_outputs(spec, res, outdir)
+    if pt and pt["image"]:
+        files["published_table_png"] = os.path.join(outdir, pt["image"])
     return spec, res, files
 
 

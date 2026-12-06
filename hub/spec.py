@@ -117,6 +117,11 @@ refuses it with a message that names the question for the user, and run_analysis
       a spec without a dimension. The sensitivity analyses of masked cells that apply (D4): H2 to H6 in two_level, H6
       in areas, H5 in strata, which are also the defaults of each design. V3 keeps its refusal of a single area in
       two_level, and its message points to design strata.
+  V26. source.pdf_table (v1.5.0, task item d; D9 of the plan): the data file is the long CSV that hub/pdf_table.py read
+      from a table of a published PDF. {pdf, sha256, profile, record, doi, page, table}: the PDF and its SHA-256
+      (locked with the spec), the table profile (its SHA-256 locked with the spec by lock()), the record of the
+      extraction, and the DOI, the page and the number of the table, which must equal those of the table profile.
+      stage1 and run read the table again and stop where the CSV differs from it (hub/build_strata.py B28).
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -502,6 +507,44 @@ def document_problems(spec, base_dir=".", data=True):
     return e
 
 
+PDF_TABLE_KEYS = ("pdf", "sha256", "profile", "record", "doi", "page", "table")
+
+
+def pdf_table_problems(spec, base_dir=".", data=True):
+    """V26 (v1.5.0, task item d): source.pdf_table, the published table that the data file was read from. Returns the
+    problems."""
+    t = (spec.get("source") or {}).get("pdf_table")
+    if t is None:
+        return []
+    if not isinstance(t, dict):
+        return ["source.pdf_table must be a mapping with pdf, profile, record, doi, page and table"]
+    e = [f"source.pdf_table.{k} missing" for k in PDF_TABLE_KEYS if k not in t]
+    extra = sorted(set(t) - set(PDF_TABLE_KEYS))
+    if extra:
+        e.append(f"source.pdf_table: unknown field(s) {extra}; the fields are {', '.join(PDF_TABLE_KEYS)}")
+    if e or not data:
+        return e
+    path = lambda x: x if os.path.isabs(x) else os.path.join(base_dir, x)
+    for k in ("pdf", "profile", "record"):
+        if not os.path.exists(path(t[k])):
+            e.append(f"source.pdf_table.{k}: file not found: {t[k]}")
+    if e:
+        return e
+    if sha256_file(path(t["pdf"])) != t["sha256"]:
+        e.append(f"source.pdf_table.pdf {t['pdf']}: SHA-256 differs from the spec")
+    with open(path(t["profile"]), encoding="utf-8") as f:
+        prof = yaml.safe_load(f) or {}
+    for k in ("doi", "page", "table"):
+        if str(prof.get(k)) != str(t.get(k)):
+            e.append(f"source.pdf_table.{k} {t.get(k)!r} differs from the table profile ({prof.get(k)!r}). Question for "
+                     f"the user: the DOI, the page of the PDF file and the number of the table, as the request gives them")
+    want = {"areas": "areas", "strata": "strata"}.get(design(spec))
+    if prof.get("grouping") and want != prof.get("grouping"):
+        e.append(f"source.pdf_table: the table profile reads grouping {prof.get('grouping')!r}, and the design is "
+                 f"{design(spec)}. Question for the user: which design does the table give?")
+    return e
+
+
 def unreported_expected(spec):
     """V20 (v1.4.0, R3): the area-periods that the source says are not reported (source.unreported_expected, for example
     from the publisher's file of missing reporting), as {(area label, period)} within the periods of the analysis, or None
@@ -862,6 +905,8 @@ def validate(spec, base_dir=".", data=True):
             _err(e, f"source file not found: {f['path']}")
         elif f.get("sha256") and sha256_file(p) != f["sha256"]:
             _err(e, f"source file {f['path']}: SHA-256 differs from the spec")
+    for x in pdf_table_problems(spec, base_dir, data):                                      # v1.5.0, V26
+        _err(e, x)
     for x in document_problems(spec, base_dir, data) + unreported_expected_problems(spec):     # v1.4.0, R3 (V19, V20)
         _err(e, x)
     for x in plural_problems(spec):                                                         # v1.4.0, V23
@@ -1150,6 +1195,11 @@ def lock(spec_path, lock_dir=None):
                toolkit_version=open(os.path.join(HUB_ROOT, "VERSION"), encoding="utf-8").read().strip(),   # scope H
                toolkit_commit=git_commit(HUB_ROOT), engine_commit=git_commit(os.path.join(HUB_ROOT, "engine")),
                profile=profmod.record(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path))))   # V12
+    pt = spec["source"].get("pdf_table")                                                  # V26 (v1.5.0)
+    if pt:
+        base = os.path.dirname(os.path.abspath(spec_path))
+        pp = pt["profile"] if os.path.isabs(pt["profile"]) else os.path.join(base, pt["profile"])
+        rec["pdf_table"] = dict(profile=pt["profile"], profile_sha256=sha256_file(pp), pdf_sha256=pt["sha256"])
     out = lock_path(spec_path, lock_dir)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1)
@@ -1175,6 +1225,12 @@ def check_lock(spec_path, lock_dir=None):
     if sha != rec["spec_sha256"]:
         raise SpecError(f"the spec was changed after locking: SHA-256 {sha} differs from {rec['spec_sha256']}")
     check_profile_lock(spec_path, rec)
+    if rec.get("pdf_table"):                                                              # V26 (v1.5.0)
+        base = os.path.dirname(os.path.abspath(spec_path))
+        pp = rec["pdf_table"]["profile"]
+        pp = pp if os.path.isabs(pp) else os.path.join(base, pp)
+        if not os.path.exists(pp) or sha256_file(pp) != rec["pdf_table"]["profile_sha256"]:
+            raise SpecError(f"the table profile {rec['pdf_table']['profile']} was changed after locking, or is missing")
     return rec
 
 

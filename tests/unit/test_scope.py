@@ -27,6 +27,8 @@ outcomes[].outside_grid, rules.outside_grid declare and H2; in strata an area bl
 only, exclude_area_periods, figures.examples, figures.colour_group, source.unreported_expected, source.breaks with
 named areas, no dimension, a single stratum and H6; in two_level no dimension; an unknown design. V3 refuses one area in
 two_level and in areas, and its message points to design strata (adjustment 5).
+V26: a spec of design areas with the published table of BMJ Table 2 (tests/golden/pdf/) loads; a SHA-256 of the PDF
+that differs, none, a DOI that differs from the table profile, and a table of areas in design strata are refused.
 Run: python tests/unit/test_scope.py
 """
 import copy
@@ -183,6 +185,37 @@ def main():
             caught.append((d, what, must in str(e), str(e)[:220]))
     for d, what, ok, det in caught:
         res.append((f"V25 planted error, design {d}: {what} refused with its question", ok, det))
+
+    # ---- V26 (v1.5.0): source.pdf_table --------------------------------------------------------------------------
+    from hub import pdf_table as PT
+    gpdf = os.path.join(ROOT, "tests", "golden", "pdf")
+    rec = PT.extract(os.path.join(gpdf, "input", "bmjopen-2022-063117.pdf"), os.path.join(gpdf, "bmj_table2.yaml"),
+                     os.path.join(tmp, "pdf"), stem="bmj_table2")
+    pt0 = {"pdf": os.path.join(gpdf, "input", "bmjopen-2022-063117.pdf"), "sha256": rec["pdf"]["sha256"],
+           "profile": os.path.join(gpdf, "bmj_table2.yaml"), "record": os.path.join(tmp, "pdf", "bmj_table2_extraction.json"),
+           "doi": "10.1136/bmjopen-2022-063117", "page": 7, "table": 2}
+    s26 = areas_base()
+    s26["source"]["pdf_table"] = dict(pt0)
+    try:
+        load(s26, tmp)
+        res.append(("V26 clean control: a spec of design areas with the published table of BMJ Table 2 loads", True, ""))
+    except specmod.SpecError as e:
+        res.append(("V26 clean control: a spec of design areas with the published table of BMJ Table 2 loads", False,
+                    str(e)[:200]))
+    for what, change, base_, must in (
+            ("a SHA-256 of the PDF that differs", lambda t: t.update(sha256="0" * 64), areas_base, "SHA-256 differs"),
+            ("no SHA-256 of the PDF", lambda t: t.pop("sha256"), areas_base, "source.pdf_table.sha256 missing"),
+            ("a DOI that differs from the table profile", lambda t: t.update(doi="10.1186/s12913-025-13335-y"), areas_base,
+             "source.pdf_table.doi"),
+            ("a table of areas in design strata", lambda t: None, strata_base, "the table profile reads grouping 'areas'")):
+        sx = base_()
+        sx["source"]["pdf_table"] = dict(pt0)
+        change(sx["source"]["pdf_table"])
+        try:
+            load(sx, tmp)
+            res.append((f"V26 planted error: {what} refused", False, "loaded"))
+        except specmod.SpecError as e:
+            res.append((f"V26 planted error: {what} refused", must in str(e), str(e)[:220]))
 
     refused("V4 period.pooled false refused with its question",
             lambda s: s["period"].update(pooled=False), "Question for the user: should the periods be pooled")

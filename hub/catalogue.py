@@ -70,6 +70,9 @@ ENTRIES = [
     ("build.period_count_test_pass", "flag", "The periods of the analysis equal those of the spec", "data report", BLD),
     ("build.extract_date", "date", "Extract date of the source (spec source.extract_date)", "spec", RES),
     ("build.source_title", "text", "Title of the source file", "data report", BLD),
+    ("build.pdf_rows", "count", "Rows read from the table of the published PDF (spec source.pdf_table; hub/pdf_table.py, v1.5.0)", "data report", BLD),
+    ("build.pdf_shares_pass", "flag", "Every row's share n/N reproduces its printed percentage at the printed precision (v1.5.0)", "data report", BLD),
+    ("build.pdf_total_pass", "flag", "The rows of the published table sum to its printed total, n and N, and its printed percentage is reproduced (v1.5.0)", "data report", BLD),
     ("build.margins", "text", "Origin of the totals and margins of the build: published (by the source), strata (built "
      "by the hub as sums of the strata, margins.generate of the profile) or records (built from the records by the "
      "microdata reader); with strata or records the keys and fields named published hold the built totals (v1.4.0)",

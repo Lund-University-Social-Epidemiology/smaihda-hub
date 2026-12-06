@@ -100,6 +100,8 @@ A number is written as `{key|spec}`: the key names a value of the locked file, t
 
 Before a run, `run_analysis.py` checks that the engine is at the pinned commit and that every file of the toolkit matches `MANIFEST.sha256`.
 
+A table printed in a published article or report: `python -m hub.pdf_table extract --pdf <file.pdf> --profile <table profile.yaml> --out <folder>` reads one table from the text layer of the PDF into the long CSV of the hub (profile `published_pdf_table`), and stops unless every share n/N reproduces its printed percentage and the rows sum to the printed total; it records the SHA-256 of the PDF, the DOI, the page and the table (`source.pdf_table` of the specification, V26). Stage 1 and the run read the table again from the PDF and stop where the CSV differs.
+
 For a release: `python -m hub.manifest --tested <SHA>` checks the tested commit named, that its tree holds no filled checklist of its own version and that its `CHANGELOG.md` entry carries the date of the commit (`docs/maintenance/release_checklist.md`, step 1).
 
 For a review: `python -m hub.compare_results <a> <b>` compares two locked results files (keys, scalars, arrays and the metadata, of which only the times of creation and locking may differ), `python -m hub.measure_sheet <html>` measures every text block of a report sheet against its column, and `bash setup.sh --check` reports what the environment lacks without installing anything.

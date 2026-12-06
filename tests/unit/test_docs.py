@@ -289,7 +289,7 @@ def current_documents():
                                            "docs/scope.md", "docs/reproducing.md", "docs/licences.md",   # v1.4.0, J2
                                            "docs/reporting_rules.md", "docs/user_guide.md", "tests/golden/LICENSES.md",
                                            "hub/third_party/LICENSES.md", "tests/synthetic/data/README.md")]
-    out += [os.path.join(ROOT, "tests", "golden", c, "README.md") for c in ("vt", "malmo", "ess", "s8")]   # v1.1.0
+    out += [os.path.join(ROOT, "tests", "golden", c, "README.md") for c in ("vt", "malmo", "ess", "s8", "pdf")]   # v1.1.0; pdf v1.5.0
     for d in ("docs/claude", "docs/maintenance", "templates"):
         out += [os.path.join(ROOT, d, f) for f in sorted(os.listdir(os.path.join(ROOT, d)))
                 if f.endswith((".md", ".yaml", ".yml"))]                         # v1.4.0: not the Word template

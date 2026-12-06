@@ -299,6 +299,13 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     if res["stop"]:
         raise RunError("build: " + "; ".join(res["stop"]))
     check_data_report(res, bfiles["data_report_md"], spec)                             # v1.4.0, B3 (C27)
+    pt_ = res["checks"].get("pdf_table")                                                  # v1.5.0, V26 (B28)
+    if pt_:
+        L("Stage 1", "Published table", f"Table {pt_['table']} on page {pt_['page']} of {pt_['pdf']} "
+          f"(doi:{pt_['doi']}), read by hub.pdf_table and read again in this run with the same bytes (USER)",
+          f"SHA-256 of the PDF {pt_['pdf_sha256']}; every share reproduces its printed percentage: "
+          f"{'passed' if pt_['shares_pass'] else 'FAILED'}; the rows sum to the printed total: "
+          f"{'passed' if pt_['total_pass'] else 'FAILED'}")
     for x in res["checks"].get("documents") or []:                                       # v1.4.0, R3 (V19)
         L("Stage 1", "File that describes the data", f"{x['name']}: {x['description']} Licence {x['licence']} (USER)",
           f"SHA-256 {x['sha256']}; " + ("copied into the package" if x["redistribute"] else
@@ -639,6 +646,18 @@ def build_package(spec, spec_path, out, log, decisions=None):
             n = f"{pid}_stratum_table_{o['alias']}.csv"
             shutil.copy2(os.path.join(out, n), os.path.join(pk, "data", n))
             files.append(os.path.join("data", n))
+        pt = spec["source"].get("pdf_table")                                              # v1.5.0, V26 (B28)
+        if pt:
+            for k in ("pdf", "profile", "record"):
+                p = pt[k] if os.path.isabs(pt[k]) else os.path.join(base, pt[k])
+                shutil.copy2(p, os.path.join(pk, "data", os.path.basename(p)))
+                files.append(os.path.join("data", os.path.basename(p)))
+            img = f"{pid}_published_table.png"
+            if os.path.exists(os.path.join(out, img)):
+                shutil.copy2(os.path.join(out, img), os.path.join(pk, img))
+                files.append(img)
+            log.append(("Stage 3", "Package", f"The published PDF, its table profile, the record of the extraction and the "
+                        f"image of the page copied: licence {lic} allows redistribution (DEFAULT)", ""))
         log.append(("Stage 3", "Package", f"Data files and stratum tables copied: licence {lic} allows redistribution (DEFAULT)", ""))
     else:
         log.append(("Stage 3", "Package", f"Data files and stratum tables referenced, not copied: licence {lic} (DEFAULT)",

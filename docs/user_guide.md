@@ -32,6 +32,7 @@ Copy `templates/request_template.docx`, the request in Word (Windows or Mac), in
 - `long_table`: a long table, CSV or Excel, one row per area, stratum or published total, and period, one column per measure;
 - `stratum_table`: a stratum table in the ESS column schema, one row per area, stratum and outcome, with `n` and `cases`;
 - `microdata_csv`: survey records, one row per respondent, with optional survey weights.
+- `published_pdf_table`: a table of a published article or report, read from its PDF by the hub (`python -m hub.pdf_table`), with the DOI, the page and the number of the table given in the request; the hub checks every printed percentage and the printed total, and the data report shows the table it read beside the page.
 
 A table of counts must publish its totals (the area totals and the national totals, and the one-way margins where cells are masked), so that the build can check the strata against them; a table of strata only without masked cells builds its totals from the strata (`margins.generate: true` in a copy of its profile). When the published totals count units that belong to no stratum (a sex or an age group outside the published categories), the build stops and asks; you then declare them in the specification (`outcomes[].outside_grid`, with what they are and where that comes from), and they are reported and not analysed.
 
