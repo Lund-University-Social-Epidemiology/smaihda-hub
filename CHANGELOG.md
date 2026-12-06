@@ -5,7 +5,7 @@ reported number or of the format of the locked results file is a major or minor 
 no number is a patch. Each release names the engine it pins. Each version is headed with the date of its tested
 commit, the commit that the tests of its release ran on.
 
-## v1.4.0 (2026-12-05)
+## v1.4.0 (2026-12-06)
 
 A minor version: new options of the specification (`mode`, `rules`, `rules_applied`, `units.person`,
 `source.publisher`, `source.documents`, `source.unreported_expected`, `settings.anomaly_share`, `period: all` in
