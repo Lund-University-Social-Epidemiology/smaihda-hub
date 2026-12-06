@@ -156,7 +156,7 @@ DEFAULT_SETTINGS = {
 DEFAULT_MASKING = {"primary": "complete_case", "sensitivity": ["H2", "H3", "H4", "H5", "H6"]}
 DESIGNS = ("two_level", "areas", "strata")                         # V25 (v1.5.0, task item a; D1)
 DESIGN_MASKING = {"two_level": ["H2", "H3", "H4", "H5", "H6"], "areas": ["H6"], "strata": ["H5"]}   # D4
-INTERNAL_AREA = {"variable": None, "label": "area", "plural": "areas", "internal": True,
+INTERNAL_AREA = {"variable": None, "label": "area", "plural": "areas", "internal": True, "margin": "national",
                  "categories": [{"label": "all", "code": 1}]}     # V25: the single area of design strata, never written
 MODES = ("exceptions", "steps")                                   # V24 (v1.4.0, J5)
 RULES = {"no_stratum_reaches_minn": ("stop", "minn_1"), "outside_grid": ("stop", "declare")}
@@ -1091,6 +1091,16 @@ def area_period(spec, generic=False):
     return combination(spec["area"]["label"], P, Pp)
 
 
+def group_words(spec):
+    """V25 (v1.5.0): (singular, plural) of the groups of a design with one grouping: the areas of the spec in design
+    areas, the strata in design strata; in two_level the A-SD strata."""
+    if design(spec) == "areas":
+        return spec["area"]["label"], spec["area"]["plural"]
+    if design(spec) == "strata":
+        return "stratum", "strata"
+    return f"{asd_words(spec)} stratum", f"{asd_words(spec)} strata"
+
+
 def stratum_period(spec, generic=False):
     """V8: (singular, plural) of the combination of a stratum and the period of the spec ("stratum-month"); generic=True
     uses the word "period" (the data report). V9: with one period, the stratum itself ("stratum", "strata")."""
@@ -1115,6 +1125,8 @@ def twin_dimension(spec):
     and no pair is formed). Returns (name or None, source)."""
     if spec.get("twin_dimension") is not None:
         return spec["twin_dimension"], "USER"
+    if one_grouping(spec):                         # V25: no modification with one grouping, so no pair (D5 of derived.py)
+        return None, "DEFAULT"
     first = spec["sociodemographic"][0]
     if len(first["categories"]) == 2:
         return first["name"], "DEFAULT"

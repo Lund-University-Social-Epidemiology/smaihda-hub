@@ -343,8 +343,15 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
              f"; anomaly flags {c['anomaly_flags']}, of the share of cases {c['anomaly_share_flags']}"     # v1.4.0, Q1
              + (f", level shifts at the known breaks {c['level_shift_flags']} of {c['level_shifts']}" if c.get("level_shifts") else "")
              + " (reported, not acted on)"))
-    dim, src = specmod.twin_dimension(spec)
-    L("Stage 1", "Twin dimension (rule D5)", f"{dim or 'none, no pair is formed'} ({src})", "")
+    dz = specmod.design(spec)                                                                   # v1.5.0, V25 (D1)
+    L("Stage 1", "Design", {"two_level": f"two_level: the {spec['area']['plural']} crossed with the sociodemographic strata",
+                            "areas": f"areas: the {spec['area']['plural']} alone, each one cell of the engine",
+                            "strata": "strata: the sociodemographic strata alone, in one area of the engine"}[dz]
+      + f" ({'USER' if 'design' in (yaml_spec(spec_path) or {}) else 'DEFAULT'})",
+      "" if dz == "two_level" else "Questions 2 and 4 are not applicable: the source does not report the strata by area")
+    if dz == "two_level":
+        dim, src = specmod.twin_dimension(spec)
+        L("Stage 1", "Twin dimension (rule D5)", f"{dim or 'none, no pair is formed'} ({src})", "")
     L("Stage 1", "Unit", f"units.person {'true' if specmod.unit_is_person(spec) else 'false'} "                       # W2
       f"({'USER' if 'person' in spec['units'] else 'DEFAULT'})", "")
     for o in spec["outcomes"]:                     # V6: the benchmark, and its conversion from the published direction
@@ -358,14 +365,16 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
             L("Stage 1", "Benchmark", dec, "Validated at locking: a share from 0 to 100, a source in words"
               + (", and the value 100 minus the stated one" if bm.get("published") is not None else ""))
     minn_src = "USER" if "minn" in (yaml_settings(spec_path) or {}) else "DEFAULT"
+    Gs, Gp = specmod.group_words(spec) if dz != "two_level" else ("stratum", "strata")        # v1.5.0, V25
     for o in spec["outcomes"]:                     # P7: the strata below minn, by the rule of the engine
         c = res["checks"][o["alias"]]
         nb = len(c["strata_below_minn"])
-        L("Stage 1", f"Strata below minn {o['alias']}", f"settings.minn = {spec['settings']['minn']} ({minn_src}); "
+        L("Stage 1", f"{Gp[:1].upper() + Gp[1:]} below minn {o['alias']}", f"settings.minn = {spec['settings']['minn']} ({minn_src}); "
           f"settings.small_stratum = {spec['settings']['small_stratum']}",
-          f"{nb} of {c['K_n_gt_0']} strata below minn: " + ("left out of the measures that give every stratum the same "
-          "weight (VPC*, coAUC*, coAUC*EAR, EAR, the decomposition, CCI, G, CMI) and kept in those that count individuals, "
-          "as in the engine" if nb else "every stratum enters every measure"))
+          f"{nb} of {c['K_n_gt_0']} {Gp} below minn: " + (f"left out of the measures that give every {Gs} the same "
+          + ("weight (VPC*, coAUC*, coAUC*EAR, EAR, the decomposition, CCI, G, CMI)" if dz == "two_level" else
+             "weight (VPC*, coAUC*)")
+          + " and kept in those that count individuals, as in the engine" if nb else f"every {Gs} enters every measure"))
     for o in spec["outcomes"]:                     # v1.2.0, item 4: units outside the stratum grid, by area and period
         c = res["checks"][o["alias"]]
         if not c.get("outside_grid_declared"):
@@ -503,6 +512,13 @@ def exceptions_missing(spec_path):
         return []
     return [m for m, has in (("status", "status" in raw), ("units.person", "person" in (raw.get("units") or {})))
             if not has]
+
+
+def yaml_spec(spec_path):
+    """The specification as written, without the defaults (v1.5.0: the source of the design in the log)."""
+    import yaml
+    with open(spec_path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
 
 
 def yaml_settings(spec_path):

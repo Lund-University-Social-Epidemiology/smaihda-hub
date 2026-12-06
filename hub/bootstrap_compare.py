@@ -27,6 +27,10 @@ Adaptations (each change from the VT program):
   I3. The labels name the area of the spec ("VPC region, crude" for VT); the CSV carries the engine's key of each
       measure in a column key.
   I4. Output: <ID>_bootstrap_comparison.txt and <ID>_bootstrap_comparison.csv in the output folder.
+  I5. v1.5.0 (task item c; D2 of the plan): with one grouping the measures are those of the groups (VPC crude and
+      standardised and corrected, coAUC), labelled with the groups ("VPC regions, crude"); the cluster bootstrap
+      resamples the areas in design areas, where they are the groups, and is not run in design strata, where Table SI-5
+      states that there is one area (its columns are empty, and the text says "not run").
 Unchanged: measures(), the replicate loop and its random stream, the recentring and truncation, the cluster
 bootstrap of the engine (bootstrap_cluster), the printed lines and the rounding of the CSV.
 
@@ -42,17 +46,18 @@ import numpy as np
 from hub import run_engine, spec as specmod
 
 KEYS = ["VPC_ASD", "VPC_ASD_c", "VPC_A", "VPC_A_c", "GCCI", "GCCI_c", "AUC", "AUC_area", "CCI", "G", "CMI"]
+KEYS_ONE = ["VPC_ASD", "VPC_ASD_c", "AUC"]          # I5 (v1.5.0, D2): the measures of the groups with one grouping
 SHARE = {"CCI", "G", "CMI"}          # reported in percent; the rest as proportions
 
 
-def labels(A):
-    return {"VPC_ASD": "VPC A-SD strata, crude",
-            "VPC_ASD_c": "VPC A-SD strata, standardised, corrected",
+def labels(A, G="A-SD strata"):
+    return {"VPC_ASD": f"VPC {G}, crude",
+            "VPC_ASD_c": f"VPC {G}, standardised, corrected",
             "VPC_A": f"VPC {A}, crude",
             "VPC_A_c": f"VPC {A}, standardised, corrected",
             "GCCI": "CCI, crude",
             "GCCI_c": "CCI, standardised, corrected",
-            "AUC": "AUC, A-SD strata",
+            "AUC": f"AUC, {G}",
             "AUC_area": f"AUC, {A} level",
             "CCI": "CCI (decomposition)",
             "G": "G (decomposition)",
@@ -68,7 +73,11 @@ def run(spec_path, outdir, engine_dir=None):
     run_engine.apply_settings(sm, spec["settings"])
     SEED, B = sm.SEED, sm.B
     A, Ap = spec["area"]["label"], spec["area"]["plural"]
-    LABEL = labels(A)
+    one = specmod.one_grouping(spec)                                                                    # I5
+    G = specmod.group_words(spec)[1] if one else "A-SD strata"
+    LABEL = labels(A, G)
+    keys = KEYS_ONE if one else KEYS
+    cluster = specmod.design(spec) != "strata"          # I5: in design strata the single area cannot be resampled
 
     def measures(area, sd, n, p):
         c = sm.coefficients(sm.decompose(area, n, p))
@@ -77,14 +86,15 @@ def run(spec_path, outdir, engine_dir=None):
         out["AUC"] = sm.auc(n, p)
         out["AUC_area"] = sm.auc_area(area, n, p)
         out["CCI"], out["G"], out["CMI"] = cci, g, cmi
-        return out
+        return {k: out[k] for k in keys}
 
     L = []
     pr = L.append
     out_csv = [["outcome", "measure", "key", "estimate", "within_recentred_lo", "within_recentred_hi", "shift",
                 "within_raw_lo", "within_raw_hi", "cluster_lo", "cluster_hi"]]
     n_areas = len(spec["area"]["categories"])
-    pr(f"SI-5. Engine v{einfo['version']} | B = {B} | seed = {SEED} | A-SD strata of {n_areas} {Ap}")
+    pr(f"SI-5. Engine v{einfo['version']} | B = {B} | seed = {SEED} | "
+       + (f"A-SD strata of {n_areas} {Ap}" if not one else f"{G}, the groups of the analysis"))
     for o in spec["outcomes"]:
         al = o["alias"]
         with open(run_engine.table_path(spec, outdir, al), encoding="utf-8") as fh:
@@ -94,17 +104,17 @@ def run(spec_path, outdir, engine_dir=None):
         # 1 and 2: within-context
         rng = np.random.default_rng(SEED)
         ni = np.rint(n).astype(int)
-        store = {k: [] for k in KEYS}
+        store = {k: [] for k in keys}
         for _ in range(B):
             pp = rng.binomial(ni, p) / ni
             m = measures(area, sd, n, pp)
-            for k in KEYS:
+            for k in keys:
                 store[k].append(m[k])
         # 3: cluster
-        clus = sm.bootstrap_cluster(area, sd, n, p, seed=SEED, nboot=B)
+        clus = sm.bootstrap_cluster(area, sd, n, p, seed=SEED, nboot=B) if cluster else {}
         pr(f"\n===== {al} =====  N = {int(n.sum())}")
         pr(f"{'measure':<44}{'est':>8}{'within, recentred':>22}{'shift':>8}{'within, raw':>20}{'cluster (declined)':>22}")
-        for k in KEYS:
+        for k in keys:
             rep = np.asarray(store[k], float)
             f = 1.0 if k in SHARE else 100.0
             top = 100.0 if k in SHARE else 1.0
@@ -113,13 +123,14 @@ def run(spec_path, outdir, engine_dir=None):
             lo = max(est[k] + (raw_lo - mn), 0.0)
             hi = min(est[k] + (raw_hi - mn), top)
             shift = (mn - est[k]) * f
-            c_lo, c_hi = clus[k]
+            c_lo, c_hi = clus.get(k, (None, None))
             pr(f"{LABEL[k]:<44}{est[k]*f:8.2f}"
                f"{f'({lo*f:.2f} to {hi*f:.2f})':>22}{shift:8.2f}"
                f"{f'({raw_lo*f:.2f} to {raw_hi*f:.2f})':>20}"
-               f"{f'({c_lo*f:.2f} to {c_hi*f:.2f})':>22}")
+               + (f"{f'({c_lo*f:.2f} to {c_hi*f:.2f})':>22}" if c_lo is not None else f"{'not run':>22}"))
             out_csv.append([al, LABEL[k], k, round(est[k]*f, 2), round(lo*f, 2), round(hi*f, 2), round(shift, 2),
-                            round(raw_lo*f, 2), round(raw_hi*f, 2), round(c_lo*f, 2), round(c_hi*f, 2)])
+                            round(raw_lo*f, 2), round(raw_hi*f, 2), round(c_lo*f, 2) if c_lo is not None else "",
+                            round(c_hi*f, 2) if c_hi is not None else ""])
     pid = spec["id"]
     files = dict(output=os.path.join(outdir, f"{pid}_bootstrap_comparison.txt"),
                  csv=os.path.join(outdir, f"{pid}_bootstrap_comparison.csv"))

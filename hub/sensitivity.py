@@ -46,6 +46,12 @@ Adaptations of SI-3a (the tables of the masking handlings), each change from the
   M9. v1.0.1, request 1 (Johan, STOP A of 2026-11-23): with one period, the label of H5 names the areas ("H5 incomplete
       areas dropped"), since an area-period is then an area (rule b of hub/spec.py V9). With more than one period the
       label is unchanged.
+  M11. v1.5.0 (task item c; D4 of the plan): with one grouping the handlings that apply are H6 in design areas and H5
+      in design strata (hub/spec.py V25 refuses the others at the lock). With one period neither is run, and the output
+      says why: H6 then equals the main analysis, and H5 would leave out every stratum. No masked count is allocated,
+      since no published margin gives it. The printed measures are those of the groups (PRINTED_ONE): prevalence,
+      VPC_ASD_crude, VPC_ASD_std_uncorr, VPC_ASD_std_corr, AUC and AUC_s; the label of H5 in design strata names the
+      periods.
 Unchanged: ipf() with its 500 iterations and its margin error; the seed of the case allocation (allocated
 individuals times the national proportion of the stratum in the period, plus 1e-12) and the cap at the
 allocated individuals; the order of H3 and H4 (stable sort by the complete-case proportion of the stratum in
@@ -110,6 +116,12 @@ PRINTED = [("prevalence", "prevalence", 100, 2),
            ("AUC_area_ear", "AUC_area_ear", 100, 2),
            ("decomp_CCI", "CCI", 1, 1), ("decomp_G", "G", 1, 1), ("decomp_CMI", "CMI", 1, 1)]
 MAIN_LABEL = "main analysis (complete case, H1)"
+PRINTED_ONE = ("prevalence", "VPC_ASD_crude", "VPC_ASD_std_uncorr", "VPC_ASD_std_corr", "AUC", "AUC_s")   # M11 (D4)
+
+
+def printed(spec):
+    """M11 (v1.5.0, D4): the printed measures of the design; with one grouping those of the groups only."""
+    return [x for x in PRINTED if not specmod.one_grouping(spec) or x[0] in PRINTED_ONE]
 
 
 def count(v):
@@ -182,9 +194,10 @@ def masking_tables(spec, res, al, handlings):
         by_ap[(r["area"], r["period"])].append(r)
     add = {h: collections.defaultdict(lambda: [0.0, 0.0]) for h in ("H2", "H3", "H4")}
     ipf_err_n, ipf_err_c, cap_hits, n_ap = 0.0, 0.0, 0, 0
+    alloc = not specmod.one_grouping(spec) or any(h in handlings for h in ("H2", "H3", "H4"))   # M11: none in one grouping
     for (area, per), rs in sorted(by_ap.items()):
         masked = [r for r in rs if r["status"] == "masked"]
-        if not masked:
+        if not masked or not alloc:
             continue
         n_ap += 1
         rep = [r for r in rs if r["status"] == "reported"]
@@ -285,7 +298,7 @@ def handling_label(spec, h, n_masked_areas):
     return {"H2": "H2 margin allocation",
             "H3": "H3 margins, low-risk strata first",
             "H4": "H4 margins, high-risk strata first",
-            "H5": f"H5 incomplete {APp} dropped",
+            "H5": f"H5 incomplete {Pp if specmod.internal_area(spec) else APp} dropped",               # M11
             "H6": f"H6 the {n_masked_areas} {Ap if n_masked_areas != 1 else A} with masking dropped"}[h]
 
 
@@ -342,8 +355,9 @@ def extra_table(spec, src, res, al, x):
 
 
 # ---- SI-3: the analysis of one version ------------------------------------------------------------------------
-def analyse(sm, rows, al):
-    """Point estimates of one unweighted version (VT SI-3, with the ESS SI-3 measures; S2, S3)."""
+def analyse(sm, rows, al, cols=PRINTED):
+    """Point estimates of one unweighted version (VT SI-3, with the ESS SI-3 measures; S2, S3); cols, the printed
+    measures of the design (M11)."""
     area, sd, n, ev, p = sm.per_cell(rows, al)
     dec = sm.decompose(area, n, p)
     c = sm.coefficients(dec)
@@ -351,14 +365,14 @@ def analyse(sm, rows, al):
     est = dict(c)
     est.update(prevalence=dec["grand"], AUC=sm.auc(n, p), AUC_area=sm.auc_area(area, n, p), AUC_s=sm.auc_std(n, p),
                AUC_area_ear=sm.auc_area_ear(area, n, p), CCI=cci, G=gg, CMI=cmi)
-    printed = {col: round(est[k] * f, d) for col, k, f, d in PRINTED}
+    printed = {col: round(est[k] * f, d) for col, k, f, d in cols}
     return dict(N=int(n.sum()), K=int(len(n)), K_std=int(dec["K_std"]),
                 estimates={k: float(v) for k, v in est.items()},
                 printed={k: float(v) for k, v in printed.items()})
 
 
-def analyse_weighted(sm, rows, al, w):
-    """One weighted version, with intervals (ESS SI-3, W1 and W2)."""
+def analyse_weighted(sm, rows, al, w, cols=PRINTED):
+    """One weighted version, with intervals (ESS SI-3, W1 and W2); cols as in analyse() (M11)."""
     try:
         sm.weight_columns(rows, w["prefix"])
     except SystemExit as e:
@@ -374,9 +388,9 @@ def analyse_weighted(sm, rows, al, w):
                CCI=cci, G=gg, CMI=cmi)
     ci = sm.bootstrap(area, sd, n, p, ne=ne, nobs=nobs)
     cl = sm.classify(n, p, threshold=dec["grand"])
-    printed = {col: round(est[k] * f, d) for col, k, f, d in PRINTED}
+    printed = {col: round(est[k] * f, d) for col, k, f, d in cols}
     plo, phi = {}, {}
-    for col, k, f, d in PRINTED:
+    for col, k, f, d in cols:
         if k in ci:
             plo[col] = float(round(ci[k][0] * f, d)); phi[col] = float(round(ci[k][1] * f, d))
     return dict(N=int(n_obs.sum()), K=int(len(n)), K_std=int(dec["K_std"]),
@@ -434,7 +448,7 @@ def run(spec_path, outdir, engine_dir=None):
         if table_bytes(spec, res["tables"][al]) != on_disk:          # M1
             raise SensitivityError(f"{al}: the rebuilt stratum table differs from {os.path.basename(tp)}")
         # main analysis, checked against the engine estimates (S4)
-        main = analyse(sm, as_read(spec, res["tables"][al]), al)
+        main = analyse(sm, as_read(spec, res["tables"][al]), al, printed(spec))
         eo = eng["outcomes"][al]
         ref = dict(eo["estimates"]); ref["prevalence"] = eo["prevalence"]
         bad = [k for k, v in main["estimates"].items() if k in ref and v != ref[k]]
@@ -448,6 +462,14 @@ def run(spec_path, outdir, engine_dir=None):
         # masking handlings (M2)
         sp = [r for r in res["stratum_period"] if r["outcome"] == al]
         hs = list(spec["masking"].get("sensitivity") or [])
+        if any(r["status"] == "masked" for r in sp) and specmod.one_grouping(spec) and specmod.single_period(spec):
+            rec["masked_cells"] = True                                    # M11 (D4): with one period H5 and H6 do not
+            for h in hs:                                                  # apply in a design with one grouping
+                rec["not_run"].append(dict(tag=h, reason=(
+                    "with one period the handling equals the main analysis, since each masked area is left out"
+                    if h == "H6" else "with one period every stratum would be left out, since the single period holds "
+                    "the masked strata")))
+            hs = []
         if any(r["status"] == "masked" for r in sp):
             rec["masked_cells"] = True
             if hs:
@@ -469,14 +491,14 @@ def run(spec_path, outdir, engine_dir=None):
             with open(p, "wb") as f:
                 f.write(table_bytes(spec, rows))
             files[f"sens_table_{al}_{tag}"] = p
-            v = analyse(sm, as_read(spec, rows), al)
+            v = analyse(sm, as_read(spec, rows), al, printed(spec))
             v.update(tag=tag, label=label, kind=kind, table=dict(file=os.path.basename(p), sha256=specmod.sha256_file(p)))
             if xlog:
                 v["log"] = xlog
             rec["versions"].append(with_change(v, main))
         # weighted versions (W1, W2), on the main stratum table
         for w in spec["weights"]:
-            v = analyse_weighted(sm, as_read(spec, res["tables"][al]), al, w)
+            v = analyse_weighted(sm, as_read(spec, res["tables"][al]), al, w, printed(spec))
             v.update(tag=w["prefix"], label=w["label"], kind="weights",
                      table=dict(file=os.path.basename(tp), sha256=specmod.sha256_file(tp)))
             rec["versions"].append(with_change(v, main))
@@ -517,7 +539,7 @@ def write_outputs(spec, out, outdir):
                  output=os.path.join(outdir, f"{pid}_sensitivity_output.txt"))
     with open(files["json"], "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
-    cols = ["outcome", "tag", "version", "kind", "N", "K"] + [c for c, _, _, _ in PRINTED]
+    cols = ["outcome", "tag", "version", "kind", "N", "K"] + [c for c, _, _, _ in printed(spec)]       # M11
     rows = []
     for al, rec in out["outcomes"].items():
         for v in [rec["main"]] + rec["versions"]:
@@ -527,7 +549,7 @@ def write_outputs(spec, out, outdir):
     A = spec["area"]["label"]
     L = [f"Sensitivity analyses | engine v{out['engine']['version']} | minn = {out['minn']} | outcomes: "
          + ", ".join(o["alias"] for o in spec["outcomes"])]
-    head = ["outcome", "tag", "N", "K"] + [c for c, _, _, _ in PRINTED]
+    head = ["outcome", "tag", "N", "K"] + [c for c, _, _, _ in printed(spec)]
     L.append("  ".join(f"{h:>14}" if i > 1 else f"{h:<8}" for i, h in enumerate(head)))
     for r in rows:
         L.append("  ".join(f"{r[h]!s:>14}" if i > 1 else f"{r[h]!s:<8}" for i, h in enumerate(head)))
@@ -544,7 +566,8 @@ def write_outputs(spec, out, outdir):
             L.append(f"  largest absolute movement: {big} {abs(ch[big]):.2f}")
             if v.get("log"):
                 L.append("  " + ", ".join(f"{k} {x}" for k, x in v["log"].items()))
-    L.append(f"\n(area: {A})")
+    if not specmod.internal_area(spec):
+        L.append(f"\n(area: {A})")
     with open(files["output"], "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
     return files

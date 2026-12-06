@@ -1,0 +1,92 @@
+# Specification of the golden case of BMC Table 6 (tests/golden/pdf/README.md): the 36 sociodemographic strata of Table 6 of Öberg J, et al. BMC Health
+# Serv Res 2025;25:1144, doi:10.1186/s12913-025-13335-y, CC BY 4.0, read from the PDF by hub/pdf_table.py. test_auc.py
+# lays out a work folder with the PDF in input/, the table profile, and the CSV and record of the extraction, and runs
+# stage 1 and the run from this file there (v1.5.0, task item e).
+id: PDF-20251006-bmc-t6
+design: strata
+purpose: >-
+  Golden test of the hub, design strata. Potentially inappropriate medication among individuals aged 75 and older in
+  36 strata of sex, age, income and country of birth, from Table 6 of a published article.
+level: standard
+report_language: en
+status: final
+
+source:
+  profile: published_pdf_table
+  dataset: "Table 6 of Öberg et al., BMC Health Serv Res 2025, 25:1144"
+  url: https://doi.org/10.1186/s12913-025-13335-y
+  extract_date: 2025-10-06
+  legal_status: Aggregated table printed in a published open-access article
+  licence: CC BY 4.0
+  publisher: BioMed Central (Springer Nature)
+  files:
+    - path: bmc_table6.csv
+      sha256: 013c0b11909ca9ee47c413ae9d585fe868780c4a1307476f9e092483aa195373
+  measures: [n, N]
+  pdf_table:
+    pdf: input/s12913-025-13335-y.pdf
+    sha256: e57bd3943ae8e34ea8f6dbe6b5ead70e75ab788cfd2546ee304fdf777ee1d426
+    profile: bmc_table6.yaml
+    record: bmc_table6_extraction.json
+    doi: 10.1186/s12913-025-13335-y
+    page: 10
+    table: 6
+
+units: {singular: individual, plural: individuals, person: true}
+
+outcomes:
+  - alias: pim
+    label: Potentially inappropriate medication
+    case: n
+    denominator: N
+    direction: A case is an individual aged 75 or older with potentially inappropriate medication during the 12 months that followed. A higher share is worse.
+    higher_is_worse: true
+    case_words: {singular: individual with potentially inappropriate medication, plural: individuals with potentially inappropriate medication}
+
+sociodemographic:
+  - variable: sex
+    name: sex
+    label: sex
+    margin: All
+    categories:
+      - {label: Women, text: women, code: 0}
+      - {label: Men, text: men, code: 1}
+  - variable: age
+    name: age
+    label: age group
+    margin: All
+    categories:
+      - {label: "75-79", display: "75–79", text: "aged 75–79", code: 1}
+      - {label: "80-84", display: "80–84", text: "aged 80–84", code: 2}
+      - {label: "≥ 85", display: "≥ 85", text: "aged 85 or older", code: 3}
+  - variable: income
+    name: income
+    label: income
+    margin: All
+    categories:
+      - {label: Low income, text: with low income, code: 1}
+      - {label: Middle income, text: with middle income, code: 2}
+      - {label: High income, text: with high income, code: 3}
+  - variable: birth
+    name: birth
+    label: country of birth
+    margin: All
+    categories:
+      - {label: Native, text: born in Sweden, code: 0}
+      - {label: Immigrant, text: born abroad, code: 1}
+
+period:
+  variable: none
+  label: table
+  plural: tables
+  periods: [cross-section]
+  pooled: true
+
+settings: {}
+sensitivity_extra: []
+design_constants: []
+toolkit: {}
+figures: {}
+
+report:
+  title: Potentially inappropriate medication among older adults by sex, age, income and country of birth

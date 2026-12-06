@@ -65,8 +65,32 @@ import warnings
 
 import openpyxl
 
+from hub import spec as specmod
+
 # The exports of the statistical database carry no default style; openpyxl warns and applies its own.
 warnings.filterwarnings("ignore", message="Workbook contains no default style", category=UserWarning)
+
+
+def internal(spec, cells, generated):
+    """V25 (v1.5.0, D2): the single area of design strata, which no source holds. Every cell of the source gets it, and,
+    where the source publishes its margins, each margin row is also the national margin of its kind, so that the build
+    reads the national row as both the total of the single area and the national total, as a source of two_level with
+    one area would publish them. Margins built by the reader (margins.generate, the microdata) hold both already."""
+    if not specmod.internal_area(spec):
+        return cells
+    lab, am = spec["area"]["categories"][0]["label"], spec["area"]["margin"]
+    dmarg = {d["variable"]: d["margin"] for d in spec["sociodemographic"]}
+    for c in cells:
+        c["index"][None] = lab
+    if generated:
+        return cells
+    nat = []
+    for c in cells:
+        if any(c["index"].get(v) == m for v, m in dmarg.items()):
+            idx = dict(c["index"])
+            idx[None] = am
+            nat.append(dict(c, index=idx))
+    return cells + nat
 
 
 class IngestError(Exception):
@@ -254,6 +278,7 @@ def read_wide_xlsx(path, profile, spec):
             rec.setdefault((year[c], month[c]), {})[meas[c]] = ws.cell(r, c).value
         for (y, m), vals in rec.items():
             cells.append(dict(index=idx, period=period(y, m), values=vals))
+    cells = internal(spec, cells, bool(profile.get("margins", {}).get("generate")))         # V25 (v1.5.0)
     if profile.get("margins", {}).get("generate"):                                          # v1.2.0, item 2
         dims = [d["variable"] for d in spec["sociodemographic"]]
         filt_vars = [c for c in index_names if c != spec["area"]["variable"] and c not in dims]
@@ -353,7 +378,7 @@ def read_long_csv(path, profile, spec):
     dims = spec["sociodemographic"]
     dim_vars = [d["variable"] for d in dims]
     filt_vars = sorted({k for o in spec["outcomes"] for k in (o.get("filter") or {})})
-    index_names = [area_var] + dim_vars + filt_vars
+    index_names = ([] if area_var is None else [area_var]) + dim_vars + filt_vars          # V25: no area column in strata
     measures = list(spec["source"]["measures"])
     wcols = [f"{w['prefix']}{x}" for w in spec.get("weights") or [] for x in WEIGHT_SUMS]
     lmap = _label_map(spec)
@@ -376,7 +401,9 @@ def read_long_csv(path, profile, spec):
             cell["weights"] = {o["alias"]: ws for o in spec["outcomes"]
                                if all(idx.get(k) == v for k, v in (o.get("filter") or {}).items())}
         cells.append(cell)
-    if profile.get("margins", {}).get("generate"):
+    gen = bool(profile.get("margins", {}).get("generate"))
+    cells = internal(spec, cells, gen)                                                     # V25 (v1.5.0)
+    if gen:
         cells += _margins(spec, cells, filt_vars, measures, wcols, codes)                  # v1.2.0, item 2: codes
     return dict(title=os.path.basename(path), footer="", index_names=index_names, measures=measures, periods=periods,
                 cells=cells, n_data_rows=len(rows), n_cols=len(header),
@@ -413,6 +440,7 @@ def _margins(spec, cells, filt_vars, measures, wcols, codes=None):
         order.setdefault((c["index"][area_var], c["period"], f))
         order.setdefault((am, c["period"], f))
     built, nat = {}, collections.OrderedDict()
+    own = not spec["sociodemographic"]                     # V25: design areas, each area row is its own total
     for (a, per, f), cs in groups.items():
         st = [status(v) for c in cs for v in c["values"].values()]
         where = f"{a} {per}" + (f" {' '.join(map(str, f))}" if f else "")
@@ -424,7 +452,8 @@ def _margins(spec, cells, filt_vars, measures, wcols, codes=None):
         idx = {area_var: a, **dmarg, **dict(zip(filt_vars, f))}
         if all(x == "unreported" for x in st):
             code = next(v for c in cs for v in c["values"].values())
-            built[(a, per, f)] = dict(index=idx, period=per, values={m: code for m in measures})
+            if not own:
+                built[(a, per, f)] = dict(index=idx, period=per, values={m: code for m in measures})
             n["code"] = n["code"] or code
             continue
         if "unreported" in st:
@@ -442,6 +471,8 @@ def _margins(spec, cells, filt_vars, measures, wcols, codes=None):
                     t["w"][x] += ws[x]
                     n["w"][x] += ws[x]
         n["reporting"] += 1
+        if own:
+            continue
         cell = dict(index=idx, period=per, values=t["values"])
         if wcols:
             cell["weights"] = {al: dict(t["w"]) for al in t["outs"]}
@@ -455,7 +486,7 @@ def _margins(spec, cells, filt_vars, measures, wcols, codes=None):
         if wcols:
             cell["weights"] = {al: dict(n["w"]) for al in n["outs"]}
         built[(am, per, f)] = cell
-    return [built[k] for k in order]
+    return [built[k] for k in order if k in built]
 
 
 WEIGHT_SUMS = ["_sum", "_cases", "_noncases", "_sq_cases", "_sq_noncases"]
@@ -486,11 +517,12 @@ def read_microdata_csv(path, profile, spec):
                 m[str(c["code"])] = c["label"]
         return m
     area_m = matcher(spec["area"]["categories"])
+    one = spec["area"]["categories"][0]["label"] if area_var is None else None             # V25: design strata
     dim_m = [matcher(d["categories"]) for d in dims]
     with open(path, newline="", encoding=lay.get("encoding", "utf-8")) as f:
         rd = csv.DictReader(f, delimiter=lay.get("delimiter", ","))
         header = rd.fieldnames or []
-        need = [area_var] + [d["variable"] for d in dims] + [o["microdata"]["variable"] for o in outs] + [w["column"] for w in weights]
+        need = ([] if area_var is None else [area_var]) + [d["variable"] for d in dims] + [o["microdata"]["variable"] for o in outs] + [w["column"] for w in weights]
         if per_var and per_var in header:
             need.append(per_var)
         missing = [c for c in need if c not in header]
@@ -502,7 +534,7 @@ def read_microdata_csv(path, profile, spec):
     excluded = collections.Counter()
     acc = collections.defaultdict(lambda: collections.defaultdict(float))
     for r in rows:
-        a = area_m.get(normalise_label(r[area_var], rules))
+        a = one if area_var is None else area_m.get(normalise_label(r[area_var], rules))
         cats = tuple(m.get(normalise_label(r[d["variable"]], rules)) for d, m in zip(dims, dim_m))
         per = str(r[per_var]).strip() if (per_var and per_var in header) else periods_spec[0]
         if a is None:
@@ -562,11 +594,13 @@ def read_microdata_csv(path, profile, spec):
                 emit(a["label"], cats, per, c)
                 for k, v in c.items():
                     tot[k] += v
-            emit(a["label"], tuple(dmarg), per, tot)
+            if dims:                                         # V25: in design areas the area cell is its own total
+                emit(a["label"], tuple(dmarg), per, tot)
             for k, v in tot.items():
                 nat[k] += v
         emit(am, tuple(dmarg), per, nat)
-    return dict(title=os.path.basename(path), footer="", index_names=[area_var] + [d["variable"] for d in dims],
+    return dict(title=os.path.basename(path), footer="",
+                index_names=([] if area_var is None else [area_var]) + [d["variable"] for d in dims],
                 measures=measures, periods=periods_spec, cells=cells, n_data_rows=len(rows), n_cols=len(header),
                 records_excluded=dict(excluded), margins_built="records")                               # v1.4.0, B3
 

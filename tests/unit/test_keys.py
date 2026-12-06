@@ -1,7 +1,9 @@
 """
 Unit test of hub/keys.py and hub/catalogue.py: every spec of render() on a small results file, the refusal of
 an interval spec where no interval is stored, the words of the strata from the golden VT spec, and the
-catalogue's matching of keys.
+catalogue's matching of keys. v1.5.0 (D3): the keys of each design, with planted keys of Questions 2 and 4 and of the
+level held at one value in designs areas and strata, refused by hub/build_results.py and hub/check_report.py, and the
+same keys passing in two_level (clean controls).
 Run: python tests/unit/test_keys.py
 """
 import json
@@ -81,6 +83,76 @@ for k, ok in (("fv.VPC_ASD_c", True), ("tr.sens.H4.change.decomp_CCI", True), ("
     check(f"catalogue: {k} {'matches' if ok else 'matches no entry'}", (catalogue.entry(k) is not None) == ok)
 check("catalogue: an entry without placeholder takes precedence (fv.sens.max_change)",
       catalogue.entry("fv.sens.max_change")[0] == "<o>.sens.max_change")
+
+# ---- v1.5.0 (D3, round 2 adjustment 2): the keys of each design, refused by hub/build_results.py (check_keys(), applied to
+# every key that the run writes) and by hub/check_report.py (design_failures(), applied to the keys file of a text, of the
+# report sheet and of the figures)
+import copy  # noqa: E402
+from hub import build_results, check_report  # noqa: E402
+vt = specmod.load(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"))
+areas_sp, strata_sp = copy.deepcopy(vt), copy.deepcopy(vt)
+areas_sp.update(design="areas", sociodemographic=[])
+strata_sp.update(design="strata", area=copy.deepcopy(specmod.INTERNAL_AREA))
+
+
+def refused_by_both(keys, sp):
+    try:
+        build_results.check_keys({k: None for k in keys}, sp)
+        b = False
+    except build_results.ResultsError as e:
+        b = all(k in str(e) for k in keys[:8])
+    lines = []
+    c = check_report.design_failures([{"key": k} for k in keys], sp, lines.append) == len(keys)
+    return b, c
+
+
+PLANTED = [("areas", areas_sp, "a key of Question 2 (fv.d.gamma_sig)", ["fv.d.gamma_sig"]),
+           ("areas", areas_sp, "a key of Question 4 (fv.CMI)", ["fv.CMI"]),
+           ("areas", areas_sp, "the level held at one value (fv.VPC_SD_c)", ["fv.VPC_SD_c"]),
+           ("areas", areas_sp, "the strata (fv.d.sd_pooled_max_sd, sd.labels)", ["fv.d.sd_pooled_max_sd", "sd.labels"]),
+           ("strata", strata_sp, "a key of Question 2 (fv.d.delta_max)", ["fv.d.delta_max"]),
+           ("strata", strata_sp, "a key of Question 4 (fv.CCI)", ["fv.CCI"]),
+           ("strata", strata_sp, "the level held at one value (fv.AUC_area)", ["fv.AUC_area"]),
+           ("strata", strata_sp, "the level held at one value (fv.VPC_A_c)", ["fv.VPC_A_c"]),
+           ("strata", strata_sp, "the area (fv.d.crude_min_area, fv.build.smallest_area)",
+            ["fv.d.crude_min_area", "fv.build.smallest_area"]),
+           ("strata", strata_sp, "a measure of Table SI-3 outside D4 (fv.sens.H5.est.CCI_std_corr)",
+            ["fv.sens.H5.est.CCI_std_corr"])]
+for d, sp_, what, keys in PLANTED:
+    b, c = refused_by_both(keys, sp_)
+    check(f"PLANTED design {d}: {what} refused by build_results.check_keys()", b)
+    check(f"PLANTED design {d}: {what} refused by check_report.design_failures()", c)
+    try:
+        build_results.check_keys({k: None for k in keys}, vt)
+        ok = True
+    except build_results.ResultsError:
+        ok = False
+    lines = []
+    check(f"clean control: the same keys in two_level pass both ({', '.join(keys)})",
+          ok and check_report.design_failures([{"key": k} for k in keys], vt, lines.append) == 0)
+for d, sp_ in (("areas", areas_sp), ("strata", strata_sp)):
+    keys = ["fv.VPC_ASD_c", "fv.AUC", "fv.AUC_s", "fv.band.AUC_s", "fv.sens.H5.est.AUC_s", "fv.re.strata.tau2", "fv.d.cell_min",
+            "fv.bm.strata_met", "fv.prevalence"]
+    try:
+        build_results.check_keys({k: None for k in keys}, sp_)
+        ok = True
+    except build_results.ResultsError as e:
+        ok = False
+    lines = []
+    check(f"clean control: the measures of the groups pass in design {d}",
+          ok and check_report.design_failures([{"key": k} for k in keys], sp_, lines.append) == 0, "; ".join(lines))
+lines = []
+n = check_report.design_failures([{"key": "arrays.top_modifications.fv[cntry=AB;sd=1].gamma"},
+                                  {"key": "arrays.cells.fv[cntry=1;sd=3].gamma"}, {"key": "arrays.sd.fv[sd=3].delta"},
+                                  {"key": "arrays.re.fv.area[lab=AB].p_sm"}], strata_sp, lines.append)
+check("PLANTED design strata: array paths of Questions 2 and 4 and of the area refused by check_report", n == 4, "; ".join(lines))
+lines = []
+n = check_report.design_failures([{"key": "arrays.cells.fv[cntry=1;sd=3].p_lo"}, {"key": "arrays.sd.fv[sd=3].p"},
+                                  {"key": "arrays.re.fv.strata[lab=3].p_sm"}, {"key": "spec.area.plural"}], strata_sp, lines.append)
+check("clean control: the shares of the groups and their intervals pass in design strata", n == 0, "; ".join(lines))
+check("KEYS.md lists the designs of each key (column Designs)",
+      "| Designs |" in catalogue.keys_md() and "| `<o>.CCI` | percent |" in catalogue.keys_md()
+      and [l for l in catalogue.keys_md().split("\n") if l.startswith("| `<o>.CCI` |")][0].endswith("| two_level |"))
 
 nfail = 0
 for name, ok, detail in results:

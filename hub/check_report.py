@@ -129,6 +129,11 @@ Adaptations (each change from the VT program):
   C29. v1.4.0, J5: check_rules_applied() requires, for each rule of the request that the analysis chat applied
       (rules_applied), its sentence with its case in the full report and its row in the analysis log, and refuses a
       sentence of a rule that the specification does not record. Run by run_analysis.py.
+  C30. v1.5.0 (task item c; D3 and D5 of the plan): design_failures() refuses, in the keys file of a text, of the report
+      sheet and of the figures, a key or an array path that does not exist in the design of the specification (KEYS.md,
+      column Designs): with one grouping a key of Questions 2 and 4 or of the level held at one value, the arrays of the
+      most evident modifications and of the examples, and the fields of the decomposition in the arrays of the areas,
+      the strata and the cells.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -293,6 +298,25 @@ def whole(sp):
     return re.compile(r"(?<![\w])" + re.escape(sp) + r"(?![\w])")
 
 
+def design_failures(rows, spec, p, field="key"):
+    """C30 (v1.5.0, D3 and D5): the keys and array paths of a keys file that do not exist in the design of the spec, a key
+    of Questions 2 and 4 or of the level held at one value in a design with one grouping. Returns the count, each
+    written with p."""
+    from hub import catalogue
+    dz = specmod.design(spec)
+    n = 0
+    for r in rows:
+        k = r[field]
+        if k.startswith("spec."):
+            continue
+        why = (catalogue.array_path_outside(k, dz) if k.startswith("arrays.") else
+               None if catalogue.in_design(k, dz) else "a key that does not exist there (KEYS.md, column Designs)")
+        if why:
+            p(f"   KEY OUTSIDE THE DESIGN {k}: {why}, in design {dz}")
+            n += 1
+    return n
+
+
 def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
     """R: keys.Results of the locked file (with the spec); rows: the keys file; formulas: the formula texts that the
     toolkit generates for the spec (None: every formula span fails). Returns (failures, lines)."""
@@ -327,6 +351,7 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
             key_numbers.update(x.replace("−", "-") for x in nums if x.replace("−", "-").lstrip("+") not in ALLOW)
         else:
             spans.add(written)
+    k_fail += design_failures(rows, spec, p)                                                     # C30
     fails += k_fail
     p(f"1. keys: {len(rows)} rows, {k_fail} failures")
     fails += len(bad_f)
@@ -690,6 +715,7 @@ def check_sheet(R, spec, html_paths, keys_path, lang="en"):
             if not ok:
                 p(f"KEY MISMATCH {key}: wrote {w!r}, stored {val!r}")
                 fails += 1
+    fails += design_failures(rows, spec, p)                                                      # C30
     p(f"1. keys: {len(rows)} keys, {sum(len(r['written_as'].split(' | ')) for r in rows)} strings, {fails} mismatches")
 
     def check_svgs(h):
@@ -1307,6 +1333,8 @@ def check_figures(R, keys_path, spec=None, text=None):
     fails, n_val, n_lab, n_small, n_minn, figs = 0, 0, 0, 0, 0, set()
     with open(keys_path, encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
+    if spec is not None:
+        fails += design_failures(rows, spec, p)                                                  # C30
     small_seen, minn_seen = {}, {}
     for r in rows:
         figs.add(r["figure"])

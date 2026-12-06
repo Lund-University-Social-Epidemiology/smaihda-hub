@@ -412,6 +412,83 @@ PLACE = {"<o>": r"[a-z]{2,3}", "<v>": r"[A-Za-z][A-Za-z0-9_]*", "<m>": "(?:" + "
          "<ctx>": "(?:strata|area)", "<s>": "(?:sm|re)"}
 
 
+# ---- v1.5.0 (D3 of the plan): the keys of each design ------------------------------------------------------------------
+# Every key exists in two_level. The designs with one grouping (areas, strata) report the measures of the cells, which are
+# the groups (D2), and no measure of the level held at one value (condition 1(b) of decision 1). Each rule is a regular
+# expression on the key with the outcome alias and its dot removed, and the designs in which the key does not exist.
+NOT_IN = [
+    # Questions 2 and 4: the decomposition and the modification (gamma, delta, Delta, the floor, CCI, G, CMI)
+    (r"(CCI|G|CMI|GCCI|GCCI_s|GCCI_c|decomp_sum)", ("areas", "strata")),
+    (r"d\.(std_unc_\w+|crude_chain_\w+|corr_gammaprime_gamma|mean_deltaprime|delta_\w+|Delta_topsd_\w+|gamma_\w+|"
+     r"floor_cells|floor_share_Vcmi|n_areas_ear_below_mindelta)", ("areas", "strata")),
+    (r"examples\.areas", ("areas", "strata")),
+    # the area alone, and the other level
+    (r"VPC_A(_s|_c)?|VPC_SD(_s|_c)?|AUC_area(_s)?|coAUC_EAR(_SI2b)?|AUC_added_by_SD|AUC_area_s_minus_EAR|VPC_ASD_share_area",
+     ("areas", "strata")),
+    (r"band\.(AUC_area_s|coAUC_EAR|AUC_area)", ("areas", "strata")),
+    (r"comp\.V_\w+", ("areas", "strata")),
+    (r"d\.(VPC_A_crude|VPC_A_std_unc|VPC_A_std_c|VPC_SD_std_c|pstar_mean_of_ears)", ("areas", "strata")),
+    # the EAR, its distances, and the deviations from the area
+    (r"d\.(ear_\w+|ard_\w+|n_raised|n_lowered|raised_\w+|lowered_\w+|mean_gap|dev_\w+)|step4_sig", ("areas", "strata")),
+    (r"bm\.(areas_ear_met|areas_crude_met)", ("areas", "strata")),
+    (r"re\.area\.[\w.]+|cluster\.CCI", ("areas", "strata")),
+    (r"sens\.[A-Za-z][A-Za-z0-9_]*\.(est|change)\.(CCI_crude|VPC_A_std_corr|CCI_std_corr|AUC_area|AUC_area_ear|"
+     r"decomp_CCI|decomp_G|decomp_CMI)", ("areas", "strata")),
+    (r"n_group_areas", ("areas", "strata")),
+    # Question 1 and the cells: the strata do not exist in design areas, the area in design strata
+    (r"d\.(sd_pooled_\w+|n_sd|cell_large_min_sd|cell_large_max_sd|cell_min_sd)|build\.smallest_sd|sd\.labels|sd\.words|"
+     r"t1\.pct\.\w+\.\d+", ("areas",)),
+    (r"d\.(crude_min|crude_min_area|crude_max|crude_max_area|crude_ratio|n_areas|cell_large_min_area|cell_large_max_area|"
+     r"cell_min_area)|build\.smallest_area|tA\.total", ("strata",)),
+    (r"build\.(anomaly_flags|anomaly_share_flags|level_shifts|level_shift_flags|left_out_\w+)", ("strata",)),
+]
+_NOT_IN = [(re.compile(r"^(?:[a-z]{2,3}\.)?(?:" + rx + r")$"), ds) for rx, ds in NOT_IN]
+DESIGNS = ("two_level", "areas", "strata")
+# the fields of the arrays that do not exist with one grouping, and the arrays that do not exist there (D3, D5)
+ARRAY_FIELDS_TWO_LEVEL = {"EAR", "gap", "ARD", "K_std", "gamma_mean", "gammaprime_mean", "delta", "deltaprime", "n_Delta_neg",
+                          "n_Delta_pos", "n_Delta_neg_large", "n_Delta_pos_large", "gamma_msq", "gamma_sig", "floor_cells",
+                          "crude", "Delta", "d", "gamma", "gamma_se", "expected", "floor", "gammaprime", "dev_std_sig",
+                          "dev_crude_sig", "dev_std_wald", "dev_crude_wald", "reading"}
+ARRAYS_TWO_LEVEL = ("top_modifications", "examples")
+
+
+def designs(key):
+    """v1.5.0 (D3): the designs in which a key exists."""
+    k = re.sub(r"^arrays\.", "", key)
+    out = set(DESIGNS)
+    for rx, ds in _NOT_IN:
+        if rx.match(k):
+            out -= set(ds)
+    return tuple(d for d in DESIGNS if d in out)
+
+
+def in_design(key, design):
+    return design in designs(key)
+
+
+def outside_design(keys, design):
+    """The keys of a results file, a report or a keys file that do not exist in the design (D3): refused by
+    hub/build_results.py and hub/check_report.py."""
+    return [k for k in keys if not in_design(k, design)]
+
+
+def array_path_outside(path, design):
+    """An array path {arrays.<array>[...].<field>} that does not exist in a design with one grouping: an array of
+    Questions 2 and 4, or a field of the decomposition (D3, D5). None where it exists."""
+    if design == "two_level":
+        return None
+    m = re.match(r"^arrays\.([A-Za-z_]+)(?:\.[a-z]{2,3})?(?:\.[\w.]+)?(?:\[[^\]]*\])?(?:\.(\w+))?", path)
+    if not m:
+        return None
+    if m.group(1) in ARRAYS_TWO_LEVEL:
+        return f"the array {m.group(1)}"
+    if m.group(1) == "re" and re.match(r"^arrays\.re\.[a-z]{2,3}\.area\b", path):
+        return "the random-effects comparison of the area"
+    if m.group(2) in ARRAY_FIELDS_TWO_LEVEL and m.group(1) in ("areas", "sd", "cells"):
+        return f"the field {m.group(2)} of the array {m.group(1)}"
+    return None
+
+
 def _rx(pattern):
     out = re.escape(pattern)
     for ph, rx in PLACE.items():
@@ -436,6 +513,22 @@ def check(keys):
     return [k for k in keys if entry(k) is None]
 
 
+def _designs_md(pattern):
+    """The designs of a pattern of the catalogue, from an example key of it (KEYS.md)."""
+    ex = {"<o>": "xx", "<v>": "H5", "<m>": None, "<dim>": "sex", "<k>": "1", "<V>": "V_A", "<b>": None, "<ctx>": None,
+          "<s>": "sm"}
+    keys = [pattern]
+    for ph, v in ex.items():
+        if ph in pattern:
+            vals = {"<m>": SENS_MEASURES, "<b>": BANDED, "<ctx>": ["strata", "area"]}.get(ph, [v])
+            keys = [k.replace(ph, x) for k in keys for x in vals]
+    sets = {designs(k) for k in keys}
+    if len(sets) == 1:
+        return ", ".join(sets.pop())
+    return "by " + {"<m>": "measure", "<b>": "measure", "<ctx>": "context"}[next(ph for ph in ("<m>", "<b>", "<ctx>")
+                                                                              if ph in pattern)] + " (see the rules)"
+
+
 def keys_md(area="area", areas="areas"):
     L = ["# Key catalogue of smaihda-hub", "",
          "Generated from `hub/catalogue.py` (`python -m hub.catalogue > KEYS.md`). Do not edit by hand.", "",
@@ -450,11 +543,15 @@ def keys_md(area="area", areas="areas"):
          "\"area\" stands for the area label of the spec (region, country, municipality).", "",
          "References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 to B.7, the sections of its "
          "S2 Text; S4 Text, its comparison with random-effects MAIHDA; engine, the printed label of smaihda.", "",
-         "| Key | Unit | Definition | Reference | Program |", "|---|---|---|---|---|"]
+         "The column Designs gives the designs in which a key exists (v1.5.0): `two_level` (areas crossed with "
+         "sociodemographic strata), `areas` (the areas alone) and `strata` (the sociodemographic strata alone). With one "
+         "grouping the groups are the cells, and the keys of Questions 2 and 4 and of the level held at one value do not "
+         "exist; `hub/build_results.py` and `hub/check_report.py` refuse them.", "",
+         "| Key | Unit | Definition | Reference | Program | Designs |", "|---|---|---|---|---|---|"]
     for p, u, d, r, prog in ENTRIES:
         d = d.replace("{Ap}", areas).replace("{A}", area)
         d = d[0].upper() + d[1:]
-        L.append(f"| `{p}` | {u} | {d} | {r} | `{prog}` |")
+        L.append(f"| `{p}` | {u} | {d} | {r} | `{prog}` | {_designs_md(p)} |")
     L += ["", "## Arrays", "",
           "An array value is written `{arrays.<array>[<selection>].<field>|spec}`, for example "
           "`{arrays.areas.fv[cntry=AB].p|ci1%}` or `{arrays.table1.fv[area=0].pct.sex.2|1}`. The selection names one row "

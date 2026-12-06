@@ -71,6 +71,13 @@ Adaptations (each change from the VT program):
       Q3: the array breaks (index of the entry of the spec, period, areas: all or the area labels). S1 and S2: the
       provenance records the status (meta.status) and the delivery that a rerun replaces (meta.rerun_of), fields of
       meta, not keys.
+  R21. v1.5.0 (task item c; D3 of the plan): the keys of each design. A design with one grouping writes the measures of
+      the cells, which are the groups, and no key of Questions 2 and 4 or of the level held at one value (hub/catalogue.py
+      NOT_IN, the column Designs of KEYS.md): no VPC, coAUC or component of the area alone or of the other level, no CCI,
+      G or CMI, no EAR, ARD or deviation from the area, no key of the area in the random-effects comparison or the
+      cluster bootstrap, and in Table SI-3 the measures of D4 only. check_keys() refuses a key outside the design, as it
+      refuses a key outside the catalogue. The array areas is empty in design strata and the array sd in design areas
+      (the single area and the single stratum are not groups); Table A and its total are by area, so absent in strata.
 Unchanged: put() and its refusal of a duplicate key; the bands of ESS Table 5; the scales (percent for shares,
 the decomposition as printed); the assertions of the engine against SI-2b and SI-2c; the rules of the
 quantities computed here from other scalars (bands, AUC_added_by_SD, AUC_s_minus_AUC, AUC_area_s_minus_EAR,
@@ -131,6 +138,20 @@ class ResultsError(Exception):
     pass
 
 
+def check_keys(keys, spec):
+    """R2: every key matches an entry of the catalogue. R21 (v1.5.0, D3): every key exists in the design of the spec; a
+    key of Questions 2 and 4 or of the level held at one value is refused in a design with one grouping."""
+    bad = catalogue.check(keys)
+    if bad:
+        raise ResultsError(f"{len(bad)} key(s) not in the catalogue: {bad[:8]}")
+    dz = specmod.design(spec)
+    out = catalogue.outside_design(keys, dz)
+    if out:
+        raise ResultsError(f"{len(out)} key(s) that do not exist in design {dz} (KEYS.md, column Designs): {out[:8]}. With "
+                           f"one grouping the groups are the cells, and no measure of Questions 2 and 4 or of the level held "
+                           f"at one value is reported")
+
+
 def band(x, bands):
     for lo, hi, lab in bands:
         if lo <= x < hi:
@@ -156,6 +177,9 @@ def build(spec_path, outdir):
             return list(csv.DictReader(f))
     A, Ap = spec["area"]["label"], spec["area"]["plural"]
     aliases = [o["alias"] for o in spec["outcomes"]]
+    dz = specmod.design(spec)                                                   # R21 (v1.5.0, D3): the keys of the design
+    two = dz == "two_level"
+    ind = lambda k: catalogue.in_design(k, dz)
     S = {}
 
     def put(key, value, unit, source, lo=None, hi=None):
@@ -201,10 +225,11 @@ def build(spec_path, outdir):
                        ("stratum_periods_masked", "stratum_periods_masked"), ("masked_n", "masked_n"), ("masked_cases", "masked_cases"),
                        ("n_periods_in_analysis", "n_periods_in_analysis"), ("additivity_checked", "additivity_checked"),
                        ("additivity_pass", "additivity_pass"), ("anomaly_flags", "anomaly_flags")):
-            put(f"{al}.build.{k}", c[src], "count", "data report")
+            if ind(f"{al}.build.{k}"):                                                                  # R21
+                put(f"{al}.build.{k}", c[src], "count", "data report")
         if "checksum_pass" in c:
             put(f"{al}.build.checksum_pass", 1 if c["checksum_pass"] else 0, "flag", "data report, checksums of the spec")
-        if not specmod.single_period(spec):                                                             # v1.4.0, Q1
+        if not specmod.single_period(spec) and dz != "strata":                                         # v1.4.0, Q1; R21
             put(f"{al}.build.anomaly_share_flags", c["anomaly_share_flags"], "count", "data report, the rule on the share of cases")
             if c.get("level_shifts"):
                 put(f"{al}.build.level_shifts", c["level_shifts"], "count", "data report, area-breaks with periods on both sides")
@@ -216,8 +241,10 @@ def build(spec_path, outdir):
         put(f"{al}.build.strata_below_minn", len(c["strata_below_minn"]), "count", "data report")
         put(f"{al}.build.smallest_n", c["smallest_stratum"]["n"] if c["smallest_stratum"] else 0, "count", "data report")
         if c["smallest_stratum"]:                                                                       # R11
-            put(f"{al}.build.smallest_area", c["smallest_stratum"]["area_label"], "text", "data report")
-            put(f"{al}.build.smallest_sd", int(c["smallest_stratum"]["strata_sociodem_id"]), "stratum", "data report")
+            if ind(f"{al}.build.smallest_area"):                                                        # R21
+                put(f"{al}.build.smallest_area", c["smallest_stratum"]["area_label"], "text", "data report")
+            if ind(f"{al}.build.smallest_sd"):
+                put(f"{al}.build.smallest_sd", int(c["smallest_stratum"]["strata_sociodem_id"]), "stratum", "data report")
         put(f"{al}.build.table_rows", len(rcsv(f"stratum_table_{al}.csv")), "count", "stratum table")
         if c.get("outside_grid_declared"):                                                              # R18
             src_og = "data report, units outside the stratum grid (spec outcomes[].outside_grid)"
@@ -258,11 +285,14 @@ def build(spec_path, outdir):
     for al in aliases:
         e = est["outcomes"][al]
         for k in LAB:
+            if not ind(f"{al}.{k}"):                                                                    # R21
+                continue
             sc = 1 if k in ("CCI", "G", "CMI") else 100
             lo, hi = e["ci"][k]
             put(f"{al}.{k}", sc * e["estimates"][k], "percent", f"engine v{ev}: {k}", sc * lo, sc * hi)
         for k in COUNTS:
-            put(f"{al}.{k}", e[k], "count", "engine")
+            if ind(f"{al}.{k}"):                                                                        # R21
+                put(f"{al}.{k}", e[k], "count", "engine")
         put(f"{al}.prevalence", 100 * e["prevalence"], "percent", "engine")
         put(f"{al}.pstar", 100 * e["pbar_s"], "percent", "engine (pbar_s, plain mean of the stratum proportions)")
         cl = e["classification"]
@@ -271,7 +301,14 @@ def build(spec_path, outdir):
         for k in ("TP", "FP", "FN", "TN", "n_flag"):
             put(f"{al}.{k}", cl[k], "count", "engine classify()")
         for k, v in e["components"].items():
-            put(f"{al}.comp.{k}", v, "variance", "engine decompose()")
+            if ind(f"{al}.comp.{k}"):                                                                   # R21
+                put(f"{al}.comp.{k}", v, "variance", "engine decompose()")
+        if not two:                                                   # R21: no measure of the area alone or of Q2 and Q4
+            for k in catalogue.BANDED:
+                if ind(f"{al}.band.{k}"):
+                    put(f"{al}.band.{k}", band(S[f"{al}.{k}"]["value"], AUC_BANDS), "text", f"ESS Table 5 band of {k}")
+            put(f"{al}.AUC_s_minus_AUC", S[f"{al}.AUC_s"]["value"] - S[f"{al}.AUC"]["value"], "points", "coAUC* minus coAUC")
+            continue
         b = e["coauc_ear_check"]
         lo, hi = e["ci"]["AUC_area_ear"]
         put(f"{al}.coAUC_EAR", 100 * e["estimates"]["AUC_area_ear"], "percent", f"engine v{ev}: coAUC*EAR (auc_area_ear)", 100 * lo, 100 * hi)
@@ -318,18 +355,20 @@ def build(spec_path, outdir):
             else:
                 put(f"{al}.d.{kk}", v, unit, "SI-2c")
         e = est["outcomes"][al]
-        if not (abs(o["scalars"]["pstar"] - e["pbar_s"]) < 1e-12 and o["scalars"]["dev_crude_wilson"] == e["step4_sig"]
+        if not (abs(o["scalars"]["pstar"] - e["pbar_s"]) < 1e-12
+                and o["scalars"].get("dev_crude_wilson", e["step4_sig"]) == e["step4_sig"]                   # R21
                 and abs(o["scalars"]["sens"] - e["classification"]["sens"]) < 1e-12 and o["scalars"]["K_std"] == e["K_std"]
                 and o["scalars"]["N_below_minn"] == e["N_excl"]):                                     # R14
             raise ResultsError(f"{al}: the derived quantities disagree with the engine")
         ren = lambda r: {FIELD.get(k, k): v for k, v in r.items()}
-        ARR["areas"][al] = [ren(r) for r in o["regions"]]
-        ARR["sd"][al] = [ren(r) for r in o["sd"]]
+        ARR["areas"][al] = [ren(r) for r in o["regions"]] if dz != "strata" else []                    # R21: no area
+        ARR["sd"][al] = [ren(r) for r in o["sd"]] if dz != "areas" else []                             # R21: no strata
         ARR["cells"][al] = [ren(r) for r in o["cells"]]
         ARR["top_modifications"][al] = [dict(cntry=t["region"], sd=t["sd"], gamma=t["gamma"], se=t["se"], n=t["n"],
                                              area_name=names[t["region"]]) for t in o["top_modifications"]]
     for al in aliases:
-        put(f"{al}.d.crude_ratio", S[f"{al}.d.crude_max"]["value"] / S[f"{al}.d.crude_min"]["value"], "ratio", "crude maximum over crude minimum")
+        if ind(f"{al}.d.crude_ratio"):                                                                  # R21
+            put(f"{al}.d.crude_ratio", S[f"{al}.d.crude_max"]["value"] / S[f"{al}.d.crude_min"]["value"], "ratio", "crude maximum over crude minimum")
         put(f"{al}.d.flag_share_cases", 100 * S[f"{al}.TP"]["value"] / S[f"{al}.cases"]["value"], "percent", "TP over all cases (= sensitivity)")
     for i, o in enumerate(spec["outcomes"]):                                                          # R15
         bm = o.get("benchmark")
@@ -348,12 +387,14 @@ def build(spec_path, outdir):
         met = lambda x: x <= b + BM_TOL                                    # at or below, in percent (R15)
         put(f"{al}.bm.met", 1 if met(prev) else 0, "flag", "the overall share is at or below the benchmark")
         rows_a = ARR["areas"][al]
-        put(f"{al}.bm.areas_crude_met", sum(met(100 * r["p"]) for r in rows_a), "count", "areas whose crude share is at or below the benchmark")
-        put(f"{al}.bm.areas_ear_met", sum(met(100 * r["EAR"]) for r in rows_a), "count", "areas whose EAR is at or below the benchmark")
+        if two:                                                                                         # R21
+            put(f"{al}.bm.areas_crude_met", sum(met(100 * r["p"]) for r in rows_a), "count", "areas whose crude share is at or below the benchmark")
+            put(f"{al}.bm.areas_ear_met", sum(met(100 * r["EAR"]) for r in rows_a), "count", "areas whose EAR is at or below the benchmark")
         put(f"{al}.bm.strata_met", sum(met(100 * c["p"]) for c in ARR["cells"][al]), "count", "A-SD strata whose share is at or below the benchmark")
     labels, words = keysmod.stratum_texts(spec)
-    put("sd.labels", json.dumps(labels, ensure_ascii=False), "json", "spec, display labels")
-    put("sd.words", json.dumps(words, ensure_ascii=False), "json", "spec, category texts")
+    if dz != "areas":                                                                                   # R21: no strata
+        put("sd.labels", json.dumps(labels, ensure_ascii=False), "json", "spec, display labels")
+        put("sd.words", json.dumps(words, ensure_ascii=False), "json", "spec, category texts")
 
     # ---- Table 1 (R4) -----------------------------------------------------------------------------------------------------
     dims = spec["sociodemographic"]
@@ -416,10 +457,11 @@ def build(spec_path, outdir):
             line["total_cases"] = sum(v["cases"] for v in line["periods"].values())                     # R19
             line["total_share"] = line["total_cases"] / line["total"] if line["total"] else None
             tab.append(line)
-        ARR["tableA"][al] = tab
-        put(f"{al}.tA.total", sum(l["total"] for l in tab), "count", "stratum-period file")
-        if S[f"{al}.tA.total"]["value"] != S[f"{al}.N"]["value"]:
+        if sum(l["total"] for l in tab) != S[f"{al}.N"]["value"]:
             raise ResultsError(f"{al}: Table A total differs from N")
+        if dz != "strata":                                                                  # R21: Table A is by area
+            ARR["tableA"][al] = tab
+            put(f"{al}.tA.total", sum(l["total"] for l in tab), "count", "stratum-period file")
         ser = [s for s in dr["series"] if s["outcome"] == al]
         mon = [dict(period=s["period"], n=s["analysed_n"], cases=s["analysed_cases"], share=s["analysed_cases"] / s["analysed_n"],
                     n_published=int(s["published_n"]), share_published=int(s["published_cases"]) / int(s["published_n"])) for s in ser]
@@ -471,6 +513,8 @@ def build(spec_path, outdir):
         for v in rec["versions"]:
             t = v["tag"]
             for col, ek, f, d in PRINTED:
+                if not ind(f"{al}.sens.{t}.est.{col}"):                                                 # R21 (D4)
+                    continue
                 lo = hi = None
                 if v.get("ci") and ek in v["ci"]:
                     lo, hi = (f * x for x in v["ci"][ek])
@@ -478,9 +522,10 @@ def build(spec_path, outdir):
                 if col != "prevalence":
                     put(f"{al}.sens.{t}.change.{col}", v["change"][col], "points", f"SI-3: {v['label']} minus main analysis")
             put(f"{al}.sens.{t}.N", float(v["N"]), "count", "SI-3"); put(f"{al}.sens.{t}.K", float(v["K"]), "count", "SI-3")
-            big = max((abs(v["change"][m]), m) for m in MAX_CHANGE_MEASURES)
+            mcm = [m for m in MAX_CHANGE_MEASURES if ind(f"{al}.sens.{t}.change.{m}")]                   # R21 (D4)
+            big = max((abs(v["change"][m]), m) for m in mcm)
             put(f"{al}.sens.{t}.max_change", big[0], "points", "SI-3"); put(f"{al}.sens.{t}.max_change_measure", big[1], "text", "SI-3")
-            allch += [(abs(v["change"][m]), v["label"], m) for m in MAX_CHANGE_MEASURES]
+            allch += [(abs(v["change"][m]), v["label"], m) for m in mcm]
         if allch:
             big = max(allch)
             put(f"{al}.sens.max_change", big[0], "points", "SI-3: largest absolute change of any summary measure")
@@ -491,8 +536,9 @@ def build(spec_path, outdir):
         boot = rcsv("bootstrap_comparison.csv")
         ARR["bootstrap"] = boot
         for al in aliases:
-            r = [x for x in boot if x["outcome"] == al and x["key"] == "GCCI_c"][0]
-            put(f"{al}.cluster.CCI", float(r["estimate"]), "percent", "SI-5", float(r["cluster_lo"]), float(r["cluster_hi"]))
+            if two:                                                                                     # R21
+                r = [x for x in boot if x["outcome"] == al and x["key"] == "GCCI_c"][0]
+                put(f"{al}.cluster.CCI", float(r["estimate"]), "percent", "SI-5", float(r["cluster_lo"]), float(r["cluster_hi"]))
             r = [x for x in boot if x["outcome"] == al and x["key"] == "VPC_ASD_c"][0]
             put(f"{al}.boot.shift_VPC_ASD_c", float(r["shift"]), "points", "SI-5 (mean of replicates minus estimate)")
         rsum = rcsv("RE_summary.csv"); rstr = rcsv("RE_strata.csv")
@@ -500,7 +546,7 @@ def build(spec_path, outdir):
             txt = f.read()
         ARR["re"] = {}
         for al in aliases:
-            for ctx in ("strata", "area"):
+            for ctx in (("strata", "area") if two else ("strata",)):                                  # R21 (D2)
                 s_ = [r for r in rsum if r["outcome"] == al and r["contexts"] == ctx][0]
                 t = [r for r in rstr if r["outcome"] == al and r["contexts"] == ctx]
                 n = np.array([float(r["n"]) for r in t]); cs = np.array([float(r["cases"]) for r in t])
@@ -537,7 +583,8 @@ def build(spec_path, outdir):
                 put(f"{q}.auc_diff", abs(S[f"{q}.AUC_sm"]["value"] - S[f"{q}.AUC_re"]["value"]), "points", "SI-4b")
                 ARR["re"][f"{al}.{ctx}"] = [dict(lab=r["lab"], n=float(r["n"]), p_sm=float(r["p_sm"]), p_re=float(r["p_re"])) for r in t]
             # the printed TP/FP/FN/TN of compare_re() agree with the classification computed here
-            blk = txt.split(f"A-SD STRATA, {al}\n")[1].split(f"{A.upper()} LEVEL")[0]
+            from hub.re_compare import cells_heading                                                    # R21
+            blk = txt.split(f"{cells_heading(spec)}, {al}\n")[1].split(f"{A.upper()} LEVEL")[0]
             tp = re.search(r"TP / FP / FN / TN\s+(\d+)/(\d+)/(\d+)/(\d+)\s+(\d+)/(\d+)/(\d+)/(\d+)", blk).groups()
             if not (float(tp[2]) == S[f"{al}.re.strata.sm.FN"]["value"] and float(tp[6]) == S[f"{al}.re.strata.re.FN"]["value"]):
                 raise ResultsError(f"{al}: the printed false negatives of compare_re() differ from the classification here")
@@ -555,9 +602,7 @@ def build(spec_path, outdir):
         put(f"{al}.R.max_abs_diff", c["max_abs_diff"], "difference", "SI-4c")
 
     # ---- the catalogue (R2) ---------------------------------------------------------------------------------------------------
-    bad = catalogue.check(S)
-    if bad:
-        raise ResultsError(f"{len(bad)} key(s) not in the catalogue: {bad[:8]}")
+    check_keys(S, spec)                                                                                 # R2, R21
     for k, s in S.items():
         s["unit"] = catalogue.entry(k)[1]
 
