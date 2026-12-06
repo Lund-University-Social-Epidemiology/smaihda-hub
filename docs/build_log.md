@@ -12,6 +12,8 @@ Decisions (USER, 2026-12-06): D1 to D14 of the plan, with decisions 1 to 5 of ro
 
 Package a (items f, g, i, j, k; USER): `python -m hub.manifest --tested <SHA>` with `tests/unit/test_release.py` (6 checks on a git repository of the test). Run on the history of v1.4.0 it finds both items of the review of STOP B on the first tested commit `1e3ebc8` (the checklist of v1.4.0 in its tree, CHANGELOG dated 2026-12-05 on a commit of 2026-12-06) and none on the tested commit `f39713e`. The user guide corrected (g) with its glossary (i.4). The diagram `docs/figures/hub_overview.svg` in `README.md` and `docs/maintenance/README.md` (i.1), the table "When something goes wrong" (i.2). A chat reads its prompt itself, with pasting as the fallback; build prompt 4.1, review prompt 2.1, analysis review prompt 1.2; the task, the plan and the report of STOP B committed on the branch (j); the checks for a plan at STOP A (k). `tests/unit/test_docs.py`: 15 new checks, each with planted errors and a clean control (43 of 43). The check that a file of the stops outside `docs/releases/` is listed by the manifest is in `tests/unit/test_docs.py` (section 2 holds the records), not in `tests/unit/test_review_tools.py` as the plan said. Fast tests 18 of 18.
 
+Package b (task item a; D1, D4 and D7, adjustments 3 and 5; USER): the field `design` (V25) in `hub/spec.py`, with the refusals of each design table-driven in `tests/unit/test_scope.py` (22 planted, clean controls of both designs and of two_level), not in `tests/unit/test_spec.py` as the plan said, since that test holds the refusals with their questions. Two refusals beyond the list of D1, by check 11 of the review (a field that changes no output is refused): `figures.examples`, `figures.colour_group` and `area.group` in design areas, `figures.colour_group` in design strata; and a two_level spec without a dimension, which points to design areas. The request, form version 3: the design, the published table, rows by design, an older form read with two_level. The specification template named section 1 of the request for the mode, and the required fields of `docs/how_the_hub_works.md` sections 1 and 3 for the language and the direction (sections 2 and 5): corrected, and the check of item g reads continued YAML comments. Fast tests 18 of 18.
+
 ## Requests for later versions
 
 v1.5.0: a design with one grouping (areas alone or strata alone) from published one-way tables, with a checked route from a table in a PDF; Johan gives the task in a new build chat after the release of v1.4.0.
@@ -35,4 +37,4 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-06, build chat 14): package a committed; next, package b (specification, request and guides).
+State (2026-12-06, build chat 14): packages a and b committed; next, package c (the route from a PDF table).
