@@ -104,6 +104,19 @@ refuses it with a message that names the question for the user, and run_analysis
   V20. source.unreported_expected (v1.4.0, R3): the area-periods that the source says are not reported, each {area,
       periods (a list or all), source}; the build compares them in both directions with the area-periods coded as not
       reported in every cell, and a difference stops (hub/build_strata.py B25).
+  V25. design (v1.5.0, task item a; D1 of the plan, USER 2026-12-06): two_level (the default, areas crossed with
+      sociodemographic strata, the design of v1.4.0), areas (the areas alone) or strata (the sociodemographic strata
+      alone), each with at least two groups. In areas the spec has no sociodemographic dimension, and with_defaults()
+      gives it an empty list: each area is one cell of the engine (one sociodemographic stratum, code 1). In strata the
+      spec has no area, and with_defaults() gives it one internal area (INTERNAL_AREA, code 1, never written in a
+      report): the strata are the cells of the engine (D2). design_problems() refuses, each with its question: in
+      areas a dimension, twin_dimension, figures.category_order, figures.examples, figures.colour_group, area.group,
+      outcomes[].outside_grid and rules.outside_grid declare (a field that changes no output is refused, check 11 of
+      the review); in strata an area block, exclude_area_periods, figures.examples, figures.colour_group,
+      source.unreported_expected, source.breaks with named areas, no dimension and fewer than two strata; in two_level
+      a spec without a dimension. The sensitivity analyses of masked cells that apply (D4): H2 to H6 in two_level, H6
+      in areas, H5 in strata, which are also the defaults of each design. V3 keeps its refusal of a single area in
+      two_level, and its message points to design strata.
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -136,6 +149,10 @@ DEFAULT_SETTINGS = {
     "anomaly_share": {"z": 3, "min_pp": 5},     # v1.4.0, Q1 (Johan, STOP A of 2026-12-04)
 }
 DEFAULT_MASKING = {"primary": "complete_case", "sensitivity": ["H2", "H3", "H4", "H5", "H6"]}
+DESIGNS = ("two_level", "areas", "strata")                         # V25 (v1.5.0, task item a; D1)
+DESIGN_MASKING = {"two_level": ["H2", "H3", "H4", "H5", "H6"], "areas": ["H6"], "strata": ["H5"]}   # D4
+INTERNAL_AREA = {"variable": None, "label": "area", "plural": "areas", "internal": True,
+                 "categories": [{"label": "all", "code": 1}]}     # V25: the single area of design strata, never written
 MODES = ("exceptions", "steps")                                   # V24 (v1.4.0, J5)
 RULES = {"no_stratum_reaches_minn": ("stop", "minn_1"), "outside_grid": ("stop", "declare")}
 DEFAULT_RULES = {"no_stratum_reaches_minn": "stop", "outside_grid": "stop"}
@@ -176,8 +193,28 @@ def load(path, data=True):
     return spec
 
 
+def design(spec):
+    """V25 (v1.5.0): the design of the spec, two_level where it gives none."""
+    return (spec or {}).get("design") or "two_level"
+
+
+def one_grouping(spec):
+    """V25: True for the designs with one grouping, the areas alone or the strata alone."""
+    return design(spec) in ("areas", "strata")
+
+
+def internal_area(spec):
+    """V25: True where the area of the spec is the internal area of design strata."""
+    return bool(isinstance(spec.get("area"), dict) and spec["area"].get("internal"))
+
+
 def with_defaults(spec):
     s = copy.deepcopy(spec)
+    s.setdefault("design", "two_level")                         # V25 (v1.5.0): a spec without it, the design of v1.4.0
+    if s["design"] == "areas" and "sociodemographic" not in s:
+        s["sociodemographic"] = []                              # each area one cell of the engine (D2)
+    if s["design"] == "strata" and "area" not in s:
+        s["area"] = copy.deepcopy(INTERNAL_AREA)                # the single area of the strata, never written (D2)
     st = copy.deepcopy(DEFAULT_SETTINGS)
     for k, v in (s.get("settings") or {}).items():
         if isinstance(v, dict) and isinstance(st.get(k), dict):
@@ -186,6 +223,8 @@ def with_defaults(spec):
             st[k] = v
     s["settings"] = st
     m = copy.deepcopy(DEFAULT_MASKING)
+    if s["design"] in DESIGN_MASKING:
+        m["sensitivity"] = list(DESIGN_MASKING[s["design"]])   # V25, D4: the handlings that apply in the design
     m.update(s.get("masking") or {})
     s["masking"] = m
     s["sensitivity_extra"] = s.get("sensitivity_extra") or []
@@ -216,6 +255,7 @@ def _err(errors, msg):
 
 
 TESTED = {"areas": (3, 25), "strata": (2, 12), "outcomes": (1, 2)}   # rendered in the tests (VT, Malmö, S8, synthetic)
+TESTED_ONE = {"groups": (2, 36), "outcomes": (1, 2)}   # V25 (v1.5.0): one grouping, rendered in the tests (PDF, synthetic)
 
 
 def scope_warnings(spec):
@@ -225,8 +265,12 @@ def scope_warnings(spec):
     for d in spec["sociodemographic"]:
         n_sd *= len(d["categories"])
     have = {"areas": len(spec["area"]["categories"]), "strata": n_sd, "outcomes": len(spec["outcomes"])}
+    tested = TESTED
+    if one_grouping(spec):                                          # V25: the groups of the one grouping
+        have = {"groups": have["areas"] if design(spec) == "areas" else n_sd, "outcomes": have["outcomes"]}
+        tested = TESTED_ONE
     out = []
-    for k, (lo, hi) in TESTED.items():
+    for k, (lo, hi) in tested.items():
         if not lo <= have[k] <= hi:
             out.append(f"{have[k]} {k}, outside the tested range {lo} to {hi}: the report sheet (page 1), Figure S2 (one "
                        f"spoke per area) and the heatmaps have not been checked for layout at this size. Question for the "
@@ -250,10 +294,11 @@ def sv_problems(spec):
     for i, o in enumerate(spec.get("outcomes") or []):
         need(o, ("label",), f"outcomes[{o.get('alias', i)}]")
         need(o.get("case_words"), ("singular", "plural"), f"outcomes[{o.get('alias', i)}].case_words")
-    need(spec.get("area"), ("label", "plural"), "area")
+    if not internal_area(spec):                                             # V25: the internal area is never written
+        need(spec.get("area"), ("label", "plural"), "area")
     if (spec.get("area") or {}).get("group"):
         need(spec["area"]["group"], ("label",), "area.group")
-    for c in (spec.get("area") or {}).get("categories") or []:
+    for c in ([] if internal_area(spec) else (spec.get("area") or {}).get("categories") or []):
         sv = c.get("sv")
         if sv is not None and not (isinstance(sv, dict) and isinstance(sv.get("name"), str) and sv["name"].strip()):
             miss.append(f"area.categories[{c.get('label')}].sv.name")
@@ -714,6 +759,73 @@ def text_problems(spec):
     return e
 
 
+def design_problems(spec):
+    """V25 (v1.5.0, task item a; D1 and D4 of the plan): the fields that a design refuses, each with its question.
+    The spec has its defaults (with_defaults())."""
+    d, e = design(spec), []
+    if d not in DESIGNS:
+        return [f"design {d!r}: the designs are two_level (areas crossed with sociodemographic strata), areas (the areas "
+                f"alone) and strata (the sociodemographic strata alone). Question for the user: which design?"]
+    dims = spec.get("sociodemographic") or []
+    allowed = set(DESIGN_MASKING[d])
+    bad = [h for h in (spec.get("masking") or {}).get("sensitivity") or [] if h in MASKING_HANDLINGS and h not in allowed]
+    if bad:
+        why = {"areas": "a masked area row is the total of its area, so no published margin gives the masked count (H2 to "
+                        "H4), and H5 is the main analysis",
+               "strata": "the masked cell is the national stratum cell, so the allocation has no seed (H2 to H4), and H6 "
+                         "would leave out the only area"}.get(d, "")
+        e.append(f"masking.sensitivity {bad}: not applicable in design {d} ({why}). Question for the user: the sensitivity "
+                 f"analyses of masked cells that apply, {sorted(allowed)}?")
+    if d == "two_level" and not dims:
+        e.append("sociodemographic: no dimension in design two_level. Question for the user: the dimensions of the strata, "
+                 "or design: areas for the areas alone?")
+    if d == "areas":
+        q = ("Question for the user: design two_level, if the source publishes the strata by area, or the analysis of the "
+             "areas without this field?")
+        if dims:
+            e.append(f"sociodemographic: {len(dims)} dimension(s) in design areas, which has none. {q}")
+        for path, val in (("twin_dimension", spec.get("twin_dimension")),
+                          ("figures.category_order", (spec.get("figures") or {}).get("category_order")),
+                          ("figures.examples", (spec.get("figures") or {}).get("examples")),
+                          ("figures.colour_group", (spec.get("figures") or {}).get("colour_group")),
+                          ("area.group", (spec.get("area") or {}).get("group"))):
+            if val:
+                e.append(f"{path}: not applicable in design areas, which has no strata within the areas. {q}")
+        for o in spec.get("outcomes") or []:
+            if o.get("outside_grid"):
+                e.append(f"outcomes[{o.get('alias')}].outside_grid: no unit stands outside a grid of strata in design "
+                         f"areas, which has none. {q}")
+        if (spec.get("rules") or {}).get("outside_grid") not in (None, "stop"):
+            e.append(f"rules.outside_grid {spec['rules']['outside_grid']!r}: no unit stands outside a grid of strata in "
+                     f"design areas; the rule is stop. {q}")
+    if d == "strata":
+        q = ("Question for the user: design two_level, if the source publishes the strata by area, or the analysis of the "
+             "strata without this field?")
+        if not internal_area(spec):
+            given = sorted(f"area.{k}" for k in (spec.get("area") or {}))
+            e.append(f"area: design strata has no area, and the specification gives {', '.join(given) or 'area'}. {q}")
+        if not dims:
+            e.append("sociodemographic: no dimension in design strata. Question for the user: the dimensions of the strata?")
+        else:
+            n = 1
+            for x in dims:
+                n *= len(x.get("categories") or [])
+            if n < 2:
+                e.append(f"sociodemographic: {n} stratum in design strata; S-MAIHDA needs at least two groups. Question for "
+                         f"the user: the dimensions and categories of the strata?")
+        if spec.get("exclude_area_periods"):
+            e.append(f"exclude_area_periods: design strata has no area to leave out. {q}")
+        for path in ("examples", "colour_group"):
+            if (spec.get("figures") or {}).get(path):
+                e.append(f"figures.{path}: the areas of the figures do not exist in design strata. {q}")
+        if (spec.get("source") or {}).get("unreported_expected"):
+            e.append(f"source.unreported_expected: design strata has no area-periods. {q}")
+        for i, b in enumerate((spec.get("source") or {}).get("breaks") or []):
+            if b.get("areas") != "all":
+                e.append(f"source.breaks[{i}].areas {b.get('areas')!r}: design strata has no area; a break applies to all. {q}")
+    return e
+
+
 def validate(spec, base_dir=".", data=True):
     e = []
     for k in REQUIRED:
@@ -803,15 +915,19 @@ def validate(spec, base_dir=".", data=True):
             _err(e, f"outcome alias {o.get('alias')!r} is not 2 to 3 lower-case letters")
         elif o["alias"] in RESERVED_ALIASES:
             _err(e, f"outcome alias {o['alias']!r} is reserved: it begins keys of the catalogue that are not per outcome")
+    dp = design_problems(spec)                                                              # V25 (v1.5.0)
+    for x in dp:
+        _err(e, x)
+    if dp and design(spec) not in DESIGNS:
+        raise SpecError("; ".join(e))
     a = spec["area"]
     for k in ("variable", "label", "plural", "categories"):
-        if k not in a:
+        if k not in a and not internal_area(spec):
             _err(e, f"area.{k} missing")
-    if len(a.get("categories", [])) < 2:                                                    # V3, scope C
+    if len(a.get("categories", [])) < 2 and not internal_area(spec):                          # V3, scope C
         _err(e, f"area: {len(a.get('categories', []))} categories; S-MAIHDA needs at least two areas. Question for the "
-                "user: which area level (region, municipality, care unit or another organisational unit)? A design "
-                "without a geographic or organisational context, such as strata only, is outside the hub and is a "
-                "request for a later version")
+                "user: which area level (region, municipality, care unit or another organisational unit)? For the "
+                "sociodemographic strata alone, without areas, the design is design: strata")
     codes = [c.get("code") for c in a.get("categories", [])]
     if None not in codes and len(set(codes)) != len(codes):
         _err(e, "area codes are not unique")

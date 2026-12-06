@@ -18,6 +18,15 @@ SHA-256 are refused, each naming the field. C1: the number word "one" in outcome
 locking with the path of the field and the word (planted); every specification of the tests locks (clean control,
 the golden and synthetic specs here, the others in their tests). D6: the spec loads without its data file with
 data=False, and is refused without it otherwise.
+v1.5.0, V25 (task item a; D1 and D4 of the plan; the adjustments 3 and 5 of the review of round 2): a spec of design
+areas and one of design strata, made from the golden VT spec, load (clean controls, with the sensitivity analyses of
+masked cells of each design, H6 and H5, as their defaults and no scope warning), and every spec of the tests without the
+field has design two_level. Table-driven planted errors, one row for each refusal, each naming its question: in areas a
+dimension, twin_dimension, figures.category_order, figures.examples, figures.colour_group, area.group,
+outcomes[].outside_grid, rules.outside_grid declare and H2; in strata an area block, an area block with area.group
+only, exclude_area_periods, figures.examples, figures.colour_group, source.unreported_expected, source.breaks with
+named areas, no dimension, a single stratum and H6; in two_level no dimension; an unknown design. V3 refuses one area in
+two_level and in areas, and its message points to design strata (adjustment 5).
 Run: python tests/unit/test_scope.py
 """
 import copy
@@ -87,6 +96,94 @@ def main():
             lambda s: s["outcomes"][1].pop("higher_is_worse"), "Question for the user: is a higher share worse?")
     refused("V3 one area refused with the question of the area level",
             lambda s: s["area"].update(categories=s["area"]["categories"][:1]), "which area level")
+    # ---- V25 (v1.5.0): the designs with one grouping -------------------------------------------------------------
+    def areas_base():
+        s = copy.deepcopy(vt)
+        s["design"] = "areas"
+        for k in ("sociodemographic", "masking", "twin_dimension"):
+            s.pop(k, None)
+        s["figures"] = {}
+        s["area"].pop("group", None)
+        return s
+
+    def strata_base():
+        s = copy.deepcopy(vt)
+        s["design"] = "strata"
+        for k in ("area", "masking", "exclude_area_periods"):
+            s.pop(k, None)
+        s["figures"] = {k: v for k, v in (s.get("figures") or {}).items() if k == "category_order"}
+        return s
+
+    for nm, mk, want in (("areas", areas_base, ["H6"]), ("strata", strata_base, ["H5"])):
+        try:
+            sp = load(mk(), tmp)
+            ok = (specmod.design(sp) == nm and sp["masking"]["sensitivity"] == want and not specmod.scope_warnings(sp)
+                  and (nm != "strata" or specmod.internal_area(sp)) and (nm != "areas" or sp["sociodemographic"] == []))
+            res.append((f"V25 clean control: a spec of design {nm} loads, with {want} as its default handling of masked "
+                        f"cells and no scope warning", ok, ""))
+        except specmod.SpecError as e:
+            res.append((f"V25 clean control: a spec of design {nm} loads", False, str(e)[:200]))
+    sp = load(copy.deepcopy(vt), tmp)
+    res.append(("V25 clean control: the golden VT spec, without the field, has design two_level and H2 to H6",
+                specmod.design(sp) == "two_level" and sp["masking"]["sensitivity"] == ["H2", "H3", "H4", "H5", "H6"], ""))
+    og0 = {"meaning": "unknown sex", "source": "the publisher", "n": 3, "cases": 1}
+    V25_ROWS = [
+        ("areas", "a dimension", lambda s: s.update(sociodemographic=copy.deepcopy(vt["sociodemographic"])),
+         "dimension(s) in design areas"),
+        ("areas", "twin_dimension", lambda s: s.update(twin_dimension="sex"), "twin_dimension: not applicable in design areas"),
+        ("areas", "figures.category_order", lambda s: s["figures"].update(category_order={"sex": ["Kvinnor", "Män"]}),
+         "figures.category_order: not applicable in design areas"),
+        ("areas", "figures.examples", lambda s: s["figures"].update(examples=["AB", "M", "AC"]),
+         "figures.examples: not applicable in design areas"),
+        ("areas", "figures.colour_group", lambda s: s["figures"].update(colour_group="norra"),
+         "figures.colour_group: not applicable in design areas"),
+        ("areas", "area.group", lambda s: s["area"].update(group=copy.deepcopy(vt["area"]["group"])),
+         "area.group: not applicable in design areas"),
+        ("areas", "outcomes[].outside_grid", lambda s: s["outcomes"][0].update(outside_grid=dict(og0)),
+         "no unit stands outside a grid of strata in design areas"),
+        ("areas", "rules.outside_grid declare", lambda s: s.update(rules={"outside_grid": "declare"}),
+         "rules.outside_grid 'declare'"),
+        ("areas", "H2 among the sensitivity analyses", lambda s: s.update(masking={"sensitivity": ["H2", "H6"]}),
+         "masking.sensitivity ['H2']: not applicable in design areas"),
+        ("areas", "one area (V3)", lambda s: s["area"].update(categories=s["area"]["categories"][:1]),
+         "the design is design: strata"),
+        ("strata", "an area block", lambda s: s.update(area=copy.deepcopy(vt["area"])), "design strata has no area"),
+        ("strata", "an area block with area.group only", lambda s: s.update(area={"group": copy.deepcopy(vt["area"]["group"])}),
+         "the specification gives area.group"),
+        ("strata", "exclude_area_periods", lambda s: s.update(exclude_area_periods=[
+            {"area": "all", "period": "2025-01", "reason": "a reason", "source": "a source"}]),
+         "exclude_area_periods: design strata has no area"),
+        ("strata", "figures.examples", lambda s: s["figures"].update(examples=["AB", "M", "AC"]),
+         "figures.examples: the areas of the figures do not exist in design strata"),
+        ("strata", "figures.colour_group", lambda s: s["figures"].update(colour_group="norra"),
+         "figures.colour_group: the areas of the figures do not exist in design strata"),
+        ("strata", "source.unreported_expected", lambda s: s["source"].update(unreported_expected=[
+            {"area": "Halland", "periods": "all", "source": "a source"}]), "source.unreported_expected: design strata"),
+        ("strata", "source.breaks with named areas", lambda s: s["source"].update(breaks=[
+            {"areas": ["Halland"], "first_period": s["period"]["periods"][0], "event": "a new system", "source": "a source"}]),
+         "source.breaks[0].areas"),
+        ("strata", "no dimension", lambda s: s.update(sociodemographic=[]), "no dimension in design strata"),
+        ("strata", "a single stratum", lambda s: s.update(sociodemographic=[dict(copy.deepcopy(vt["sociodemographic"][0]),
+            categories=copy.deepcopy(vt["sociodemographic"][0]["categories"][:1]))]), "1 stratum in design strata"),
+        ("strata", "H6 among the sensitivity analyses", lambda s: s.update(masking={"sensitivity": ["H5", "H6"]}),
+         "masking.sensitivity ['H6']: not applicable in design strata"),
+        ("two_level", "no dimension", lambda s: s.update(sociodemographic=[]), "no dimension in design two_level"),
+        ("both", "an unknown design", lambda s: None, "design 'both'"),
+    ]
+    caught = []
+    for d, what, change, must in V25_ROWS:
+        s = areas_base() if d == "areas" else strata_base() if d == "strata" else copy.deepcopy(vt)
+        if d == "both":
+            s["design"] = "both"
+        change(s)
+        try:
+            load(s, tmp)
+            caught.append((d, what, False, "loaded"))
+        except specmod.SpecError as e:
+            caught.append((d, what, must in str(e), str(e)[:220]))
+    for d, what, ok, det in caught:
+        res.append((f"V25 planted error, design {d}: {what} refused with its question", ok, det))
+
     refused("V4 period.pooled false refused with its question",
             lambda s: s["period"].update(pooled=False), "Question for the user: should the periods be pooled")
     refused("V4 a primary masking handling other than complete_case refused with its question",

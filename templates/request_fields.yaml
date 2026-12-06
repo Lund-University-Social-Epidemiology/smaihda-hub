@@ -18,7 +18,11 @@
 # and tests/unit/test_docs.py. A part may list under "describes" the fields of the specification that its notes state
 # without a field of its own. The requester's name, organisation, email and date are not written in the specification
 # or in any report.
-version: 2
+# v1.5.0 (form version 3, task item a, D7 of the plan): the design of the analysis (section 4) and the published table
+# of a PDF (section 3). "designs" lists the designs in which a row applies (default: all three): it is required only
+# there, and a value other than its default in another design is an error. "new_in: 3" marks the rows of form version
+# 3, which a form of an earlier release lacks; such a form is read with the default design, two_level.
+version: 3
 title: "Request for an S-MAIHDA analysis"
 subtitle: "SMAIHDA analysis hub – Simple-Means MAIHDA of published health statistics and open survey data"
 header: "SMAIHDA analysis hub · Request for an analysis"
@@ -109,7 +113,11 @@ parts:
           - {value: "yes", label: "The data are not register microdata, pseudonymised data, unpublished tables from the systems of a region or an agency, or data covered by secrecy."}
       - {key: data.publisher, label: "Publisher", help: "Example: Socialstyrelsen", required: true, type: text, spec: source.publisher}
       - {key: data.dataset, label: "Table or dataset", help: "Its name as the publisher writes it. Example: Väntetider till primärvård", required: true, type: text, spec: source.dataset}
-      - {key: data.file_name, label: "Data file", help: "The attached file, CSV or Excel, as published. The hub does not download data.", required: true, type: text, placeholder: "file name", spec: "source.files[].path"}
+      - {key: data.file_name, label: "Data file", help: "The attached file, CSV or Excel, as published, or the PDF of the publication that prints the table. The hub does not download data.", required: true, type: text, placeholder: "file name", spec: "source.files[].path"}
+      - {key: data.pdf_doi, label: "Published table: DOI", alias: "DOI", help: "If the data are a table in a published article or report (PDF): the DOI of the publication. Example: 10.1136/bmjopen-2022-063117", type: text, new_in: 3, spec: source.pdf_table.doi}
+      - {key: data.pdf_page, label: "Published table: page", alias: "Page", help: "The page of the PDF file that prints the table.", type: text, new_in: 3, spec: source.pdf_table.page}
+      - {key: data.pdf_table, label: "Published table: number", alias: "Table", help: "The number of the table, as the publication gives it. Example: 2", type: text, new_in: 3, spec: source.pdf_table.table}
+      - {key: data.pdf_total, label: "Published table: total", alias: "Total", help: "Only if the table does not print its total: where the total is printed. Example: Table 4, row Total, and its heading", type: text, new_in: 3, spec: source.pdf_table.total}
       - {key: data.url, label: "Web address", help: "If the data are published online.", type: text, placeholder: "https://", spec: source.url}
       - {key: data.extract_date, label: "Extract date", help: "The date the data were downloaded. YYYY-MM-DD", required: true, type: date, spec: source.extract_date}
       - key: data.licence
@@ -132,9 +140,23 @@ parts:
   - heading: "4. Areas, groups and period"
     describes: [period.pooled]
     rows:
+      - key: analysis.design
+        label: "Design"
+        help: "A source that publishes one-way tables only, the areas in one and the strata in another, gives one design with one grouping per table. The hub never combines them."
+        required: true
+        type: choice
+        layout: block
+        default: two_level
+        new_in: 3
+        spec: design
+        choices:
+          - {value: two_level, label: "Areas and sociodemographic strata, crossed", description: "the source gives the strata within each area"}
+          - {value: areas, label: "Areas alone, no sociodemographic dimension"}
+          - {value: strata, label: "Sociodemographic strata alone, no areas"}
       - key: area.level
         label: "Geographic level"
         required: true
+        designs: [two_level, areas]
         type: choice
         layout: inline
         spec: "area.label, area.plural, area.variable"
@@ -146,6 +168,7 @@ parts:
       - key: area.include
         label: "Areas included"
         required: true
+        designs: [two_level, areas]
         type: choice
         layout: block
         default: all
@@ -159,6 +182,7 @@ parts:
         help: "Each must be in the data file."
         after: "Tick all that apply."
         required: true
+        designs: [two_level, strata]
         type: multi
         layout: inline
         spec: sociodemographic
@@ -200,7 +224,7 @@ parts:
 
   - heading: "6. Settings"
     note: "Keep the grey defaults unless you have a reason to change them."
-    note_after: "Every area, stratum and outcome is shown, also beyond 25 areas, 12 strata or 2 outcomes, the sizes up to which the layout of the report sheet and the figures has been tested."
+    note_after: "Every area, stratum and outcome is shown, also beyond 25 areas, 12 strata or 2 outcomes, or 36 groups in a design with one grouping, the sizes up to which the layout of the report sheet and the figures has been tested."
     describes: [masking.primary, settings.threshold]
     rows:
       - {key: settings.minn, label: "Smallest stratum size (minn)", alias: "minn", help: "Strata with fewer are left out of the measures that weight each stratum equally.", type: text, default: "10", spec: settings.minn}
@@ -209,7 +233,7 @@ parts:
       - key: masking.sensitivity
         label: "Sensitivity analyses of masked cells"
         alias: "Masked cells"
-        help: "The main analysis leaves masked cells out. Each analysis ticked tests that choice, and runs only for an outcome with masked cells. Untick one only with a reason."
+        help: "The main analysis leaves masked cells out. Each analysis ticked tests that choice, and runs only for an outcome with masked cells. Untick one only with a reason. H2 to H4 apply to areas crossed with strata only, H5 also to the strata alone and H6 also to the areas alone, each with more than one period."
         type: multi
         layout: block
         default: [H2, H3, H4, H5, H6]
@@ -254,7 +278,8 @@ parts:
       - "data that are not public (section 3);"
       - "reports in a language other than English, or a full report in Swedish (the report sheet can be in Swedish);"
       - "an outcome where a higher proportion is not worse, unless an unfavourable proportion is analysed instead;"
-      - "fewer than two areas;"
+      - "fewer than two areas, or fewer than two groups in a design with one grouping;"
+      - "a cross-classification of areas and strata built from one-way tables, which the hub never builds;"
       - "several periods analysed separately in one request;"
       - "a main handling of masked cells other than leaving them out."
     plain_after: "Proportions close to 100% are analysed, but the reports do not treat the ceiling of the scale."

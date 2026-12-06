@@ -20,6 +20,13 @@ and its one source, templates/request_fields.yaml.
    Appendix A with "One" ticked; outcome 2 without its denominator.
 5. The command line: parse ends with STOP and exit 1 on a planted error, no traceback, and writes the answers as YAML
    on the filled example.
+6. v1.5.0 (form version 3, task item a, D7 of the plan): the filled example is read with design two_level; a filled
+   example of design areas (no dimension ticked) and one of design strata (no geographic level ticked, the published
+   table given with DOI, page, number and total) are parsed with no error (clean controls); a form of v1.4.0, generated
+   from its source at the release, is read with design two_level and a note, with no error. Planted errors, each naming
+   its field: design strata with no dimension, design areas with no geographic level, a dimension ticked in design
+   areas, a geographic level ticked in design strata, the page of a published table without its DOI, and a DOI without
+   the number of the table.
 Run: python tests/request/test_request.py [--out <folder>]
 """
 import argparse
@@ -71,7 +78,7 @@ EXPECTED = {
     "outcome3.higher_is_worse": None, "settings.minn": "10", "settings.small_stratum": "30",
     "settings.bootstrap": "500, 7", "masking.sensitivity": ["H2", "H5"],
     "rules.no_stratum_reaches_minn": "stop", "rules.outside_grid": "stop", "rules.outside_grid_meaning": None,
-    "notes": None,
+    "notes": None, "analysis.design": "two_level", "data.pdf_doi": None,
 }
 BLANK_ERRORS = {"requester.name", "requester.organisation", "requester.email", "requester.date", "analysis.short_name",
                 "analysis.purpose", "data.type", "data.confirm", "data.publisher", "data.dataset", "data.file_name",
@@ -193,6 +200,55 @@ def main(argv=None):
             RT.fill(filled, p, texts, ticks)
         _, e2 = RT.parse(p)
         chk(f"planted error: {what} gives an error that names the field", any(msg in x for x in e2), "; ".join(e2)[:400])
+
+    # 6. v1.5.0: the designs and the published table
+    t_areas = dict(TEXTS)
+    t_areas.pop("strata.dimensions_other")
+    k_areas = dict(TICKS, **{"analysis.design": "areas", "strata.dimensions": []})
+    fa = RT.fill(fresh, os.path.join(out, "design_areas.docx"), t_areas, k_areas)
+    aa, ea = RT.parse(fa)
+    chk("v1.5.0 clean control: a filled example of design areas, with no dimension ticked, is parsed with no error",
+        not ea and aa.get("analysis.design") == "areas" and aa.get("strata.dimensions") == [], f"{ea[:3]}")
+    t_strata = dict(TEXTS, **{"data.pdf_doi": "10.1136/bmjopen-2022-063117", "data.pdf_page": "9", "data.pdf_table": "3",
+                              "data.pdf_total": "Table 3, row Sweden"})
+    k_strata = dict(TICKS, **{"analysis.design": "strata", "area.level": []})
+    fs = RT.fill(fresh, os.path.join(out, "design_strata.docx"), t_strata, k_strata)
+    as_, es = RT.parse(fs)
+    chk("v1.5.0 clean control: a filled example of design strata, with no geographic level and with a published table, "
+        "is parsed with no error", not es and as_.get("analysis.design") == "strata" and as_.get("area.level") is None
+        and as_.get("data.pdf_doi") == "10.1136/bmjopen-2022-063117" and as_.get("data.pdf_table") == "3", f"{es[:3]}")
+    new_tags = [t for f in fields if f.get("new_in") for t in
+                ([f"{f['key']}={c['value']}" for c in f["choices"]] if f["type"] in ("choice", "multi") else [f["key"]])]
+
+    def older_form(x):
+        for t in new_tags:
+            x = without_sdt(x, t)
+        return x
+    fo = edit(filled, os.path.join(out, "form_v1.4.0_filled.docx"), older_form)
+    ao, eo = RT.parse(fo)
+    chk(f"v1.5.0 clean control: a form of an earlier release (the filled example without the {len(new_tags)} controls "
+        f"of the rows new in form version 3) is read with design two_level and a note, with no error",
+        not eo and ao.get("analysis.design") == "two_level" and any("earlier release" in n for n in ao.get("_notes", [])),
+        f"{eo[:3]} {ao.get('_notes')}")
+    plants6 = [
+        ("design strata with no dimension", "strata.dimensions (Dimensions): no box ticked", t_strata,
+         dict(k_strata, **{"strata.dimensions": []})),
+        ("design areas with no geographic level", "area.level (Geographic level): no box ticked", t_areas,
+         dict(k_areas, **{"area.level": []})),
+        ("a dimension ticked in design areas", "strata.dimensions (Dimensions): not applicable in the design ticked, areas",
+         t_areas, dict(k_areas, **{"strata.dimensions": ["sex"]})),
+        ("a geographic level ticked in design strata", "area.level (Geographic level): not applicable in the design "
+         "ticked, strata", t_strata, dict(k_strata, **{"area.level": "region"})),
+        ("the page of a published table without its DOI", "data.pdf_doi (DOI): the page, the table or the total of a "
+         "published table is given without the DOI", dict(TEXTS, **{"data.pdf_page": "7"}), TICKS),
+        ("a DOI without the number of the table", "data.pdf_doi (DOI): a published table needs its page and its number",
+         dict(TEXTS, **{"data.pdf_doi": "10.1186/s12913-025-13335-y", "data.pdf_page": "8"}), TICKS),
+    ]
+    for i, (what, msg, texts, ticks) in enumerate(plants6):
+        p = RT.fill(fresh, os.path.join(out, f"planted_design_{i}.docx"), texts, ticks)
+        _, e6 = RT.parse(p)
+        chk(f"v1.5.0 planted error: {what} gives an error that names the field", any(msg in x for x in e6),
+            "; ".join(e6)[:400])
 
     # 5. the command line
     r = subprocess.run([sys.executable, "-m", "hub.request_template", "parse", os.path.join(out, "planted_3.docx")],

@@ -21,6 +21,10 @@ of its answers. From it:
              ticked in a required group or in a group of one choice with a default; a box with a text ("Other:") ticked without its text, or the text given
              without its box; a required field empty; a date not written YYYY-MM-DD; and outcomes of Appendix A that do
              not agree with the number of outcomes, or lack a required field.
+             v1.5.0 (form version 3): a row that lists its designs is required only in them, and a value other than
+             its default in another design is an error; a published table (data.pdf_*) needs its DOI, page and number
+             together; a form of an earlier release, which lacks the rows marked new_in, is read with the default
+             design, two_level, and the answers say so under _notes.
 
 The specification stays in English: the analysis chat writes it from the answers and the data
 (docs/claude/analysis_guide.md). The requester's name, organisation, email and date are returned, and written in no
@@ -493,6 +497,16 @@ def parse(docx_path, path=FIELDS):
             seen[c["tag"]] = c
     by_key = {f["key"]: f for f in fields}
     answers, ticked, filled = {}, {}, {}
+    # v1.5.0 (form version 3): a form of an earlier release lacks the rows marked new_in; it is read with the default
+    # design, and the missing rows are not errors
+    older = not any(t.startswith("analysis.design=") for t in seen)
+    notes = []
+    if older and "analysis.design" in by_key:
+        notes.append("analysis.design: the form has no field Design (a form of an earlier release); read as two_level, "
+                     "areas crossed with sociodemographic strata")
+
+    def skip_missing(f):
+        return older and f.get("new_in")
 
     def text_value(f):
         c = seen[f["key"]]
@@ -510,7 +524,8 @@ def parse(docx_path, path=FIELDS):
             for ch in f["choices"]:
                 t = f"{f['key']}={ch['value']}"
                 if t not in seen:
-                    errors.append(f"{_name(f, ch)}: the box is missing from the document")
+                    if not skip_missing(f):
+                        errors.append(f"{_name(f, ch)}: the box is missing from the document")
                 elif seen[t]["box"] is None:
                     errors.append(f"{_name(f, ch)}: a text field where the form has a check box")
                 elif seen[t]["box"]:
@@ -518,6 +533,9 @@ def parse(docx_path, path=FIELDS):
             ticked[f["key"]] = vals
             continue
         if f["key"] not in seen:
+            if skip_missing(f):
+                answers[f["key"]] = None
+                continue
             errors.append(f"{_name(f)}: the field is missing from the document")
             continue
         v = text_value(f)
@@ -535,10 +553,30 @@ def parse(docx_path, path=FIELDS):
         n = f.get("outcome")
         if n and n > 1:
             used[n] = used.get(n, False) or bool(filled.get(f["key"])) or bool(ticked.get(f["key"]))
+    dvals = ticked.get("analysis.design") or []
+    design = dvals[0] if len(dvals) == 1 else (by_key["analysis.design"].get("default") if "analysis.design" in by_key
+                                                  and (older or not dvals) else None)
+
+    def applies(f):
+        """v1.5.0: a row applies in the designs it lists (all, where it lists none)."""
+        return design is None or design in (f.get("designs") or [design])
+
     for f in fields:
         if f["type"] not in ("choice", "multi"):
             continue
         k, vals = f["key"], ticked[f["key"]]
+        if skip_missing(f) and not vals:
+            answers[k] = f.get("default")
+            continue
+        if not applies(f):
+            dflt = f.get("default")
+            dflt = [] if dflt is None else (dflt if isinstance(dflt, list) else [dflt])
+            if vals and sorted(vals) != sorted(dflt):
+                errors.append(f"{_name(f)}: not applicable in the design ticked, {design} ({', '.join(vals)} ticked); "
+                              f"untick it, or tick the design that has it")
+            answers[k] = (vals if f["type"] == "multi" else (vals[0] if len(vals) == 1 else None)) if vals else (
+                [] if f["type"] == "multi" else None)
+            continue
         need = (f.get("required") or (f["type"] == "choice" and f.get("default") is not None)
                 or (f.get("used_required") and used.get(f.get("outcome"))))
         if f["type"] == "choice" and len(vals) > 1:
@@ -559,9 +597,19 @@ def parse(docx_path, path=FIELDS):
     for f in fields:                                                      # required text fields
         if f["type"] in ("choice", "multi") or f.get("of"):
             continue
-        need = f.get("required") or (f.get("used_required") and used.get(f.get("outcome")))
+        need = (f.get("required") and applies(f)) or (f.get("used_required") and used.get(f.get("outcome")))
         if need and f["key"] in answers and answers[f["key"]] in (None, "", []):
             errors.append(f"{_name(f)}: a required field is empty")
+        if not applies(f) and filled.get(f["key"]):
+            errors.append(f"{_name(f)}: not applicable in the design ticked, {design}; leave it empty, or tick the design "
+                          f"that has it")
+    pdf = {k: answers.get(k) for k in ("data.pdf_doi", "data.pdf_page", "data.pdf_table", "data.pdf_total")}
+    if any(pdf[k] for k in ("data.pdf_page", "data.pdf_table", "data.pdf_total")) and not pdf["data.pdf_doi"]:
+        errors.append("data.pdf_doi (DOI): the page, the table or the total of a published table is given without the DOI "
+                      "of the publication")
+    if pdf["data.pdf_doi"] and not (pdf["data.pdf_page"] and pdf["data.pdf_table"]):
+        errors.append("data.pdf_doi (DOI): a published table needs its page and its number beside the DOI "
+                      "(data.pdf_page, data.pdf_table)")
     count = answers.get("outcomes.count")
     if count == "1":
         for n in sorted(x for x in used if used[x]):
@@ -570,6 +618,8 @@ def parse(docx_path, path=FIELDS):
         errors.append("outcomes.count (Number of outcomes): Two or three is ticked, and Appendix A holds no outcome 2")
     if used.get(3) and not used.get(2):
         errors.append("outcome3 (Outcome 3): Appendix A holds outcome 3 and no outcome 2")
+    if notes:
+        answers["_notes"] = notes
     return answers, errors
 
 

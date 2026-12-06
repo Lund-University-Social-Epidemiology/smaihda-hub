@@ -188,6 +188,10 @@ def check_defaults(text):
                     raw.pop(k_, None)
                 w_ = S.with_defaults(raw)
                 want = w_["mode"] if field == "mode" else w_["rules"][field.split(".", 1)[1]]
+            elif field == "design":                                            # v1.5.0, V25
+                raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
+                raw.pop("design", None)
+                want = S.with_defaults(raw)["design"]
             elif field == "status":                                            # v1.3.0, S1
                 raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
                 raw.pop("status", None)
@@ -578,11 +582,13 @@ def request_section_keys():
 
 def request_pointer_problems(text, name, sections):
     probs = []
-    for m in re.finditer(r"[Ss]ection (\d+) of the request( chooses how)?", text):
+    text = re.sub(r"[ \t]*\n[ \t]*#[ \t]*", " ", text)          # a comment of the YAML template continued on the next line
+    for m in re.finditer(r"[Ss]ection (\d+) of the\s+request", text):
         n = int(m.group(1))
+        line = text[max(0, m.start() - 120):m.end() + 40]
         if n not in sections:
             probs.append(f"{name}: section {n} of the request does not exist")
-        elif m.group(2) and "analysis.mode" not in sections[n]:
+        elif re.search(r"chooses how|how the analysis chat stops|exceptions \| steps", line) and "analysis.mode" not in sections[n]:
             probs.append(f"{name}: section {n} of the request does not choose the mode (analysis.mode)")
     return probs
 
@@ -592,9 +598,13 @@ g0 = []
 for path in current_documents():
     g0 += request_pointer_problems(open(path, encoding="utf-8").read(), os.path.relpath(path, ROOT), RSEC)
 g1 = request_pointer_problems("**The mode.** Section 1 of the request chooses how the assistant stops:", "planted", RSEC)
+g1 += request_pointer_problems(readf("templates", "spec_template.yaml").replace(
+    "how the analysis chat stops, from section 2 of the", "how the analysis chat stops, from section 1 of the", 1),
+    "planted, the template", RSEC)
 check("g: every 'section <n> of the request' of the current documents names a section of the request, and the one "
       "that chooses the mode holds analysis.mode (clean control)", not g0, "; ".join(g0))
-check("g, planted error: 'Section 1 of the request chooses how the assistant stops' is found", len(g1) == 1, "; ".join(g1))
+check("g, planted errors: 'Section 1 of the request chooses how the assistant stops' (the user guide) and 'from "
+      "section 1 of the request' beside the mode (the specification template) are each found", len(g1) == 2, "; ".join(g1))
 
 # 12c. the diagram (i.1)
 SVG = os.path.join(ROOT, "docs", "figures", "hub_overview.svg")

@@ -6,6 +6,9 @@
 id: SOURCE-YYYYMMDD-short-name          # <SOURCE>-<YYYYMMDD>-<short name>, assigned at intake; the date of the intake
 purpose: >-
   One or two sentences: what the analysis is for.
+design: two_level                      # two_level | areas | strata (v1.5.0, V25; default two_level): areas crossed
+                                       # with sociodemographic strata, the areas alone (no sociodemographic block), or
+                                       # the strata alone (no area block); from section 4 of the request
 level: standard                        # standard | publication (publication adds SI-5, SI-4b, the full ESS figure set, the Stata kit)
 report_language: en                    # the report sheet: en, or sv with the Swedish words of the sv blocks below; the
                                        # full report, the data report and the log are in English; sv also writes the
@@ -14,7 +17,7 @@ status: preliminary                    # preliminary | final (default final): th
                                        # commented line with its question; written by the user's decision, the log
                                        # records it as USER, and a preliminary analysis says so on the report sheet,
                                        # in the full report, in the analysis log and in the registry row
-mode: exceptions                       # exceptions | steps (v1.4.0): how the analysis chat stops, from section 1 of the
+mode: exceptions                       # exceptions | steps (v1.4.0): how the analysis chat stops, from section 2 of the
                                        # request; a specification without it has steps, the flow of v1.3.0
 rules:                                 # (mode exceptions) the rule of the request for each case that only the data show
   no_stratum_reaches_minn: stop        # stop | minn_1 (then settings.minn: 1): an area in which no stratum reaches
