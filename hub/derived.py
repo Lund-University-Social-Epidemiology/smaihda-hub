@@ -82,6 +82,7 @@ import csv
 import json
 import os
 import sys
+import warnings
 
 import numpy as np
 
@@ -242,8 +243,8 @@ def derive(rows, outcome, region_name, sd_label):
     # D10: the identities of the standardised block with the engine
     assert dcmp["K_std"] == Ks and abs(pstar - dcmp["pbar_s"]) < 1e-12, "p* and K_std differ from the engine"
     assert abs(vCs - dcmp["V_A_s"]) < 1e-12 and abs(vGs + vMs - dcmp["V_SD_s"]) < 1e-12, "the decomposition differs from the engine"
-    assert abs(sm.auc(np.ones(len(areas)), np.array([ear[c] for c in areas])) - sm.auc_area_ear(area, n, p)) < 1e-12, \
-        "the EARs differ from those of the engine's coAUC*EAR"
+    assert ONE or abs(sm.auc(np.ones(len(areas)), np.array([ear[c] for c in areas])) - sm.auc_area_ear(area, n, p)) < 1e-12, \
+        "the EARs differ from those of the engine's coAUC*EAR"                   # D11: no EAR with one grouping
     S.update(VPC_ASD_noise=float(cf["VPC_ASD_s"] - cf["VPC_ASD_c"]), VPC_A_crude=float(cf["VPC_A"]), VPC_ASD_crude=float(cf["VPC_ASD"]),
              VPC_A_std_unc=float(cf["VPC_A_s"]), VPC_ASD_std_unc=float(cf["VPC_ASD_s"]), VPC_A_std_c=float(cf["VPC_A_c"]),
              VPC_ASD_std_c=float(cf["VPC_ASD_c"]), VPC_SD_std_c=float(cf["VPC_SD_c"]))
@@ -351,7 +352,10 @@ def run(spec_path, outdir, engine_dir=None):
         with open(run_engine.table_path(spec, outdir, al), encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh))
         names = {r["cntry"]: r["area_label"] for r in rows}
-        d = derive(rows, al, lambda c: names[c], lambda s: labels[s])
+        with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
+            if ONE:                                   # D11: a group below minn has no EAR, which is not written
+                warnings.simplefilter("ignore", RuntimeWarning)
+            d = derive(rows, al, lambda c: names[c], lambda s: labels[s])
         for c in d["cells"]:
             c["reading"] = reading(c)
         if ONE:                                                                                         # D11

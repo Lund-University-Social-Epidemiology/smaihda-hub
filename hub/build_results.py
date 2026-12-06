@@ -421,8 +421,9 @@ def build(spec_path, outdir):
         out = []
         for g in list(regs.values()) + [tot]:
             out.append(dict(cntry=g["cntry"], area_name=g["area_name"], area=g["area"], group=g["group"], N=g["n"], cases=g["cases"],
-                            pct={dn: {str(k): 100 * v / g["n"] for k, v in cd.items()} for dn, cd in g["cat"].items()},
-                            pct_cases=100 * g["cases"] / g["n"]))
+                            pct={dn: {str(k): 100 * v / g["n"] if g["n"] else None for k, v in cd.items()}
+                                 for dn, cd in g["cat"].items()},
+                            pct_cases=100 * g["cases"] / g["n"] if g["n"] else None))           # R21: a masked area
         ARR["table1"][al] = out
         for d in dims:
             for k in idx_of[d["name"]].values():

@@ -50,6 +50,11 @@ Planted errors, each on the run whose configuration it needs, with the run itsel
 B5: with one period and masked cells, Table SI-3 shows H5 and H6 once; with several periods both (clean control).
 S1 and A6: without status the draft holds a commented line with its question and the log gives DEFAULT; with status
 written the log gives USER.
+v1.5.0 (task item c; D4 and D5 of the plan): four more runs, design areas and design strata (tests/synthetic/make_one.py)
+with four quarters and with one, each passing every check of the run, its sheet inside the page, Questions 2 and 4 not
+applicable; the handling of the masked cells (H6 in areas, H5 in strata) runs with four quarters and is recorded as not
+run, with its reason, with one. Two more: design areas with two outcomes and design strata with three on one sheet, measured
+by hub/measure_sheet.py with no text block beyond its column.
 Run: python tests/matrix/test_matrix.py [--out <folder>]
 """
 import argparse
@@ -490,8 +495,66 @@ def main(argv=None):
         f"leaving out five of the six areas is refused, since one area would remain",
         bool(i7) and "Left out on the decision of the user: Region F" in full7 and "1 area remains" in msg, msg[:200])
 
+    # v1.5.0 (task item c; D4 and D5): runs of both designs with one grouping, with several periods and with one, end to
+    # end with every check of the run (the full report, the figures, the report sheet with its layout and the sentences
+    # of Questions 2 and 4); with one period the handling of the masked cells is not run, and the output says why
+    sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
+    import make_one  # noqa: E402
+    one = make_one.write(os.path.join(out, "one_grouping"), ["one_areas", "one_strata"])
+    for name, sp1 in one.items():
+        for periods in ("several", "one"):
+            x = yaml.safe_load(open(sp1, encoding="utf-8"))
+            if periods == "one":
+                x["period"]["periods"] = ["2026-Q3"]
+                x["id"] += "-q3"
+            dd = os.path.join(out, "one_grouping", f"{name}_{periods}")
+            shutil.rmtree(dd, ignore_errors=True)
+            os.makedirs(dd)
+            shutil.copy(os.path.join(os.path.dirname(sp1), x["source"]["files"][0]["path"]), dd)
+            px = M.write_spec(x, os.path.join(dd, "spec.yaml"))
+            try:
+                run_analysis.run(px, os.path.join(dd, "out"), pdf=False, package=False, skip_manifest=True)
+                sx = specmod.load(px)
+                sh = read(os.path.join(dd, "out", f"{sx['id']}_report_sheet.html"))
+                full = read(os.path.join(dd, "out", f"{sx['id']}_full_report.md"))
+                sens = json.load(open(os.path.join(dd, "out", f"{sx['id']}_sensitivity.json"), encoding="utf-8"))
+                h = "H6" if name == "one_areas" else "H5"
+                ran = [v["tag"] for v in sens["outcomes"]["ev"]["versions"]]
+                nr = [v["tag"] for v in sens["outcomes"]["ev"]["not_run"]]
+                fl = C.check_sheet_layout([os.path.join(dd, "out", f"{sx['id']}_report_sheet.html")], required=False)[0]
+                ok = ((h in ran) if periods == "several" else (h in nr and h not in ran)) and fl == 0 \
+                    and sh.count(C.NOT_APPLICABLE["en"]) == 2 and full.count(C.NOT_APPLICABLE["en"]) >= 2
+                chk(f"design {sx['design']}, {periods} period{'s' if periods == 'several' else ''}: the run passes every "
+                    f"check, the sheet lies inside its page, Questions 2 and 4 are not applicable, and {h} is "
+                    f"{'run' if periods == 'several' else 'not run, with its reason'}", ok, f"{ran} {nr} {fl}")
+            except Exception as e:                                   # noqa: BLE001
+                chk(f"design {name}, {periods} periods: the run passes every check", False, str(e)[:300])
+
+    # v1.5.0: the sheets of one grouping with two and three outcomes, measured by hub/measure_sheet.py (build prompt: a change
+    # of the report sheet is measured on the sheets with two or three outcomes)
+    from hub import measure_sheet
+    for name, k_ in (("one_areas", 2), ("one_strata", 3)):
+        x = yaml.safe_load(open(one[name], encoding="utf-8"))
+        o0 = x["outcomes"][0]
+        x["outcomes"] = [dict(o0, alias=f"e{'abc'[i]}", label=f"Event {'ABC'[i]}") for i in range(k_)]
+        x.pop("report", None)
+        x["report"] = {}
+        x["id"] += f"-{k_}out"
+        dd = os.path.join(out, "one_grouping", f"{name}_{k_}_outcomes")
+        shutil.rmtree(dd, ignore_errors=True)
+        os.makedirs(dd)
+        shutil.copy(os.path.join(os.path.dirname(one[name]), x["source"]["files"][0]["path"]), dd)
+        px = M.write_spec(x, os.path.join(dd, "spec.yaml"))
+        try:
+            run_analysis.run(px, os.path.join(dd, "out"), pdf=False, package=False, skip_manifest=True)
+            n_m, l_m = measure_sheet.measure([os.path.join(dd, "out", f"{x['id']}_report_sheet.html")])
+            chk(f"design {x['design']}, {k_} outcomes on one sheet: the run passes every check, and hub.measure_sheet finds "
+                f"no text block beyond its column", n_m == 0, "; ".join(l_m[:3]))
+        except Exception as e:                                       # noqa: BLE001
+            chk(f"design {x['design']}, {k_} outcomes on one sheet: the run passes every check", False, str(e)[:300])
+
     npass = sum(ok for _, ok, _ in res_)
-    print(f"matrix/test_matrix: {npass} of {len(res_)} checks passed (8 runs; output in {out})")
+    print(f"matrix/test_matrix: {npass} of {len(res_)} checks passed (14 runs; output in {out})")
     return 0 if npass == len(res_) else 1
 
 

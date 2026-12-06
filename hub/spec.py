@@ -265,7 +265,8 @@ def _err(errors, msg):
 
 
 TESTED = {"areas": (3, 25), "strata": (2, 12), "outcomes": (1, 2)}   # rendered in the tests (VT, Malmö, S8, synthetic)
-TESTED_ONE = {"groups": (2, 36), "outcomes": (1, 2)}   # V25 (v1.5.0): one grouping, rendered in the tests (PDF, synthetic)
+TESTED_ONE = {"groups": (4, 36), "outcomes": (1, 3)}   # V25 (v1.5.0): one grouping, rendered and measured in the tests
+                                                        # (tests/golden/pdf/, tests/synthetic/make_one.py, tests/matrix/)
 
 
 def scope_warnings(spec):
@@ -281,7 +282,12 @@ def scope_warnings(spec):
         tested = TESTED_ONE
     out = []
     for k, (lo, hi) in tested.items():
-        if not lo <= have[k] <= hi:
+        if not lo <= have[k] <= hi and tested is TESTED_ONE:
+            out.append(f"{have[k]} {k}, outside the tested range {lo} to {hi}: the report sheet (page 1) and Figure 3a have "
+                       f"not been checked for layout at this size. Question for the user: how should the sheet and the "
+                       f"figures present the groups (all of them, the highest and lowest, one sheet per part of them, or the "
+                       f"full report only)? the hub renders all of them; anything else is a request for a later version")
+        elif not lo <= have[k] <= hi:
             out.append(f"{have[k]} {k}, outside the tested range {lo} to {hi}: the report sheet (page 1), Figure S2 (one "
                        f"spoke per area) and the heatmaps have not been checked for layout at this size. Question for the "
                        f"user: how should the sheet and the figures present the areas and strata (all of them, the highest "

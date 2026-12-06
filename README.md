@@ -1,6 +1,6 @@
 # smaihda-hub
 
-**What the hub is.** You give it a published table of health statistics, or open survey data, with a share of cases (a binary outcome) by area and by sociodemographic group. It gives you back an analysis by Simple-Means MAIHDA (S-MAIHDA), which describes how much of the differences between individuals the areas and the intersectional strata structure (Merlo et al. 2026, doi:10.64898/2026.08.17.26360592). Only statistics already published in aggregated form and open anonymised survey data are analysed.
+**What the hub is.** You give it a published table of health statistics, or open survey data, with a share of cases (a binary outcome) by area and by sociodemographic group. It gives you back an analysis by Simple-Means MAIHDA (S-MAIHDA), which describes how much of the differences between individuals the areas and the intersectional strata structure (Merlo et al. 2026, doi:10.64898/2026.08.17.26360592). Where the source reports the areas alone or the sociodemographic strata alone, as a one-way table of a published article or report does, the analysis has that grouping alone, and the hub reads such a table from its PDF and checks every printed share and total. Only statistics already published in aggregated form and open anonymised survey data are analysed.
 
 **What you receive.** A package with:
 - a file of locked results: every measure with its interval and its provenance;

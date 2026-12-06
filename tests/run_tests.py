@@ -32,7 +32,7 @@ PY = sys.executable
 # what it checks
 TESTS = [
     ("unit/test_keys", "fast", ["tests/unit/test_keys.py"],
-     "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file."),
+     "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file. v1.5.0 (D3): planted keys of Questions 2 and 4 and of the level held at one value in designs areas and strata, refused by hub/build_results.py and hub/check_report.py, with clean controls in two_level and the keys of the groups."),
     ("unit/test_spec", "fast", ["tests/unit/test_spec.py"],
      "The specification of hub/spec.py on the golden VT spec: its defaults, the pairing of twin_dimension, the masking "
      "handlings, sensitivity_extra and weights, and the lock (a change after locking is caught), each refusal with its "
@@ -172,7 +172,7 @@ TESTS = [
      "analysed case, the microdata one stated for the published direction and converted; the locked keys equal the spec "
      "and the comparisons recomputed from the arrays, the full report, the report sheet (one line, the legend, Question 1) "
      "and the analysis log state it, and the labels of both report sheets, rendered as PDF, lie inside their column and "
-     "the page."),
+     "the page. v1.5.0: the known structure of equal shares in design areas and in design strata, with the same tolerances for the groups."),
     ("minn/test_minn", "fast", ["tests/minn/test_minn.py", "--out", "{out}"],
      "Strata below settings.minn, hand-computed with exact fractions (3 areas by 3 strata, one stratum of 5 individuals "
      "below minn = 10, one of 10 below small_stratum = 15, level publication): every scalar and array value of the "
@@ -181,7 +181,7 @@ TESTS = [
      "crude partition and Tjur reading, the coAUC and the classification; a null decomposition and its own share and "
      "Wilson interval for the stratum below minn); the identities of the derived quantities with the engine; the figures "
      "and the full report by the rule; minn = 1 puts every stratum in every measure; example areas below minn stop the "
-     "run (R14); a stratum that reaches minn in no area stops the build (B11)."),
+     "run (R14); a stratum that reaches minn in no area stops the build (B11). v1.5.0: a group below minn in design areas and in design strata leaves the coAUC* (hand-computed) and enters the coAUC, with no stop."),
     ("golden/s8/test_toy", "fast", ["tests/golden/s8/test_toy.py", "--out", "{out}"],
      "The toy example of S8 File (3 areas by 2 strata): the hub, run end to end, gives every measure, variance and "
      "cell value that the spreadsheet computes by formula, within 1e-9, and the check cells of the spreadsheet are 0."),
@@ -204,7 +204,7 @@ TESTS = [
      "eleventh set; on every base the report sheet, the full report with its captions and Figure 1 name the periods of "
      "the analysis, with the range and the count of the source planted on the sheet and found. v1.4.0 (F2): an eighth "
      "base, the monthly export with the status preliminary, rerun_of, two known breaks and a left-out region-month; "
-     "(J5) in mode exceptions with both rules of the request applied, minn 1 and the units outside the grid declared."),
+     "(J5) in mode exceptions with both rules of the request applied, minn 1 and the units outside the grid declared. v1.5.0: two more bases, design areas and design strata over four quarters with masked cells, with every word set and every count 1."),
     ("swedish/test_swedish", "fast", ["tests/swedish/test_swedish.py", "--out", "{out}"],
      "The report sheet in Swedish (v1.1.0): the golden VT and Malmö cases and the long table of the second structure, "
      "with their Swedish words, run end to end with every check passed, the Swedish sheet among them (every number in its "
@@ -220,7 +220,7 @@ TESTS = [
      "passes the grammar and the vocabulary; every Swedish sheet names the periods of the analysis, with the range and "
      "the count of the source planted and found. v1.4.0 (F2): a sixth run, the monthly export with the status "
      "preliminary, rerun_of, two known breaks and a left-out region-month, with their Swedish words, through the grammar "
-     "with every word set and every count 1, and the vocabulary."),
+     "with every word set and every count 1, and the vocabulary. v1.5.0: two more runs, design areas and design strata with their Swedish words, through the vocabulary, the grammar with every word set and every count 1, and the layout."),
     ("matrix/test_matrix", "fast", ["tests/matrix/test_matrix.py", "--out", "{out}"],
      "The configurations of a specification in a pairwise design (v1.3.0, T1 and T2): eight runs cover every pair of "
      "values of level, example areas, masked cells (none, masked, masked with no handling), units outside the stratum "
@@ -240,12 +240,20 @@ TESTS = [
      "columns with its mode and the review Pending; planted: the sentence or the log row of a rule removed, a sentence "
      "written where none applies (C29), and a specification in mode exceptions without the status or units.person, "
      "refused before it is locked. Each data report lists the words of the reports, with a Swedish column for a Swedish "
-     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied."),
+     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied. v1.5.0: design areas and design strata with four quarters and with one, every check passed, Questions 2 and 4 not applicable, H6 or H5 run or recorded as not run with its reason; and their sheets with two and three outcomes, measured by hub/measure_sheet.py."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "
      "the review of the wording planted in the golden VT reports, and a stratum that cannot wrap, longer than its "
-     "column, planted in the golden VT sheet, must be caught; the counts by kind are given below."),
+     "column, planted in the golden VT sheet, must be caught; the counts by kind are given below. v1.5.0 (D5): the sentences of Questions 2 and 4 with one grouping, a value in their place, a sentence about the decomposition and one about the level held at one value, each found, with both designs as clean controls."),
+    ("golden/pdf/test_auc", "golden", ["tests/golden/pdf/test_auc.py", "--out", "{out}"],
+     "The designs with one grouping on tables of published articles (v1.5.0, task item e; D10): the four analyses of "
+     "tests/golden/pdf/specs/ (BMJ Open 2023 Tables 2 and 3 as no use of statins, the complement of D15, and BMC Health Serv "
+     "Res 2025 Tables 5 and 6 as published) run in full at level standard with every check passed; the coAUC of each "
+     "grouping, rounded to three decimals, equals the AUC printed on the table's own line for the model with that grouping "
+     "alone, read from the text layer; the reference of the full model (BMJ) is refused (planted); Questions 2 and 4 read "
+     "the sentence of D5 and no keys file holds a key of them or of the level held at one value; the sheets with 21, 24 "
+     "and 36 groups measured by hub/measure_sheet.py."),
     ("golden/vt/test_build", "golden", ["tests/golden/vt/test_build.py", "--out", "{out}"],
      "From the raw extract of 17 September 2026: the stratum tables, margins, masking and data report of the VT "
      "package v1.9.1, with the confirmed record-system changes flagged (Södermanland September 2025 in both phases, "

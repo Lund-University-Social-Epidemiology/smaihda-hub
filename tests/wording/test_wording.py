@@ -79,6 +79,9 @@ rendered with every word set and every count 1; check_person_sentence() passes o
 true), and finds the sentence removed from the first and planted in the second.
 v1.4.0 (J5): the eighth base is in mode exceptions with both rules of the request applied (minn 1, and the units outside
 the grid declared), so that their sentences in "Data and strata" are rendered with every word set and every count 1.
+v1.5.0 (task item c; D5): two more bases, the designs with one grouping (tests/synthetic/make_one.py): design areas and
+design strata over four quarters with masked cells, a benchmark and an area-quarter not reported, so that every sentence
+of the reports with one grouping is rendered with every word set and every count 1.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
 import argparse
@@ -99,6 +102,7 @@ sys.path.insert(0, ROOT)
 import run_analysis  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
 import make_sdb  # noqa: E402
+import make_one  # noqa: E402
 from hub import build_strata, check_report as C, keys as K, report_full, report_sheet, spec as specmod  # noqa: E402
 
 EXTRA = {
@@ -279,11 +283,11 @@ def data_one(rep):
 def render(R, spec, out, pid, figures, one=False):
     """The full report (Markdown), the report sheet (HTML text) and the data report of a spec on the results R;
     one=True (v1.0.1): every count of the data report set to 1, and the lines of Figure 1."""
-    blocks = report_full.Report(R, spec, figures).build()
+    blocks = report_full.report_class(spec)(R, spec, figures).build()                      # v1.5.0: by design
     rendered, rows = report_full.render(R, blocks)
     full = report_full.to_markdown(rendered)
     outs = spec["outcomes"]
-    sheets = [report_sheet.Sheet(R, spec, outs[i:i + 3]).document() for i in range(0, len(outs), 3)]
+    sheets = [report_sheet.sheet_class("en", spec)(R, spec, outs[i:i + 3]).document() for i in range(0, len(outs), 3)]
     with open(os.path.join(out, f"{pid}_data_report.json"), encoding="utf-8") as f:
         rep = json.load(f)
     data = build_strata.data_report_md(spec, data_one(rep) if one else rep)
@@ -333,6 +337,8 @@ def main(argv=None):
              ("statistical database, one year", sdb_spec(os.path.join(out, "specs", "sdb_year"), True)),
              ("statistical database, months 2 to 5, with the record fields",                              # v1.4.0, F2
               sdb_spec(os.path.join(out, "specs", "sdb_record"), False, record=True))]
+    one = make_one.write(os.path.join(out, "specs", "one_grouping"), ["one_areas", "one_strata"])    # v1.5.0, D5
+    bases += [("design areas, four quarters", one["one_areas"]), ("design strata, four quarters", one["one_strata"])]
     n_one, n_one_texts = 0, 0
     total, texts = 0, 0
     sheet_files = []

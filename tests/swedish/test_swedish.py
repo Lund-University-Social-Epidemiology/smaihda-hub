@@ -39,6 +39,10 @@ approved by Johan at STOP A, 2026-11-23).
 8. v1.4.0 (W1): Question 2 of the Swedish VT sheet reads "störst för <stratum>", and, with the words of its top stratum
    replaced by "med hög inkomst", "störst i stratumet (med hög inkomst)", which passes check_wording_sv(); the planted
    "störst för med hög inkomst" is found.
+9. v1.5.0 (task item c; D5): two more runs, the designs with one grouping (tests/synthetic/make_one.py) with their Swedish
+   words, end to end with the PDF: the Swedish sheet of one grouping (the phrases one_* of hub/sv.py, "Ej tillämplig:
+   källan redovisar inte strata uppdelade på områden." for Questions 2 and 4) passes the closed vocabulary, the grammar
+   with every word set and every count 1, and the layout.
 Run: python tests/swedish/test_swedish.py [--out <folder>]
 """
 import argparse
@@ -172,8 +176,11 @@ def main(argv=None):
     res = []
     chk = lambda name, ok, d="": res.append((name, bool(ok), d))
     runs = {}
+    sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
+    import make_one  # noqa: E402
+    one = make_one.write(os.path.join(out, "one_grouping"), ["one_areas", "one_strata"])            # v1.5.0, D5
     # 1. the runs
-    for name, path in CASES:
+    for name, path in CASES + [("design areas", one["one_areas"]), ("design strata", one["one_strata"])]:
         d = os.path.join(out, re.sub(r"\W+", "_", name))
         sp_path = sdb_spec(name, os.path.join(d, "spec")) if path is None else sv_spec(name, path, os.path.join(d, "spec"))
         o = os.path.join(d, "run")
@@ -211,11 +218,12 @@ def main(argv=None):
         nen = numbers(visible(hen, False).replace(lic, " "), "en")
         diff = (nsv - nen) + (nen - nsv)
         chk(f"{name}: the Swedish and the English sheet carry the same {sum(nsv.values())} numbers (multiset)",
-            not diff and sum(nsv.values()) > 50, str(dict(list(diff.items())[:8])))
+            not diff and sum(nsv.values()) > (20 if specmod.one_grouping(sp) else 50), str(dict(list(diff.items())[:8])))
         en_spec = copy.deepcopy(sp)
         en_spec["report_language"] = "en"
         R = K.Results(rj, sp)
-        same = all(RS.Sheet(R, sp, sp["outcomes"][i:i + 3]).document() == RS.Sheet(K.Results(rj, en_spec), en_spec,
+        SC = RS.sheet_class("en", sp)                                                      # v1.5.0: by design
+        same = all(SC(R, sp, sp["outcomes"][i:i + 3]).document() == SC(K.Results(rj, en_spec), en_spec,
                    en_spec["outcomes"][i:i + 3]).document() for i in range(0, len(sp["outcomes"]), 3))
         chk(f"{name}: the English sheet of the Swedish spec equals that of the spec without its Swedish words", same)
         # 6. v1.2.0, item 5: the Swedish sheet names the periods of the analysis (C20, check_period_range, lang sv)
@@ -251,7 +259,7 @@ def main(argv=None):
             strata = list(K.stratum_texts(s2, "sv")[1].values())
             bad = []
             for i in range(0, len(s2["outcomes"]), 3):
-                sh = RS.SheetSV(R, s2, s2["outcomes"][i:i + 3])
+                sh = RS.sheet_class("sv", s2)(R, s2, s2["outcomes"][i:i + 3])
                 h = sh.document()
                 stem = re.sub(r"\W+", "_", f"{name}__{wn}_{i // 3 + 1}")
                 hp = os.path.join(out, "sheets", stem + ".html")

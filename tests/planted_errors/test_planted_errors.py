@@ -27,6 +27,9 @@ control. The planted error of a hyphen that joins a word of more than one word (
 tests/wording/test_wording.py, on a sheet whose dimensions include "age group".
 Unchanged: the 13 tests of VT, each with the exit status and the message that must appear.
 
+v1.5.0 (task item c; D5 of the plan): the full report and the report sheet of design areas and design strata pass
+check_one_grouping() (clean controls), and each planted error is found: a value in place of the sentence of Question 2,
+in the full report and on the sheet, a sentence about the decomposition, and one about the level held at one value.
 Run: python tests/planted_errors/test_planted_errors.py [--out <folder with the golden VT run>]
 Without --out, or where the folder holds no locked results, the golden VT chain is run first (about 2 minutes).
 """
@@ -241,6 +244,47 @@ def toolkit_errors(out):
     return res
 
 
+def one_grouping_errors(out):
+    """v1.5.0 (task item c; D5 of the plan): the full report and the report sheet of design areas and design strata
+    (tests/synthetic/make_one.py) pass check_one_grouping() (clean controls); planted, each found: a value in place of the
+    sentence of Question 2 or 4, in the full report and on the sheet; a sentence about the level held at one value, the
+    area alone in design strata and the strata within the areas in design areas; a sentence about the decomposition (CCI)
+    in either. The planted keys of Questions 2 and 4 and of the level held at one value are in tests/unit/test_keys.py."""
+    sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
+    import make_one  # noqa: E402
+    res = []
+    one = make_one.write(os.path.join(out, "one_grouping"), ["one_areas", "one_strata"])
+    na = C.NOT_APPLICABLE["en"]
+    for name, sp1 in one.items():
+        o = os.path.join(out, "one_grouping", "run_" + name)
+        try:
+            run_analysis.run(sp1, o, pdf=False, package=False, skip_manifest=True)
+        except Exception as e:                                         # noqa: BLE001
+            res.append((f"one_grouping_run_{name}", False, str(e)[:200], ""))
+            continue
+        sx = specmod.load(sp1)
+        d = sx["design"]
+        full = open(os.path.join(o, f"{sx['id']}_full_report.md"), encoding="utf-8").read()
+        sh = open(os.path.join(o, f"{sx['id']}_report_sheet.html"), encoding="utf-8").read()
+        n1, l1 = C.check_one_grouping(sx, full)
+        n2, l2 = C.check_one_grouping(sx, sh, "en", "sheet")
+        res.append((f"one_grouping_clean_{d}", n1 == 0 and n2 == 0, f"{n1} {n2}", "\n".join(l1 + l2)))
+        at = full.index("### Question 2")
+        q2 = full.index(na, at)
+        planted = {
+            f"one_grouping_{d}_value_in_place_report": (full[:q2] + "The CMI was 3.2%." + full[q2 + len(na):], "report"),
+            f"one_grouping_{d}_value_in_place_sheet": (sh.replace(na, "In 4 of 12 strata the difference departed.", 1), "sheet"),
+            f"one_grouping_{d}_decomposition_sentence": (full.replace("## Methods\n\n", "## Methods\n\nThe CCI was small. ", 1),
+                                                         "report"),
+            f"one_grouping_{d}_level_held_at_one_value": (
+                full.replace("## Methods\n\n", "## Methods\n\nThe coAUC* of the area alone was low. " if d == "strata"
+                             else "## Methods\n\nThe strata within the areas differed. ", 1), "report")}
+        for pname, (txt, kind_) in planted.items():
+            n, lines = C.check_one_grouping(sx, txt, "en", kind_)
+            res.append((pname, n >= 1 and txt != (full if kind_ == "report" else sh), f"{n} findings", "\n".join(lines)))
+    return res
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=None)
@@ -394,12 +438,14 @@ def main(argv=None):
     results += toolkit_errors(out)
     results += benchmark_errors(out)
     results += wording_errors(R, spec, base, keys, h)
+    results += one_grouping_errors(out)                                                      # v1.5.0, D5 (C32)
 
     # the kind of each check (Johan's review of part 7c, item 4): a planted error that must fail, the swapped numbers
     # that must give the CONTEXT warning, or a clean control that must pass
     CONTROLS = {"clean", "working_appendix_ignored", "references_ignored", "sheet_clean", "figures_clean",
                 "spec_unchanged_after_lock", "manifest_matches", "engine_commit_pinned", "benchmark_text_clean",
-                "benchmark_sheet_clean", "wording_clean_report", "wording_clean_sheet", "sheet_layout_clean"}
+                "benchmark_sheet_clean", "wording_clean_report", "wording_clean_sheet", "sheet_layout_clean",
+                "one_grouping_clean_areas", "one_grouping_clean_strata"}
     WARNINGS = {"swapped_numbers"}
     kind = lambda n: "control" if n in CONTROLS else "warning" if n in WARNINGS else "error"
     nfail = 0

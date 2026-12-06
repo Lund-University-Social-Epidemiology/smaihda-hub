@@ -51,6 +51,7 @@ Bands of coAUC\* and coAUC: absent, very small, small, moderate, large, very lar
 
 - Excess risk and excess cases are not reported. The toolkit has no key for them.
 - **Direction of the outcome.** The toolkit analyses outcomes where a higher share is worse (the scope of the hub). Where the published indicator has the other direction, the outcome inverts it (the waiting-time study counts waits over 90 days in place of the published share within 90 days), and the Methods and the table headings state the direction. Where the source publishes only the favourable count, the hub forms the analysed case as the denominator minus it (`outcomes[].case_from: complement`, v1.5.0), and the definition of the outcome says once that the analysed case is the complement of the published indicator. The shares, the EAR, the range of Question 1, the benchmark and the classification of Question 6 depend on the direction; the VPC, the corrected VPC\*, coAUC and coAUC\* and their intervals do not (`tests/unit/test_complement.py`). An outcome whose direction is not a judgement is worded as a share where a higher share is worse, and the text says so.
+- **One grouping.** In design areas or design strata (`design` of the specification, v1.5.0) the groups are the areas alone or the strata alone, and the reports answer Questions 1, 3, 5 and 6 for them. Questions 2 and 4 read "Not applicable: the source does not report the strata by area." (on a Swedish sheet "Ej tillämplig: källan redovisar inte strata uppdelade på områden."), never a value. No text names a measure of the level held at one value (the area alone in design strata, the strata within the areas in design areas) or of the decomposition (CCI, G, CMI, the EAR, the ARD and the modification components), and no keys file holds a key of them (`hub/check_report.py`, C30 and C32; `KEYS.md`, column Designs).
 - **Benchmark.** A benchmark applies to the analysed case and is met at or below it. A benchmark stated for the published direction is converted, and the text gives both values as the specification records them.
 - **Masked cells** are informative missingness, not missing completely at random. The meaning of each code comes from the source profile and its source (for Socialstyrelsen's statistical database, "X" masked within an area-period and "--" an area-period with missing data, Socialstyrelsen, answer of 2026-11-05 (follow-up answers of 2026-11-13), on the waiting-time database of specialised care). The codes of a profile of `profiles/` that states their meaning and source are settled: an analysis chat does not ask about them, and a request need not state them. A profile file of an analysis needs a source for each of its codes.
 - **A single period.** With one period, an area-period is an area: an area that the source does not report has no total and no stratum and stops the build (`hub/build_strata.py`, B10 or B11), and the anomaly rule compares the share of each area in the national total with the same share as its median and cannot flag. A text says neither.
@@ -123,6 +124,11 @@ With `report_language: sv` the report sheet is written in Swedish; the full repo
 | complete case | fullständiga fall (complete case) |
 | pooled | sammanslagna |
 | an approximate guide | en ungefärlig vägledning |
+| Not applicable: the source does not report the strata by area. | Ej tillämplig: källan redovisar inte strata uppdelade på områden. |
+| Is the pattern of the strata the same in every area? | Är mönstret mellan strata detsamma i varje område? |
+| How much of the heterogeneity between &lt;units&gt; is structured by &lt;groups&gt;? | Hur mycket av variationen mellan &lt;enheter&gt; struktureras av &lt;grupper&gt;? |
+| How well are &lt;cases&gt; classified by &lt;groups&gt;? | Hur väl klassificeras &lt;fall&gt; av &lt;grupper&gt;? |
+| high-risk &lt;groups&gt; | &lt;grupper&gt; med hög risk |
 
 ## Left out of the VT writing rules, and why
 

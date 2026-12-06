@@ -15,6 +15,8 @@ The full report is written by `hub/report_full.py` from the locked results file,
 | Provenance | SHA-256 of the specification, the data files and the stratum tables, toolkit and engine with commits and file hashes, environment | `Report.provenance()` |
 | References | Not checked | `REFERENCES` |
 
+With one grouping (`design: areas` or `design: strata`, v1.5.0), `ReportOne` of `hub/report_full.py` writes the same sections for the groups: Questions 1, 3, 5 and 6 for the groups, Questions 2 and 4 with the sentence "Not applicable: the source does not report the strata by area.", the tables that apply (Tables 1, 4, 5 and 6, Table A in design areas, Tables B, SI-3, SI-5 and S1) and Figures 1, 3a and S9. An outcome whose analysed case is the complement of the published count says so once, in its definition in the Analysis summary.
+
 ## Analyst notes, a passage written with keys
 
 Paragraphs separated by a blank line. Every number as a key. No semicolon, em dash or exclamation mark, no number words, the terms of the ESS preprint. Example:

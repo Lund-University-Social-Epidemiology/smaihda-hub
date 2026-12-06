@@ -436,10 +436,11 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
     with open(os.path.join(out, f"{pid}_keys.csv"), encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     fails_t, lines_t = C.check(R, spec, text, rows, formulas=report_full.formula_strings(R, spec))
-    for fl_, ln_ in (C.check_references(text), C.check_sensitivity_text(R, spec, text),     # v1.3.0, D1 and D2
+    for fl_, ln_ in (C.check_references(text, spec), C.check_sensitivity_text(R, spec, text),   # v1.3.0, D1 and D2; C33
                      C.check_margin_words(R.S["build.margins"]["value"], text, spec),       # v1.4.0, B3 (C27)
                      C.check_person_sentence(spec, text),                                   # v1.4.0, W2 (C28)
-                     C.check_rules_applied(spec, text, log)):                               # v1.4.0, J5 (C29)
+                     C.check_rules_applied(spec, text, log),                                # v1.4.0, J5 (C29)
+                     C.check_one_grouping(spec, text)):                                     # v1.5.0, D5 (C32)
         fails_t += fl_
         lines_t = [x for x in lines_t if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails_t == 0 else f"FAIL ({fails_t})")]
     fails_f, lines_f = C.check_figures(R, fig_keys, spec, text)
@@ -452,8 +453,10 @@ def run(spec_path, out, notes=None, pdf=True, package=True, skip_manifest=False,
         fl_, ln_ = C.check_sheet_layout(htmls, required=pdf)
         for h_ in htmls:                                                                       # v1.4.0, W2 (C28)
             with open(h_, encoding="utf-8") as f:
-                fp_, lp_ = C.check_person_sentence(spec, f.read(), lang)
-            fl_, ln_ = fl_ + fp_, ln_ + lp_
+                h_text = f.read()
+            fp_, lp_ = C.check_person_sentence(spec, h_text, lang)
+            fo_, lo_ = C.check_one_grouping(spec, h_text, lang, "sheet")                    # v1.5.0, D5 (C32)
+            fl_, ln_ = fl_ + fp_ + fo_, ln_ + lp_ + lo_
         fails_s += fs_ + fl_
         lines_s += ([f"## {'Swedish' if lang == 'sv' else 'English'} sheet"] if len(sheet_files["sheets"]) > 1 else []) + \
             [x for x in ls_ if not x.startswith("RESULT")] + ln_

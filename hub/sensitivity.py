@@ -94,6 +94,7 @@ import collections
 import csv
 import io
 import json
+import math
 import os
 import platform
 import sys
@@ -451,7 +452,8 @@ def run(spec_path, outdir, engine_dir=None):
         main = analyse(sm, as_read(spec, res["tables"][al]), al, printed(spec))
         eo = eng["outcomes"][al]
         ref = dict(eo["estimates"]); ref["prevalence"] = eo["prevalence"]
-        bad = [k for k, v in main["estimates"].items() if k in ref and v != ref[k]]
+        bad = [k for k, v in main["estimates"].items() if k in ref and v != ref[k]
+               and not (math.isnan(v) and math.isnan(ref[k]))]                  # M11: undefined in both with one grouping
         if bad or main["N"] != eo["N"]:
             raise SensitivityError(f"{al}: the main analysis differs from the engine estimates in {bad or ['N']}")
         main.update(tag="H1", label=MAIN_LABEL, kind="main", ci=eo["ci"], table=dict(file=os.path.basename(tp),

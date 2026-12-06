@@ -10,6 +10,8 @@ You are the **requester**: you make the choices of an analysis, in the request a
 - statistics already published in aggregated form by a public source, as counts by area, stratum and period (for example the statistical databases of Socialstyrelsen or SCB, or Kolada);
 - openly available anonymised survey microdata, one row per respondent, used under their licence (for example the European Social Survey).
 
+A source that reports the areas alone, or the sociodemographic strata alone, without the strata by area (a one-way table of a published article or report), is analysed with that grouping alone (`design: areas` or `design: strata`, request section 4): the reports answer Questions 1, 3, 5 and 6 for the groups, and Questions 2 and 4, which need the strata by area, read "Not applicable: the source does not report the strata by area." A table printed in a published PDF is read by the hub from the PDF itself (section 3).
+
 Register microdata, pseudonymised data, unpublished tables from the systems of a region or an agency, and data covered by secrecy are never analysed. The data file is read as it is published, CSV or Excel, with a source profile (section 3).
 
 **What comes out.** A package, `<ID>_package.zip`, with:
@@ -33,6 +35,8 @@ Copy `templates/request_template.docx`, the request in Word (Windows or Mac), in
 - `stratum_table`: a stratum table in the ESS column schema, one row per area, stratum and outcome, with `n` and `cases`;
 - `microdata_csv`: survey records, one row per respondent, with optional survey weights.
 - `published_pdf_table`: a table of a published article or report, read from its PDF by the hub (`python -m hub.pdf_table`), with the DOI, the page and the number of the table given in the request; the hub checks every printed percentage and the printed total, and the data report shows the table it read beside the page.
+
+With one grouping the table holds one row per area (design areas) or per stratum (design strata) and the national total; a masked area is derived from the national total, and masked strata from the national margins.
 
 A table of counts must publish its totals (the area totals and the national totals, and the one-way margins where cells are masked), so that the build can check the strata against them; a table of strata only without masked cells builds its totals from the strata (`margins.generate: true` in a copy of its profile). When the published totals count units that belong to no stratum (a sex or an age group outside the published categories), the build stops and asks; you then declare them in the specification (`outcomes[].outside_grid`, with what they are and where that comes from), and they are reported and not analysed.
 

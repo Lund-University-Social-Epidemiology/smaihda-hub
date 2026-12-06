@@ -21,6 +21,10 @@ Adaptations (each change from the VT program):
   K3. Output: <ID>_R_compare.txt (the printed lines) and <ID>_R_compare.json. The run stops if any
       point estimate of any outcome does not agree to 8 decimals (project instructions, stage 2: a
       failed check stops the run).
+  K4. v1.5.0 (task item c; D2 of the plan): with one grouping the point estimates and the intervals compared are those of
+      the groups, the cells of both engines (VPC crude, standardised and corrected, with their identities, coAUC and
+      coAUC*, the classification, the share, p* and the counts of the cells); the measures of the level held at one
+      value and of the decomposition are not results of the analysis, and R writes NA where they divide by zero.
 Unchanged: the measures compared, the rule of agreement (both values round to the same 8 decimals),
 the largest absolute difference, and the comparison of the printed interval limits.
 
@@ -39,6 +43,9 @@ KEYS = ["VPC_A", "VPC_SD", "VPC_ASD", "GCCI", "VPC_A_s", "VPC_SD_s", "VPC_ASD_s"
         "VPC_A_c", "VPC_SD_c", "VPC_ASD_c", "GCCI_c", "ident_w", "ident_s", "den_w", "den_s",
         "AUC", "AUC_area", "AUC_s", "AUC_area_s", "AUC_area_ear", "CCI", "G", "CMI"]
 CL = ["threshold", "n_flag", "TP", "FP", "FN", "TN", "sens", "spec", "ppv"]
+KEYS_ONE = ["VPC_ASD", "VPC_ASD_s", "VPC_ASD_c", "ident_w", "ident_s", "den_w", "den_s", "AUC", "AUC_s"]   # K4 (v1.5.0)
+LABELS_ONE = ("VPC/ICC_A+SD, crude", "VPC/ICC_A+SD std, uncorr", "VPC/ICC_A+SD std, corrected", "coAUC (A-SD strata)",
+              "coAUC* (A-SD strata)")
 SI2B_START = "\ncoAUC*EAR |"
 
 
@@ -76,16 +83,17 @@ def run(spec_path, outdir):
     r = {}
     with open(P("R_point_estimates.csv"), encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
-            r.setdefault(row["outcome"], {})[row["key"]] = float(row["value"])
+            r.setdefault(row["outcome"], {})[row["key"]] = float("nan") if row["value"] == "NA" else float(row["value"])
 
     L = []
     out = L.append
     result = {"tolerance": "agreement when both values round to the same 8 decimals", "outcomes": {}}
     all_ok = True
+    one = specmod.one_grouping(spec)                    # K4: with one grouping the measures of the groups only
     for ph in aliases:
         pe = py["outcomes"][ph]
         rows = []
-        for k in KEYS:
+        for k in (KEYS_ONE if one else KEYS):
             rows.append((k, pe["estimates"][k], r[ph][k]))
         for k in CL:
             rows.append((k, float(pe["classification"][k]), r[ph][k]))
@@ -93,7 +101,8 @@ def run(spec_path, outdir):
         rows.append(("pbar_s", pe["pbar_s"], r[ph]["pbar_s"]))
         rows.append(("K_all", pe["K_all"], r[ph]["K_all"]))
         rows.append(("K_std", pe["K_std"], r[ph]["K_std"]))
-        rows.append(("step4_sig", pe["step4_sig"], r[ph]["step4_sig"]))
+        if not one:
+            rows.append(("step4_sig", pe["step4_sig"], r[ph]["step4_sig"]))
         out(f"===== {ph} =====")
         out(f"  {'measure':12} {'Python':>22} {'R':>22} {'|diff|':>10}  8 dec.")
         maxdiff = 0.0; ok_ph = True; failed = []
@@ -121,7 +130,7 @@ def run(spec_path, outdir):
     for ph in aliases:
         out(f"  {ph}")
         for k in PP[ph]:
-            if k not in RR[ph]: continue
+            if k not in RR[ph] or (one and k not in LABELS_ONE): continue
             a, b = PP[ph][k], RR[ph][k]
             d = max(abs(a[1] - b[1]), abs(a[2] - b[2])); maxlim = max(maxlim, d)
             out(f"    {k:32} Py {a[1]:7.2f} to {a[2]:7.2f} | R {b[1]:7.2f} to {b[2]:7.2f} | max limit diff {d:.2f}")

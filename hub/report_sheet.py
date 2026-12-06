@@ -1103,8 +1103,340 @@ class SheetSV(Sheet):
         return super().document().replace("<html lang='en'>", "<html lang='sv'>", 1)
 
 
-def sheet_class(lang):
-    """S17: the sheet of a language."""
+NOT_APPLICABLE = "Not applicable: the source does not report the strata by area."          # D5 (USER, decision 3)
+
+
+class OneGrouping:
+    """S21 (v1.5.0, task item c; D5 of the plan): the report sheet of a design with one grouping, the areas alone or the
+    strata alone, in English (SheetOne) and in Swedish (SheetOneSV, the phrases one_* of hub/sv.py). One panel per outcome
+    draws the groups ordered by share with their Wilson intervals, the overall share and the benchmark, with no open dot,
+    since no standardisation applies, and no band of strata. The gauges give coAUC* and coAUC of the groups, with no area
+    alone. Questions 1, 3, 5 and 6 are answered for the groups, and Questions 2 and 4 read the sentence of
+    NOT_APPLICABLE."""
+
+    def setup_one(self):
+        self.dz = specmod.design(self.spec)
+        sv_ = self.lang == "sv"
+        if self.dz == "areas":
+            self.G, self.Gp = self.A, self.Ap
+            self.gdim = self.Ap if sv_ else f"the {self.Ap}"
+        else:
+            self.G, self.Gp = ("stratum", "strata")
+            self.gdim = self.dimp
+            self.AP, self.APp = self.P, self.Pp
+        self.arr, self.sk, self.lk = (("areas", "cntry", "area_name") if self.dz == "areas" else ("sd", "sd", "label"))
+
+    def T(self, en, sv_key, **kw):
+        """An English sentence or the Swedish phrase of hub/sv.py."""
+        return svmod.phrase(sv_key, **kw) if self.lang == "sv" else en
+
+    def groups(self, p):
+        rows = self.ARR[self.arr][p]
+        if self.dz == "strata":
+            rows = [r for r in rows if r["n"] >= self.small]
+        return sorted(rows, key=lambda r: r["p"])
+
+    def glabel(self, r):
+        return self.area_name(r["area_name"]) if self.dz == "areas" else self.labels[r["sd"]]
+
+    def xmax_common(self):
+        hi = max(r["p_hi"] for o in self.outcomes for r in self.groups(o["alias"]))
+        return math.ceil(hi * 10) / 10
+
+    def panel_svg(self, p, xmax, W):
+        rows = self.groups(p)
+        FA, FH = 2.04 if self.dz == "areas" else 2.3, 2.48
+        cap_ = 0.5 * W
+        LW = min(max(23.0 if W >= 80 else 19.0, max(measure(self.glabel(r), FA) for r in rows) + 0.6), cap_)
+        sc = Scale(0.0, xmax, LW + 1.2, W - 2.0)
+        head = wrap(self.t_head_one(), FH, True, W - 0.5)
+        bm = (p + ".bm.value") in self.S
+        off = 3.2 if bm else 0.0
+        ROW = 1.76 if self.dz == "areas" else 2.2
+        Y0 = 8.2 + off + (len(head) - 1) * LH * FH
+        y_end = Y0 + ROW * len(rows) + 0.6
+        H = y_end + 8.4
+        o = [f'<svg class="fig" xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{f3(H)}mm" '
+             f'viewBox="0 0 {W} {f3(H)}" {sc.attrs()} data-panel="{p}">']
+        for t in range(0, int(round(xmax * 100)) + 1, 10):
+            x = sc(t / 100)
+            o.append(f'<line x1="{f3(x)}" x2="{f3(x)}" y1="{Y0 - 0.6}" y2="{f3(y_end)}" stroke="{GRID}" stroke-width="0.2"/>')
+            o.append(f'<line x1="{f3(x)}" x2="{f3(x)}" y1="{f3(y_end + 0.4)}" y2="{f3(y_end + 1.3)}" stroke="{INK}" '
+                     f'stroke-width="0.2"/>')
+            o.append(text(x, y_end + 3.0, str(t), 2.53, "middle", MUTED, cls="tick"))
+        o.append(f'<line x1="{f3(sc(0))}" x2="{f3(sc(xmax))}" y1="{f3(y_end + 0.4)}" y2="{f3(y_end + 0.4)}" '
+                 f'stroke="{INK}" stroke-width="0.25"/>')
+        o.append(text((sc(0) + sc(xmax)) / 2, y_end + 6.6, esc(self.t_axis(self.cw(p))), 2.64, "middle", INK))
+
+        def top_label(val, y, s_, fill):
+            x, w = sc(val / 100), measure(s_, 2.53, True)
+            if x + w / 2 > W - 0.3:
+                return text(W - 0.3, y, s_, 2.53, "end", fill, 600, halo=True)
+            if x - w / 2 < 0.3:
+                return text(0.3, y, s_, 2.53, "start", fill, 600, halo=True)
+            return text(x, y, s_, 2.53, "middle", fill, 600, halo=True)
+        prev = self.v(p + ".prevalence")
+        o.append(vline(sc, p + ".prevalence", prev, 3.6 + off, y_end, INK, 0.25, dash="0.9 0.7", unit=100.0))
+        o.append(top_label(prev, 2.0, self.pct(p + ".prevalence"), INK))
+        if bm:
+            b = self.v(p + ".bm.value")
+            o.append(vline(sc, p + ".bm.value", b, 3.6 + off, y_end, BM_C, 0.35, unit=100.0))
+            o.append(top_label(b, 2.0 + off, self.t_bm(self.pct(p + '.bm.value')), BM_C))
+        o.append(text_lines(0, 6.2 + off, [esc(x) for x in head], FH, "start", MUTED, 600, halo=True))
+        for i, r in enumerate(rows):
+            y = Y0 + (i + 0.5) * ROW
+            sel = {self.sk: r[self.sk]}
+            if self.dz == "areas":
+                name = self._log(akey("areas", p, sel, "area_name"), self.glabel(r))
+            else:
+                name = self._log("sd.labels", self.glabel(r))
+            o.append(text(LW, y, esc(name), FA, "end", INK))
+            o.append(seg(sc, akey(self.arr, p, sel, "p_lo"), r["p_lo"], akey(self.arr, p, sel, "p_hi"), r["p_hi"], y,
+                         OTHER_C, 0.3, 0.4))
+            o.append(dot(sc, akey(self.arr, p, sel, "p"), r["p"], y, 0.62, OTHER_C))
+        o.append("</svg>")
+        return "".join(o)
+
+    def t_head_one(self):
+        if self.dz == "areas":
+            return self.T(f"{self.Ap[0].upper()}{self.Ap[1:]}, ordered by share", "one_head_areas", Gp_cap=svmod.cap(self.Gp))
+        return self.T(f"Strata of {self.dimp}, ordered by share", "one_head_strata", dimp=self.dimp)
+
+    def t_gauge_area(self, x):
+        return ""
+
+    def gauges_svg(self):
+        """The band scale of Sheet.gauges_svg() with coAUC* and coAUC of the groups, and no area alone."""
+        W = 184.0
+        labs = {oc["alias"]: wrap(self.lab(oc), 2.75, True, 60.0) for oc in self.outcomes}
+        LW = max(22.0, max(measure(x, 2.75, True) for v in labs.values() for x in v) + 0.6)
+        right = 0.0
+        for oc in self.outcomes:
+            for m_ in ("AUC_s", "AUC"):
+                right = max(right, measure(K.num(self.v(oc["alias"] + "." + m_), 1, lang=self.lang) + K.pct_sign(self.lang),
+                                           2.86, True)
+                            + measure(" " + self.band_name(str(self.v(oc["alias"] + ".band." + m_))), 2.86))
+        X0, X1 = LW + 2.0, min(134.0, W - 0.5 - 3.0 - right)
+        sc = Scale(50.0, 100.0, X0, X1)
+        gce, da = self.t_gauge_heads()
+        o = []
+        for (a_, b_, name) in BANDS:
+            o.append(text((sc(a_) + sc(b_)) / 2, 1.6, self.band_name(name), 2.25, "middle", MUTED))
+        y = 3.6
+        for meas, head, short in (("AUC_s", gce, "coAUC*"), ("AUC", da, "coAUC")):
+            o.append(text(0, y + 1.6, f'<tspan font-weight="700">{head}</tspan><tspan fill="{MUTED}">, {short}</tspan>',
+                          2.6, "start", INK))
+            y += 4.0
+            for oc in self.outcomes:
+                p = oc["alias"]
+                yc = y + 2.0
+                for (a_, b_, _), fill in zip(BANDS, BAND_FILL):
+                    o.append(f'<rect x="{f3(sc(a_) + 0.15)}" y="{f3(y)}" width="{f3(sc(b_) - sc(a_) - 0.3)}" height="4.0" fill="{fill}"/>')
+                val = self.v(p + "." + meas)
+                o.append(text_lines(LW, yc, [esc(x) for x in labs[p]], 2.75, "end", INK, 600))
+                o.append(f'<line x1="{f3(sc(val))}" x2="{f3(sc(val))}" y1="{f3(yc - 2.5)}" y2="{f3(yc + 2.5)}" stroke="#ffffff" stroke-width="1.3"/>')
+                o.append(vline(sc, p + "." + meas, val, yc - 2.5, yc + 2.5, INK, 0.7))
+                o.append(dot(sc, p + "." + meas, val, yc, 1.05, INK, "#ffffff", 0.35))
+                band = self.band(p + ".band." + meas)
+                o.append(f'<text x="{X1 + 3.0}" y="{f3(yc)}" font-size="2.86" fill="{INK}" dominant-baseline="middle">'
+                         f'<tspan font-weight="700">{self.pct(p + "." + meas)}</tspan> {esc(band)}</text>')
+                y += max(5.0, len(labs[p]) * LH * 2.75 + 0.6)
+            y += 0.6
+        for lim in sorted({a_ for a_, _, _ in BANDS} | {b_ for _, b_, _ in BANDS}):
+            x = sc(lim)
+            o.append(f'<line x1="{f3(x)}" x2="{f3(x)}" y1="{f3(y - 0.6)}" y2="{f3(y + 0.3)}" stroke="{MUTED}" stroke-width="0.2"/>')
+            o.append(text(x, y + 1.9, str(lim), 2.37, "middle", MUTED, cls="blim"))
+        H = y + 3.4
+        return (f'<svg class="gauge" xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{f3(H)}mm" '
+                f'viewBox="0 0 {W} {f3(H)}" {sc.attrs()}>' + "".join(o) + "</svg>")
+
+    def legend(self):
+        sw = lambda inner: f'<svg class="sw" viewBox="0 0 6 4" width="6mm" height="4mm">{inner}</svg>'
+        L = self.legend_texts()
+        items = [(sw(f'<line x1="0.6" x2="5.4" y1="2" y2="2" stroke="{MUTED}" stroke-width="0.35" stroke-opacity="0.5"/>'
+                     f'<circle cx="3" cy="2" r="0.9" fill="{MUTED}"/>'), L["share"]),
+                 (sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{INK}" stroke-width="0.3" stroke-dasharray="0.9 0.7"/>'),
+                  L["overall"])]
+        if any(o["alias"] + ".bm.value" in self.S for o in self.outcomes):
+            items.append((sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{BM_C}" stroke-width="0.45"/>'), L["bm"]))
+        return "<div class='legend'>" + "".join(f"<span class='li'>{s}<span>{esc(t)}</span></span>" for s, t in items) + "</div>"
+
+    def Gw(self, key):
+        return self.pl(key, self.G, self.Gp)
+
+    def strata_note(self, p, notes):
+        if int(self.v(p + ".build.empty_strata")) == 0:
+            return ""
+        k_ = p + ".build.empty_strata"
+        if self.lang == "sv":
+            return notes.mark(p + "empty", self.ph("strata_note", lab=self.lab(self.o(p)), n=self.cnt(k_), Sw=self.Gw(k_),
+                                                   Up=self.U["plural"], Pp=self.Pp))
+        return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(k_)} {self.Gw(k_)} without reported "
+                                       f"{self.U['plural']}, since their cells were masked or zero in every {self.P}. "
+                                       f"They are left out.")
+
+    def panel_head(self, p, lab, notes):
+        K_ = self.cnt(p + ".K_all") + self.strata_note(p, notes)
+        if self.lang == "sv":
+            k_ = self.ph("panel_k", N=self.cnt(p + ".N"), Uw=self.pl(p + ".N", self.U["singular"], self.U["plural"]),
+                         x=self.pct(p + ".prevalence"), cw=self.cw(p), K=K_, Sw=self.Gw(p + ".K_all"))
+        else:
+            k_ = (f"{self.cnt(p + '.N')} {self.pl(p + '.N', self.U['singular'], self.U['plural'])} · "
+                  f"{self.pct(p + '.prevalence')} {self.cw(p)} · {K_} {self.Gw(p + '.K_all')}")
+        return f"<div class='ph'><span class='ph-t'>{esc(lab)}</span><span class='ph-k'>{k_}</span></div>"
+
+    def title(self):
+        if self.spec["report"].get("title"):
+            return self.spectext("report.sv.title" if self.lang == "sv" else "report.title")
+        labs = [self.lab(o) for o in self.outcomes]
+        gd = self.A if self.dz == "areas" else self.dimp
+        return self.T(f"{andlist(labs)} by {gd}", "one_title", labels=svmod.andlist(labs), gdim=gd)
+
+    def page1(self):
+        notes = Notes()
+        al0 = self.outcomes[0]["alias"]
+        rk = "report.sv.case_definition" if self.lang == "sv" else "report.case_definition"
+        cdef = self.spectext(rk) if self.spec["report"].get("case_definition") else ""
+        single = len(self.spec["period"]["periods"]) == 1
+        if single:
+            when = self.period("periods.analysis_first")
+        elif self.lang == "sv":
+            when = self.ph("when", first=self.period("periods.analysis_first"), last=self.period("periods.analysis_last"))
+        else:
+            when = f"{self.period('periods.analysis_first')} to {self.period('periods.analysis_last')}"
+        n, Gw = self.cnt(al0 + ".K_all"), self.Gw(al0 + ".K_all")
+        Up = self.U["plural"]
+        if self.lang == "sv":
+            sub = self.ph("one_sub_" + self.dz, Up_cap=svmod.cap(Up), n=n, Gw=Gw, when=when, cdef=esc(cdef), dimp=self.dimp)
+            if self.spec.get("status") == "preliminary":
+                sub = svmod.PHRASES["prelim"] + " " + sub
+            h2 = self.ph("one_kpi_h", gdim=self.gdim, cases_q=self.cases_q)
+            note = self.ph("one_note", G=self.G, gdim=self.gdim, level=self.level, Up=Up, cases_q=self.cases_q)
+            fig_h = self.ph("fig_h", cases_q=self.cases_q)
+            small = self.ph("one_cap_small", small=K.n0(self.small, "sv"), Up=Up) if self.dz == "strata" else ""
+            cap_ = self.ph("one_cap", cases=self.cases, Gp=self.Gp, small=small)
+        else:
+            sub = (("Preliminary analysis. " if self.spec.get("status") == "preliminary" else "")
+                   + f"{Up[0].upper()}{Up[1:]} in " + (f"the {n} {Gw}" if self.dz == "areas" else
+                                                     f"{n} {Gw}, the combinations of {self.dimp}")
+                   + f", {when}. {esc(cdef)}")
+            h2 = f"How much do {self.gdim} matter for {self.cases}?"
+            note = (f"coAUC* gives every {self.G} the same size and shows how strongly {self.gdim} structure {self.level}. "
+                    f"coAUC counts {Up} and shows how well {self.gdim} identify the {self.cases}. Both run from 50% (no "
+                    f"separation) to 100% (complete separation).")
+            fig_h = f"Where are {self.cases} common?"
+            cap_ = (f"Share of {self.cases}: the {self.Gp} ordered by their share, with its 95% interval"
+                    + (f" (strata with at least {self.small} {Up})" if self.dz == "strata" else "") + ", and the overall share.")
+        kpi = f"<section class='kpi'><h2>{esc(h2)}</h2>{self.gauges_svg()}<p class='note'>{esc(note)}</p></section>"
+        xmax = self.xmax_common()
+        W = {1: 184.0, 2: 89.0, 3: 57.3}[len(self.outcomes)]
+        panels = "".join(f"<div class='pn' style='width:{W}mm'>{self.panel_head(o['alias'], self.lab(o), notes)}"
+                         f"{self.panel_svg(o['alias'], xmax, W)}</div>" for o in self.outcomes)
+        return (f"<section class='page p1'><h1>{esc(self.title())}</h1>"
+                f"<p class='sub'>{sub}</p>{kpi}<section class='fig'><h2>{esc(fig_h)}</h2>"
+                f"<div class='pns'>{panels}</div>{self.legend()}<p class='cap'>{esc(cap_)}</p>{notes.html()}</section></section>")
+
+    # ---- the answers
+    def q1(self, p):
+        d = p + ".d."
+        if self.dz == "areas":
+            nm1 = esc(self._log(d + "crude_min_area", self.area_name(str(self.v(d + "crude_min_area")))))
+            nm2 = esc(self._log(d + "crude_max_area", self.area_name(str(self.v(d + "crude_max_area")))))
+            t = self.T(f"The overall share of {self.cw(p)} was {self.pct(p + '.prevalence')}. By {self.A} the share ranged "
+                       f"from {self.pct(d + 'crude_min')} in {nm1} to {self.pct(d + 'crude_max')} in {nm2}.",
+                       "one_q1_areas", cw=self.cw(p), x=self.pct(p + ".prevalence"), Gp=self.Gp, y=self.pct(d + "crude_min"),
+                       name1=nm1, z=self.pct(d + "crude_max"), name2=nm2)
+        else:
+            s1, s2 = self.stratum(d + "sd_pooled_min_sd", "(", ")"), self.stratum(d + "sd_pooled_max_sd", "(", ").")
+            t = self.T(f"The overall share of {self.cw(p)} was {self.pct(p + '.prevalence')}. By {self.dimp} the share "
+                       f"ranged from {self.pct(d + 'sd_pooled_min')} {s1} to {self.pct(d + 'sd_pooled_max')} {s2}",
+                       "one_q1_strata", cw=self.cw(p), x=self.pct(p + ".prevalence"), dimp=self.dimp,
+                       s1x=self.pct(d + "sd_pooled_min"), s1=s1, s2x=self.pct(d + "sd_pooled_max"), s2=s2)
+        return t + self.q1_benchmark(p)
+
+    def q1_benchmark(self, p):
+        if p + ".bm.value" not in self.S:
+            return ""
+        met = self.v(p + ".bm.met")
+        N_, Gw = self.cnt(p + ".K_all"), self.Gw(p + ".K_all")
+        if self.lang == "sv":
+            return self.ph("q1_bm_met" if met else "q1_bm_not", x=self.pct(p + ".bm.value"), n=self.cnt(p + ".bm.strata_met"),
+                           N=N_, Aw=Gw)
+        return (f" The benchmark, at most {self.pct(p + '.bm.value')}, was {'met overall and' if met else 'not met overall, and was met'} "
+                f"in {self.cnt(p + '.bm.strata_met')} of {N_} {Gw}.")
+
+    def q2(self, p):
+        return self.T(NOT_APPLICABLE, "one_na")
+
+    q4 = q2
+
+    def q3(self, p):
+        bs = self.band(p + ".band.AUC_s")
+        return self.T(f"Contextual structuring was {bs}: coAUC* {self.pct(p + '.AUC_s')}. The {self.Gp} held "
+                      f"{self.pct(p + '.VPC_ASD_c')} of the variance between {self.U['plural']} (VPC*).",
+                      "one_q3", bs=bs, x=self.pct(p + ".AUC_s"), Gp_cap=svmod.cap(self.Gp), z=self.pct(p + ".VPC_ASD_c"),
+                      Up=self.U["plural"])
+
+    def q5(self, p):
+        bs = self.band(p + ".band.AUC")
+        return self.T(f"Discriminatory accuracy was {bs} (coAUC {self.pct(p + '.AUC')}).", "one_q5", bs=bs,
+                      x=self.pct(p + ".AUC"))
+
+    def q6(self, p):
+        cw, Gp = self.cw(p), self.Gp
+        x, y, z = self.pct(p + ".d.flag_share_individuals"), self.pct(p + ".sens"), self.pct(p + ".d.FN_share")
+        return self.T(f"High-risk {Gp}, at or above the overall share, held {x} of {self.U['plural']} and {y} of {cw}. The "
+                      f"other {z} of {cw} were in {Gp} below the overall share.", "one_q6", Gp_cap=svmod.cap(Gp), Gp=Gp,
+                      x=x, Up=self.U["plural"], y=y, cw=cw, z=z)
+
+    def questions(self):
+        c = self.cases if self.lang == "en" else self.cases_q
+        kw = dict(cases=self.cases, cases_q=getattr(self, "cases_q", self.cases), gdim=self.gdim, Up=self.U["plural"],
+                  Gp=self.Gp, dimp=self.dimp, A=self.A, Ap=self.Ap)
+        M = (lambda k_, en: self.ph(k_, **kw)) if self.lang == "sv" else (lambda k_, en: en)
+        return [("Q1", M("Q1", f"How common are {c}, and where?"), self.q1, M("M1", f"Crude share of {c}")),
+                ("Q2", M("one_Q2", "Is the pattern of the strata the same in every area?"), self.q2, ""),
+                ("Q3", M("one_Q3", f"How much of the heterogeneity between {self.U['plural']} is structured by {self.gdim}?"),
+                 self.q3, M("M3", "General contextual effect: coAUC*, VPC*")),
+                ("Q4", M("Q4", "Where do the differences between strata lie?"), self.q4, ""),
+                ("Q5", M("one_Q5", f"How well are {c} classified by {self.gdim}?"), self.q5,
+                 M("M5", "Discriminatory accuracy: coAUC")),
+                ("Q6", M("one_Q6", f"What would be reached, and what would be left out, by a strategy directed at the "
+                                   f"high-risk {self.Gp}?"), self.q6,
+                 M("M6", "Classification at the overall share: sensitivity, false negatives"))]
+
+
+class SheetOne(OneGrouping, Sheet):
+    def __init__(self, R, spec, outcomes):
+        Sheet.__init__(self, R, spec, outcomes)
+        self.setup_one()
+
+    def page2(self):
+        h = Sheet.page2(self)
+        old = (f"Method: Simple-Means MAIHDA, smaihda v{self.R.res['meta']['engine']['version']}. coAUC* gives every "
+               f"stratum the same size")
+        new = (f"Method: Simple-Means MAIHDA, smaihda v{self.R.res['meta']['engine']['version']}. The analysis has a single "
+               f"grouping, the {self.Gp}. coAUC* gives every {self.G} the same size")
+        return h.replace(esc(old), esc(new), 1)
+
+
+class SheetOneSV(OneGrouping, SheetSV):
+    def __init__(self, R, spec, outcomes):
+        SheetSV.__init__(self, R, spec, outcomes)
+        self.setup_one()
+
+    def page2(self):
+        h = SheetSV.page2(self)
+        ver = self.R.res["meta"]["engine"]["version"]
+        old = self.ph("method", ver=ver, Up=self.U["plural"], cases=self.cases)
+        new = self.ph("one_method", ver=ver, Up=self.U["plural"], cases=self.cases, Gp=self.Gp, G=self.G)
+        return h.replace(esc(old), esc(new), 1)
+
+
+def sheet_class(lang, spec=None):
+    """S17: the sheet of a language; S21: of the design of the spec."""
+    if spec is not None and specmod.one_grouping(spec):
+        return SheetOneSV if lang == "sv" else SheetOne
     return SheetSV if lang == "sv" else Sheet
 
 
@@ -1200,7 +1532,7 @@ def run(spec_path, outdir, pdf=True):
         used, htmls = {}, []
         for gi, grp in enumerate(groups):
             suffix = "" if len(groups) == 1 else f"-{gi + 1}"
-            sh = sheet_class(lang)(R, spec, grp)
+            sh = sheet_class(lang, spec)(R, spec, grp)
             hp = os.path.join(outdir, f"{stem}{suffix}.html")
             with open(hp, "w", encoding="utf-8") as f:
                 f.write(sh.document())
