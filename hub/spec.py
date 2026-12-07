@@ -35,7 +35,8 @@ refuses it with a message that names the question for the user, and run_analysis
   V1. report_language must be en (the reports are written in English; sv is a request for a later version).
   V2. Every outcome needs higher_is_worse: true (the classification of high-risk strata and the wording of the reports
       assume that a higher share is worse; otherwise the unfavourable case is analysed instead).
-  V3. At least two areas (S-MAIHDA needs an area level; a design of strata only is outside v1.0.0).
+  V3. At least two areas in designs two_level and areas; a single area is refused, and its message points to design
+      strata, the sociodemographic strata alone (v1.5.0, V25).
   V4. period.pooled false and a primary masking handling other than complete_case are refused with their questions.
   V5. scope_warnings(): areas, sociodemographic strata or outcomes beyond the ranges whose layout the tests have
       rendered (TESTED) give a warning in the analysis log, not a stop, with the question of how the report sheet and
@@ -112,8 +113,9 @@ refuses it with a message that names the question for the user, and run_analysis
       report): the strata are the cells of the engine (D2). design_problems() refuses, each with its question: in
       areas a dimension, twin_dimension, figures.category_order, figures.examples, figures.colour_group, area.group,
       outcomes[].outside_grid and rules.outside_grid declare (a field that changes no output is refused, check 11 of
-      the review); in strata an area block, exclude_area_periods, figures.examples, figures.colour_group,
-      source.unreported_expected, source.breaks with named areas, no dimension and fewer than two strata; in two_level
+      the review); in strata an area block, exclude_area_periods, twin_dimension, figures.category_order (the review of
+      STOP B, F2), figures.examples, figures.colour_group, source.unreported_expected, source.breaks with named areas,
+      no dimension and fewer than two strata; in two_level
       a spec without a dimension. The sensitivity analyses of masked cells that apply (D4): H2 to H6 in two_level, H6
       in areas, H5 in strata, which are also the defaults of each design. V3 keeps its refusal of a single area in
       two_level, and its message points to design strata.
@@ -869,6 +871,13 @@ def design_problems(spec):
                          f"the user: the dimensions and categories of the strata?")
         if spec.get("exclude_area_periods"):
             e.append(f"exclude_area_periods: design strata has no area to leave out. {q}")
+        # the review of STOP B of v1.5.0, F2: fields that change no output in design strata
+        if spec.get("twin_dimension") is not None:
+            e.append(f"twin_dimension: not applicable in design strata, which has no modification by area and forms no "
+                     f"pair of strata. {q}")
+        if (spec.get("figures") or {}).get("category_order"):
+            e.append(f"figures.category_order: not applicable in design strata, whose figures and report sheet order the "
+                     f"strata by their share. {q}")
         for path in ("examples", "colour_group"):
             if (spec.get("figures") or {}).get(path):
                 e.append(f"figures.{path}: the areas of the figures do not exist in design strata. {q}")
@@ -1175,10 +1184,10 @@ def twin_dimension(spec):
     Section 3, rule D5 of hub/derived.py; Johan, 2026-11-20): the dimension named in twin_dimension (source USER),
     otherwise the first dimension when it has two categories (source DEFAULT), otherwise none (source DEFAULT,
     and no pair is formed). Returns (name or None, source)."""
+    if one_grouping(spec):                         # V25: no modification with one grouping, so no pair (D5 of derived.py);
+        return None, "DEFAULT"                     # before the field (review of STOP B of v1.5.0, F2)
     if spec.get("twin_dimension") is not None:
         return spec["twin_dimension"], "USER"
-    if one_grouping(spec):                         # V25: no modification with one grouping, so no pair (D5 of derived.py)
-        return None, "DEFAULT"
     first = spec["sociodemographic"][0]
     if len(first["categories"]) == 2:
         return first["name"], "DEFAULT"

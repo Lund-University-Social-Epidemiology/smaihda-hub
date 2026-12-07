@@ -3,7 +3,8 @@ Unit test of hub/keys.py and hub/catalogue.py: every spec of render() on a small
 an interval spec where no interval is stored, the words of the strata from the golden VT spec, and the
 catalogue's matching of keys. v1.5.0 (D3): the keys of each design, with planted keys of Questions 2 and 4 and of the
 level held at one value in designs areas and strata, refused by hub/build_results.py and hub/check_report.py, and the
-same keys passing in two_level (clean controls).
+same keys passing in two_level (clean controls); the keys of a table read from a PDF refused in two_level and passing
+in areas and strata (the review of STOP B of v1.5.0, N1).
 Run: python tests/unit/test_keys.py
 """
 import json
@@ -150,6 +151,21 @@ lines = []
 n = check_report.design_failures([{"key": "arrays.cells.fv[cntry=1;sd=3].p_lo"}, {"key": "arrays.sd.fv[sd=3].p"},
                                   {"key": "arrays.re.fv.strata[lab=3].p_sm"}, {"key": "spec.area.plural"}], strata_sp, lines.append)
 check("clean control: the shares of the groups and their intervals pass in design strata", n == 0, "; ".join(lines))
+# the review of STOP B of v1.5.0, N1: the keys of a table read from a PDF exist only with one grouping (V26)
+pdf_keys = ["build.pdf_rows", "build.pdf_shares_pass", "build.pdf_total_pass"]
+b_, c_ = refused_by_both(pdf_keys, vt)
+check("PLANTED design two_level: the keys of a table read from a PDF refused by both programs", b_ and c_)
+ok_ = True
+for sp_ in (areas_sp, strata_sp):
+    try:
+        build_results.check_keys({k: None for k in pdf_keys}, sp_)
+    except build_results.ResultsError:
+        ok_ = False
+    lines = []
+    ok_ = ok_ and check_report.design_failures([{"key": k} for k in pdf_keys], sp_, lines.append) == 0
+check("clean control: the keys of a table read from a PDF pass in designs areas and strata, and KEYS.md gives them "
+      "areas, strata", ok_ and all(l.endswith("| areas, strata |") for l in catalogue.keys_md().split("\n")
+                                    if l.startswith("| `build.pdf_")))
 check("KEYS.md lists the designs of each key (column Designs)",
       "| Designs |" in catalogue.keys_md() and "| `<o>.CCI` | percent |" in catalogue.keys_md()
       and [l for l in catalogue.keys_md().split("\n") if l.startswith("| `<o>.CCI` |")][0].endswith("| two_level |"))

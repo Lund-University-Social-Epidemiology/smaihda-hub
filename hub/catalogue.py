@@ -413,8 +413,9 @@ PLACE = {"<o>": r"[a-z]{2,3}", "<v>": r"[A-Za-z][A-Za-z0-9_]*", "<m>": "(?:" + "
 
 
 # ---- v1.5.0 (D3 of the plan): the keys of each design ------------------------------------------------------------------
-# Every key exists in two_level. The designs with one grouping (areas, strata) report the measures of the cells, which are
-# the groups (D2), and no measure of the level held at one value (condition 1(b) of decision 1). Each rule is a regular
+# Every key exists in two_level, except those of a table read from a PDF, which V26 refuses in two_level (the review of
+# STOP B of v1.5.0, N1). The designs with one grouping (areas, strata) report the measures of the cells, which are the
+# groups (D2), and no measure of the level held at one value (condition 1(b) of decision 1). Each rule is a regular
 # expression on the key with the outcome alias and its dot removed, and the designs in which the key does not exist.
 NOT_IN = [
     # Questions 2 and 4: the decomposition and the modification (gamma, delta, Delta, the floor, CCI, G, CMI)
@@ -441,6 +442,8 @@ NOT_IN = [
     (r"d\.(crude_min|crude_min_area|crude_max|crude_max_area|crude_ratio|n_areas|cell_large_min_area|cell_large_max_area|"
      r"cell_min_area)|build\.smallest_area|tA\.total", ("strata",)),
     (r"build\.(anomaly_flags|anomaly_share_flags|level_shifts|level_shift_flags|left_out_\w+)", ("strata",)),
+    # a table read from a PDF (V26: design areas or strata only)
+    (r"build\.pdf_(rows|shares_pass|total_pass)", ("two_level",)),
 ]
 _NOT_IN = [(re.compile(r"^(?:[a-z]{2,3}\.)?(?:" + rx + r")$"), ds) for rx, ds in NOT_IN]
 DESIGNS = ("two_level", "areas", "strata")
@@ -546,7 +549,8 @@ def keys_md(area="area", areas="areas"):
          "The column Designs gives the designs in which a key exists (v1.5.0): `two_level` (areas crossed with "
          "sociodemographic strata), `areas` (the areas alone) and `strata` (the sociodemographic strata alone). With one "
          "grouping the groups are the cells, and the keys of Questions 2 and 4 and of the level held at one value do not "
-         "exist; `hub/build_results.py` and `hub/check_report.py` refuse them.", "",
+         "exist; `hub/build_results.py` and `hub/check_report.py` refuse them. The keys of a table read from a PDF "
+         "(`build.pdf_*`) exist only with one grouping, since V26 refuses such a table in `two_level`.", "",
          "| Key | Unit | Definition | Reference | Program | Designs |", "|---|---|---|---|---|---|"]
     for p, u, d, r, prog in ENTRIES:
         d = d.replace("{Ap}", areas).replace("{A}", area)

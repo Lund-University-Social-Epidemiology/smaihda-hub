@@ -55,7 +55,11 @@ with four quarters at level publication and with one at level standard, each pas
 inside the page, Questions 2 and 4 not applicable; the handling of the masked cells (H6 in areas, H5 in strata) runs with
 four quarters and is recorded as not run, with its reason, with one; at level publication Tables SI-5 and S1, Figure S9
 and the Stata kit are written. Two more: design areas with two outcomes and design strata with three on one sheet, measured
-by hub/measure_sheet.py with no text block beyond its column.
+by hub/measure_sheet.py with no text block beyond its column. Each of these six runs: check_wording() on the full report
+and the English sheet (check_wording_sv() on a Swedish sheet); planted, the caption of Figure S9 of a8b3da5 in design areas
+("joins the values of a area"), found by check_wording() (review of STOP B of v1.5.0, F1). With four quarters, the
+swatch of the share in the legend of the sheet has the colour of the dots of the panel; planted, the grey swatch of a8b3da5
+is found (F3).
 Run: python tests/matrix/test_matrix.py [--out <folder>]
 """
 import argparse
@@ -501,6 +505,40 @@ def main(argv=None):
     # of Questions 2 and 4); with one period the handling of the masked cells is not run, and the output says why
     sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
     import make_one  # noqa: E402
+
+    def legend_colour(h):
+        """(ok, detail): the first swatch of the legend of a sheet of one grouping (the share with its interval) is filled
+        with the one colour of the dots of the panels."""
+        i, j = h.find("<div class='pns'>"), h.find("<div class='legend'>")
+        dots = set(re.findall(r'<circle[^>]*fill="(#[0-9a-f]{6})"', h[i:j]))
+        m = re.search(r'<circle[^>]*fill="(#[0-9a-f]{6})"', h[j:])
+        sw_ = m.group(1) if m else None
+        return len(dots) == 1 and sw_ in dots, f"panel {sorted(dots)}, legend {sw_}"
+
+    def one_wording(sx, o, what, full):
+        """The review of STOP B of v1.5.0, F1: check_wording() on the full report and the English sheet of each run of one
+        grouping (check_wording_sv() on a Swedish sheet), with the sentence of a8b3da5 planted in the caption of Figure S9
+        of design areas at level publication."""
+        R1 = K.Results(json.loads(read(os.path.join(o, f"{sx['id']}_results_locked.json"))), sx)
+        aside = specmod.quoted_spans(sx)
+        strata = list(R1.words.values())
+        sv = sx.get("report_language") == "sv"
+        en_sheet = os.path.join(o, f"{sx['id']}_report_sheet{'_en' if sv else ''}.html")
+        def st(h):           # the letters of the footnotes (<sup>) left out, as in tests/planted_errors
+            return sheet_text(re.sub(r"<sup>.*?</sup>", " ", h, flags=re.S))
+        wr = [C.check_wording(sx, full, strata, aside), C.check_wording(sx, st(read(en_sheet)), strata, aside)]
+        if sv:
+            sv_strata = list(K.stratum_texts(sx, "sv")[1].values())
+            wr.append(C.check_wording_sv(sx, st(read(os.path.join(o, f"{sx['id']}_report_sheet.html"))), sv_strata, aside))
+        nf = sum(n for n, _ in wr)
+        chk(f"{what}: the wording of the full report and the sheets (check_wording, check_wording_sv)", nf == 0,
+            "; ".join(x for _, ls in wr for x in ls if not x.startswith("wording"))[:600])
+        new = f"joins the observed share and the shrunken prediction of the same {specmod.group_words(sx)[0]}."
+        if sx["design"] == "areas" and new in full:
+            G = specmod.group_words(sx)[0]
+            n_p, ls = C.check_wording(sx, full.replace(new, f"joins the values of a {G}.", 1), strata, aside)
+            chk(f"{what}: the caption of Figure S9 of a8b3da5 ('joins the values of a {G}'), planted, is found by "
+                f"check_wording() (ARTICLE)", n_p == 1 and any("ARTICLE" in x for x in ls), "; ".join(ls)[:300])
     one = make_one.write(os.path.join(out, "one_grouping"), ["one_areas", "one_strata"])
     for name, sp1 in one.items():
         for periods in ("several", "one"):
@@ -531,6 +569,15 @@ def main(argv=None):
                 if pub:              # the tables and the figure of level publication, and the Stata kit
                     ok = ok and all(t in full for t in ("Table SI-5.", "Table S1 (S4 Text).", "figS9")) \
                         and os.path.isdir(os.path.join(dd, "out", f"{sx['id']}_stata_kit"))
+                one_wording(sx, os.path.join(dd, "out"), f"design {sx['design']}, {periods} "
+                            f"period{'s' if periods == 'several' else ''}, level {sx['level']}", full)
+                if periods == "several":     # the review of STOP B of v1.5.0, F3: the legend in the colour of the panel
+                    lc = legend_colour(sh)
+                    planted = re.sub(r"(<div class='legend'><span class='li'><svg[^>]*>.*?<circle[^>]*fill=\")#[0-9a-f]{6}",
+                                     r"\g<1>#555a63", sh, count=1, flags=re.S)
+                    chk(f"design {sx['design']}: the swatch of the share in the legend of the sheet has the colour of the "
+                        f"dots of the panel; planted, the grey swatch of a8b3da5 is found", lc[0] and not legend_colour(planted)[0],
+                        lc[1])
                 chk(f"design {sx['design']}, {periods} period{'s' if periods == 'several' else ''}, level "
                     f"{sx['level']}: the run passes every check, the sheet lies inside its page, Questions 2 and 4 are not "
                     f"applicable, {h} is {'run' if periods == 'several' else 'not run, with its reason'}"
@@ -559,6 +606,9 @@ def main(argv=None):
             n_m, l_m = measure_sheet.measure([os.path.join(dd, "out", f"{x['id']}_report_sheet.html")])
             chk(f"design {x['design']}, {k_} outcomes on one sheet: the run passes every check, and hub.measure_sheet finds "
                 f"no text block beyond its column", n_m == 0, "; ".join(l_m[:3]))
+            sx = specmod.load(px)
+            one_wording(sx, os.path.join(dd, "out"), f"design {x['design']}, {k_} outcomes",
+                        read(os.path.join(dd, "out", f"{x['id']}_full_report.md")))
         except Exception as e:                                       # noqa: BLE001
             chk(f"design {x['design']}, {k_} outcomes on one sheet: the run passes every check", False, str(e)[:300])
 

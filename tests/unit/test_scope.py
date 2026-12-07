@@ -23,9 +23,10 @@ areas and one of design strata, made from the golden VT spec, load (clean contro
 masked cells of each design, H6 and H5, as their defaults and no scope warning), and every spec of the tests without the
 field has design two_level. Table-driven planted errors, one row for each refusal, each naming its question: in areas a
 dimension, twin_dimension, figures.category_order, figures.examples, figures.colour_group, area.group,
-outcomes[].outside_grid, rules.outside_grid declare and H2; in strata an area block, an area block with area.group
-only, exclude_area_periods, figures.examples, figures.colour_group, source.unreported_expected, source.breaks with
-named areas, no dimension, a single stratum and H6; in two_level no dimension; an unknown design. V3 refuses one area in
+outcomes[].outside_grid, rules.outside_grid declare, H2 and a missing plural of the area (F4); in strata an area block, an area block with area.group
+only, exclude_area_periods, twin_dimension and figures.category_order (the review of STOP B of v1.5.0, F2),
+figures.examples, figures.colour_group, source.unreported_expected, source.breaks with named areas, no dimension, a
+single stratum and H6; in two_level no dimension; an unknown design. V3 refuses one area in
 two_level and in areas, and its message points to design strata (adjustment 5).
 V26: a spec of design areas with the published table of BMJ Table 2 (tests/golden/pdf/) loads; a SHA-256 of the PDF
 that differs, none, a DOI that differs from the table profile, and a table of areas in design strata are refused.
@@ -111,9 +112,9 @@ def main():
     def strata_base():
         s = copy.deepcopy(vt)
         s["design"] = "strata"
-        for k in ("area", "masking", "exclude_area_periods"):
+        for k in ("area", "masking", "exclude_area_periods", "twin_dimension"):
             s.pop(k, None)
-        s["figures"] = {k: v for k, v in (s.get("figures") or {}).items() if k == "category_order"}
+        s["figures"] = {}
         return s
 
     for nm, mk, want in (("areas", areas_base, ["H6"]), ("strata", strata_base, ["H5"])):
@@ -149,12 +150,18 @@ def main():
          "masking.sensitivity ['H2']: not applicable in design areas"),
         ("areas", "one area (V3)", lambda s: s["area"].update(categories=s["area"]["categories"][:1]),
          "the design is design: strata"),
+        ("areas", "the plural of the area missing (the review of STOP B of v1.5.0, F4)", lambda s: s["area"].pop("plural"),
+         "area.plural missing: the hub forms no plural. Question for the user: the plural of 'region'?"),
         ("strata", "an area block", lambda s: s.update(area=copy.deepcopy(vt["area"])), "design strata has no area"),
         ("strata", "an area block with area.group only", lambda s: s.update(area={"group": copy.deepcopy(vt["area"]["group"])}),
          "the specification gives area.group"),
         ("strata", "exclude_area_periods", lambda s: s.update(exclude_area_periods=[
             {"area": "all", "period": "2025-01", "reason": "a reason", "source": "a source"}]),
          "exclude_area_periods: design strata has no area"),
+        ("strata", "twin_dimension", lambda s: s.update(twin_dimension="sex"),
+         "twin_dimension: not applicable in design strata"),
+        ("strata", "figures.category_order", lambda s: s["figures"].update(category_order={"sex": ["Kvinnor", "Män"]}),
+         "figures.category_order: not applicable in design strata"),
         ("strata", "figures.examples", lambda s: s["figures"].update(examples=["AB", "M", "AC"]),
          "figures.examples: the areas of the figures do not exist in design strata"),
         ("strata", "figures.colour_group", lambda s: s["figures"].update(colour_group="norra"),

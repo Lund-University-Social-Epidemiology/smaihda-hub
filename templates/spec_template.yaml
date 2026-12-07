@@ -181,8 +181,9 @@ weights: []                            # (optional, survey data) sensitivity ver
 #    column: weight                    #   (microdata only) the column of the weight of each record, a positive number;
                                        #   a stratum table carries the sums itself (columns <prefix>_sum and so on)
 
-twin_dimension:                        # (optional) the dimension of the pair of the most evident modification
-                                       # components (rule D5); default the first dimension when it has two categories
+twin_dimension:                        # (optional, design two_level only) the dimension of the pair of the most evident
+                                       # modification components (rule D5); default the first dimension when it has two
+                                       # categories
 
 design_constants: []                   # numbers the text may write without a key, with their meaning:
 #  - value: 90
@@ -191,7 +192,7 @@ design_constants: []                   # numbers the text may write without a ke
 figures:                               # (optional)
   colour_group: groupflag
   examples: [AB, CD, EF]               # three areas for Figure 2 and Table 3, low to high
-  category_order: {sex: [Women, Men]}  # the order of the categories in the figures, by label
+  category_order: {sex: [Women, Men]}  # the order of the categories in the figures, by label (design two_level only)
 
 report:                                # (optional) words of the reports
   title: Title of the report sheet and the full report

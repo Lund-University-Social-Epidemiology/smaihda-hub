@@ -32,7 +32,7 @@ PY = sys.executable
 # what it checks
 TESTS = [
     ("unit/test_keys", "fast", ["tests/unit/test_keys.py"],
-     "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file. v1.5.0 (D3): planted keys of Questions 2 and 4 and of the level held at one value in designs areas and strata, refused by hub/build_results.py and hub/check_report.py, with clean controls in two_level and the keys of the groups."),
+     "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file. v1.5.0 (D3): planted keys of Questions 2 and 4 and of the level held at one value in designs areas and strata, refused by hub/build_results.py and hub/check_report.py, with clean controls in two_level and the keys of the groups. The keys of a table read from a PDF are refused in two_level and pass in areas and strata (the review of STOP B, N1)."),
     ("unit/test_spec", "fast", ["tests/unit/test_spec.py"],
      "The specification of hub/spec.py on the golden VT spec: its defaults, the pairing of twin_dimension, the masking "
      "handlings, sensitivity_extra and weights, and the lock (a change after locking is caught), each refusal with its "
@@ -55,7 +55,7 @@ TESTS = [
      "left-out area-period with an unknown area or period or without its reason or source, another status and a rerun_of "
      "with an invalid SHA-256 are refused (V14 to V17); a number word in a text of the specification that a report "
      "quotes stops the locking with the path and the word, and the texts of the golden and synthetic specs pass (C1); a "
-     "spec whose data file is missing loads for the check of a text only (D6)."),
+     "spec whose data file is missing loads for the check of a text only (D6). v1.5.0 (V25, V26): a spec of design areas and one of design strata load with their defaults; each field that does not apply in its design is refused with its question, one planted row each (among them twin_dimension and figures.category_order in design strata and a missing plural of the area in design areas, after the review of STOP B); a published table of a PDF loads in design areas and is refused with a SHA-256 that differs, none, a DOI that differs from its table profile, and as a table of areas in design strata."),
     ("unit/test_docs", "fast", ["tests/unit/test_docs.py"],
      "The documents against the code (from v1.0.1): the defaults table of docs/how_the_hub_works.md equals hub/spec.py "
      "(DEFAULT_SETTINGS, DEFAULT_MASKING, the defaults of the words, the required fields), the records (TEST_REPORT.md, "
@@ -240,7 +240,7 @@ TESTS = [
      "columns with its mode and the review Pending; planted: the sentence or the log row of a rule removed, a sentence "
      "written where none applies (C29), and a specification in mode exceptions without the status or units.person, "
      "refused before it is locked. Each data report lists the words of the reports, with a Swedish column for a Swedish "
-     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied. v1.5.0: design areas and design strata with four quarters at level publication (Tables SI-5 and S1, Figure S9 and the Stata kit written) and with one at level standard, every check passed, Questions 2 and 4 not applicable, H6 or H5 run or recorded as not run with its reason; and their sheets with two and three outcomes, measured by hub/measure_sheet.py."),
+     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied. v1.5.0: design areas and design strata with four quarters at level publication (Tables SI-5 and S1, Figure S9 and the Stata kit written) and with one at level standard, every check passed, Questions 2 and 4 not applicable, H6 or H5 run or recorded as not run with its reason; and their sheets with two and three outcomes, measured by hub/measure_sheet.py. Each of these runs passes check_wording(), with the caption of Figure S9 of a8b3da5 planted, and the swatch of the share in the legend of the sheet has the colour of the panel, with the grey swatch planted (the review of STOP B of v1.5.0, F1 and F3)."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "

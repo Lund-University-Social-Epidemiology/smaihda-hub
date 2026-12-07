@@ -130,7 +130,8 @@ Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
   F25. v1.5.0 (task item c; D5 of the plan): the designs with one grouping are written by ReportOne: Questions 1, 3, 5
       and 6 for the groups, Questions 2 and 4 with the sentence of NOT_APPLICABLE (USER, decision 3), the sections Data
       and strata, Methods, Sensitivity analyses and Checks for one grouping, and the tables and figures that apply (Tables
-      1, 4, 5 and 6, Table A in design areas, Tables B, SI-3, SI-5 and S1, Figures 1, 3a and S9).
+      1, 4, 5 and 6, Table A in design areas, Tables B, SI-3, SI-5 and S1, Figures 1, 3a and S9). The caption of Figure S9
+      puts no article before the word of the groups (review of STOP B of v1.5.0, F1).
 Run: python -m hub.report_full --spec <spec.yaml> --out <folder> [--notes <notes.md>]
      (after hub/build_results.py and python -m hub.figures)
 """
@@ -1293,8 +1294,8 @@ class ReportOne(Report):
                if self.dz == "strata" else "") + src)
         cap["figS9"] = lambda al: (
             f"Figure S9 (S4 Text). Observed shares (simple means, black) and shrunken predictions of the random-effects "
-            f"MAIHDA (orange) of the {Gp}, ordered by the shrunken prediction. Each vertical segment joins the values of a "
-            f"{self.G}. Hollow markers: {Gp} with fewer than {small} {U}. Dashed line: the overall share, the threshold of the "
+            f"MAIHDA (orange) of the {Gp}, ordered by the shrunken prediction. Each vertical segment joins the observed "
+            f"share and the shrunken prediction of the same {self.G}. Hollow markers: {Gp} with fewer than {small} {U}. Dashed line: the overall share, the threshold of the "
             f"classification.{src}")
         return cap
 

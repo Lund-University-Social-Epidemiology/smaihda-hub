@@ -8,7 +8,7 @@ Placeholders: `<o>` outcome alias of the spec; `<v>` tag of a sensitivity versio
 
 References: ESS, the ESS preprint (version 2) and its sections and tables; B.0 to B.7, the sections of its S2 Text; S4 Text, its comparison with random-effects MAIHDA; engine, the printed label of smaihda.
 
-The column Designs gives the designs in which a key exists (v1.5.0): `two_level` (areas crossed with sociodemographic strata), `areas` (the areas alone) and `strata` (the sociodemographic strata alone). With one grouping the groups are the cells, and the keys of Questions 2 and 4 and of the level held at one value do not exist; `hub/build_results.py` and `hub/check_report.py` refuse them.
+The column Designs gives the designs in which a key exists (v1.5.0): `two_level` (areas crossed with sociodemographic strata), `areas` (the areas alone) and `strata` (the sociodemographic strata alone). With one grouping the groups are the cells, and the keys of Questions 2 and 4 and of the level held at one value do not exist; `hub/build_results.py` and `hub/check_report.py` refuse them. The keys of a table read from a PDF (`build.pdf_*`) exist only with one grouping, since V26 refuses such a table in `two_level`.
 
 | Key | Unit | Definition | Reference | Program | Designs |
 |---|---|---|---|---|---|
@@ -21,9 +21,9 @@ The column Designs gives the designs in which a key exists (v1.5.0): `two_level`
 | `build.period_count_test_pass` | flag | The periods of the analysis equal those of the spec | data report | `hub/build_strata.py (SI-7)` | two_level, areas, strata |
 | `build.extract_date` | date | Extract date of the source (spec source.extract_date) | spec | `hub/build_results.py` | two_level, areas, strata |
 | `build.source_title` | text | Title of the source file | data report | `hub/build_strata.py (SI-7)` | two_level, areas, strata |
-| `build.pdf_rows` | count | Rows read from the table of the published PDF (spec source.pdf_table; hub/pdf_table.py, v1.5.0) | data report | `hub/build_strata.py (SI-7)` | two_level, areas, strata |
-| `build.pdf_shares_pass` | flag | Every row's share n/N reproduces its printed percentage at the printed precision (v1.5.0) | data report | `hub/build_strata.py (SI-7)` | two_level, areas, strata |
-| `build.pdf_total_pass` | flag | The rows of the published table sum to its printed total, n and N, and its printed percentage is reproduced (v1.5.0) | data report | `hub/build_strata.py (SI-7)` | two_level, areas, strata |
+| `build.pdf_rows` | count | Rows read from the table of the published PDF (spec source.pdf_table; hub/pdf_table.py, v1.5.0) | data report | `hub/build_strata.py (SI-7)` | areas, strata |
+| `build.pdf_shares_pass` | flag | Every row's share n/N reproduces its printed percentage at the printed precision (v1.5.0) | data report | `hub/build_strata.py (SI-7)` | areas, strata |
+| `build.pdf_total_pass` | flag | The rows of the published table sum to its printed total, n and N, and its printed percentage is reproduced (v1.5.0) | data report | `hub/build_strata.py (SI-7)` | areas, strata |
 | `build.margins` | text | Origin of the totals and margins of the build: published (by the source), strata (built by the hub as sums of the strata, margins.generate of the profile) or records (built from the records by the microdata reader); with strata or records the keys and fields named published hold the built totals (v1.4.0) | data report | `hub/build_strata.py (SI-7)` | two_level, areas, strata |
 | `build.cells_count` | count | Cells of the source file holding a count, all rows and periods | data report | `hub/build_strata.py (SI-7)` | two_level, areas, strata |
 | `build.cells_masked` | count | Cells of the source file masked by the publisher (code of the profile) | data report | `hub/build_strata.py (SI-7)` | two_level, areas, strata |

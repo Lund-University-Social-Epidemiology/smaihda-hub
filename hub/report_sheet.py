@@ -1253,8 +1253,9 @@ class OneGrouping:
     def legend(self):
         sw = lambda inner: f'<svg class="sw" viewBox="0 0 6 4" width="6mm" height="4mm">{inner}</svg>'
         L = self.legend_texts()
-        items = [(sw(f'<line x1="0.6" x2="5.4" y1="2" y2="2" stroke="{MUTED}" stroke-width="0.35" stroke-opacity="0.5"/>'
-                     f'<circle cx="3" cy="2" r="0.9" fill="{MUTED}"/>'), L["share"]),
+        # the colour of the dots and intervals of the panel (OTHER_C), review of STOP B of v1.5.0, F3
+        items = [(sw(f'<line x1="0.6" x2="5.4" y1="2" y2="2" stroke="{OTHER_C}" stroke-width="0.3" stroke-opacity="0.4"/>'
+                     f'<circle cx="3" cy="2" r="0.9" fill="{OTHER_C}"/>'), L["share"]),
                  (sw(f'<line x1="3" x2="3" y1="0.2" y2="3.8" stroke="{INK}" stroke-width="0.3" stroke-dasharray="0.9 0.7"/>'),
                   L["overall"])]
         if any(o["alias"] + ".bm.value" in self.S for o in self.outcomes):
