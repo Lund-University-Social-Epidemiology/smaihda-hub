@@ -60,6 +60,8 @@ and the English sheet (check_wording_sv() on a Swedish sheet); planted, the capt
 ("joins the values of a area"), found by check_wording() (review of STOP B of v1.5.0, F1). With four quarters, the
 swatch of the share in the legend of the sheet has the colour of the dots of the panel; planted, the grey swatch of a8b3da5
 is found (F3).
+v1.6.0 (task item 2.3; D6): every run, whose source is not a published PDF, dates the source "extracted" in the full
+report and the data report and "extract of" on the English sheet ("uttag" on the Swedish one), never "downloaded".
 Run: python tests/matrix/test_matrix.py [--out <folder>]
 """
 import argparse
@@ -259,6 +261,12 @@ def main(argv=None):
         nf = sum(n for n, _ in wr)
         chk(f"run {i}: the wording of the full report and the sheets (check_wording, check_wording_sv)", nf == 0,
             "; ".join(x for _, ls in wr for x in ls if not x.startswith("wording"))[:600])
+        dr_ = read(os.path.join(o, f"{pid}_data_report.md"))                                # v1.6.0, 2.3 (D6)
+        sv_ = sheet_text(read(os.path.join(o, f"{pid}_report_sheet.html"))) if i in SV_RUNS else ""
+        chk(f"run {i}: a source that is not a published PDF is dated 'extracted' in the full report, the data report and "
+            f"the sheet ('uttag' on the Swedish sheet), never 'downloaded' (D6)",
+            ", extracted " in re.sub(r"\s+", " ", full) and ", extracted " in dr_ and "extract of" in st_en
+            and "downloaded" not in full + dr_ + st_en and (i not in SV_RUNS or ("uttag den" in sv_ and "hämtad" not in sv_)))
         st = []
         pre = r["status"] == "preliminary"
         st.append(("status in the Analysis summary", f"Status: {r['status']}." in full))

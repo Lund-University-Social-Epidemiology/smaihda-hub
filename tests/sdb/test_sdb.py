@@ -81,6 +81,9 @@ layout of an export of the statistical database.
    same break is not flagged. After the review of STOP B the rule compares each region-month with the national share of
    the same month: a planted swing common to every region in May, which departs from each region's median by more than
    5 percentage points, is not flagged, and a jump of Region A alone in March, beside the same swing, is.
+13. v1.6.0 (task items 2.2 and 2.3): the data report of the monthly export keeps its title and footer, which hub/build_strata.py
+   leaves out only where they are empty, and dates the source "extracted" (clean control; the empty title and footer of
+   a CSV of hub/pdf_table.py are tested in tests/golden/pdf/test_extract.py).
 Run: python tests/sdb/test_sdb.py [--out <folder>]
 """
 import argparse
@@ -415,6 +418,9 @@ def main(argv=None):
     sm_dr = open(build_strata.run(sm, os.path.join(out, "stage_month_all"))[2]["data_report_md"], encoding="utf-8").read()
     chk("B3, clean control: the export with published totals keeps 'Published national total' and passes C27",
         "| Published national total, included periods |" in sm_dr and C.check_margin_words("published", sm_dr)[0] == 0)
+    chk("v1.6.0, 2.2, clean control: the data report of an export with a title and a footer gives both, and dates the "
+        "source 'extracted' (2.3)", re.search(r"^Title: \S.*\. Footer: \S", sm_dr, re.M) is not None
+        and ", extracted " in sm_dr and ", downloaded " not in sm_dr, [x for x in sm_dr.splitlines() if x.startswith("Title")][:1])
 
     # ---- 3. inspect and STOP --------------------------------------------------------------------------------------------
     for data, prof in (("second_long.csv", "long_table"), ("second_microdata.csv", "microdata_csv")):

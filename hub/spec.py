@@ -824,6 +824,17 @@ def full_stop(t):
     return "" if str(t).rstrip().endswith((".", "!", "?")) else "."
 
 
+def source_verb(spec, lang="en"):
+    """v1.6.0 (task item 2.3; comment 1 of #9, D6): the word of the date of the source, "downloaded" ("hämtad") for a
+    table read from a published PDF (source.pdf_table), "extracted" ("uttag") for every other source. The Swedish words
+    are PHRASES got_pdf and got_extract of hub/sv.py, so that they belong to the closed vocabulary of the sheet."""
+    pdf = bool(((spec or {}).get("source") or {}).get("pdf_table"))
+    if lang == "sv":
+        from hub import sv as svmod
+        return svmod.PHRASES["got_pdf" if pdf else "got_extract"]
+    return ("extracted", "downloaded")[pdf]
+
+
 def citation_spans(spec):
     """V18 (v1.6.0, D21): the quoted texts of CITATION_PATHS, whitespace collapsed, longest first, which C32
     (hub/check_report.py check_one_grouping()) removes from a report before it looks for the terms of one grouping."""

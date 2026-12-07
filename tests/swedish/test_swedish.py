@@ -43,6 +43,10 @@ approved by Johan at STOP A, 2026-11-23).
    words, end to end with the PDF: the Swedish sheet of one grouping (the phrases one_* of hub/sv.py, "Ej tillämplig:
    källan redovisar inte strata uppdelade på områden." for Questions 2 and 4) passes the closed vocabulary, the grammar
    with every word set and every count 1, and the layout.
+10. v1.6.0 (task item 2.1; D5): the benchmark met by no group on the Swedish sheet, in two_level and in design areas,
+   reads "uppnåddes totalt men inte i någon av <N> <områden>" and "uppnåddes inte totalt och inte i någon av <N>
+   <områden>", with no zero, and passes check_wording_sv(). v1.6.0 (task item 2.3; D6): the data line of the Swedish sheet
+   of design areas reads "uttag den" and, with source.pdf_table set, "hämtad den", each word inside the closed vocabulary.
 Run: python tests/swedish/test_swedish.py [--out <folder>]
 """
 import argparse
@@ -67,7 +71,7 @@ import run_analysis  # noqa: E402
 import sv_words  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
 import make_sdb  # noqa: E402
-from hub import check_report as C, keys as K, report_sheet as RS, spec as specmod  # noqa: E402
+from hub import check_report as C, keys as K, report_sheet as RS, spec as specmod, sv as svmod  # noqa: E402
 
 CASES = [("golden VT", os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml")),
          ("golden Malmö", os.path.join(ROOT, "tests", "golden", "malmo", "spec.yaml")),
@@ -308,6 +312,49 @@ def main(argv=None):
             "the words begin with a preposition, which passes check_wording_sv(); the planted 'störst för med hög inkomst' "
             "is found", "Avvikelserna var störst för " in q_plain and q_prep.endswith("störst i stratumet (med hög inkomst).")
             and g_ok == 0 and g_bad >= 1, f"{q_plain[-60:]} / {q_prep[-60:]} / {g_ok} {g_bad}")
+
+    # v1.6.0 (task item 2.1; D5): the benchmark met by no group, in two_level (second_long) and in design areas
+    for name, key in (("second_long", "areas_crude_met"), ("design areas", "strata_met")):
+        if name not in runs:
+            continue
+        sp_path, sp, o, rj = runs[name]
+        al = next((x["alias"] for x in sp["outcomes"] if x.get("benchmark")), None)
+        if al is None:
+            chk(f"2.1 ({name}): the spec has a benchmark", False, "none")
+            continue
+        got, bad = [], []
+        for met, want in ((1, "uppnåddes totalt men inte i någon av"), (0, "uppnåddes inte totalt och inte i någon av")):
+            rj2 = copy.deepcopy(rj)
+            rj2["scalars"][f"{al}.bm.{key}"]["value"] = 0
+            rj2["scalars"][f"{al}.bm.met"]["value"] = met
+            R = K.Results(rj2, sp)
+            t = RS.sheet_class("sv", sp)(R, sp, sp["outcomes"][:3]).q1_benchmark(al)
+            got.append(t)
+            nf, ln = C.check_wording_sv(sp, t)
+            if want not in t or re.search(r"(?<![\d,])0(?![\d,])", t) or nf:     # a count 0, not the decimal of 20,0
+                bad.append(f"{t!r} {ln[1:2]}")
+        chk(f"2.1 ({name}): the Swedish sheet writes the benchmark met by no group as 'uppnåddes totalt men inte i någon av' "
+            f"and 'uppnåddes inte totalt och inte i någon av', with no zero and no finding of check_wording_sv() (D5)",
+            not bad, "; ".join(bad)[:300])
+
+    # v1.6.0 (task item 2.3; D6): no Swedish run of this test reads a published PDF, so the data line of the Swedish sheet
+    # of design areas is written again with source.pdf_table set: "hämtad den", inside the closed vocabulary
+    if "design areas" in runs:
+        sp_path, sp, o, rj = runs["design areas"]
+        R = K.Results(rj, sp)
+        lines = {}
+        for pdf in (False, True):
+            sp2 = copy.deepcopy(sp)
+            if pdf:
+                sp2["source"]["pdf_table"] = {"pdf": "input/table.pdf"}
+            t = html.unescape(re.sub(r"<[^>]+>", " ", RS.sheet_class("sv", sp2)(R, sp2, sp2["outcomes"][:3]).page2()))
+            m = re.search(r"Data: [^\n]*?, (?:uttag|hämtad) den ", t)
+            lines[pdf] = (m.group(0) if m else "", sorted({w for w in svmod.words_of_text(m.group(0) if m else "")
+                                                         if w.lower() not in svmod.vocabulary(sp2)}))
+        chk("2.3 (design areas): the data line of the Swedish sheet reads 'uttag den' for an export and 'hämtad den' for a "
+            "table read from a published PDF, each word inside the closed vocabulary (D6)",
+            lines[False][0].endswith(", uttag den ") and lines[True][0].endswith(", hämtad den ")
+            and not lines[False][1] and not lines[True][1], str(lines)[:300])
 
     # 4. planted errors
     if "golden VT" in runs:

@@ -138,6 +138,14 @@ Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
       benchmark is written "The benchmark is a share of <cases> of at most <x>, met at or below it. Source of the
       benchmark: <text>", so that the wording does not depend on how the text begins; before, a source that began with
       a capital read "from The benchmark of the article", and one that ended with a full stop gave two (C35).
+  F27. v1.6.0 (task item 2.1; #9 a, G1, comment 1 of #9, G8, D5): the benchmark met by the groups in Question 1 is
+      written clause by clause by one rule (none_or(), its()): a count of zero "none" with "its", a count of one with
+      "its", two or more with "their" ("Of the 21 regions, none met it by its crude share and 2 by their EAR, and none
+      of the 336 A-SD strata by its share."); before, every count took "their" and zero was written 0.
+  F28. v1.6.0 (task item 2.3; comment 1 of #9, D6): the date of a source read from a published PDF (source.pdf_table)
+      is "downloaded", of every other source "extracted" (hub/spec.py source_verb()), in the Analysis summary and the
+      captions. The purpose, the direction, the legal status, the licence, the changes of a rerun and the label of the
+      group of areas get their full stop only where they lack one (F26, C35).
 Run: python -m hub.report_full --spec <spec.yaml> --out <folder> [--notes <notes.md>]
      (after hub/build_results.py and python -m hub.figures)
 """
@@ -269,6 +277,15 @@ class Report:
         """The word that follows a stored count: singular for 1, plural otherwise (a rule on the stored value)."""
         return singular if self.v(key) == 1 else plural
 
+    def none_or(self, key):
+        """F27 (v1.6.0, task item 2.1; #9 a, G1, G8, D5): a count at the head of a clause, "none" for a count of zero
+        and its key otherwise."""
+        return "none" if self.v(key) == 0 else k(key, "n")
+
+    def its(self, key):
+        """F27: the possessive after a count, "its" for zero ("none") and one, "their" for two or more."""
+        return "its" if self.v(key) in (0, 1) else "their"
+
     def c(self, key, singular, plural):
         """F14: a stored count and the word that follows it, singular for 1 (v1.0.1, request 2)."""
         return f"{k(key, 'n')} {self.pl(key, singular, plural)}"
@@ -306,13 +323,14 @@ class Report:
         sec = "Analysis summary"
         sp = self.spec
         self.add("h2", sec, sec)
+        src_ = sp["source"]
         items = [f"Analysis: {k('meta.id', 't')}, level {k('meta.level', 't')}.",
-                 f"Purpose: {k('spec.purpose', 't')}",
-                 f"Source: {k('spec.source.dataset', 't')}, {k('spec.source.url', 't')}, extracted "
-                 f"{k('build.extract_date', 'date')}. Legal status: {k('spec.source.legal_status', 't')}. Licence: "
-                 f"{k('spec.source.licence', 't')}."]
+                 f"Purpose: {k('spec.purpose', 't')}{stop(sp['purpose'])}",                              # F26
+                 f"Source: {k('spec.source.dataset', 't')}, {k('spec.source.url', 't')}, {specmod.source_verb(sp)} "  # F28
+                 f"{k('build.extract_date', 'date')}. Legal status: {k('spec.source.legal_status', 't')}"
+                 f"{stop(src_['legal_status'])} Licence: {k('spec.source.licence', 't')}{stop(src_['licence'])}"]
         for i, o in enumerate(self.outs):
-            items.append(f"Outcome {self.lab(o['alias'])}: {k(f'spec.outcomes.{i}.direction', 't')}"
+            items.append(f"Outcome {self.lab(o['alias'])}: {k(f'spec.outcomes.{i}.direction', 't')}{stop(o['direction'])}"
                          + (f" The analysed case is the complement of the published indicator: the hub forms it as "     # F24
                             f"{k(f'spec.outcomes.{i}.denominator', 't')} minus {k(f'spec.outcomes.{i}.case', 't')}, the "
                             f"published count, row by row from the numbers read."
@@ -322,7 +340,8 @@ class Report:
             items.append(f"Rerun {k('meta.rerun_of.this_run', 't')} of this analysis. It replaces run "
                          f"{k('meta.rerun_of.run', 't')}, delivered {k('meta.rerun_of.delivered', 'date')} with smaihda-hub "
                          f"{k('meta.rerun_of.release', 't')} from the specification of SHA-256 "
-                         f"{k('meta.rerun_of.spec_sha256', 't')}. What changed: {k('spec.rerun_of.changes', 't')}")
+                         f"{k('meta.rerun_of.spec_sha256', 't')}. What changed: {k('spec.rerun_of.changes', 't')}"
+                         f"{stop(sp['rerun_of']['changes'])}")
         items += self.left_out_items()                                                               # F19, Q4
         items += [f"Toolkit: smaihda-hub {k('meta.toolkit.version', 't')}, commit {k('meta.toolkit.commit', 't')}. Engine: smaihda "
                   f"{k('meta.engine.version', 't')}, commit {k('meta.engine.commit', 't')}.",
@@ -680,9 +699,10 @@ class Report:
                 t += f" The overall share met the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points below it."
             else:
                 t += f" The overall share did not meet the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points above it."
-            t += (f" Of the {self.c(d + 'n_areas', self.A, Ap)}, {k(b + 'areas_crude_met', 'n')} met it by their crude share and "   # F14
-                  f"{k(b + 'areas_ear_met', 'n')} by their EAR, and {k(b + 'strata_met', 'n')} of the "
-                  f"{self.c(p + '.K_all', 'A-SD stratum', 'A-SD strata')} by their share.")
+            ac, ae, sm = b + "areas_crude_met", b + "areas_ear_met", b + "strata_met"                       # F14, F27
+            t += (f" Of the {self.c(d + 'n_areas', self.A, Ap)}, {self.none_or(ac)} met it by {self.its(ac)} crude share "
+                  f"and {self.none_or(ae)} by {self.its(ae)} EAR, and {self.none_or(sm)} of the "
+                  f"{self.c(p + '.K_all', 'A-SD stratum', 'A-SD strata')} by {self.its(sm)} share.")
         return t
 
     def q2(self, p):
@@ -853,8 +873,8 @@ class Report:
         A, Ap, U = self.A, self.Ap, self.U
         small = self.spec["settings"]["small_stratum"]
         g = self.spec["area"].get("group")
-        grp = (f" Blue, {k('spec.area.group.label', 't')}. Orange, other {Ap}." if g else "")
-        src = f" Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}."
+        grp = (f" Blue, {k('spec.area.group.label', 't')}{stop(g['label'])} Orange, other {Ap}." if g else "")
+        src = f" Source: {k('spec.source.dataset', 't')}, {specmod.source_verb(self.spec)} {k('build.extract_date', 'date')}."
         minn = self.spec["settings"]["minn"]
         hatch = lambda al, what: (f" Hatched: strata with fewer than {minn} {self.Usg if minn == 1 else U}, which have no {what} (minn)."
                                   if self.v(al + ".d.n_below_minn") else "")                                         # F7
@@ -1199,7 +1219,8 @@ class ReportOne(Report):
                 t += f" The overall share met the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points below it."
             else:
                 t += f" The overall share did not meet the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points above it."
-            t += f" Of the {self.c(p + '.K_all', G, Gp)}, {k(b + 'strata_met', 'n')} met it by their share."
+            sm = b + "strata_met"                                                                         # F27
+            t += f" Of the {self.c(p + '.K_all', G, Gp)}, {self.none_or(sm)} met it by {self.its(sm)} share."
         return t
 
     def q3(self, p):
@@ -1294,7 +1315,7 @@ class ReportOne(Report):
     def captions(self):
         Gp, U = self.Gp, self.U
         small = self.spec["settings"]["small_stratum"]
-        src = f" Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}."
+        src = f" Source: {k('spec.source.dataset', 't')}, {specmod.source_verb(self.spec)} {k('build.extract_date', 'date')}."
         cap = {}
         cap["fig1"] = lambda al: f"Figure 1. Flow into the analytical sample. The counts are those of the locked file.{src}"
         cap["fig3a"] = lambda al: (

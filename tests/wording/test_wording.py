@@ -87,12 +87,18 @@ with its full stop ("The benchmark set by the article.") and as a noun phrase wi
 the meaning (the base with the record fields) without their own, are each written with one full stop in the full
 report and the data report, and no report holds a doubled full stop (C35); clean controls, as the planted errors are in
 tests/planted_errors/.
+v1.6.0 (task item 2.1; #9 a, G1, G8, D5): the clauses of the benchmark met by the groups with the counts 0, 1 and 2 in
+every combination (second_long in two_level, and the two designs with one grouping), the overall share met and not
+met: Question 1 of the full report writes "none" and 1 with "its", 2 with "their", the English sheet "in <n> of" or, for
+0, "but in none of" and "or in any of", and check_wording() finds nothing; planted, "1 met it by their" and "0 met it by
+their" are found (C36).
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
 import argparse
 import copy
 import html
 import importlib.util
+import itertools
 import json
 import os
 import re
@@ -350,6 +356,69 @@ def full_stops(bname, spec, res_json, bo, pid, figs):
             f"full stop in any report (C35)", not bad, "; ".join(bad)[:300])
 
 
+def bm_counts(bname, spec, res_json, figs):
+    """v1.6.0 (task item 2.1; #9 a, G1, comment 1 of #9, G8, D5): the clauses of the benchmark met by the groups with
+    the counts 0, 1 and 2, every combination of the three clauses of two_level and each count of a design with one
+    grouping, the overall share met and not met. Question 1 of the full report writes each clause by the rule ("none"
+    with "its", 1 with "its", 2 with "their") and check_wording() finds nothing (C36); the English sheet writes "in <n>
+    of" for 1 and 2 and "but in none of" or "or in any of" for 0. Planted: "1 met it by their" and "0 met it by their"
+    found by C36. Returns [(name, ok, detail)]."""
+    if not any(o.get("benchmark") for o in spec["outcomes"]):      # design strata of make_one: a benchmark added here
+        spec, res_json = copy.deepcopy(spec), copy.deepcopy(res_json)
+        spec["outcomes"][0]["benchmark"] = dict(value=20, source="a benchmark added by the test")
+        a0 = spec["outcomes"][0]["alias"]
+        S_ = lambda v, u: dict(value=v, lo=None, hi=None, unit=u, source="test")
+        res_json["scalars"].update({f"{a0}.bm.value": S_(20.0, "percent"), f"{a0}.bm.met": S_(1, "flag"),
+                                    f"{a0}.bm.diff": S_(-0.5, "points"), f"{a0}.bm.diff_abs": S_(0.5, "points"),
+                                    f"{a0}.bm.strata_met": S_(0, "count"),
+                                    f"{a0}.bm.source": S_("a benchmark added by the test", "text")})
+    al = next(o["alias"] for o in spec["outcomes"] if o.get("benchmark"))
+    two = specmod.design(spec) == "two_level"
+    keys = ([f"{al}.bm.areas_crude_met", f"{al}.bm.areas_ear_met", f"{al}.bm.strata_met"] if two
+            else [f"{al}.bm.strata_met"])
+    w = lambda c: "none" if c == 0 else str(c)
+    its = lambda c: "its" if c in (0, 1) else "their"
+    bad, n, texts = [], 0, {}
+    for cnts in itertools.product((0, 1, 2), repeat=len(keys)):
+        for met in (1, 0):
+            rj = copy.deepcopy(res_json)
+            for kk, c in zip(keys, cnts):
+                rj["scalars"][kk]["value"] = c
+            rj["scalars"][f"{al}.bm.met"]["value"] = met
+            rj["scalars"][f"{al}.bm.diff_abs"]["value"] = 0.5
+            R = K.Results(rj, spec)
+            rep = report_full.report_class(spec)(R, spec, figs)
+            text = re.sub(r"\s+", " ", report_full.render(R, [("p", "Question 1", rep.q1(al))])[0][0][2])
+            texts[(cnts, met)] = text
+            if two:
+                a, e, s_ = cnts
+                want = (f"met it by {its(a)} crude share and {w(e)} by {its(e)} EAR, and {w(s_)} of the ", 
+                        f"A-SD strata by {its(s_)} share.", f", {w(a)} met it by ")
+            else:
+                want = (f", {w(cnts[0])} met it by {its(cnts[0])} share.",)
+            nf, lines = C.check_wording(spec, text)
+            sh = report_sheet.sheet_class("en", spec)(R, spec, spec["outcomes"][:3]).q1_benchmark(al)
+            c0 = cnts[0]
+            sw = ((" but in none of the " if met else " or in any of the ") if c0 == 0 else f" in {c0} of ")
+            n += 1
+            miss = [x for x in want if x not in text] + ([] if sw in sh else [f"sheet: {sw!r} in {sh!r}"])
+            if miss or nf:
+                bad.append(f"{cnts}, met {met}: {miss} {lines[1:2]}")
+    out = [(f"2.1 ({bname}): the benchmark met by the groups with the counts 0, 1 and 2 ({n} cases), each clause by the "
+            f"rule in Question 1 of the full report and on the English sheet, no finding of check_wording() (C36)",
+            not bad, "; ".join(bad)[:400])]
+    one_ = texts[((1,) * len(keys), 1)]
+    zero = texts[((0,) * len(keys), 1)]
+    p1 = one_.replace("1 met it by its", "1 met it by their", 1)
+    p0 = zero.replace("none met it by its", "0 met it by their", 1)
+    f1, l1 = C.check_wording(spec, p1)
+    f0, l0 = C.check_wording(spec, p0)
+    out.append((f"2.1 ({bname}), planted: '1 met it by their' and '0 met it by their' are found (C36)",
+                p1 != one_ and p0 != zero and f1 >= 1 and f0 >= 1 and "COUNT POSSESSIVE" in l1[1] and "zero" in l0[1],
+                f"{l1[1:2]} {l0[1:2]}"))
+    return out
+
+
 def one_period_spec(d):
     """v1.0.1, request 1: the long table of the second structure restricted to its first quarter, written to d."""
     p = os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")
@@ -450,6 +519,9 @@ def main(argv=None):
                              os.path.join(bo, fn)))
         if bname in ("second_long", "statistical database, months 2 to 5, with the record fields"):   # v1.6.0, 1.3
             chk(*full_stops(bname, spec, res_json, bo, pid, figs))
+        if bname in ("second_long", "design areas, four quarters", "design strata, four quarters"):  # v1.6.0, 2.1
+            for r_ in bm_counts(bname, spec, res_json, figs):
+                chk(*r_)
         own = []                                                 # the analysis log and HANDOFF.md, with the base's words
         for fn in (f"{pid}_analysis_log.md", "HANDOFF.md"):
             with open(os.path.join(bo, fn), encoding="utf-8") as f:

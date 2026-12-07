@@ -24,19 +24,25 @@ formatting of v1.5.0), and stops printed 14; 1/16 at one decimal passes printed 
 record of 1/8 printed 13 names half_up alone, and a row away from a tie all three roundings. Clean: 3/2000 printed 0.1 (the
 formatting of v1.5.0 of the float 0.1499…) and 0.2 (the exact share) pass, and the four golden tables give the CSV bytes
 of v1.5.0 (V150_CSV, the SHA-256 of each CSV written by hub/pdf_table.py of v1.5.0).
+v1.6.0 (task items 2.2 and 2.3; #9 g, G7, R10, D6): the data report of BMJ Tables 2 and 3, built by hub/build_strata.py
+from the golden specifications, writes no "Title: ." or "Footer: ." for the CSV, writes the size of the smallest area
+or stratum with the word of the unit, not "n =", and dates the source "downloaded"; planted, "n =" in that row is found.
 Run: python tests/golden/pdf/test_extract.py [--out <folder>]
 """
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 
+import yaml
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, ROOT)
-from hub import pdf_table as PT  # noqa: E402
+from hub import build_strata, pdf_table as PT  # noqa: E402
 
 BMJ = os.path.join(HERE, "input", "bmjopen-2022-063117.pdf")
 BMC = os.path.join(HERE, "input", "s12913-025-13335-y.pdf")
@@ -89,6 +95,24 @@ def tie(out, n, N, P):
         return None, str(e)
     finally:
         PT.read_rows = real
+
+
+def data_report(name, pdf, work):
+    """v1.6.0 (task items 2.2 and 2.3): the data report of the golden specification of a table, built by
+    hub/build_strata.py (stage 1, no R) in a folder laid out as tests/golden/pdf/test_auc.py lays it out."""
+    os.makedirs(os.path.join(work, "input"), exist_ok=True)
+    shutil.copy2(pdf, os.path.join(work, "input", os.path.basename(pdf)))
+    shutil.copy2(profile(name), os.path.join(work, name + ".yaml"))
+    PT.extract(os.path.join(work, "input", os.path.basename(pdf)), os.path.join(work, name + ".yaml"), work, stem=name)
+    sp = os.path.join(work, "spec.yaml")
+    shutil.copy2(os.path.join(HERE, "specs", name + ".yaml"), sp)
+    _, _, files = build_strata.run(sp, os.path.join(work, "stage1"))
+    with open(files["data_report_md"], encoding="utf-8") as f:
+        return f.read(), yaml.safe_load(open(sp, encoding="utf-8"))
+
+
+def smallest_row(text):
+    return next((x for x in text.splitlines() if x.startswith("| Smallest ")), "")
 
 
 def main(argv=None):
@@ -186,6 +210,24 @@ def main(argv=None):
         else:
             chk(f"planted error: {n}/{N} printed {P} stops the extraction (1)", rec is None and "(1) line" in msg
                 and "(2)" not in msg, msg[:300] if msg else "no stop")
+
+    # v1.6.0, task items 2.2 and 2.3 (#9 g, G7, R10; D6): the words of the data report of a table read from a PDF
+    for name, pdf in (("bmj_table2", BMJ), ("bmj_table3", BMJ)):
+        try:
+            text, sp = data_report(name, pdf, os.path.join(out, "data_report", name))
+        except Exception as e:                                       # noqa: BLE001
+            chk(f"2.2 ({name}): the data report is built", False, f"{type(e).__name__}: {str(e)[:300]}")
+            continue
+        row = smallest_row(text)
+        up = sp["units"]["plural"] if isinstance(sp.get("units"), dict) else "individuals"
+        chk(f"2.2 ({name}): the data report leaves out the empty title and footer of the CSV, writes the size of the "
+            f"smallest {'area' if name == 'bmj_table2' else 'stratum'} with the word of the unit, and dates the source "
+            f"'downloaded' (2.3)", "Footer: ." not in text and "Title: ." not in text and row and "n =" not in row
+            and re.search(r", [\d,]+ " + re.escape(up) + r" \|$", row) and ", downloaded " in text
+            and ", extracted " not in text, f"{row!r}")
+        pl_row = re.sub(r", ([\d,]+) " + re.escape(up) + r" \|$", r", n = \1 |", row)
+        chk(f"2.2 ({name}), planted: the size written 'n =' in the row of the smallest group is found", pl_row != row
+            and "n =" in pl_row and not re.search(r", [\d,]+ " + re.escape(up) + r" \|$", pl_row), pl_row)
 
     # a CSV changed after the extraction, and a changed PDF
     work = os.path.join(out, "changed")

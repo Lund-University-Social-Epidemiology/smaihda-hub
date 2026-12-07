@@ -160,8 +160,9 @@ class Builder:
         return f"{k('periods.analysis_first', 'period')} to {k('periods.analysis_last', 'period')}"
 
     def source_sentence(self):
-        return (f"Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}, licence "
-                f"{k('spec.source.licence', 't')}.")
+        lic = self.spec["source"]["licence"]                       # v1.6.0, 2.3 (D6) and the full stop of 1.3 (C35)
+        return (f"Source: {k('spec.source.dataset', 't')}, {specmod.source_verb(self.spec)} "
+                f"{k('build.extract_date', 'date')}, licence {k('spec.source.licence', 't')}{specmod.full_stop(lic)}")
 
     def table(self, tid, title, head, body, note, part="main"):
         self.tables.append(dict(id=tid, title=title, head=head, body=body, note=note, part=part))

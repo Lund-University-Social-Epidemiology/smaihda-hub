@@ -156,10 +156,14 @@ Adaptations (each change from the VT program):
   C35. v1.6.0 (task item 1.3; #9 b and R12 of the review of STOP A): a doubled full stop ("indicator..", "et al..") fails
       as a style rule, an ellipsis aside: two full stops side by side after a word, a closing bracket or quote or a per
       cent sign, so that the status ".." of a cell that a source masks (a word of its own, after a space or a bar) and
-      the space that the cleaning leaves of a removed tag ("sens.<version>.change") are not read as one, in the full report with its analyst notes (check(), step 4), each report sheet
-      (check_sheet(), step 6) and the data report (doubled_stops(), run by run_analysis.py stage1); text_style() refuses
-      it in a quoted text at locking. A quoted text inside a sentence gets its full stop only where it lacks one
-      (hub/spec.py full_stop()).
+      the space that the cleaning leaves of a removed tag ("sens.<version>.change") are not read as one. It reads the
+      full report with its analyst notes (check(), step 4), each report sheet (check_sheet(), step 6) and the data
+      report (doubled_stops(), run by run_analysis.py stage1 and run); text_style() refuses it in a quoted text at
+      locking. A quoted text inside a sentence gets its full stop only where it lacks one (hub/spec.py full_stop()).
+  C36. v1.6.0 (task item 2.1; #9 a, G1, G8, D5): check_wording() finds, in the clauses of the benchmark met by the groups,
+      a count of zero written 0 and a possessive that does not follow the rule of the clause, "none" and 1 with "its", 2
+      or more with "their" ("1 met it by their share", "0 met it by their share"). Run in the tests only, as the rest of
+      check_wording().
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -1194,6 +1198,9 @@ def check_wording(spec, text, strata=(), set_aside=()):
       COUNT ONE    the count 1 before a plural, with at most two other words between them ("1 stratum-months",
                    "1 sociodemographic strata"; C19; v1.0.1, request 2): the plurals of the spec and of its combinations,
                    and the fixed plurals of the generators (FIXED_PLURALS).
+      COUNT POSSESSIVE  (C36, v1.6.0) in the clauses of the benchmark met by the groups ("<n> met it by <its|their>",
+                   "and <n> by", "and <n> of the ... by"), a count of zero written as a digit, and a possessive that
+                   does not follow the rule of the clause: "none" and 1 take "its", 2 or more "their".
     Run by tests/wording/test_wording.py on the full report, the report sheet and the data report rendered with the
     words of every test spec, and by tests/planted_errors on planted errors and a clean control. It is not run on an
     analysis: a word of a spec may coincide with a fixed word of the text (a unit called "share"), which the rules
@@ -1270,9 +1277,20 @@ def check_wording(spec, text, strata=(), set_aside=()):
         if any(w.lower() in COUNT_ONE_STOP or not re.search(r"[a-z]", w, re.I) for w in between):
             continue
         hit("COUNT ONE", m, f"'{m.group(2)}' for '{plurals[m.group(2).lower()]}'")
+    for m in COUNT_POSSESSIVE.finditer(flat):                                             # C36 (v1.6.0)
+        c, poss = (m.group("c1"), m.group("p1")) if m.group("c1") else (m.group("c2"), m.group("p2"))
+        if c == "0":
+            hit("COUNT POSSESSIVE", m, "a count of zero written 0, not 'none'")
+        elif poss != ("its" if c == "none" or c.replace(",", "") == "1" else "their"):
+            hit("COUNT POSSESSIVE", m, f"'{poss}' after '{c}'")
     lines = [f"wording: {len(found)} findings ({len(words)} words of the spec, {len(set(strata))} strata)"]
     lines += ["  " + x for x in found[:40]]
     return len(found), lines
+
+
+# C36 (v1.6.0, task item 2.1; #9 a, G1, G8, D5): the clauses of the benchmark met by the groups (hub/report_full.py F27)
+COUNT_POSSESSIVE = re.compile(r"(?:\b(?P<c1>[\d,]+|none) met it by (?P<p1>its|their)\b)|"
+                              r"(?:\band (?P<c2>[\d,]+|none) (?:of the [^.,]*? )?by (?P<p2>its|their)\b)")
 
 
 SV_DETERMINERS = r"(?:en|ett|den|det|denna|detta|någon|något|ingen|inget|sin|sitt|vilken|vilket|annan|annat|min|mitt|varenda|vartenda)"

@@ -115,6 +115,12 @@ Adaptations (each change from the VT program):
        "Source:". C35 of hub/check_report.py reads the data report for a doubled full stop. Task item 1.4 (D22): in
        the table of a published PDF, a row whose printed percentage matches only some roundings of its share is marked
        "passed, at a tie" with them (hub/pdf_table.py share_roundings()).
+  B32. v1.6.0 (task item 2.2; #9 g, G7, R10): the size of the smallest stratum or area is written with the word of the
+       unit ("stratum 7, 1234 individuals", fmt_stratum()), not "n = 1234", since n is the count of cases in a PDF
+       table; an empty title or footer of the source file is left out ("Footer: ." for a CSV of hub/pdf_table.py); with
+       case_from complement, the column of the national series that holds the complement of the published count is
+       headed "Complement of the published count". Task item 2.3 (D6): the source of a table read from a published
+       PDF is dated "downloaded", every other source "extracted" (hub/spec.py source_verb()).
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -853,13 +859,20 @@ def period_analysis_md(spec, ch):
 
 
 def fmt_stratum(x, spec=None):
+    """The smallest stratum or area of the data report. B32 (v1.6.0, task item 2.2): its size written with the word of
+    the unit of the specification ("stratum 7, 1234 individuals"), since n is the count of cases in a PDF table."""
     if not x:
         return "none"
+    if spec is None:
+        size = f"n = {x['n']}"
+    else:
+        u = spec.get("units") or {}
+        size = f"{x['n']} {u.get('singular', 'individual') if x['n'] == 1 else u.get('plural', 'individuals')}"
     if spec is not None and specmod.design(spec) == "areas":                            # V25: the area is the group
-        return f"{x['area_label']}, n = {x['n']}"
+        return f"{x['area_label']}, {size}"
     if spec is not None and specmod.internal_area(spec):                                # V25: no area in design strata
-        return f"stratum {x['strata_sociodem_id']}, n = {x['n']}"
-    return f"{x['area_label']}, stratum {x['strata_sociodem_id']}, n = {x['n']}"
+        return f"stratum {x['strata_sociodem_id']}, {size}"
+    return f"{x['area_label']}, stratum {x['strata_sociodem_id']}, {size}"
 
 
 def words_md(spec):
@@ -911,8 +924,10 @@ def data_report_md(spec, rep):
     one = specmod.single_period(spec)                                               # B13
     cap = lambda x: x[:1].upper() + x[1:]
     L = [f"# Data report: {spec['id']}", "",
-         f"Source: {spec['source']['dataset']}, {spec['source'].get('url', '')}, extracted {spec['source']['extract_date']}. "
-         f"Licence: {spec['source']['licence']}. Profile: {spec['source']['profile']}.", "",
+         f"Source: {spec['source']['dataset']}, {spec['source'].get('url', '')}, {specmod.source_verb(spec)} "      # D6
+         f"{spec['source']['extract_date']}. "
+         f"Licence: {spec['source']['licence']}{specmod.full_stop(spec['source']['licence'])} Profile: "
+         f"{spec['source']['profile']}.", "",                                                       # C35 (v1.6.0)
          f"Checks that stop the run: {'none failed' if not rep['stop'] else 'FAILED'}", ""]
     for s in rep["stop"]:
         L.append(f"- {s}")
@@ -921,7 +936,8 @@ def data_report_md(spec, rep):
     Pub = "Published" if not built else "Built"
     pub_tot = "published total" if not built else "total built from the " + built
     L += ["## Source file", "",
-          f"Title: {ch['workbook']['title']}. Footer: {ch['workbook']['footer']}. "
+          "".join(f"{w_}: {ch['workbook'][k_]}{specmod.full_stop(ch['workbook'][k_])} "                   # B32, C35
+                  for w_, k_ in (("Title", "title"), ("Footer", "footer")) if str(ch['workbook'].get(k_) or "").strip()) +
           f"{ch['workbook']['data_rows']} data {'row' if ch['workbook']['data_rows'] == 1 else 'rows'}, "             # B14
           f"{ch['workbook']['columns']} {'column' if ch['workbook']['columns'] == 1 else 'columns'}.", "",
           "Cells by status over the whole file: " + ", ".join(f"{k}: {v}" for k, v in ch["symbols_all_cells"].items()) + ".", "",
@@ -1106,7 +1122,8 @@ def data_report_md(spec, rep):
             L.append("")
         if cpl:                                                                                         # B30
             L += complement_md(spec, o, rep)
-        L += ["National series by period", "", f"| Period | {Pub} n | {Pub} cases | Analysed n | Analysed cases |"
+        cases_h = f"Complement of the {Pub.lower()} count" if cpl else f"{Pub} cases"                  # B32 (v1.6.0)
+        L += ["National series by period", "", f"| Period | {Pub} n | {cases_h} | Analysed n | Analysed cases |"
               + (" Outside the stratum grid n | Outside the stratum grid cases |" if og else ""),
               "|---|---|---|---|---|" + ("---|---|" if og else "")]
         L += [f"| {s['period']} | {s['published_n']} | {s['published_cases']} | {s['analysed_n']} | {s['analysed_cases']} |"

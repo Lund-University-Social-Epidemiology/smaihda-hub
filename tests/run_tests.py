@@ -137,7 +137,7 @@ TESTS = [
      "one word for the region-periods; 'published region totals' planted and found by C27 with the area word, the "
      "sentence of the first STOP B on the left-out units planted and found by C27, and a second word for the "
      "region-periods planted and found; the rule "
-     "on the share does not flag a swing common to every region and flags a jump of one region beside it."),
+     "on the share does not flag a swing common to every region and flags a jump of one region beside it. v1.6.0: an export with a title and a footer keeps both in the data report, each with one full stop, and dates the source 'extracted' (clean control)."),
     ("unit/test_complement", "fast", ["tests/unit/test_complement.py", "--out", "{out}"],
      "Decision D15 (v1.5.0): the analysed case formed as the denominator minus the published count (outcomes[].case_from: "
      "complement, hub/spec.py V27, hub/ingest.py complement()). Planted: a complement without a denominator, with the "
@@ -147,7 +147,7 @@ TESTS = [
      "pattern, masked units, reconciliation, H2 to H6); microdata with the complement equal the unfavourable value named; "
      "the BMJ tables as no use of statins and the BMC tables as published, through the build; with the pinned engine on "
      "BMJ Table 2 the VPC, VPC*, coAUC and coAUC* and their bootstrap intervals equal for the share and its complement, "
-     "the flagged groups not."),
+     "the flagged groups not. v1.6.0: with case_from complement the column of the published count in the data report is headed 'Complement of the published count', with the heading of v1.5.0 planted and found."),
     ("golden/pdf/test_extract", "fast", ["tests/golden/pdf/test_extract.py", "--out", "{out}"],
      "The route from a table of a published PDF (v1.5.0, task items d and e), hub/pdf_table.py on the two articles of "
      "tests/golden/pdf/input/ (CC BY 4.0): BMJ Open 2023 Tables 2 and 3 and BMC Health Serv Res 2025 Tables 5 and 6 "
@@ -156,7 +156,7 @@ TESTS = [
      "characters U+2003 and BEL are replaced and recorded, the CSV does not depend on the spacing of the text layer, "
      "and read again it gives the same bytes (clean controls). Planted: a changed digit, a missing row, a row from the "
      "wrong table (two), a decimal comma, a separator of thousands below its digits and none above, a stratum twice and "
-     "one missing, a CSV changed after the extraction, a changed PDF, an unknown field of the table profile."),
+     "one missing, a CSV changed after the extraction, a changed PDF, an unknown field of the table profile. v1.6.0: a share at a tie passes by either rounding and the data report marks it; the four golden tables give the CSV bytes of v1.5.0; their data reports write no 'Title: .' or 'Footer: .', the size of the smallest group with the word of the unit, and the source 'downloaded', with 'n =' in that row planted and found."),
     ("golden/malmo/test_malmo", "fast", ["tests/golden/malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
      "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "
@@ -206,7 +206,7 @@ TESTS = [
      "eleventh set; on every base the report sheet, the full report with its captions and Figure 1 name the periods of "
      "the analysis, with the range and the count of the source planted on the sheet and found. v1.4.0 (F2): an eighth "
      "base, the monthly export with the status preliminary, rerun_of, two known breaks and a left-out region-month; "
-     "(J5) in mode exceptions with both rules of the request applied, minn 1 and the units outside the grid declared. v1.5.0: two more bases, design areas and design strata over four quarters with masked cells, with every word set and every count 1."),
+     "(J5) in mode exceptions with both rules of the request applied, minn 1 and the units outside the grid declared. v1.5.0: two more bases, design areas and design strata over four quarters with masked cells, with every word set and every count 1. v1.6.0: no two full stops side by side in the text of any full report or sheet (C35); the clauses of the benchmark met by the groups with counts 0, 1 and 2 in each clause and design, the three clauses of two_level in all their combinations ('none' and 1 with 'its', 2 with 'their'), with '1 met it by their share' and '0 met it by their share' planted and found (C36)."),
     ("swedish/test_swedish", "fast", ["tests/swedish/test_swedish.py", "--out", "{out}"],
      "The report sheet in Swedish (v1.1.0): the golden VT and Malmö cases and the long table of the second structure, "
      "with their Swedish words, run end to end with every check passed, the Swedish sheet among them (every number in its "
@@ -222,7 +222,7 @@ TESTS = [
      "passes the grammar and the vocabulary; every Swedish sheet names the periods of the analysis, with the range and "
      "the count of the source planted and found. v1.4.0 (F2): a sixth run, the monthly export with the status "
      "preliminary, rerun_of, two known breaks and a left-out region-month, with their Swedish words, through the grammar "
-     "with every word set and every count 1, and the vocabulary. v1.5.0: two more runs, design areas and design strata with their Swedish words, through the vocabulary, the grammar with every word set and every count 1, and the layout."),
+     "with every word set and every count 1, and the vocabulary. v1.5.0: two more runs, design areas and design strata with their Swedish words, through the vocabulary, the grammar with every word set and every count 1, and the layout. v1.6.0: the benchmark met by no group reads 'uppnåddes totalt men inte i någon av' and 'uppnåddes inte totalt och inte i någon av', in two_level and design areas (D5); the data line reads 'uttag den', and 'hämtad den' with source.pdf_table set, inside the closed vocabulary (D6)."),
     ("matrix/test_matrix", "fast", ["tests/matrix/test_matrix.py", "--out", "{out}"],
      "The configurations of a specification in a pairwise design (v1.3.0, T1 and T2): eight runs cover every pair of "
      "values of level, example areas, masked cells (none, masked, masked with no handling), units outside the stratum "
@@ -242,7 +242,7 @@ TESTS = [
      "columns with its mode and the review Pending; planted: the sentence or the log row of a rule removed, a sentence "
      "written where none applies (C29), and a specification in mode exceptions without the status or units.person, "
      "refused before it is locked. Each data report lists the words of the reports, with a Swedish column for a Swedish "
-     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied. v1.5.0: design areas and design strata with four quarters at level publication (Tables SI-5 and S1, Figure S9 and the Stata kit written) and with one at level standard, every check passed, Questions 2 and 4 not applicable, H6 or H5 run or recorded as not run with its reason; and their sheets with two and three outcomes, measured by hub/measure_sheet.py. Each of these runs passes check_wording(), with the caption of Figure S9 of a8b3da5 planted, and the swatch of the share in the legend of the sheet has the colour of the panel, with the grey swatch planted (the review of STOP B of v1.5.0, F1 and F3)."),
+     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied. v1.5.0: design areas and design strata with four quarters at level publication (Tables SI-5 and S1, Figure S9 and the Stata kit written) and with one at level standard, every check passed, Questions 2 and 4 not applicable, H6 or H5 run or recorded as not run with its reason; and their sheets with two and three outcomes, measured by hub/measure_sheet.py. Each of these runs passes check_wording(), with the caption of Figure S9 of a8b3da5 planted, and the swatch of the share in the legend of the sheet has the colour of the panel, with the grey swatch planted (the review of STOP B of v1.5.0, F1 and F3). v1.6.0: every run dates its source 'extracted' (the English sheet 'extract of', the Swedish 'uttag'), never 'downloaded' (D6)."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "
@@ -255,7 +255,7 @@ TESTS = [
      "grouping, rounded to three decimals, equals the AUC printed on the table's own line for the model with that grouping "
      "alone, read from the text layer; the reference of the full model (BMJ) is refused (planted); Questions 2 and 4 read "
      "the sentence of D5 and no keys file holds a key of them or of the level held at one value; the sheets with 21, 24 "
-     "and 36 groups measured by hub/measure_sheet.py."),
+     "and 36 groups measured by hub/measure_sheet.py. v1.6.0: the full report, the sheet and the data report of each run date the source 'downloaded', never 'extracted' (D6)."),
     ("golden/vt/test_build", "golden", ["tests/golden/vt/test_build.py", "--out", "{out}"],
      "From the raw extract of 17 September 2026: the stratum tables, margins, masking and data report of the VT "
      "package v1.9.1, with the confirmed record-system changes flagged (Södermanland September 2025 in both phases, "

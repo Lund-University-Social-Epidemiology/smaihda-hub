@@ -68,7 +68,7 @@ def draw(R, spec, outdir, log):
         grid = f"{L(al0 + '.build.table_rows', 'n')} {pl(al0 + '.build.table_rows', 'stratum', 'strata')} of {dims}"
     else:
         grid = None
-    src = [L("spec.source.dataset", "t"), f"extracted {L('build.extract_date', 'date')}",
+    src = [L("spec.source.dataset", "t"), f"{specmod.source_verb(spec)} {L('build.extract_date', 'date')}",   # v1.6.0, D6
            (f"{L('periods.analysis_first', 'period')} to {L('periods.analysis_last', 'period')} "               # v1.2.0, item 5
             f"({L('periods.analysis_n', 'n')} {pl('periods.analysis_n', P, Pp)})"
             if len(spec["period"]["periods"]) > 1 else f"{P} {L('periods.analysis_first', 'period')}"),

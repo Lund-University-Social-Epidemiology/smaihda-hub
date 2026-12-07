@@ -19,7 +19,9 @@ the run at level standard (run_analysis.run, every check of the run). Then:
     published;
   - v1.6.0 (task item 1.1): BMJ Table 2 run again with its period written with an en dash (2011–2013): every check of
     the run passes, Table A of the full report gives the period with its count (no key left in braces, C34), and the
-    coAUC equals that of the run with the period cross-section.
+    coAUC equals that of the run with the period cross-section;
+  - v1.6.0 (task item 2.3; D6): the full report, the report sheet and the data report of each run date the source
+    "downloaded", and none writes "extracted" or "extract of".
 Run: python tests/golden/pdf/test_auc.py [--out <folder>]
 """
 import argparse
@@ -151,6 +153,12 @@ def main(argv=None):
         chk(f"{name}: no keys file holds a key of Questions 2 and 4 or of the level held at one value", not bad, str(bad[:5]))
         chk(f"{name}: no key of Questions 2 and 4 or of the level held at one value in the locked file",
             not catalogue.outside_design(S, spec["design"]))
+        dr = open(os.path.join(run_dir, f"{pid}_data_report.md"), encoding="utf-8").read()       # v1.6.0, 2.3 (D6)
+        flat_ = {"full report": re.sub(r"\s+", " ", text), "sheet": re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", sheet)),
+                 "data report": re.sub(r"\s+", " ", dr)}
+        got_ = {nm_: (", downloaded " in t_, ", extracted " not in t_ and "extract of" not in t_) for nm_, t_ in flat_.items()}
+        chk(f"{name}: the full report, the sheet and the data report date the source 'downloaded', not 'extracted' (D6)",
+            all(a_ and b_ for a_, b_ in got_.values()), got_)
         n_m, l_m = measure_sheet.measure([os.path.join(run_dir, f"{pid}_report_sheet.html")])
         chk(f"{name}: hub.measure_sheet finds no text block of the sheet beyond its column, with "
             f"{int(S[al + '.K_all']['value'])} groups", n_m == 0, "; ".join(l_m[:3]))

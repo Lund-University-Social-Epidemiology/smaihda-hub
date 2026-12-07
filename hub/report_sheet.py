@@ -100,6 +100,11 @@ Adaptations (each change from the VT program):
       in the stratum (with high income)" and "störst i stratumet (med hög inkomst)". B6: an area left out as a whole is
       named once on the data line, "every <period>" ("alla <periods>"). W2: with units.person false, the data line ends
       "The counts are of <units>, not of persons." ("Talen räknar <enheter>, inte personer.").
+  S22. v1.6.0 (task item 2.1; #9 a, G1, G8, D5): the benchmark of Question 1 by the count of the groups that meet it
+      (bm_sentence(); in Swedish q1_bm_met_none and q1_bm_not_none of hub/sv.py): for a count of zero "was met overall
+      but in none of the <N> <groups>" or "was not met overall or in any of the <N> <groups>" ("uppnåddes totalt men inte
+      i någon av" or "uppnåddes inte totalt och inte i någon av"), with no number for the zero. The note of the strata
+      without reported units takes the singular after a count of one ("its cells", "It is left out"; strata_note_one).
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -132,6 +137,16 @@ def andlist(xs):
     """S12: a list in running text, "a", "a and b", "a, b and c"."""
     xs = list(xs)
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def bm_sentence(x, met, count, n, N, Aw):
+    """S22 (v1.6.0, task item 2.1; #9 a, G1, D5): the benchmark in Question 1 of the English sheet, by the count of the
+    groups that meet it: "in <n> of <N> <groups>" for a count of one or more, as before, and for a count of zero "but in
+    none of the <N> <groups>" or "or in any of the <N> <groups>", with no number for the zero."""
+    if count == 0:
+        return (f" The benchmark, at most {x}, was met overall but in none of the {N} {Aw}." if met else
+                f" The benchmark, at most {x}, was not met overall or in any of the {N} {Aw}.")
+    return f" The benchmark, at most {x}, was {'met overall and' if met else 'not met overall, and was met'} in {n} of {N} {Aw}."
 
 
 def esc(x):
@@ -412,9 +427,10 @@ class Sheet:
         """S10: the benchmark in the answer to Question 1, where the spec gives one."""
         if p + ".bm.value" not in self.S:
             return ""
-        met = self.v(p + ".bm.met")
-        return (f" The benchmark, at most {self.pct(p + '.bm.value')}, was {'met overall and' if met else 'not met overall, and was met'} "
-                f"in {self.cnt(p + '.bm.areas_crude_met')} of {self.cnt(p + '.d.n_areas')} {self.pl(p + '.d.n_areas', self.A, self.Ap)}.")
+        a_ = p + ".bm.areas_crude_met"
+        return bm_sentence(self.pct(p + ".bm.value"), self.v(p + ".bm.met"), self.v(a_),
+                           "" if self.v(a_) == 0 else self.cnt(a_), self.cnt(p + ".d.n_areas"),
+                           self.pl(p + ".d.n_areas", self.A, self.Ap))
 
     def q2(self, p):
         return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.d.K_std')} {self.pl(p + '.d.K_std', 'stratum', 'strata')} "  # S13, S16
@@ -666,10 +682,11 @@ class Sheet:
         if int(self.v(p + ".build.empty_strata")) == 0:
             return ""
         P = self.P
-        return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(p + '.build.empty_strata')} "
-                                       f"{self.pl(p + '.build.empty_strata', 'stratum', 'strata')} without "
-                                       f"reported {self.U['plural']}, since their cells were masked or zero in every {P}. "
-                                       f"They are left out.")
+        e_ = p + ".build.empty_strata"
+        return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(e_)} "
+                                       f"{self.pl(e_, 'stratum', 'strata')} without "
+                                       f"reported {self.U['plural']}, since {self.pl(e_, 'its', 'their')} cells were "
+                                       f"masked or zero in every {P}. {self.pl(e_, 'It is', 'They are')} left out.")
 
     def panel_head(self, p, lab, notes):
         cw = self.o(p)["case_words"]["plural"]
@@ -826,8 +843,10 @@ class Sheet:
         note = self.spectext("report.data_note") if self.spec["report"].get("data_note") else ""
         pooled = ("" if len(self.spec["period"]["periods"]) == 1 else                                 # S8, V7, S16
                   f"{self.cnt('periods.analysis_n')} {self.pl('periods.analysis_n', self.P, self.Pp)} pooled, ")   # S18
-        data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
-                f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}{self.records()}"
+        got = "downloaded" if src.get("pdf_table") else "extract of"                          # v1.6.0, 2.3 (D6)
+        data = (f"Data: {self.spectext('source.dataset')}, {got} {self.day('build.extract_date')}, "
+                f"{pooled}licence {self.spectext('source.licence')}{specmod.full_stop(src['licence'])} {note} "
+                f"{self.missing()}{self.records()}"
                 + self.not_person())                                                                  # v1.4.0, W2
         method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "
                   f"stratum the same size and rates the general contextual effect. coAUC counts {self.U['plural']} "
@@ -926,9 +945,11 @@ class SheetSV(Sheet):
     def q1_benchmark(self, p):
         if p + ".bm.value" not in self.S:
             return ""
-        return self.ph("q1_bm_met" if self.v(p + ".bm.met") else "q1_bm_not", x=self.pct(p + ".bm.value"),
-                       n=self.cnt(p + ".bm.areas_crude_met"), N=self.cnt(p + ".d.n_areas"),
-                       Aw=self.pl(p + ".d.n_areas", self.A, self.Ap))
+        key = ("q1_bm_met" if self.v(p + ".bm.met") else "q1_bm_not") + ("_none" if self.v(p + ".bm.areas_crude_met") == 0
+                                                                          else "")        # v1.6.0, 2.1 (D5)
+        return self.ph(key, x=self.pct(p + ".bm.value"), n=("" if key.endswith("_none") else
+                                                              self.cnt(p + ".bm.areas_crude_met")),
+                       N=self.cnt(p + ".d.n_areas"), Aw=self.pl(p + ".d.n_areas", self.A, self.Ap))
 
     def q2(self, p):
         k_ = p + ".d.gamma_msq_top_sd"                                                   # W1 (v1.4.0): the guard
@@ -971,8 +992,8 @@ class SheetSV(Sheet):
         if int(self.v(p + ".build.empty_strata")) == 0:
             return ""
         k = p + ".build.empty_strata"
-        return notes.mark(p + "empty", self.ph("strata_note", lab=self.lab(self.o(p)), n=self.cnt(k), Sw=self.Sw(k),
-                                               Up=self.U["plural"], Pp=self.Pp))
+        return notes.mark(p + "empty", self.ph(self.pl(k, "strata_note_one", "strata_note"), lab=self.lab(self.o(p)),
+                                               n=self.cnt(k), Sw=self.Sw(k), Up=self.U["plural"], Pp=self.Pp))
 
     def panel_head(self, p, lab, notes):
         k = self.ph("panel_k", N=self.cnt(p + ".N"), Uw=self.pl(p + ".N", self.U["singular"], self.U["plural"]),
@@ -1089,8 +1110,9 @@ class SheetSV(Sheet):
                   self.ph("pooled", n=self.cnt("periods.analysis_n"), Pp=self.pl("periods.analysis_n", self.P, self.Pp)))
         ds = self.spectext("source.sv.dataset") if (self.spec["source"].get("sv") or {}).get("dataset") else \
             self.spectext("source.dataset")                                    # STOP S: an optional Swedish name
-        data = self.ph("data", dataset=ds, date=self.day("build.extract_date"), pooled=pooled,
-                       lic=self.spectext("source.licence"), note=note, missing=self.missing()) + self.records() \
+        data = self.ph("data", dataset=ds, got=specmod.source_verb(self.spec, "sv"), date=self.day("build.extract_date"),
+                       pooled=pooled, lic=self.spectext("source.licence"), dot=specmod.full_stop(self.spec["source"]["licence"]),
+                       note=note, missing=self.missing()) + self.records() \
             + self.not_person()                                                                       # S20; W2
         method = self.ph("method", ver=self.meta("engine.version"), Up=self.U["plural"], cases=self.cases)
         prov = self.ph("prov", id=self.meta("id"), ver=self.meta("toolkit.version"),
@@ -1270,11 +1292,11 @@ class OneGrouping:
             return ""
         k_ = p + ".build.empty_strata"
         if self.lang == "sv":
-            return notes.mark(p + "empty", self.ph("strata_note", lab=self.lab(self.o(p)), n=self.cnt(k_), Sw=self.Gw(k_),
-                                                   Up=self.U["plural"], Pp=self.Pp))
+            return notes.mark(p + "empty", self.ph(self.pl(k_, "strata_note_one", "strata_note"), lab=self.lab(self.o(p)),
+                                                   n=self.cnt(k_), Sw=self.Gw(k_), Up=self.U["plural"], Pp=self.Pp))
         return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(k_)} {self.Gw(k_)} without reported "
-                                       f"{self.U['plural']}, since their cells were masked or zero in every {self.P}. "
-                                       f"They are left out.")
+                                       f"{self.U['plural']}, since {self.pl(k_, 'its', 'their')} cells were masked or zero "
+                                       f"in every {self.P}. {self.pl(k_, 'It is', 'They are')} left out.")
 
     def panel_head(self, p, lab, notes):
         K_ = self.cnt(p + ".K_all") + self.strata_note(p, notes)
@@ -1360,11 +1382,12 @@ class OneGrouping:
             return ""
         met = self.v(p + ".bm.met")
         N_, Gw = self.cnt(p + ".K_all"), self.Gw(p + ".K_all")
+        zero = self.v(p + ".bm.strata_met") == 0                                          # v1.6.0, 2.1 (D5)
         if self.lang == "sv":
-            return self.ph("q1_bm_met" if met else "q1_bm_not", x=self.pct(p + ".bm.value"), n=self.cnt(p + ".bm.strata_met"),
-                           N=N_, Aw=Gw)
-        return (f" The benchmark, at most {self.pct(p + '.bm.value')}, was {'met overall and' if met else 'not met overall, and was met'} "
-                f"in {self.cnt(p + '.bm.strata_met')} of {N_} {Gw}.")
+            return self.ph(("q1_bm_met" if met else "q1_bm_not") + ("_none" if zero else ""), x=self.pct(p + ".bm.value"),
+                           n="" if zero else self.cnt(p + ".bm.strata_met"), N=N_, Aw=Gw)
+        return bm_sentence(self.pct(p + ".bm.value"), met, self.v(p + ".bm.strata_met"),
+                           "" if zero else self.cnt(p + ".bm.strata_met"), N_, Gw)
 
     def q2(self, p):
         return self.T(NOT_APPLICABLE, "one_na")

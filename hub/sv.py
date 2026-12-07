@@ -109,6 +109,7 @@ PHRASES = {
     "panel_k": "{N} {Uw} · {x} {cw} · {K} {Sw}",
     "strata_note": ("{lab} har {n} {Sw} utan rapporterade {Up}, eftersom deras celler var maskerade eller noll under alla "
                     "{Pp}. De utelämnas."),
+    "strata_note_one": "{lab} har {n} {Sw} som utelämnas, eftersom dess celler var maskerade eller noll under alla {Pp}.",
     "head_areas": "{Ap_cap}, ordnade efter andel",
     "head_strata": "Strata efter {dimp}, en punkt för varje {A}",
     "axis": "{cw_cap} (%)",
@@ -142,6 +143,8 @@ PHRASES = {
            "mellan strata efter {dimp} från {s1x} {s1} till {s2x} {s2}"),
     "q1_bm_met": " Målnivån, högst {x}, uppnåddes totalt och i {n} av {N} {Aw}.",
     "q1_bm_not": " Målnivån, högst {x}, uppnåddes inte totalt men i {n} av {N} {Aw}.",
+    "q1_bm_met_none": " Målnivån, högst {x}, uppnåddes totalt men inte i någon av {N} {Aw}.",      # v1.6.0, 2.1 (D5)
+    "q1_bm_not_none": " Målnivån, högst {x}, uppnåddes inte totalt och inte i någon av {N} {Aw}.",
     "q2": ("I {n} av {K} {Sw} avvek den lokala skillnaden efter {dimp} från den gemensamma skillnaden för alla {Ap} med "
            "mer än 1,96 standardfel, medan {x} kunde väntas av slumpen. Avvikelserna var störst för {s1}"),
     "q2_prep": ("I {n} av {K} {Sw} avvek den lokala skillnaden efter {dimp} från den gemensamma skillnaden för alla {Ap} "   # W1
@@ -158,7 +161,9 @@ PHRASES = {
     "q5_diff": "Den diskriminerande förmågan var {bs} för strata (coAUC {x}) och {br} med {Ap} som enda kontext (coAUC {y}).",
     "q6": ("Högriskstrata, med en andel vid eller över den totala andelen, omfattade {x} av alla {Up} och {y} av alla {cw}. "
            "Övriga {z} av alla {cw} fanns i strata under den totala andelen."),
-    "data": "Data: {dataset}, uttag den {date}, {pooled}licens {lic}. {note} {missing}",
+    "data": "Data: {dataset}, {got} den {date}, {pooled}licens {lic}{dot} {note} {missing}",      # v1.6.0: uttag or hämtad
+    "got_extract": "uttag",                                    # v1.6.0, 2.3 (D6): the date of a source other than a PDF
+    "got_pdf": "hämtad",                                       # the date of a table read from a published PDF
     "pooled": "{n} {Pp} sammanslagna, ",
     "missing_head": "Celler som maskerats för små tal och {APp} som inte rapporterats utelämnas (fullständiga fall, complete case).",
     "missing_head_one": "Celler som maskerats för små tal utelämnas (fullständiga fall, complete case).",
