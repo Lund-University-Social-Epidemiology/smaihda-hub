@@ -4,13 +4,16 @@ review of STOP A). The check is run on a commit named by its SHA, never on HEAD,
 here, so that the test needs no history of the clone (GitHub Actions clones one commit).
 
 Clean controls:
-- a tested commit whose tree holds the filled checklist of an earlier version (v1.4.0 on v1.5.0), and whose
+- a tested commit whose tree holds the filled checklist and the report of STOP B of an earlier version (v1.4.0 on
+  v1.5.0), and whose
   CHANGELOG.md dates v1.5.0 with the committer date of the commit, gives no problem;
 - the date is the committer date in the commit's own time zone (git log -1 --format=%cs): a commit made at 00:30 on
   2026-12-07 in +01:00 (23:30 on 2026-12-06 in UTC) dated 2026-12-07 gives no problem.
 Planted errors:
 - the tree holds docs/releases/v1.5.0_checklist.md, the checklist of its own version (item 11 of the review of STOP B
   of v1.4.0);
+- the tree holds docs/releases/v1.5.0_stop_b.md, the report of STOP B of its own version (round 2 of the review of
+  STOP B of v1.5.0, R1: a tested commit made again from the head of the earlier round kept it);
 - the CHANGELOG.md entry is dated one day before the commit (item 12: a tested commit made again after a review that
   kept the date of the first);
 - a CHANGELOG.md without a heading for the version;
@@ -66,11 +69,12 @@ def main():
     repo = tempfile.mkdtemp(prefix="test_release_")
     git(repo, "init", "-q")
     base = {"VERSION": "1.5.0\n", "docs/releases/v1.4.0_checklist.md": "The checklist of v1.4.0.\n",
+            "docs/releases/v1.4.0_stop_b.md": "The report of STOP B of v1.4.0.\n",
             "CHANGELOG.md": changelog("2026-12-08")}
     clean = commit(repo, base, "2026-12-08T14:00:00+01:00")
     v, dated, committed, p = manifest.tested_problems(clean, root=repo)
-    check("clean control: the checklist of an earlier version in the tree and the CHANGELOG.md dated with the commit give "
-          "no problem", v == "1.5.0" and dated == committed == "2026-12-08" and not p, p)
+    check("clean control: the checklist and the report of STOP B of an earlier version in the tree and the CHANGELOG.md "
+          "dated with the commit give no problem", v == "1.5.0" and dated == committed == "2026-12-08" and not p, p)
 
     late = commit(repo, {"CHANGELOG.md": changelog("2026-12-07")}, "2026-12-07T00:30:00+01:00")
     v, dated, committed, p = manifest.tested_problems(late, root=repo)
@@ -83,7 +87,14 @@ def main():
     check("planted error: the tree holds docs/releases/v1.5.0_checklist.md, the checklist of its own version",
           len(p) == 1 and "v1.5.0_checklist.md" in p[0], p)
 
-    again = commit(repo, {"docs/releases/v1.5.0_checklist.md": None}, "2026-12-10T09:00:00+01:00")
+    stopb = commit(repo, {"docs/releases/v1.5.0_checklist.md": None, "docs/releases/v1.5.0_stop_b.md": "Round 1.\n"},
+                   "2026-12-09T11:00:00+01:00")
+    _, _, _, p = manifest.tested_problems(stopb, root=repo)
+    check("planted error: the tree holds docs/releases/v1.5.0_stop_b.md, the report of STOP B of its own version (a "
+          "tested commit made again from the head of an earlier round; round 2 of the review of STOP B of v1.5.0, R1)",
+          len(p) == 1 and "v1.5.0_stop_b.md" in p[0], p)
+
+    again = commit(repo, {"docs/releases/v1.5.0_stop_b.md": None}, "2026-12-10T09:00:00+01:00")
     _, dated, committed, p = manifest.tested_problems(again, root=repo)
     check("planted error: a tested commit made again a day later that kept the date of its CHANGELOG.md entry",
           dated == "2026-12-09" and committed == "2026-12-10" and len(p) == 1 and "dates v1.5.0 2026-12-09" in p[0], p)

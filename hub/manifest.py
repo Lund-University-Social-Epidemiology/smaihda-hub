@@ -18,7 +18,9 @@ New in the hub (the VT package carried a MANIFEST.sha256 of its own files, made 
 
 v1.5.0 (item f, decision 4 of the review of STOP A): --tested <SHA> checks the tested commit named, never HEAD, since
 on the tag HEAD is the records commit and on main the merge commit. Its tree holds no filled checklist of its own
-version (docs/releases/v<VERSION>_checklist.md), and the heading of VERSION in its CHANGELOG.md carries the committer
+version (docs/releases/v<VERSION>_checklist.md) and, from the review of STOP B of v1.5.0 (round 2, R1), no report of
+STOP B of its own version (docs/releases/v<VERSION>_stop_b.md), since a tested commit made again after a review starts
+from the head of the earlier round and leaves out both. The heading of VERSION in its CHANGELOG.md carries the committer
 date of the commit in its own time zone (git log -1 --format=%cs <SHA>). It runs as a step of the release
 (docs/maintenance/release_checklist.md, step 1) and in the review of STOP B, not in a run of the tests.
 
@@ -104,8 +106,9 @@ def _git(root, *args):
 
 
 def tested_problems(sha, root=ROOT):
-    """Problems of the tested commit named (v1.5.0, item f): its tree holds the filled checklist of its own version, or
-    the heading of its version in CHANGELOG.md does not carry the committer date of the commit in its own time zone.
+    """Problems of the tested commit named (v1.5.0, item f): its tree holds the filled checklist or the report of STOP B
+    of its own version (round 2 of the review of STOP B of v1.5.0, R1), or the heading of its version in CHANGELOG.md
+    does not carry the committer date of the commit in its own time zone.
     Returns (version, CHANGELOG date, committer date, list of problems)."""
     r = _git(root, "rev-parse", "--verify", f"{sha}^{{commit}}")
     if r.returncode != 0:
@@ -121,6 +124,11 @@ def tested_problems(sha, root=ROOT):
     if own in tree:
         probs.append(f"the tree of {full[:7]} holds {own}, the filled checklist of its own version: the tested commit "
                      "is made before the checklist (docs/maintenance/release_checklist.md, step 1)")
+    own_b = f"docs/releases/v{version}_stop_b.md"
+    if own_b in tree:
+        probs.append(f"the tree of {full[:7]} holds {own_b}, the report of STOP B of its own version: a tested commit "
+                     "made again after a review leaves out the checklist and the report of STOP B of the earlier round "
+                     "(docs/maintenance/release_checklist.md, step 1)")
     committed = _git(root, "log", "-1", "--format=%cs", full).stdout.strip()
     log = _git(root, "show", f"{full}:CHANGELOG.md")
     m = re.search(rf"^## v{re.escape(version)} \((\d{{4}}-\d{{2}}-\d{{2}})\)\s*$", log.stdout, re.M) if log.returncode == 0 else None

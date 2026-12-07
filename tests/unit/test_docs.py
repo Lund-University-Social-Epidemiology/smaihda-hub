@@ -58,7 +58,7 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    planted: "Section 1 of the request chooses how"); the diagram docs/figures/hub_overview.svg has a <title>, keeps its
    text in <text> elements, names the three kinds of chat, the two roles and the routes, and README.md and
    docs/maintenance/README.md show it with a relative link and an alt text (i.1; planted: a role missing, an empty alt
-   text, the text as a path); the table "When something goes wrong" of docs/maintenance/README.md has its twelve rows and
+   text, the text as a path); the table "When something goes wrong" of docs/maintenance/README.md has its thirteen rows and
    each pointer to the release checklist names a section of it (i.2; planted: a pointer to a missing section); the
    section "Words used here" of docs/user_guide.md has a line for each word of item i.4 (planted: a word removed); the
    project instructions, CLAUDE.md and docs/maintenance/README.md say that a chat reads its prompt itself, with pasting
@@ -67,7 +67,10 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    has its version line (j; a planted error for each); the review prompt has the section "Checks for a plan at STOP A"
    with its eight checks (k; planted: the section removed); step 1 of the release checklist runs the check of the
    tested commit and updates the date of the CHANGELOG.md entry of a tested commit made again (f; planted: each
-   removed).
+   removed). Round 2 of the review of STOP B of v1.5.0 (R1): a tested commit made again after a review starts from the
+   head of the earlier round and leaves out its checklist and its report of STOP B, in step 1 of the release checklist,
+   in release step 1 of the build prompt and its version line, and in check 4 of the review prompt and its version line,
+   and the table of mistakes has a row for a record of an earlier round in the tag (planted: each removed).
 Run: python tests/unit/test_docs.py
 """
 import copy
@@ -663,7 +666,11 @@ def mistakes_problems(text, checklist):
     if not m:
         return ["docs/maintenance/README.md has no section When something goes wrong"]
     rows = [r for r in m.group(1).splitlines() if r.startswith("| ") and not r.startswith("| The mistake")]
-    probs = [] if len(rows) == 12 else [f"the table of mistakes has {len(rows)} rows, not 12"]
+    probs = [] if len(rows) == 13 else [f"the table of mistakes has {len(rows)} rows, not 13"]
+    rec = [r for r in rows if r.startswith("| A record of an earlier round in the tag |")]
+    if not rec or not all(w in rec[0] for w in ("--tested", "_checklist.md", "_stop_b.md", "names another tested commit",
+                                                 "makes the tested commit again")):
+        probs.append("the table of mistakes has no row for a record of an earlier round in the tag")
     heads = set(re.findall(r"^## (.+)$", checklist, re.M))
     for sec in re.findall(r'release checklist, "([^"]+)"', m.group(1)):
         if sec not in heads:
@@ -673,8 +680,12 @@ def mistakes_problems(text, checklist):
 
 m0 = mistakes_problems(MREADME, RCL)
 m1 = mistakes_problems(MREADME.replace('(release checklist, "After the release")', '(release checklist, "Publishing")'), RCL)
-check("i.2: the table When something goes wrong has its twelve rows, and each pointer names a section of the release "
-      "checklist (clean control)", not m0, "; ".join(m0))
+check("i.2: the table When something goes wrong has its thirteen rows, among them a record of an earlier round in the "
+      "tag (round 2 of the review of STOP B of v1.5.0, R1), and each pointer names a section of the release checklist "
+      "(clean control)", not m0, "; ".join(m0))
+m2 = mistakes_problems(re.sub(r"^\| A record of an earlier round in the tag \|.*\n", "", MREADME, flags=re.M), RCL)
+check("R1, planted error: the table of mistakes without the row of a record of an earlier round in the tag is found",
+      "the table of mistakes has no row for a record of an earlier round in the tag" in m2, "; ".join(m2))
 check("i.2, planted error: a pointer to a missing section of the release checklist is found",
       m1 == ["the table of mistakes points to a missing section of the release checklist: Publishing"], "; ".join(m1))
 
@@ -775,7 +786,10 @@ check("k, planted error: the review prompt without the section is found",
       k1 == ["the review prompt has no section Checks for a plan at STOP A"], "; ".join(k1))
 
 
-# 12h. the check of the tested commit in step 1 of the release checklist (f)
+# 12h. the check of the tested commit in step 1 of the release checklist (f), and the rule of round 2 of the review of
+# STOP B of v1.5.0 (R1) in the release checklist, the build prompt and the review prompt
+RULE_R1 = ("A tested commit made again after a review starts from the head of the earlier round and leaves out its "
+           "checklist and its report of STOP B; `python -m hub.manifest --tested` finds either.")
 def tested_step_problems(rcl):
     s1 = re.search(r"^1\. \*\*The tested commit\*\*.*$", rcl, re.M)
     step = s1.group(0) if s1 else ""
@@ -784,6 +798,9 @@ def tested_step_problems(rcl):
         probs.append("step 1 of the release checklist does not run the check of the tested commit")
     if "updates the date of its entry" not in step:
         probs.append("step 1 of the release checklist does not update the date of a tested commit made again")
+    if RULE_R1 not in step or "no filled checklist and no report of STOP B of its own version" not in step:
+        probs.append("step 1 of the release checklist does not leave out the checklist and the report of STOP B of the "
+                     "earlier round")
     return probs
 
 
@@ -794,6 +811,39 @@ check("f: step 1 of the release checklist runs python -m hub.manifest --tested a
       "entry of a tested commit made again (clean control)", not f0, "; ".join(f0))
 check("f, planted errors: the step without the check, and without the update of the date, are each found",
       len(f1) == 2, "; ".join(f1))
+f2 = tested_step_problems(RCL.replace(" " + RULE_R1, "", 1))
+check("R1, planted error: step 1 of the release checklist without the rule of a tested commit made again is found",
+      f2 == ["step 1 of the release checklist does not leave out the checklist and the report of STOP B of the earlier "
+             "round"], "; ".join(f2))
+
+
+def r1_prompt_problems(bp, rp):
+    """R1: release step 1 of the build prompt holds the rule and its version line names it; check 4 of the review prompt
+    names the report of STOP B and its version line names it."""
+    probs = []
+    s1 = re.search(r"^1\. \*\*The tested commit and its two runs\.\*\*.*$", bp, re.M)
+    if not s1 or RULE_R1 not in s1.group(0) or "no filled checklist and no report of STOP B" not in s1.group(0):
+        probs.append("release step 1 of the build prompt does not hold the rule of a tested commit made again")
+    vl = re.search(r"^Version \d+\.\d+ \(.*$", bp, re.M)
+    if not vl or "leaves out the checklist and the report of STOP B" not in vl.group(0):
+        probs.append("the version line of the build prompt does not name the rule")
+    c4 = re.search(r"^## Checks for a report at STOP B\n(?:.*\n)*?^4\. .*$", rp, re.M)
+    if not c4 or "no filled checklist and no report of STOP B of its own version" not in c4.group(0).splitlines()[-1]:
+        probs.append("check 4 of the review prompt does not name the report of STOP B")
+    vl = re.search(r"^Version \d+\.\d+ \(.*$", rp, re.M)
+    if not vl or "check 4: no report of STOP B" not in vl.group(0):
+        probs.append("the version line of the review prompt does not name the change of check 4")
+    return probs
+
+
+r0 = r1_prompt_problems(BP, RP)
+check("R1: release step 1 of the build prompt holds the rule, check 4 of the review prompt names the report of STOP B, "
+      "and the version line of each names the change (clean control)", not r0, "; ".join(r0))
+r1 = r1_prompt_problems(BP.replace(" " + RULE_R1, "", 1).replace("leaves out the checklist and the report of STOP B", "", 1),
+                        RP.replace("no filled checklist and no report of STOP B of its own version", "no filled checklist "
+                                   "of its own version", 1).replace("check 4: no report of STOP B", "", 1))
+check("R1, planted errors: the rule removed from the build prompt and from its version line, and the report of STOP B "
+      "removed from check 4 of the review prompt and from its version line, are each found", len(r1) == 4, "; ".join(r1))
 
 n_ok = sum(ok for _, ok, _ in results)
 for name, ok, d in results:

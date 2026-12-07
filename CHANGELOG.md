@@ -42,9 +42,10 @@ and 12 of the review of STOP B of v1.4.0.
 - New: the request, form version 3, with the design and the published table; a form of an earlier version is read
   with design `two_level`.
 - New (items 11 and 12 of the review of STOP B of v1.4.0): `python -m hub.manifest --tested <commit>` checks that the
-  tree of a tested commit holds no filled checklist of its own version and that the entry of `CHANGELOG.md` carries
-  the committer date of the tested commit, and the release checklist says that a tested commit made again after a
-  review updates that date.
+  tree of a tested commit holds no filled checklist and no report of STOP B of its own version and that the entry of
+  `CHANGELOG.md` carries the committer date of the tested commit. The release checklist and the build prompt say that
+  a tested commit made again after a review updates that date, starts from the head of the earlier round and leaves
+  out its checklist and its report of STOP B (round 2 of the review of STOP B of v1.5.0).
 - Corrected (C31, a defect of v1.1.0 to v1.4.0): the check of the report sheet compared the numbers of a date as text,
   so that every extract date with a day from 1 to 9 failed it. The run stopped. No delivered number was affected.
 - Corrected (C33): the check of the references of the full report read a table of an article named in a quoted text

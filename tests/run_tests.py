@@ -73,7 +73,7 @@ TESTS = [
      "named in the documents exist and the one of the mode holds it (g), the diagram and its links (i.1), the table of "
      "mistakes (i.2), the glossary (i.4), a chat reads its prompt itself with pasting as the fallback, the stops committed "
      "on the branch and the version line of each prompt (j), the checks for a plan at STOP A (k), and the check of the "
-     "tested commit in the release checklist (f); each with planted errors and a clean control."),
+     "tested commit in the release checklist (f); each with planted errors and a clean control. Round 2 of the review of STOP B of v1.5.0 (R1): the rule that a tested commit made again leaves out the checklist and the report of STOP B of the earlier round, in the release checklist, in the build prompt and the review prompt with their version lines, and in the table of mistakes, each removed (planted) and found."),
     ("unit/test_workflows", "fast", ["tests/unit/test_workflows.py"],
      "The workflows of GitHub Actions (v1.4.0, E7): release_assets.yml is started only by a published release, uses "
      "actions/checkout alone, pinned to the full SHA of v7.0.1 without kept credentials, has contents: write at the top "
@@ -95,7 +95,7 @@ TESTS = [
      "by the test: the checklist of an earlier version in the tree and the CHANGELOG.md entry dated with the committer "
      "date in the commit's own time zone pass (clean controls); the checklist of its own version in the tree, an entry "
      "dated one day before the commit, a CHANGELOG.md without the heading of the version and a SHA that names no commit "
-     "are each found (planted)."),
+     "are each found (planted). R1 of round 2 of the review of STOP B of v1.5.0: the report of STOP B of its own version in the tree is found (planted), and that of an earlier version passes (clean control)."),
     ("request/test_request", "fast", ["tests/request/test_request.py", "--out", "{out}"],
      "The request template in Word (v1.4.0, J4, rebuilt at STOP W from Johan's form): the committed "
      "templates/request_template.docx holds the content controls and paragraphs of a fresh generation from "
