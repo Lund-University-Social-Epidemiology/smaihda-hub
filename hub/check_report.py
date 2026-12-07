@@ -129,6 +129,22 @@ Adaptations (each change from the VT program):
   C29. v1.4.0, J5: check_rules_applied() requires, for each rule of the request that the analysis chat applied
       (rules_applied), its sentence with its case in the full report and its row in the analysis log, and refuses a
       sentence of a rule that the specification does not record. Run by run_analysis.py.
+  C30. v1.5.0 (task item c; D3 and D5 of the plan): design_failures() refuses, in the keys file of a text, of the report
+      sheet and of the figures, a key or an array path that does not exist in the design of the specification (KEYS.md,
+      column Designs): with one grouping a key of Questions 2 and 4 or of the level held at one value, the arrays of the
+      most evident modifications and of the examples, and the fields of the decomposition in the arrays of the areas,
+      the strata and the cells.
+  C31. v1.5.0 (a defect of v1.1.0 to v1.4.0 that the golden PDF runs of this release meet): check_sheet() compares the
+      numbers of a date written on the sheet with the stored date as numbers, so that the day 6 of "6 December 2026"
+      matches the 06 of 2026-12-06; before, every extract date with a day from 1 to 9 failed the check of the sheet.
+  C32. v1.5.0 (task item c; D5): check_one_grouping() requires, in a design with one grouping, the sentence "Not
+      applicable: the source does not report the strata by area." (in Swedish "Ej tillämplig: källan redovisar inte strata
+      uppdelade på områden.") for Questions 2 and 4 of the full report and of each report sheet, with no value in its
+      place, and refuses a sentence about the level held at one value or about the decomposition (one_grouping_terms()).
+      In design areas it also refuses the rows of Table S1 that name the strata (level publication). Run by
+      run_analysis.py.
+  C33. v1.5.0: check_references() sets aside the quoted texts of the specification (hub/spec.py quoted_spans()), so that a
+      source named as a table of a published article is not read as a reference to a table of the report.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -293,6 +309,25 @@ def whole(sp):
     return re.compile(r"(?<![\w])" + re.escape(sp) + r"(?![\w])")
 
 
+def design_failures(rows, spec, p, field="key"):
+    """C30 (v1.5.0, D3 and D5): the keys and array paths of a keys file that do not exist in the design of the spec, a key
+    of Questions 2 and 4 or of the level held at one value in a design with one grouping. Returns the count, each
+    written with p."""
+    from hub import catalogue
+    dz = specmod.design(spec)
+    n = 0
+    for r in rows:
+        k = r[field]
+        if k.startswith("spec."):
+            continue
+        why = (catalogue.array_path_outside(k, dz) if k.startswith("arrays.") else
+               None if catalogue.in_design(k, dz) else "a key that does not exist there (KEYS.md, column Designs)")
+        if why:
+            p(f"   KEY OUTSIDE THE DESIGN {k}: {why}, in design {dz}")
+            n += 1
+    return n
+
+
 def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
     """R: keys.Results of the locked file (with the spec); rows: the keys file; formulas: the formula texts that the
     toolkit generates for the spec (None: every formula span fails). Returns (failures, lines)."""
@@ -327,6 +362,7 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
             key_numbers.update(x.replace("−", "-") for x in nums if x.replace("−", "-").lstrip("+") not in ALLOW)
         else:
             spans.add(written)
+    k_fail += design_failures(rows, spec, p)                                                     # C30
     fails += k_fail
     p(f"1. keys: {len(rows)} rows, {k_fail} failures")
     fails += len(bad_f)
@@ -516,6 +552,68 @@ def check_person_sentence(spec, text, lang="en"):
     return len(out) - 1, out
 
 
+NOT_APPLICABLE = {"en": "Not applicable: the source does not report the strata by area.",              # D5 (USER)
+                  "sv": "Ej tillämplig: källan redovisar inte strata uppdelade på områden."}
+
+
+def one_grouping_terms(spec, lang="en"):
+    """C32 (v1.5.0, D5): the words of a sentence about the level held at one value or about Questions 2 and 4, which no
+    text of a design with one grouping may hold: the decomposition and the modification (CCI, G, CMI, EAR, ARD, the
+    modification and the shared components, the A-SD strata), in design strata the area alone, and in design areas the
+    strata within the areas."""
+    terms = [r"\bCCI\b", r"\bCMI\b", r"\bEAR\b", r"\bARD\*?", r"\bcoAUC\*EAR\b", r"\bA-SD\b",
+             r"modification component", r"shared stratum", r"additive shared gradient", r"\bγ"]
+    if lang == "sv":
+        terms += [r"modifieringskomponent", r"gemensamma skillnaden"]
+    d = specmod.design(spec)
+    if d == "strata":
+        terms += [r"\barea alone\b", r"\bbetween (the )?areas\b", r"\bthe area level\b", r"\bcoAUC of the area\b",
+                  r"\bendast områden\b", r"\bmed områden som enda kontext\b"]
+    elif d == "areas":
+        A, Ap = re.escape(spec["area"]["label"]), re.escape(spec["area"]["plural"])
+        terms += [r"\bsociodemographic strata\b", r"\bstrata of\b", rf"\bstrata within (the |each )?({A}|{Ap})\b",
+                  rf"\b{A} alone\b", r"\bstrata efter\b",
+                  # the rows of Table S1 that name the strata (found in a run at level publication, v1.5.0)
+                  r"\b[Ss]trata classified\b", r"\b[Vv]ariance between strata\b", r"\bsize of the stratum\b",
+                  r"\b[Ss]tratum predictions\b", r"\bper stratum\b"]
+    return terms
+
+
+def check_one_grouping(spec, text, lang="en", kind="report"):
+    """C32 (v1.5.0, task item c; D5 of the plan): in a design with one grouping, Questions 2 and 4 read the sentence of
+    NOT_APPLICABLE, with no value in its place, and no sentence names the level held at one value. kind "report" reads the
+    sections "Question 2" and "Question 4" of the full report, kind "sheet" the rows Q2 and Q4 of a report sheet. Returns
+    (failures, lines); nothing is checked in two_level."""
+    if not specmod.one_grouping(spec):
+        return 0, []
+    out = []
+    flat = html.unescape(text)
+    na = NOT_APPLICABLE[lang]
+    if kind == "report":
+        for q in ("Question 2", "Question 4"):
+            m = re.search(rf"^#+ {q}\.[^\n]*\n(.*?)(?=^#+ |\Z)", flat, re.S | re.M)
+            body = re.sub(r"\s+", " ", m.group(1)).strip() if m else None
+            if body != na:
+                out.append(f"   ONE GROUPING {q}: {body!r} in place of {na!r}")
+    else:
+        for q in ("Q2", "Q4"):
+            m = re.search(rf"<span class='qn'>{q}</span>.*?</td>(.*?)<td class='mm'>", flat, re.S)
+            cells = re.findall(r"<td>(.*?)</td>", m.group(1), re.S) if m else []
+            bad = [c for c in cells if re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", c)).strip() != na]
+            if not cells or bad:
+                out.append(f"   ONE GROUPING {q}: {(bad or ['no row'])[0][:120]!r} in place of {na!r}")
+    probe = re.sub(r"<[^>]+>", " ", flat)
+    probe = probe.split("\n## References")[0].split("\n## Provenance")[0]
+    for t in one_grouping_terms(spec, lang):
+        for m in re.finditer(t, probe):
+            out.append(f"   ONE GROUPING a sentence about the level held at one value or Questions 2 and 4: ... "
+                       f"{probe[max(0, m.start() - 50):m.end() + 30]!r}")
+            break
+    n = len(out)
+    out.append(f"one grouping ({specmod.design(spec)}): {n} findings")
+    return n, out
+
+
 RULE_SENTENCE = "By a rule that the request chose before the data were seen"
 
 
@@ -540,12 +638,17 @@ def check_rules_applied(spec, text, log=None):
     return len(out) - 1, out
 
 
-def check_references(text_raw):
+def check_references(text_raw, spec=None):
     """C24 (v1.3.0, D2 and A1): every reference to a table or figure of the text names one whose caption the text holds.
-    Returns (failures, lines)."""
+    C33 (v1.5.0): with the spec, its quoted texts are set aside, since a source named as a table of an article ("Table 2
+    of Merlo, Öberg et al.") is not a table of the report. Returns (failures, lines)."""
     tabs = set(CAP_TABLE.findall(text_raw))
     figs = set(CAP_FIGURE.findall(text_raw))
     text = export_text(text_raw)
+    if spec is not None:
+        text = re.sub(r"\s+", " ", text)
+        for sp in specmod.quoted_spans(spec):
+            text = text.replace(sp, " ")
     held = lambda x, have: x in have or any(h.startswith(x) and re.fullmatch(r"[a-z]|\d", h[len(x):]) for h in have)
     out, bad, n = [], 0, 0
     for m in REF.finditer(text):
@@ -686,10 +789,11 @@ def check_sheet(R, spec, html_paths, keys_path, lang="en"):
             elif lang == "sv" and (key.endswith(".area_name") or key.endswith("_area")):          # C21: the area in Swedish
                 ok = w == W.name(str(val)); spans.add(w)
             else:
-                ok = w == str(val) or set(digits(w)) <= set(digits(val)); spans.add(w)
+                ok = w == str(val) or {int(x) for x in digits(w)} <= {int(x) for x in digits(val)}; spans.add(w)   # C31
             if not ok:
                 p(f"KEY MISMATCH {key}: wrote {w!r}, stored {val!r}")
                 fails += 1
+    fails += design_failures(rows, spec, p)                                                      # C30
     p(f"1. keys: {len(rows)} keys, {sum(len(r['written_as'].split(' | ')) for r in rows)} strings, {fails} mismatches")
 
     def check_svgs(h):
@@ -1155,6 +1259,7 @@ def check_wording_sv(spec, text, strata=(), set_aside=()):
         flat = flat.replace(x, " | ")
     W = svmod.Words(spec)
     pairs = [(W.U, W.Up), (W.A, W.Ap), (W.P, W.Pp)] + [(o["sg"], o["pl"]) for o in W.outcome.values()]
+    pairs = [(a_, b_) for a_, b_ in pairs if a_ and b_]                 # v1.5.0: design strata has no area word
     singulars = {sg for sg, _ in pairs} | set(W.dims)
     words = singulars | {pl for _, pl in pairs}
     allw = {w.lower() for w in words}
@@ -1277,6 +1382,9 @@ def small_expected(R, spec, fig):
     if base == "figS2":                                                    # C15: a stratum left out by the minn rule
         return {f"arrays.cells.{al}[cntry={c['cntry']};sd={c['sd']}].n" for c in A["cells"][al]
                 if c["n"] < small and not c.get("below_minn")}
+    if base == "fig3a" and specmod.one_grouping(spec):                    # C30 (v1.5.0): the groups of Figure 3a
+        return (set() if specmod.design(spec) == "areas" else
+                {f"arrays.sd.{al}[sd={s['sd']}].n" for s in A["sd"][al] if s["n"] < small})
     if base in ("fig3a", "fig3b", "fig3c", "figS1"):
         return {f"arrays.cells.{al}[cntry={c['cntry']};sd={c['sd']}].n" for c in A["cells"][al] if c["n"] < small}
     if base == "fig2":
@@ -1307,6 +1415,8 @@ def check_figures(R, keys_path, spec=None, text=None):
     fails, n_val, n_lab, n_small, n_minn, figs = 0, 0, 0, 0, 0, set()
     with open(keys_path, encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
+    if spec is not None:
+        fails += design_failures(rows, spec, p)                                                  # C30
     small_seen, minn_seen = {}, {}
     for r in rows:
         figs.add(r["figure"])
@@ -1415,9 +1525,10 @@ def main(argv=None):
     fails, lines = check(R, spec, text, rows, a.ris, a.write_context, formulas=report_full.formula_strings(R, spec))
     extra = []
     if a.references or a.full_report:
-        extra.append(check_references(text))
+        extra.append(check_references(text, spec))                                            # C33
     if a.full_report:
         extra.append(check_sensitivity_text(R, spec, text))
+        extra.append(check_one_grouping(spec, text))                                          # C32
     for fl_, ln_ in extra:
         fails += fl_
         lines = [x for x in lines if not x.startswith("RESULT")] + ln_ + ["RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})")]

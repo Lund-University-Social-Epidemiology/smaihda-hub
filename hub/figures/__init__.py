@@ -36,6 +36,15 @@ def run(spec_path, outdir):
     pub = spec.get("level") == "publication"
     log, out = [], []
     out.append(("fig1", None, fig1_flow.draw(R, spec, outdir, log)))
+    if specmod.one_grouping(spec):                    # v1.5.0 (D5): Figures 1, 3a and, at level publication, S9
+        for o in spec["outcomes"]:
+            out.append(("fig3a", o["alias"], fig3a_shares.draw_one(R, spec, o["alias"], outdir, log)))
+        if pub:
+            p = figS9_shrinkage.draw(R, spec, outdir, log)
+            if p:
+                out.append(("figS9", None, p))
+        kp = common.write_log(log, os.path.join(outdir, f"{spec['id']}_figures_keys.csv"))
+        return spec, out, kp
     for o in spec["outcomes"]:
         al = o["alias"]
         if R.A.get("examples", {}).get(al):

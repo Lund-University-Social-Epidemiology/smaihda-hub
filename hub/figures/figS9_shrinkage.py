@@ -13,6 +13,7 @@ the dashed line and the legend.
 import numpy as np
 import matplotlib.pyplot as plt
 
+from hub import spec as specmod
 from hub.figures.common import Fig, akey, outfile, save
 
 
@@ -44,7 +45,9 @@ def draw(R, spec, outdir, log):
         ax.plot(x[~big], sm[~big], "o", ms=3.2, mfc="white", mec="black", mew=0.8, zorder=3, label=f"Observed share (SM), n < {F.small}")
         ax.plot(x[big], re_[big], "o", ms=2.6, color="#d95f02", zorder=4, label="Shrunken prediction (RE)")
         ax.plot(x[~big], re_[~big], "o", ms=3.2, mfc="white", mec="#d95f02", mew=0.8, zorder=4)
-        ax.set_xlabel("A-SD strata, ordered by the shrunken prediction")
+        ax.set_xlabel(("A-SD strata" if not specmod.one_grouping(spec) else                         # v1.5.0, D5
+                       specmod.group_words(spec)[1][:1].upper() + specmod.group_words(spec)[1][1:])
+                      + ", ordered by the shrunken prediction")
         cw = o["case_words"]["plural"]
         ax.set_ylabel(f"{cw[:1].upper()}{cw[1:]} (%)")
         ax.set_title(o["label"], fontsize=11, fontweight="bold")

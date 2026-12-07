@@ -1,0 +1,197 @@
+"""
+Golden test of the route from a published PDF table (v1.5.0, task items d and e; D9 of the plan, the findings a to d of
+the review of round 1, the adjustments 6 and 7 of round 2): hub/pdf_table.py on the two articles of input/, both
+CC BY 4.0 (tests/golden/LICENSES.md).
+
+Clean controls, the four tables as published:
+- BMJ Open 2023 Table 2 (21 regions, the total in the row Sweden) and Table 3 (24 strata, the full grid of 2 × 2 × 3 × 2,
+  the characters U+2003 and BEL before the labels replaced and recorded);
+- BMC Health Serv Res 2025 Table 5 (21 regions in the left column of page 8, the total from Table 4 and its heading) and
+  Table 6 (36 strata, the full grid of 2 × 3 × 3 × 2, a comma between thousands).
+For each: every share n/N reproduces its printed percentage at the printed precision (check 1), the rows sum to the
+printed total for n and N (check 2), the printed percentage of the total is reproduced, and the record holds the SHA-256
+of the PDF, the DOI, the page and the table. The CSV is the same, byte for byte, when the text layer is read with other
+spacing between its columns (adjustment 7), and read again from the PDF it gives the bytes of the CSV (reread()).
+Planted errors, each on the text layer before it is read and each stopped by its own check, nothing corrected by hand:
+a changed digit in one row (check 1); a missing row (check 2); a row from the wrong table, a region in the table of
+strata (the label does not split) and a region of the other article in a table of regions (check 2); a decimal comma
+"23,8" (finding a); a separator of thousands below the declared number of digits, and none at or above it (adjustment
+6); a stratum twice and a stratum missing (the full grid, finding c); a CSV changed after the extraction and a changed
+PDF (reread()); an unknown field of the table profile.
+Run: python tests/golden/pdf/test_extract.py [--out <folder>]
+"""
+import argparse
+import json
+import os
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+sys.path.insert(0, ROOT)
+from hub import pdf_table as PT  # noqa: E402
+
+BMJ = os.path.join(HERE, "input", "bmjopen-2022-063117.pdf")
+BMC = os.path.join(HERE, "input", "s12913-025-13335-y.pdf")
+TABLES = [("bmj_table2", BMJ, 21, None), ("bmj_table3", BMJ, 24, {"sex": 2, "age": 2, "income": 3, "birth": 2}),
+          ("bmc_table5", BMC, 21, None), ("bmc_table6", BMC, 36, {"sex": 2, "age": 3, "income": 3, "birth": 2})]
+
+
+def profile(name):
+    return os.path.join(HERE, f"{name}.yaml")
+
+
+def planted(name, pdf, out, change, page=None):
+    """Extracts the table with the text of its page changed by change(text); returns the message of the stop, or None."""
+    real = PT.page_text
+
+    def fake(p, pg, crop=None):
+        t = real(p, pg, crop)
+        return change(t) if (page is None or pg == page) else t
+    PT.page_text = fake
+    try:
+        PT.extract(pdf, profile(name), out, stem=f"planted_{name}")
+        return None
+    except PT.PdfTableError as e:
+        return str(e)
+    finally:
+        PT.page_text = real
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    out = a.out or tempfile.mkdtemp(prefix="pdf_extract_")
+    os.makedirs(out, exist_ok=True)
+    res = []
+    chk = lambda name, ok, d="": res.append((name, bool(ok), d))
+
+    recs = {}
+    for name, pdf, nrows, grid in TABLES:
+        try:
+            r = PT.extract(pdf, profile(name), os.path.join(out, "clean"), stem=name)
+        except PT.PdfTableError as e:
+            chk(f"clean control, {name}: the table passes its checks", False, str(e)[:300])
+            continue
+        recs[name] = r
+        c = r["checks"]
+        ok = (len(r["rows"]) == nrows and c["shares"] and c["sum_n"] and c["sum_N"] and c.get("total_P", True)
+              and c["passed"] and r["pdf"]["sha256"] == PT.sha256_file(pdf) and r["doi"] and r["page"] and r["table"]
+              and all(e["share_check"] for e in r["rows"]))
+        if grid:
+            ok = ok and c["grid"] and {d: len(v) for d, v in r["grid"].items()} == grid
+        chk(f"clean control, {name}: {nrows} rows, every share reproduces its printed percentage, the rows sum to the "
+            f"printed total" + (", the full grid of " + " × ".join(str(v) for v in grid.values()) if grid else "")
+            + ", and the record holds the SHA-256 of the PDF, the DOI, the page and the table", ok,
+            json.dumps({k: c[k] for k in c}))
+    if "bmj_table3" in recs:
+        cps = {x["codepoint"] for x in recs["bmj_table3"]["characters_replaced"]}
+        chk("clean control, bmj_table3: the characters U+2003 and BEL before the labels are replaced and recorded",
+            {"U+2003", "U+0007"} <= cps, sorted(cps))
+    if "bmc_table5" in recs:
+        t = recs["bmc_table5"]["total"]["printed"]
+        chk("clean control, bmc_table5: the total read from Table 4, n with a space and N with a comma between thousands",
+            t == {"n": "174 311", "N": "731,339", "P": "23.8"}, t)
+
+    # adjustment 7: the CSV does not depend on the spacing of pdftotext
+    wide = planted("bmc_table6", BMC, os.path.join(out, "wide"), lambda t: t.replace("    ", "      "), page=10)
+    same = (wide is None and open(os.path.join(out, "wide", "planted_bmc_table6.csv"), "rb").read()
+            == open(os.path.join(out, "clean", "bmc_table6.csv"), "rb").read())
+    chk("clean control, adjustment 7: the text layer read with wider spacing gives the same CSV, byte for byte", same, wide)
+    rr = PT.reread(BMJ, profile("bmj_table2"), os.path.join(out, "clean", "bmj_table2.csv"),
+                   os.path.join(out, "clean", "bmj_table2_extraction.json"), os.path.join(out, "reread"))
+    chk("clean control: the table read again from the PDF gives the bytes of its CSV", rr == [], rr)
+
+    # planted errors
+    pl = os.path.join(out, "planted")
+    cases = [
+        ("a changed digit in one row (Gotland 246 to 247, BMJ Table 2)", "bmj_table2", BMJ,
+         lambda t: t.replace("Gotland                                    246", "Gotland                                    247", 1)
+         if "Gotland                                    246" in t else t.replace(" 246 ", " 247 ", 1), "(1)"),
+        ("a missing row (Gotland, BMJ Table 2)", "bmj_table2", BMJ,
+         lambda t: "\n".join(l for l in t.split("\n") if not l.strip().startswith("Gotland")), "(2)"),
+        ("a row from the wrong table, a region in the table of strata (BMJ Table 3)", "bmj_table3", BMJ,
+         lambda t: _insert_before(t, "Men", "  Gotland                                     246          322          76.40 (71.76 to 81.04)"),
+         "does not split into the 3 dimensions"),
+        ("a row from the wrong table, a region of the other article (BMJ Table 2)", "bmj_table2", BMJ,
+         lambda t: _insert_before(t, "Gotland", "  Gävleborg                                  5288         25 113       21.06 (20.55–21.56)"),
+         "(2)"),
+        ("a decimal comma, '23,8' (BMC Table 5)", "bmc_table5", BMC, lambda t: t.replace("21.06", "23,8", 1),
+         "could be a decimal comma"),
+        ("a separator of thousands below its digits, '7,734' (BMC Table 6)", "bmc_table6", BMC,
+         lambda t: t.replace("7734 ", "7,734", 1), "below 5 digits"),
+        ("no separator of thousands at five digits, '41092' (BMC Table 6)", "bmc_table6", BMC,
+         lambda t: t.replace("41,092", "41092 ", 1), "no separator of thousands"),
+        ("a stratum twice (BMJ Table 3)", "bmj_table3", BMJ, lambda t: _dup_line(t, "65–80, high income, immigrant"),
+         "stand more than once"),
+        ("a stratum missing (BMJ Table 3)", "bmj_table3", BMJ,
+         lambda t: _drop_line(t, "65–80, high income, immigrant"), "missing"),
+    ]
+    for what, name, pdf, change, must in cases:
+        page = {"bmj_table2": 7, "bmj_table3": 9, "bmc_table5": 8, "bmc_table6": 10}[name]
+        msg = planted(name, pdf, pl, change, page=page)
+        chk(f"planted error: {what} stops the extraction ({must})", msg is not None and must in msg, (msg or "no stop")[:300])
+
+    # a CSV changed after the extraction, and a changed PDF
+    work = os.path.join(out, "changed")
+    os.makedirs(work, exist_ok=True)
+    csv2 = os.path.join(work, "bmj_table2.csv")
+    shutil.copy2(os.path.join(out, "clean", "bmj_table2.csv"), csv2)
+    with open(csv2, "r+", encoding="utf-8") as f:
+        t = f.read().replace("Gotland,246,322", "Gotland,247,322")
+        f.seek(0)
+        f.write(t)
+        f.truncate()
+    r1 = PT.reread(BMJ, profile("bmj_table2"), csv2, os.path.join(out, "clean", "bmj_table2_extraction.json"),
+                   os.path.join(work, "reread"))
+    chk("planted error: a CSV changed by hand after the extraction is found when the table is read again, naming the "
+        "versions of poppler", len(r1) == 1 and "differs from the table read again" in r1[0] and "poppler" in r1[0], r1)
+    pdf2 = os.path.join(work, "bmj_changed.pdf")
+    shutil.copy2(BMJ, pdf2)
+    with open(pdf2, "ab") as f:
+        f.write(b"\n% one byte more\n")
+    r2 = PT.reread(pdf2, profile("bmj_table2"), os.path.join(out, "clean", "bmj_table2.csv"),
+                   os.path.join(out, "clean", "bmj_table2_extraction.json"), os.path.join(work, "reread2"))
+    chk("planted error: a changed PDF is found by its SHA-256", len(r2) == 1 and "SHA-256 differs" in r2[0], r2)
+    bad = os.path.join(work, "bad_profile.yaml")
+    with open(profile("bmj_table2"), encoding="utf-8") as f:
+        txt = f.read()
+    with open(bad, "w", encoding="utf-8") as f:
+        f.write(txt + "rows: 21\n")
+    try:
+        PT.load_profile(bad)
+        chk("planted error: an unknown field of the table profile is refused", False, "loaded")
+    except PT.PdfTableError as e:
+        chk("planted error: an unknown field of the table profile is refused", "unknown field rows" in str(e), str(e))
+
+    n_ok = sum(ok for _, ok, _ in res)
+    for name, ok, d in res:
+        print(f"{'PASS' if ok else 'FAIL'} {name}{': ' + str(d) if (d and not ok) else ''}")
+    print(f"golden/pdf/test_extract: {n_ok} of {len(res)} checks passed (output in {out})")
+    return 0 if n_ok == len(res) else 1
+
+
+def _dup_line(t, label):
+    lines = t.split("\n")
+    i = next(i for i, l in enumerate(lines) if label in l)
+    return "\n".join(lines[:i + 1] + [lines[i]] + lines[i + 1:])
+
+
+def _insert_before(t, label, new):
+    """The text with a new line before the first line that begins with the label (after spaces and invisible
+    characters)."""
+    lines = t.split("\n")
+    i = next(i for i, l in enumerate(lines) if l.strip(" \u2003\u0007").startswith(label))
+    return "\n".join(lines[:i] + [new] + lines[i:])
+
+
+def _drop_line(t, label):
+    lines = t.split("\n")
+    i = next(i for i, l in enumerate(lines) if label in l)
+    return "\n".join(lines[:i] + lines[i + 1:])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

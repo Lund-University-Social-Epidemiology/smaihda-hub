@@ -51,6 +51,26 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    checks (item 8). Planted errors: step 3 of the first STOP B ("You approve the data report and the draft
    specification, and receive the package.") and the template without the step of the paste are each found; the
    README and the template of the repository are the clean controls.
+12. v1.5.0 (items f, g, i, j and k of the task, and the adjustment 1 of the review of round 2 of STOP A):
+   the records of the stops (docs/releases/v<version>_task.md, _stop_a.md, _stop_b.md) stay outside the manifest, and a
+   file of that name outside docs/releases/ is listed (planted); each "section <n> of the request" in a current document
+   names a section of templates/request_fields.yaml, and the section that chooses the mode holds analysis.mode (g;
+   planted: "Section 1 of the request chooses how"); the diagram docs/figures/hub_overview.svg has a <title>, keeps its
+   text in <text> elements, names the three kinds of chat, the two roles and the routes, and README.md and
+   docs/maintenance/README.md show it with a relative link and an alt text (i.1; planted: a role missing, an empty alt
+   text, the text as a path); the table "When something goes wrong" of docs/maintenance/README.md has its thirteen rows and
+   each pointer to the release checklist names a section of it (i.2; planted: a pointer to a missing section); the
+   section "Words used here" of docs/user_guide.md has a line for each word of item i.4 (planted: a word removed); the
+   project instructions, CLAUDE.md and docs/maintenance/README.md say that a chat reads its prompt itself, with pasting
+   as the fallback, the build prompt commits the task and the plan at STOP A, the review prompt clones the branch at
+   STOP A, check 2 of the review prompt and step 3 of the release checklist name the report of STOP B, and each prompt
+   has its version line (j; a planted error for each); the review prompt has the section "Checks for a plan at STOP A"
+   with its eight checks (k; planted: the section removed); step 1 of the release checklist runs the check of the
+   tested commit and updates the date of the CHANGELOG.md entry of a tested commit made again (f; planted: each
+   removed). Round 2 of the review of STOP B of v1.5.0 (R1): a tested commit made again after a review starts from the
+   head of the earlier round and leaves out its checklist and its report of STOP B, in step 1 of the release checklist,
+   in release step 1 of the build prompt and its version line, and in check 4 of the review prompt and its version line,
+   and the table of mistakes has a row for a record of an earlier round in the tag (planted: each removed).
 Run: python tests/unit/test_docs.py
 """
 import copy
@@ -171,6 +191,13 @@ def check_defaults(text):
                     raw.pop(k_, None)
                 w_ = S.with_defaults(raw)
                 want = w_["mode"] if field == "mode" else w_["rules"][field.split(".", 1)[1]]
+            elif field == "design":                                            # v1.5.0, V25
+                raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
+                raw.pop("design", None)
+                want = S.with_defaults(raw)["design"]
+            elif field == "outcomes[].case_from":                              # v1.5.0, V27 (D15)
+                raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
+                want = S.case_from(S.with_defaults(raw)["outcomes"][0])
             elif field == "status":                                            # v1.3.0, S1
                 raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
                 raw.pop("status", None)
@@ -268,7 +295,7 @@ def current_documents():
                                            "docs/scope.md", "docs/reproducing.md", "docs/licences.md",   # v1.4.0, J2
                                            "docs/reporting_rules.md", "docs/user_guide.md", "tests/golden/LICENSES.md",
                                            "hub/third_party/LICENSES.md", "tests/synthetic/data/README.md")]
-    out += [os.path.join(ROOT, "tests", "golden", c, "README.md") for c in ("vt", "malmo", "ess", "s8")]   # v1.1.0
+    out += [os.path.join(ROOT, "tests", "golden", c, "README.md") for c in ("vt", "malmo", "ess", "s8", "pdf")]   # v1.1.0; pdf v1.5.0
     for d in ("docs/claude", "docs/maintenance", "templates"):
         out += [os.path.join(ROOT, d, f) for f in sorted(os.listdir(os.path.join(ROOT, d)))
                 if f.endswith((".md", ".yaml", ".yml"))]                         # v1.4.0: not the Word template
@@ -531,6 +558,292 @@ check("review of STOP B, items 7 and 8, planted errors: step 3 of the first STOP
       "without the step of the paste are each found",
       len(o1) == 3 and k1 == ["the release checklist has no step that pastes docs/claude/project_instructions.md at the tag "
                               "into the instructions of the hub project, checked by the build chat"], f"{o1} {k1}")
+
+# ---- 12. v1.5.0: items f, g, i, j and k ---------------------------------------------------------------------------------
+def readf(*parts):
+    return open(os.path.join(ROOT, *parts), encoding="utf-8").read()
+
+
+# 12a. the records of the stops
+stops = ["docs/releases/v1.5.0_task.md", "docs/releases/v1.5.0_stop_a.md", "docs/releases/v1.5.0_stop_b.md"]
+check("j: the task, the plan of STOP A and the report of STOP B under docs/releases/ are records outside the manifest "
+      "(clean control), and a file of that name outside docs/releases/ is listed (planted)",
+      all(manifest.is_record(x) for x in stops) and not manifest.is_record("docs/v1.5.0_task.md"))
+
+
+# 12b. the sections of the request named in the documents (g)
+def request_section_keys():
+    """{number: set of keys} of the numbered sections of templates/request_fields.yaml."""
+    data = yaml.safe_load(readf("templates", "request_fields.yaml"))
+    out = {}
+    for part in data["parts"]:
+        m = re.match(r"(\d+)\. ", part.get("heading", ""))
+        if m:
+            keys = set()
+            for row in part.get("rows", []) or []:
+                keys.add(row.get("key"))
+            out[int(m.group(1))] = keys
+    return out
+
+
+def request_pointer_problems(text, name, sections):
+    probs = []
+    text = re.sub(r"[ \t]*\n[ \t]*#[ \t]*", " ", text)          # a comment of the YAML template continued on the next line
+    for m in re.finditer(r"[Ss]ection (\d+) of the\s+request", text):
+        n = int(m.group(1))
+        line = text[max(0, m.start() - 120):m.end() + 40]
+        if n not in sections:
+            probs.append(f"{name}: section {n} of the request does not exist")
+        elif re.search(r"chooses how|how the analysis chat stops|exceptions \| steps", line) and "analysis.mode" not in sections[n]:
+            probs.append(f"{name}: section {n} of the request does not choose the mode (analysis.mode)")
+    return probs
+
+
+RSEC = request_section_keys()
+g0 = []
+for path in current_documents():
+    g0 += request_pointer_problems(open(path, encoding="utf-8").read(), os.path.relpath(path, ROOT), RSEC)
+g1 = request_pointer_problems("**The mode.** Section 1 of the request chooses how the assistant stops:", "planted", RSEC)
+g1 += request_pointer_problems(readf("templates", "spec_template.yaml").replace(
+    "how the analysis chat stops, from section 2 of the", "how the analysis chat stops, from section 1 of the", 1),
+    "planted, the template", RSEC)
+check("g: every 'section <n> of the request' of the current documents names a section of the request, and the one "
+      "that chooses the mode holds analysis.mode (clean control)", not g0, "; ".join(g0))
+check("g, planted errors: 'Section 1 of the request chooses how the assistant stops' (the user guide) and 'from "
+      "section 1 of the request' beside the mode (the specification template) are each found", len(g1) == 2, "; ".join(g1))
+
+# 12c. the diagram (i.1)
+SVG = os.path.join(ROOT, "docs", "figures", "hub_overview.svg")
+SVG_WORDS = ["Analysis chat", "Build chat", "Review chat", "Requester", "Maintainer", "Route A", "Routes B and C",
+             "GitHub", "smaihda-hub", "smaihda"]
+
+
+def svg_problems(svg):
+    probs = []
+    if not re.search(r"<title[^>]*>[^<]+</title>", svg):
+        probs.append("the diagram has no <title>")
+    texts = " ".join(re.findall(r"<text[^>]*>([^<]*)</text>", svg))
+    if not texts:
+        probs.append("the diagram keeps no text in <text> elements")
+    probs += [f"the text of the diagram does not name {w}" for w in SVG_WORDS if w not in texts]
+    return probs
+
+
+def image_link_problems(text, name, base):
+    links = re.findall(r"!\[([^\]]*)\]\(([^)]*hub_overview\.svg)\)", text)
+    if not links:
+        return [f"{name} does not show docs/figures/hub_overview.svg"]
+    probs = []
+    for alt, target in links:
+        if not alt.strip():
+            probs.append(f"{name}: the image link has no alt text")
+        if target.startswith(("/", "http")) or not os.path.exists(os.path.normpath(os.path.join(base, target))):
+            probs.append(f"{name}: the image link {target} is not a relative path to the file")
+    if "How the parts fit together" not in text:
+        probs.append(f"{name} has no heading How the parts fit together")
+    return probs
+
+
+svg = open(SVG, encoding="utf-8").read() if os.path.exists(SVG) else ""
+MREADME = readf("docs", "maintenance", "README.md")
+i0 = (svg_problems(svg) if svg else ["docs/figures/hub_overview.svg does not exist"])
+i0 += image_link_problems(README, "README.md", ROOT)
+i0 += image_link_problems(MREADME, "docs/maintenance/README.md", os.path.join(ROOT, "docs", "maintenance"))
+check("i.1: the diagram has a <title>, its text in <text> elements naming the kinds of chat, the roles and the routes, "
+      "and README.md and docs/maintenance/README.md show it with a relative link and an alt text (clean control)",
+      not i0, "; ".join(i0))
+i1 = svg_problems(svg.replace(">Maintainer<", "><"))
+i2 = image_link_problems(re.sub(r"!\[[^\]]*\]\((docs/figures/hub_overview\.svg)\)", r"![](\1)", README), "planted", ROOT)
+i3 = svg_problems(re.sub(r"<text[^>]*>[^<]*</text>", '<path d="M0 0"/>', svg))
+check("i.1, planted errors: a role missing from the diagram, an empty alt text, and the text as paths are each found",
+      i1 == ["the text of the diagram does not name Maintainer"] and i2 == ["planted: the image link has no alt text"]
+      and "the diagram keeps no text in <text> elements" in i3, f"{i1} {i2} {i3[:1]}")
+
+
+# 12d. the table of mistakes (i.2)
+def mistakes_problems(text, checklist):
+    m = re.search(r"^## When something goes wrong\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not m:
+        return ["docs/maintenance/README.md has no section When something goes wrong"]
+    rows = [r for r in m.group(1).splitlines() if r.startswith("| ") and not r.startswith("| The mistake")]
+    probs = [] if len(rows) == 13 else [f"the table of mistakes has {len(rows)} rows, not 13"]
+    rec = [r for r in rows if r.startswith("| A record of an earlier round in the tag |")]
+    if not rec or not all(w in rec[0] for w in ("--tested", "_checklist.md", "_stop_b.md", "names another tested commit",
+                                                 "makes the tested commit again")):
+        probs.append("the table of mistakes has no row for a record of an earlier round in the tag")
+    heads = set(re.findall(r"^## (.+)$", checklist, re.M))
+    for sec in re.findall(r'release checklist, "([^"]+)"', m.group(1)):
+        if sec not in heads:
+            probs.append(f"the table of mistakes points to a missing section of the release checklist: {sec}")
+    return probs
+
+
+m0 = mistakes_problems(MREADME, RCL)
+m1 = mistakes_problems(MREADME.replace('(release checklist, "After the release")', '(release checklist, "Publishing")'), RCL)
+check("i.2: the table When something goes wrong has its thirteen rows, among them a record of an earlier round in the "
+      "tag (round 2 of the review of STOP B of v1.5.0, R1), and each pointer names a section of the release checklist "
+      "(clean control)", not m0, "; ".join(m0))
+m2 = mistakes_problems(re.sub(r"^\| A record of an earlier round in the tag \|.*\n", "", MREADME, flags=re.M), RCL)
+check("R1, planted error: the table of mistakes without the row of a record of an earlier round in the tag is found",
+      "the table of mistakes has no row for a record of an earlier round in the tag" in m2, "; ".join(m2))
+check("i.2, planted error: a pointer to a missing section of the release checklist is found",
+      m1 == ["the table of mistakes points to a missing section of the release checklist: Publishing"], "; ".join(m1))
+
+# 12e. the glossary (i.4)
+GLOSSARY_WORDS = ["stratum", "masked cell", "request", "source profile", "specification", "lock", "stage 1 and stage 2",
+                  "data report", "locked results", "key", "package", "STOP", "release in force", "workflow",
+                  "golden test", "data gate", "route (A, B, C)", "mode (exceptions, steps)", "requester", "maintainer",
+                  "repository", "main", "branch", "commit", "SHA", "pull request", "merge commit", "tag", "release",
+                  "assets", "Actions", "raw file", "issue"]
+
+
+def glossary_problems(text):
+    m = re.search(r"^## (?:\d+\. )?Words used here\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not m:
+        return ["docs/user_guide.md has no section Words used here"]
+    terms = re.findall(r"^- \*\*(.+?)\*\*:", m.group(1), re.M)
+    return [f"Words used here has no line for {w}" for w in GLOSSARY_WORDS if terms.count(w) != 1]
+
+
+UG = readf("docs", "user_guide.md")
+w0 = glossary_problems(UG)
+w1 = glossary_problems(re.sub(r"^- \*\*data gate\*\*:.*\n", "", UG, flags=re.M))
+check("i.4: Words used here has one line for each word of item i.4 (clean control)", not w0, "; ".join(w0))
+check("i.4, planted error: the line of 'data gate' removed is found", w1 == ["Words used here has no line for data gate"],
+      "; ".join(w1))
+
+
+# 12f. how a chat starts and where the stops are (j)
+def reads_itself_problems(text, name):
+    probs = []
+    if not re.search(r"reads its prompt itself", text):
+        probs.append(f"{name} does not say that a chat reads its prompt itself")
+    if "fallback" not in text:
+        probs.append(f"{name} does not give pasting as the fallback")
+    return probs
+
+
+BP = readf("docs", "maintenance", "build_prompt.md")
+RP = readf("docs", "maintenance", "review_prompt.md")
+ARP = readf("docs", "maintenance", "analysis_review_prompt.md")
+j0 = (reads_itself_problems(PI, "docs/claude/project_instructions.md") + reads_itself_problems(CMD, "CLAUDE.md")
+      + reads_itself_problems(MREADME, "docs/maintenance/README.md"))
+
+
+def stop_files_problems(bp, rp, rcl):
+    probs = []
+    if not ("`docs/releases/v<version>_task.md`" in bp and "`docs/releases/v<version>_stop_a.md`" in bp
+            and "Nothing else is committed before the approval" in bp):
+        probs.append("the build prompt does not commit the task and the plan at STOP A")
+    if "At STOP A and at STOP B, clone the branch under review" not in rp:
+        probs.append("the setup of the review prompt does not clone the branch at STOP A")
+    c2 = re.search(r"^2\. The diff from the last release.*$", rp, re.M)
+    if not c2 or "report of STOP B" not in c2.group(0):
+        probs.append("check 2 of the review prompt does not name the report of STOP B")
+    s3 = re.search(r"^3\. \*\*The checklist commit, the head of the branch\.\*\*.*$", rcl, re.M)
+    if not s3 or "report of STOP B" not in s3.group(0):
+        probs.append("step 3 of the release checklist does not name the report of STOP B")
+    return probs
+
+
+def version_line_problems(texts):
+    return [f"{n} has no version line" for n, t in texts.items() if not re.search(r"^Version \d+\.\d+ \(", t, re.M)]
+
+
+j0 += stop_files_problems(BP, RP, RCL)
+j0 += version_line_problems({"build_prompt.md": BP, "review_prompt.md": RP, "analysis_review_prompt.md": ARP})
+check("j: the project instructions, CLAUDE.md and docs/maintenance/README.md say that a chat reads its prompt itself, "
+      "with pasting as the fallback; the build prompt commits the task and the plan at STOP A; the review prompt clones "
+      "the branch at STOP A; check 2 and step 3 of the release checklist name the report of STOP B; each prompt has its "
+      "version line (clean control)", not j0, "; ".join(j0))
+pi_paste = PI.replace("The chat reads its prompt itself from the repository", "The maintainer pastes the prompt", 1)
+pl = {
+    "a project instruction that names only pasting": reads_itself_problems(pi_paste.replace("fallback", "alternative"), "planted"),
+    "a build prompt without the commit at STOP A": stop_files_problems(BP.replace("Nothing else is committed before the approval", "", 1), RP, RCL),
+    "a review prompt whose setup does not clone at STOP A": stop_files_problems(BP, RP.replace("At STOP A and at STOP B, clone", "Clone", 1), RCL),
+    "a check 2 without the report of STOP B": stop_files_problems(BP, RP.replace("only in the checklist, the report of STOP B (`docs/releases/v<version>_stop_b.md`) and the build log", "only in the checklist and the build log", 1), RCL),
+    "a step 3 of the release checklist without it": stop_files_problems(BP, RP, RCL.replace(", the report of STOP B `docs/releases/v<version>_stop_b.md`", "", 1)),
+    "a prompt without its version line": version_line_problems({"review_prompt.md": re.sub(r"^Version 2\.1 \(", "Revision (", RP, flags=re.M)}),
+}
+check("j, planted errors: " + ", ".join(pl) + " are each found", all(len(v) >= 1 for v in pl.values()),
+      {k: v for k, v in pl.items() if not v})
+
+
+# 12g. the checks for a plan at STOP A (k)
+def stop_a_checks_problems(rp):
+    m = re.search(r"^## Checks for a plan at STOP A\n(.*?)(?=^## |\Z)", rp, re.M | re.S)
+    if not m:
+        return ["the review prompt has no section Checks for a plan at STOP A"]
+    n = len(re.findall(r"^\d+\. ", m.group(1), re.M))
+    return [] if n == 8 else [f"Checks for a plan at STOP A holds {n} checks, not 8"]
+
+
+k0 = stop_a_checks_problems(RP)
+k1 = stop_a_checks_problems(re.sub(r"^## Checks for a plan at STOP A\n.*?(?=^## )", "", RP, flags=re.M | re.S))
+check("k: the review prompt has the section Checks for a plan at STOP A with its eight checks (clean control)",
+      not k0, "; ".join(k0))
+check("k, planted error: the review prompt without the section is found",
+      k1 == ["the review prompt has no section Checks for a plan at STOP A"], "; ".join(k1))
+
+
+# 12h. the check of the tested commit in step 1 of the release checklist (f), and the rule of round 2 of the review of
+# STOP B of v1.5.0 (R1) in the release checklist, the build prompt and the review prompt
+RULE_R1 = ("A tested commit made again after a review starts from the head of the earlier round and leaves out its "
+           "checklist and its report of STOP B; `python -m hub.manifest --tested` finds either.")
+def tested_step_problems(rcl):
+    s1 = re.search(r"^1\. \*\*The tested commit\*\*.*$", rcl, re.M)
+    step = s1.group(0) if s1 else ""
+    probs = []
+    if "python -m hub.manifest --tested <tested commit>" not in step:
+        probs.append("step 1 of the release checklist does not run the check of the tested commit")
+    if "updates the date of its entry" not in step:
+        probs.append("step 1 of the release checklist does not update the date of a tested commit made again")
+    if RULE_R1 not in step or "no filled checklist and no report of STOP B of its own version" not in step:
+        probs.append("step 1 of the release checklist does not leave out the checklist and the report of STOP B of the "
+                     "earlier round")
+    return probs
+
+
+f0 = tested_step_problems(RCL)
+f1 = tested_step_problems(RCL.replace("`python -m hub.manifest --tested <tested commit>`", "the check", 1)
+                          .replace("updates the date of its entry", "keeps its entry", 1))
+check("f: step 1 of the release checklist runs python -m hub.manifest --tested and updates the date of the CHANGELOG.md "
+      "entry of a tested commit made again (clean control)", not f0, "; ".join(f0))
+check("f, planted errors: the step without the check, and without the update of the date, are each found",
+      len(f1) == 2, "; ".join(f1))
+f2 = tested_step_problems(RCL.replace(" " + RULE_R1, "", 1))
+check("R1, planted error: step 1 of the release checklist without the rule of a tested commit made again is found",
+      f2 == ["step 1 of the release checklist does not leave out the checklist and the report of STOP B of the earlier "
+             "round"], "; ".join(f2))
+
+
+def r1_prompt_problems(bp, rp):
+    """R1: release step 1 of the build prompt holds the rule and its version line names it; check 4 of the review prompt
+    names the report of STOP B and its version line names it."""
+    probs = []
+    s1 = re.search(r"^1\. \*\*The tested commit and its two runs\.\*\*.*$", bp, re.M)
+    if not s1 or RULE_R1 not in s1.group(0) or "no filled checklist and no report of STOP B" not in s1.group(0):
+        probs.append("release step 1 of the build prompt does not hold the rule of a tested commit made again")
+    vl = re.search(r"^Version \d+\.\d+ \(.*$", bp, re.M)
+    if not vl or "leaves out the checklist and the report of STOP B" not in vl.group(0):
+        probs.append("the version line of the build prompt does not name the rule")
+    c4 = re.search(r"^## Checks for a report at STOP B\n(?:.*\n)*?^4\. .*$", rp, re.M)
+    if not c4 or "no filled checklist and no report of STOP B of its own version" not in c4.group(0).splitlines()[-1]:
+        probs.append("check 4 of the review prompt does not name the report of STOP B")
+    vl = re.search(r"^Version \d+\.\d+ \(.*$", rp, re.M)
+    if not vl or "check 4: no report of STOP B" not in vl.group(0):
+        probs.append("the version line of the review prompt does not name the change of check 4")
+    return probs
+
+
+r0 = r1_prompt_problems(BP, RP)
+check("R1: release step 1 of the build prompt holds the rule, check 4 of the review prompt names the report of STOP B, "
+      "and the version line of each names the change (clean control)", not r0, "; ".join(r0))
+r1 = r1_prompt_problems(BP.replace(" " + RULE_R1, "", 1).replace("leaves out the checklist and the report of STOP B", "", 1),
+                        RP.replace("no filled checklist and no report of STOP B of its own version", "no filled checklist "
+                                   "of its own version", 1).replace("check 4: no report of STOP B", "", 1))
+check("R1, planted errors: the rule removed from the build prompt and from its version line, and the report of STOP B "
+      "removed from check 4 of the review prompt and from its version line, are each found", len(r1) == 4, "; ".join(r1))
 
 n_ok = sum(ok for _, ok, _ in results)
 for name, ok, d in results:

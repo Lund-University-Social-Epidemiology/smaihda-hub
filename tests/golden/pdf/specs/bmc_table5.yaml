@@ -1,0 +1,88 @@
+# Specification of the golden case of BMC Table 5 (tests/golden/pdf/README.md): the 21 regions of Table 5 of Öberg J, et al. BMC Health
+# Serv Res 2025;25:1144, doi:10.1186/s12913-025-13335-y, CC BY 4.0, read from the PDF by hub/pdf_table.py. test_auc.py
+# lays out a work folder with the PDF in input/, the table profile, and the CSV and record of the extraction, and runs
+# stage 1 and the run from this file there (v1.5.0, task item e).
+id: PDF-20261206-bmc-t5
+design: areas
+purpose: >-
+  Golden test of the hub, design areas. Potentially inappropriate medication among individuals aged 75 and older in
+  the 21 Swedish regions, from Table 5 of a published article.
+level: standard
+report_language: en
+status: final
+
+source:
+  profile: published_pdf_table
+  dataset: "Table 5 of Öberg et al., BMC Health Serv Res 2025, 25:1144"
+  url: https://doi.org/10.1186/s12913-025-13335-y
+  extract_date: 2026-12-06
+  legal_status: Aggregated table printed in a published open-access article
+  licence: CC BY 4.0
+  publisher: BioMed Central (Springer Nature)
+  files:
+    - path: bmc_table5.csv
+      sha256: 57df3a00da6d7828e6f9c5cad101819ad9f8592533da78d415bdc8fc16c7a87e
+  measures: [n, N]
+  pdf_table:
+    pdf: input/s12913-025-13335-y.pdf
+    sha256: e57bd3943ae8e34ea8f6dbe6b5ead70e75ab788cfd2546ee304fdf777ee1d426
+    profile: bmc_table5.yaml
+    record: bmc_table5_extraction.json
+    doi: 10.1186/s12913-025-13335-y
+    page: 8
+    table: 5
+
+units: {singular: individual, plural: individuals, person: true}
+
+outcomes:
+  - alias: pim
+    label: Potentially inappropriate medication
+    case: n
+    denominator: N
+    direction: A case is an individual aged 75 or older with potentially inappropriate medication during the 12 months that followed. A higher share is worse.
+    higher_is_worse: true
+    case_words: {singular: individual with potentially inappropriate medication, plural: individuals with potentially inappropriate medication}
+
+area:
+  variable: region
+  label: region
+  plural: regions
+  margin: Total
+  categories:
+    - {label: Stockholm, code: 1, short: AB}
+    - {label: Uppsala, code: 3, short: C}
+    - {label: Södermanland, code: 4, short: D}
+    - {label: Östergötland, code: 5, short: E}
+    - {label: Jönköping, code: 6, short: F}
+    - {label: Kronoberg, code: 7, short: G}
+    - {label: Kalmar, code: 8, short: H}
+    - {label: Gotland, code: 9, short: I}
+    - {label: Blekinge, code: 10, short: K}
+    - {label: Skåne, code: 12, short: M}
+    - {label: Halland, code: 13, short: N}
+    - {label: Västra Götaland, code: 14, short: O}
+    - {label: Värmland, code: 17, short: S}
+    - {label: Örebro, code: 18, short: T}
+    - {label: Västmanland, code: 19, short: U}
+    - {label: Dalarna, code: 20, short: W}
+    - {label: Gävleborg, code: 21, short: X}
+    - {label: Västernorrland, code: 22, short: Y}
+    - {label: Jämtland, code: 23, short: Z}
+    - {label: Västerbotten, code: 24, short: AC}
+    - {label: Norrbotten, code: 25, short: BD}
+
+period:
+  variable: none
+  label: table
+  plural: tables
+  periods: [cross-section]
+  pooled: true
+
+settings: {}
+sensitivity_extra: []
+design_constants: []
+toolkit: {}
+figures: {}
+
+report:
+  title: Potentially inappropriate medication among older adults in the Swedish regions

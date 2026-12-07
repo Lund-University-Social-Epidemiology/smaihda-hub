@@ -69,7 +69,9 @@ def fig_label(fids):
 def small_sentence(spec, fids):
     """The sentence of the full report on the small strata, for the figures produced (fids: figure ids), written from
     SMALL_RULE (G5). Empty when no figure of the rule is produced."""
-    have = [f for f in set(fids) if f in SMALL_RULE]
+    from hub import spec as specmod
+    areas = specmod.design(spec) == "areas"           # v1.5.0 (D5): in design areas Figure 3a draws every area
+    have = [f for f in set(fids) if f in SMALL_RULE and not (areas and f == "fig3a")]
     if not have:
         return ""
     parts = []
@@ -78,7 +80,8 @@ def small_sentence(spec, fids):
         if fs:
             parts.append(f"{words} {fig_label(fs)}")
     body = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
-    return f"Strata with fewer than {spec['settings']['small_stratum']} {spec['units']['plural']} are {body}."
+    subj = spec["area"]["plural"][:1].upper() + spec["area"]["plural"][1:] if areas else "Strata"
+    return f"{subj} with fewer than {spec['settings']['small_stratum']} {spec['units']['plural']} are {body}."
 
 
 def minn_sentence(spec, fids):

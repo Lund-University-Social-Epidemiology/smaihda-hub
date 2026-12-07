@@ -1,0 +1,16 @@
+# The table profile of Table 3 of Merlo, Öberg et al., BMJ Open 2023;13:e063117 (hub/pdf_table.py): 24 strata of
+# sex (group rows), age, income and country of birth, the total in the row Sweden. Invisible characters (U+2003, BEL)
+# stand before the labels. CC BY 4.0. A test input of tests/golden/pdf/ (v1.5.0, task item e).
+doi: 10.1136/bmjopen-2022-063117
+page: 9
+table: 3
+grouping: strata
+start: "Table 3 Number"
+end: "AUC"
+columns: [n, N, P]
+thousands: " "
+thousands_from: 5
+dimensions: [sex, age, income, birth]
+group_rows: {Women: {sex: Women}, Men: {sex: Men}}
+label_split: {by: ", ", dims: [age, income, birth]}
+total: {row: Sweden}

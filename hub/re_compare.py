@@ -7,6 +7,10 @@ compare_re() is SI-4b_compare_re_R.R of the ESS S1 File, used unchanged from hub
 is recorded with the outputs. The run stops if the spec is not locked or was changed after locking, or if Rscript
 fails.
 
+v1.5.0 (task item c; D2 of the plan): with one grouping only the level of the cells runs, with one random effect over the
+groups (keys re.strata.*); the level of the area does not run (in design areas it is the same model, in design strata
+lme4 refuses one grouping level).
+
 Outputs: <ID>_RE_output.txt (the printed comparison), <ID>_RE_summary.csv, <ID>_RE_strata.csv.
 Run: python -m hub.re_compare --spec <spec.yaml> --out <folder>
 """
@@ -28,6 +32,12 @@ class RECompareError(Exception):
     pass
 
 
+def cells_heading(spec):
+    """v1.5.0 (D2): the heading of the cells in the printed comparison, "A-SD STRATA" in two_level, the groups with one
+    grouping ("REGIONS", "STRATA"), the level at which compare_re() runs alone there."""
+    return "A-SD STRATA" if not specmod.one_grouping(spec) else specmod.group_words(spec)[1].upper()
+
+
 def run(spec_path, outdir):
     spec = specmod.load(spec_path)
     lock = specmod.check_lock(spec_path, outdir if os.path.exists(specmod.lock_path(spec_path, outdir)) else None)
@@ -35,7 +45,8 @@ def run(spec_path, outdir):
     files = dict(output=os.path.join(outdir, f"{pid}_RE_output.txt"), summary=os.path.join(outdir, f"{pid}_RE_summary.csv"),
                  strata=os.path.join(outdir, f"{pid}_RE_strata.csv"), info=os.path.join(outdir, f"{pid}_RE_info.json"))
     cmd = ["Rscript", RUNNER, COMPARE_RE, files["output"], files["summary"], files["strata"], spec["area"]["label"],
-           spec["area"]["plural"], str(len(spec["area"]["categories"])), str(NAGQ)]
+           spec["area"]["plural"], str(len(spec["area"]["categories"])), str(NAGQ),
+           "stratum" if specmod.one_grouping(spec) else "stratum,country", cells_heading(spec)]                # v1.5.0
     for o in spec["outcomes"]:
         t = run_engine.table_path(spec, outdir, o["alias"])
         if not os.path.exists(t):

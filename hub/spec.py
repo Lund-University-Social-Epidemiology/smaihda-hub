@@ -35,7 +35,8 @@ refuses it with a message that names the question for the user, and run_analysis
   V1. report_language must be en (the reports are written in English; sv is a request for a later version).
   V2. Every outcome needs higher_is_worse: true (the classification of high-risk strata and the wording of the reports
       assume that a higher share is worse; otherwise the unfavourable case is analysed instead).
-  V3. At least two areas (S-MAIHDA needs an area level; a design of strata only is outside v1.0.0).
+  V3. At least two areas in designs two_level and areas; a single area is refused, and its message points to design
+      strata, the sociodemographic strata alone (v1.5.0, V25).
   V4. period.pooled false and a primary masking handling other than complete_case are refused with their questions.
   V5. scope_warnings(): areas, sociodemographic strata or outcomes beyond the ranges whose layout the tests have
       rendered (TESTED) give a warning in the analysis log, not a stop, with the question of how the report sheet and
@@ -104,6 +105,30 @@ refuses it with a message that names the question for the user, and run_analysis
   V20. source.unreported_expected (v1.4.0, R3): the area-periods that the source says are not reported, each {area,
       periods (a list or all), source}; the build compares them in both directions with the area-periods coded as not
       reported in every cell, and a difference stops (hub/build_strata.py B25).
+  V25. design (v1.5.0, task item a; D1 of the plan, USER 2026-12-06): two_level (the default, areas crossed with
+      sociodemographic strata, the design of v1.4.0), areas (the areas alone) or strata (the sociodemographic strata
+      alone), each with at least two groups. In areas the spec has no sociodemographic dimension, and with_defaults()
+      gives it an empty list: each area is one cell of the engine (one sociodemographic stratum, code 1). In strata the
+      spec has no area, and with_defaults() gives it one internal area (INTERNAL_AREA, code 1, never written in a
+      report): the strata are the cells of the engine (D2). design_problems() refuses, each with its question: in
+      areas a dimension, twin_dimension, figures.category_order, figures.examples, figures.colour_group, area.group,
+      outcomes[].outside_grid and rules.outside_grid declare (a field that changes no output is refused, check 11 of
+      the review); in strata an area block, exclude_area_periods, twin_dimension, figures.category_order (the review of
+      STOP B, F2), figures.examples, figures.colour_group, source.unreported_expected, source.breaks with named areas,
+      no dimension and fewer than two strata; in two_level
+      a spec without a dimension. The sensitivity analyses of masked cells that apply (D4): H2 to H6 in two_level, H6
+      in areas, H5 in strata, which are also the defaults of each design. V3 keeps its refusal of a single area in
+      two_level, and its message points to design strata.
+  V26. source.pdf_table (v1.5.0, task item d; D9 of the plan): the data file is the long CSV that hub/pdf_table.py read
+      from a table of a published PDF. {pdf, sha256, profile, record, doi, page, table}: the PDF and its SHA-256
+      (locked with the spec), the table profile (its SHA-256 locked with the spec by lock()), the record of the
+      extraction, and the DOI, the page and the number of the table, which must equal those of the table profile.
+      stage1 and run read the table again and stop where the CSV differs from it (hub/build_strata.py B28).
+  V27. outcomes[].case_from (v1.5.0, D15; Johan, 2026-12-06): published (default), the count of outcomes[].case as the
+      source publishes it, or complement, the denominator minus that count, which the reader forms row by row
+      (hub/ingest.py complement(); case_measure() names it), for a published share where a higher share is better: the
+      analysed case stays the unfavourable one (V2). A complement needs the denominator and a case other than it, both in
+      source.measures where the spec lists them; each refusal names its question.
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -136,6 +161,10 @@ DEFAULT_SETTINGS = {
     "anomaly_share": {"z": 3, "min_pp": 5},     # v1.4.0, Q1 (Johan, STOP A of 2026-12-04)
 }
 DEFAULT_MASKING = {"primary": "complete_case", "sensitivity": ["H2", "H3", "H4", "H5", "H6"]}
+DESIGNS = ("two_level", "areas", "strata")                         # V25 (v1.5.0, task item a; D1)
+DESIGN_MASKING = {"two_level": ["H2", "H3", "H4", "H5", "H6"], "areas": ["H6"], "strata": ["H5"]}   # D4
+INTERNAL_AREA = {"variable": None, "label": "area", "plural": "areas", "internal": True, "margin": "national",
+                 "categories": [{"label": "all", "code": 1}]}     # V25: the single area of design strata, never written
 MODES = ("exceptions", "steps")                                   # V24 (v1.4.0, J5)
 RULES = {"no_stratum_reaches_minn": ("stop", "minn_1"), "outside_grid": ("stop", "declare")}
 DEFAULT_RULES = {"no_stratum_reaches_minn": "stop", "outside_grid": "stop"}
@@ -176,8 +205,28 @@ def load(path, data=True):
     return spec
 
 
+def design(spec):
+    """V25 (v1.5.0): the design of the spec, two_level where it gives none."""
+    return (spec or {}).get("design") or "two_level"
+
+
+def one_grouping(spec):
+    """V25: True for the designs with one grouping, the areas alone or the strata alone."""
+    return design(spec) in ("areas", "strata")
+
+
+def internal_area(spec):
+    """V25: True where the area of the spec is the internal area of design strata."""
+    return bool(isinstance(spec.get("area"), dict) and spec["area"].get("internal"))
+
+
 def with_defaults(spec):
     s = copy.deepcopy(spec)
+    s.setdefault("design", "two_level")                         # V25 (v1.5.0): a spec without it, the design of v1.4.0
+    if s["design"] == "areas" and "sociodemographic" not in s:
+        s["sociodemographic"] = []                              # each area one cell of the engine (D2)
+    if s["design"] == "strata" and "area" not in s:
+        s["area"] = copy.deepcopy(INTERNAL_AREA)                # the single area of the strata, never written (D2)
     st = copy.deepcopy(DEFAULT_SETTINGS)
     for k, v in (s.get("settings") or {}).items():
         if isinstance(v, dict) and isinstance(st.get(k), dict):
@@ -186,6 +235,8 @@ def with_defaults(spec):
             st[k] = v
     s["settings"] = st
     m = copy.deepcopy(DEFAULT_MASKING)
+    if s["design"] in DESIGN_MASKING:
+        m["sensitivity"] = list(DESIGN_MASKING[s["design"]])   # V25, D4: the handlings that apply in the design
     m.update(s.get("masking") or {})
     s["masking"] = m
     s["sensitivity_extra"] = s.get("sensitivity_extra") or []
@@ -216,6 +267,8 @@ def _err(errors, msg):
 
 
 TESTED = {"areas": (3, 25), "strata": (2, 12), "outcomes": (1, 2)}   # rendered in the tests (VT, Malmö, S8, synthetic)
+TESTED_ONE = {"groups": (4, 36), "outcomes": (1, 3)}   # V25 (v1.5.0): one grouping, rendered and measured in the tests
+                                                        # (tests/golden/pdf/, tests/synthetic/make_one.py, tests/matrix/)
 
 
 def scope_warnings(spec):
@@ -225,9 +278,18 @@ def scope_warnings(spec):
     for d in spec["sociodemographic"]:
         n_sd *= len(d["categories"])
     have = {"areas": len(spec["area"]["categories"]), "strata": n_sd, "outcomes": len(spec["outcomes"])}
+    tested = TESTED
+    if one_grouping(spec):                                          # V25: the groups of the one grouping
+        have = {"groups": have["areas"] if design(spec) == "areas" else n_sd, "outcomes": have["outcomes"]}
+        tested = TESTED_ONE
     out = []
-    for k, (lo, hi) in TESTED.items():
-        if not lo <= have[k] <= hi:
+    for k, (lo, hi) in tested.items():
+        if not lo <= have[k] <= hi and tested is TESTED_ONE:
+            out.append(f"{have[k]} {k}, outside the tested range {lo} to {hi}: the report sheet (page 1) and Figure 3a have "
+                       f"not been checked for layout at this size. Question for the user: how should the sheet and the "
+                       f"figures present the groups (all of them, the highest and lowest, one sheet per part of them, or the "
+                       f"full report only)? the hub renders all of them; anything else is a request for a later version")
+        elif not lo <= have[k] <= hi:
             out.append(f"{have[k]} {k}, outside the tested range {lo} to {hi}: the report sheet (page 1), Figure S2 (one "
                        f"spoke per area) and the heatmaps have not been checked for layout at this size. Question for the "
                        f"user: how should the sheet and the figures present the areas and strata (all of them, the highest "
@@ -250,10 +312,11 @@ def sv_problems(spec):
     for i, o in enumerate(spec.get("outcomes") or []):
         need(o, ("label",), f"outcomes[{o.get('alias', i)}]")
         need(o.get("case_words"), ("singular", "plural"), f"outcomes[{o.get('alias', i)}].case_words")
-    need(spec.get("area"), ("label", "plural"), "area")
+    if not internal_area(spec):                                             # V25: the internal area is never written
+        need(spec.get("area"), ("label", "plural"), "area")
     if (spec.get("area") or {}).get("group"):
         need(spec["area"]["group"], ("label",), "area.group")
-    for c in (spec.get("area") or {}).get("categories") or []:
+    for c in ([] if internal_area(spec) else (spec.get("area") or {}).get("categories") or []):
         sv = c.get("sv")
         if sv is not None and not (isinstance(sv, dict) and isinstance(sv.get("name"), str) and sv["name"].strip()):
             miss.append(f"area.categories[{c.get('label')}].sv.name")
@@ -454,6 +517,44 @@ def document_problems(spec, base_dir=".", data=True):
                 e.append(f"{pre}: file not found: {d['path']}")
             elif d.get("sha256") and sha256_file(p) != d["sha256"]:
                 e.append(f"{pre} {d['path']}: SHA-256 differs from the spec")
+    return e
+
+
+PDF_TABLE_KEYS = ("pdf", "sha256", "profile", "record", "doi", "page", "table")
+
+
+def pdf_table_problems(spec, base_dir=".", data=True):
+    """V26 (v1.5.0, task item d): source.pdf_table, the published table that the data file was read from. Returns the
+    problems."""
+    t = (spec.get("source") or {}).get("pdf_table")
+    if t is None:
+        return []
+    if not isinstance(t, dict):
+        return ["source.pdf_table must be a mapping with pdf, profile, record, doi, page and table"]
+    e = [f"source.pdf_table.{k} missing" for k in PDF_TABLE_KEYS if k not in t]
+    extra = sorted(set(t) - set(PDF_TABLE_KEYS))
+    if extra:
+        e.append(f"source.pdf_table: unknown field(s) {extra}; the fields are {', '.join(PDF_TABLE_KEYS)}")
+    if e or not data:
+        return e
+    path = lambda x: x if os.path.isabs(x) else os.path.join(base_dir, x)
+    for k in ("pdf", "profile", "record"):
+        if not os.path.exists(path(t[k])):
+            e.append(f"source.pdf_table.{k}: file not found: {t[k]}")
+    if e:
+        return e
+    if sha256_file(path(t["pdf"])) != t["sha256"]:
+        e.append(f"source.pdf_table.pdf {t['pdf']}: SHA-256 differs from the spec")
+    with open(path(t["profile"]), encoding="utf-8") as f:
+        prof = yaml.safe_load(f) or {}
+    for k in ("doi", "page", "table"):
+        if str(prof.get(k)) != str(t.get(k)):
+            e.append(f"source.pdf_table.{k} {t.get(k)!r} differs from the table profile ({prof.get(k)!r}). Question for "
+                     f"the user: the DOI, the page of the PDF file and the number of the table, as the request gives them")
+    want = {"areas": "areas", "strata": "strata"}.get(design(spec))
+    if prof.get("grouping") and want != prof.get("grouping"):
+        e.append(f"source.pdf_table: the table profile reads grouping {prof.get('grouping')!r}, and the design is "
+                 f"{design(spec)}. Question for the user: which design does the table give?")
     return e
 
 
@@ -714,6 +815,80 @@ def text_problems(spec):
     return e
 
 
+def design_problems(spec):
+    """V25 (v1.5.0, task item a; D1 and D4 of the plan): the fields that a design refuses, each with its question.
+    The spec has its defaults (with_defaults())."""
+    d, e = design(spec), []
+    if d not in DESIGNS:
+        return [f"design {d!r}: the designs are two_level (areas crossed with sociodemographic strata), areas (the areas "
+                f"alone) and strata (the sociodemographic strata alone). Question for the user: which design?"]
+    dims = spec.get("sociodemographic") or []
+    allowed = set(DESIGN_MASKING[d])
+    bad = [h for h in (spec.get("masking") or {}).get("sensitivity") or [] if h in MASKING_HANDLINGS and h not in allowed]
+    if bad:
+        why = {"areas": "a masked area row is the total of its area, so no published margin gives the masked count (H2 to "
+                        "H4), and H5 is the main analysis",
+               "strata": "the masked cell is the national stratum cell, so the allocation has no seed (H2 to H4), and H6 "
+                         "would leave out the only area"}.get(d, "")
+        e.append(f"masking.sensitivity {bad}: not applicable in design {d} ({why}). Question for the user: the sensitivity "
+                 f"analyses of masked cells that apply, {sorted(allowed)}?")
+    if d == "two_level" and not dims:
+        e.append("sociodemographic: no dimension in design two_level. Question for the user: the dimensions of the strata, "
+                 "or design: areas for the areas alone?")
+    if d == "areas":
+        q = ("Question for the user: design two_level, if the source publishes the strata by area, or the analysis of the "
+             "areas without this field?")
+        if dims:
+            e.append(f"sociodemographic: {len(dims)} dimension(s) in design areas, which has none. {q}")
+        for path, val in (("twin_dimension", spec.get("twin_dimension")),
+                          ("figures.category_order", (spec.get("figures") or {}).get("category_order")),
+                          ("figures.examples", (spec.get("figures") or {}).get("examples")),
+                          ("figures.colour_group", (spec.get("figures") or {}).get("colour_group")),
+                          ("area.group", (spec.get("area") or {}).get("group"))):
+            if val:
+                e.append(f"{path}: not applicable in design areas, which has no strata within the areas. {q}")
+        for o in spec.get("outcomes") or []:
+            if o.get("outside_grid"):
+                e.append(f"outcomes[{o.get('alias')}].outside_grid: no unit stands outside a grid of strata in design "
+                         f"areas, which has none. {q}")
+        if (spec.get("rules") or {}).get("outside_grid") not in (None, "stop"):
+            e.append(f"rules.outside_grid {spec['rules']['outside_grid']!r}: no unit stands outside a grid of strata in "
+                     f"design areas; the rule is stop. {q}")
+    if d == "strata":
+        q = ("Question for the user: design two_level, if the source publishes the strata by area, or the analysis of the "
+             "strata without this field?")
+        if not internal_area(spec):
+            given = sorted(f"area.{k}" for k in (spec.get("area") or {}))
+            e.append(f"area: design strata has no area, and the specification gives {', '.join(given) or 'area'}. {q}")
+        if not dims:
+            e.append("sociodemographic: no dimension in design strata. Question for the user: the dimensions of the strata?")
+        else:
+            n = 1
+            for x in dims:
+                n *= len(x.get("categories") or [])
+            if n < 2:
+                e.append(f"sociodemographic: {n} stratum in design strata; S-MAIHDA needs at least two groups. Question for "
+                         f"the user: the dimensions and categories of the strata?")
+        if spec.get("exclude_area_periods"):
+            e.append(f"exclude_area_periods: design strata has no area to leave out. {q}")
+        # the review of STOP B of v1.5.0, F2: fields that change no output in design strata
+        if spec.get("twin_dimension") is not None:
+            e.append(f"twin_dimension: not applicable in design strata, which has no modification by area and forms no "
+                     f"pair of strata. {q}")
+        if (spec.get("figures") or {}).get("category_order"):
+            e.append(f"figures.category_order: not applicable in design strata, whose figures and report sheet order the "
+                     f"strata by their share. {q}")
+        for path in ("examples", "colour_group"):
+            if (spec.get("figures") or {}).get(path):
+                e.append(f"figures.{path}: the areas of the figures do not exist in design strata. {q}")
+        if (spec.get("source") or {}).get("unreported_expected"):
+            e.append(f"source.unreported_expected: design strata has no area-periods. {q}")
+        for i, b in enumerate((spec.get("source") or {}).get("breaks") or []):
+            if b.get("areas") != "all":
+                e.append(f"source.breaks[{i}].areas {b.get('areas')!r}: design strata has no area; a break applies to all. {q}")
+    return e
+
+
 def validate(spec, base_dir=".", data=True):
     e = []
     for k in REQUIRED:
@@ -750,6 +925,8 @@ def validate(spec, base_dir=".", data=True):
             _err(e, f"source file not found: {f['path']}")
         elif f.get("sha256") and sha256_file(p) != f["sha256"]:
             _err(e, f"source file {f['path']}: SHA-256 differs from the spec")
+    for x in pdf_table_problems(spec, base_dir, data):                                      # v1.5.0, V26
+        _err(e, x)
     for x in document_problems(spec, base_dir, data) + unreported_expected_problems(spec):     # v1.4.0, R3 (V19, V20)
         _err(e, x)
     for x in plural_problems(spec):                                                         # v1.4.0, V23
@@ -772,7 +949,9 @@ def validate(spec, base_dir=".", data=True):
                     "words its reports (Rose's prevention paradox, the strata below the overall share) for a share where "
                     "a higher share is worse. Question for the user: is a higher share worse? If not, which unfavourable "
                     "case is analysed instead (as the waiting-time study counts waits over 90 days instead of the "
-                    "published share within 90 days)?")
+                    "published share within 90 days)? Where the source publishes only the favourable count, the hub forms "
+                    "the unfavourable case as the denominator minus it: outcomes[].case_from: complement (V27)")
+        e.extend(case_from_problems(o, spec["source"].get("measures")))                     # V27 (v1.5.0, D15)
         bm = o.get("benchmark")                                                             # V6
         if bm is not None:
             pre = f"outcome {o.get('alias')}: benchmark"
@@ -803,15 +982,19 @@ def validate(spec, base_dir=".", data=True):
             _err(e, f"outcome alias {o.get('alias')!r} is not 2 to 3 lower-case letters")
         elif o["alias"] in RESERVED_ALIASES:
             _err(e, f"outcome alias {o['alias']!r} is reserved: it begins keys of the catalogue that are not per outcome")
+    dp = design_problems(spec)                                                              # V25 (v1.5.0)
+    for x in dp:
+        _err(e, x)
+    if dp and design(spec) not in DESIGNS:
+        raise SpecError("; ".join(e))
     a = spec["area"]
     for k in ("variable", "label", "plural", "categories"):
-        if k not in a:
+        if k not in a and not internal_area(spec):
             _err(e, f"area.{k} missing")
-    if len(a.get("categories", [])) < 2:                                                    # V3, scope C
+    if len(a.get("categories", [])) < 2 and not internal_area(spec):                          # V3, scope C
         _err(e, f"area: {len(a.get('categories', []))} categories; S-MAIHDA needs at least two areas. Question for the "
-                "user: which area level (region, municipality, care unit or another organisational unit)? A design "
-                "without a geographic or organisational context, such as strata only, is outside the hub and is a "
-                "request for a later version")
+                "user: which area level (region, municipality, care unit or another organisational unit)? For the "
+                "sociodemographic strata alone, without areas, the design is design: strata")
     codes = [c.get("code") for c in a.get("categories", [])]
     if None not in codes and len(set(codes)) != len(codes):
         _err(e, "area codes are not unique")
@@ -930,6 +1113,55 @@ def area_period(spec, generic=False):
     return combination(spec["area"]["label"], P, Pp)
 
 
+CASE_FROM = ("published", "complement")                     # V27 (v1.5.0, D15)
+
+
+def case_from(o):
+    """V27: how the analysed case of an outcome is formed, published (default) or complement."""
+    return (o or {}).get("case_from") or "published"
+
+
+def case_measure(o):
+    """V27: the measure of the analysed case of an outcome: outcomes[].case as published, or, with case_from complement,
+    <denominator>_minus_<case>, the measure that hub/ingest.py complement() forms from the two."""
+    if case_from(o) == "complement":
+        return f"{o['denominator']}_minus_{o['case']}"
+    return o["case"]
+
+
+def case_from_problems(o, measures=None):
+    """V27: a case_from that is not published or complement, or a complement without its denominator, with the
+    denominator as its case, or with a measure that the source does not list."""
+    al, cf, e = o.get("alias"), o.get("case_from"), []
+    if cf is None or cf == "published":
+        return e
+    if cf not in CASE_FROM:
+        return [f"outcome {al}: case_from {cf!r} must be published (the count as the source publishes it) or complement "
+                f"(the denominator minus it). Question for the user: is the published share the unfavourable one?"]
+    if not o.get("denominator"):
+        e.append(f"outcome {al}: case_from complement needs outcomes[].denominator, the count from which the published "
+                 f"count is subtracted. Question for the user: which measure of the source is the denominator?")
+    elif o.get("case") == o.get("denominator"):
+        e.append(f"outcome {al}: case_from complement with the denominator {o['case']!r} as its case would analyse "
+                 f"nothing. Question for the user: which measure counts the published (favourable) cases?")
+    elif measures:
+        miss = [m for m in (o.get("case"), o["denominator"]) if m not in measures]
+        if miss:
+            e.append(f"outcome {al}: case_from complement needs {miss} among source.measures, so that the reader can form "
+                     f"the denominator minus the published count. Question for the user: which columns hold them?")
+    return e
+
+
+def group_words(spec):
+    """V25 (v1.5.0): (singular, plural) of the groups of a design with one grouping: the areas of the spec in design
+    areas, the strata in design strata; in two_level the A-SD strata."""
+    if design(spec) == "areas":
+        return spec["area"]["label"], spec["area"]["plural"]
+    if design(spec) == "strata":
+        return "stratum", "strata"
+    return f"{asd_words(spec)} stratum", f"{asd_words(spec)} strata"
+
+
 def stratum_period(spec, generic=False):
     """V8: (singular, plural) of the combination of a stratum and the period of the spec ("stratum-month"); generic=True
     uses the word "period" (the data report). V9: with one period, the stratum itself ("stratum", "strata")."""
@@ -952,6 +1184,8 @@ def twin_dimension(spec):
     Section 3, rule D5 of hub/derived.py; Johan, 2026-11-20): the dimension named in twin_dimension (source USER),
     otherwise the first dimension when it has two categories (source DEFAULT), otherwise none (source DEFAULT,
     and no pair is formed). Returns (name or None, source)."""
+    if one_grouping(spec):                         # V25: no modification with one grouping, so no pair (D5 of derived.py);
+        return None, "DEFAULT"                     # before the field (review of STOP B of v1.5.0, F2)
     if spec.get("twin_dimension") is not None:
         return spec["twin_dimension"], "USER"
     first = spec["sociodemographic"][0]
@@ -1034,6 +1268,11 @@ def lock(spec_path, lock_dir=None):
                toolkit_version=open(os.path.join(HUB_ROOT, "VERSION"), encoding="utf-8").read().strip(),   # scope H
                toolkit_commit=git_commit(HUB_ROOT), engine_commit=git_commit(os.path.join(HUB_ROOT, "engine")),
                profile=profmod.record(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path))))   # V12
+    pt = spec["source"].get("pdf_table")                                                  # V26 (v1.5.0)
+    if pt:
+        base = os.path.dirname(os.path.abspath(spec_path))
+        pp = pt["profile"] if os.path.isabs(pt["profile"]) else os.path.join(base, pt["profile"])
+        rec["pdf_table"] = dict(profile=pt["profile"], profile_sha256=sha256_file(pp), pdf_sha256=pt["sha256"])
     out = lock_path(spec_path, lock_dir)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1)
@@ -1059,6 +1298,12 @@ def check_lock(spec_path, lock_dir=None):
     if sha != rec["spec_sha256"]:
         raise SpecError(f"the spec was changed after locking: SHA-256 {sha} differs from {rec['spec_sha256']}")
     check_profile_lock(spec_path, rec)
+    if rec.get("pdf_table"):                                                              # V26 (v1.5.0)
+        base = os.path.dirname(os.path.abspath(spec_path))
+        pp = rec["pdf_table"]["profile"]
+        pp = pp if os.path.isabs(pp) else os.path.join(base, pp)
+        if not os.path.exists(pp) or sha256_file(pp) != rec["pdf_table"]["profile_sha256"]:
+            raise SpecError(f"the table profile {rec['pdf_table']['profile']} was changed after locking, or is missing")
     return rec
 
 

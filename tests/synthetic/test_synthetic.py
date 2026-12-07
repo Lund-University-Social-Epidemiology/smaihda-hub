@@ -28,6 +28,8 @@ share, areas by crude share and by EAR, A-SD strata); the full report states the
 for the published direction where given, and the comparisons of Question 1; the report sheet draws one benchmark line,
 names it in the legend and in the answer to Question 1; the analysis log records it (with the stated value and its
 conversion); and, both runs being rendered as PDF, the labels of the report sheet lie inside their column and the page.
+v1.5.0 (task item c): the known structure (a) in each design with one grouping, the areas and the strata of known_equal
+(tests/synthetic/make_one.py), with the tolerances of (a) for the coAUC*, the coAUC and the VPC* of the groups.
 Run: python tests/synthetic/test_synthetic.py [--out <folder>]
 """
 import argparse
@@ -231,6 +233,23 @@ def main(argv=None):
             ex.get("area not in the spec") == 1 and ex.get("ph: outcome missing or not valid", 0) > 0, f"{ex}")
         L = load(o, pid)
         chk("second_microdata: the weighted version", any(r["tag"] == "w" for r in L["arrays"]["sensitivity"]))
+    # v1.5.0 (task item c): the known structure (a), the same share everywhere, in each design with one grouping, from the
+    # areas and from the strata of known_equal (tests/synthetic/make_one.py): the same tolerances as for the A-SD strata
+    import make_one  # noqa: E402
+    for name, sp1 in make_one.write(os.path.join(out, "one_grouping"), ["equal_areas", "equal_strata"]).items():
+        o = run(sp1, name)
+        if not o:
+            continue
+        sx = specmod.load(sp1)
+        L = load(o, sx["id"])
+        v = lambda k: L["scalars"][k]["value"]
+        G = specmod.group_words(sx)[1]
+        chk(f"{name} (design {sx['design']}): coAUC* and coAUC of the {G} within 1.5 points of 50, and the VPC* of the {G}, "
+            f"corrected, within 0.1 points of 0",
+            abs(v("ev.AUC_s") - 50) <= 1.5 and abs(v("ev.AUC") - 50) <= 1.5 and abs(v("ev.VPC_ASD_c")) <= 0.1,
+            f"{v('ev.AUC_s'):.3f} {v('ev.AUC'):.3f} {v('ev.VPC_ASD_c'):.4f}")
+        chk(f"{name}: the groups are the cells of the engine ({'8 areas, 1 stratum' if sx['design'] == 'areas' else '1 area, 8 strata'})",
+            v("ev.K_all") == 8 and v("ev.grid") == 8)
     n_ok = sum(ok for _, ok, _ in res)
     for name, ok, d in res:
         print(f"{'PASS' if ok else 'FAIL'} {name}{': ' + d if d else ''}")

@@ -103,3 +103,45 @@ def draw(R, spec, al, outdir, log):
     out = outfile(outdir, spec["id"], f"fig3a_{al}")
     save(fig, out)
     return out + ".png"
+
+
+def draw_one(R, spec, al, outdir, log):
+    """v1.5.0 (task item c; D5 of the plan): Figure 3a of a design with one grouping, Question 1: a row for each group,
+    the areas (array areas) or the strata (array sd), ordered by share, with its Wilson 95% interval, and the overall share
+    as a dashed line. In design strata a stratum below settings.small_stratum is not drawn, as in the bands of the strata
+    of Figure 3a; every area is drawn, as in its top band."""
+    from hub import spec as specmod
+    F = Fig(R, spec, f"fig3a_{al}", log)
+    o = F.outcome(al)
+    areas = specmod.design(spec) == "areas"
+    arr, sk, lk = (("areas", "cntry", "area_name") if areas else ("sd", "sd", "label"))
+    rows = R.A[arr][al]
+    key = lambda r, f: akey(f"{arr}.{al}", {sk: r[sk]}) + "." + f
+    if not areas:
+        for r in rows:
+            if r["n"] < F.small:
+                F.mark_small(key(r, "n"), "left out")
+        rows = [r for r in rows if r["n"] >= F.small]
+    rows = sorted(rows, key=lambda r: r["p"])
+    xmax = float(np.ceil(max(r["p_hi"] for r in rows) * 10) / 10)
+    fig, ax = plt.subplots(figsize=(8.5, 1.6 + 0.22 * len(rows)))
+    ys = np.arange(len(rows))
+    for r, y in zip(rows, ys):
+        p, lo, hi = F.val(key(r, "p")), F.val(key(r, "p_lo")), F.val(key(r, "p_hi"))
+        ax.hlines(y, lo, hi, color=C_OTHER, lw=1.2, alpha=0.45, zorder=1)
+        ax.plot(p, y, "o", ms=4.5, color=C_OTHER, zorder=3)
+    ax.set_yticks(ys, [F.lab(key(r, lk), "t") for r in rows], fontsize=8.5)
+    prev = F.val(f"{al}.prevalence") / 100
+    ax.axvline(prev, color="k", ls="--", lw=1, zorder=0)
+    ax.text(prev, len(rows) - 0.2, F.lab(f"{al}.prevalence", "1%"), ha="center", va="bottom", fontsize=9.5)
+    cw = o["case_words"]["plural"]
+    ax.set_xlabel(f"{cw[:1].upper()}{cw[1:]} (%)", fontsize=11)
+    ax.xaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}")
+    ax.set_xlim(0, xmax)
+    ax.set_ylim(-0.8, len(rows) + 0.6)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    out = outfile(outdir, spec["id"], f"fig3a_{al}")
+    save(fig, out)
+    return out + ".png"

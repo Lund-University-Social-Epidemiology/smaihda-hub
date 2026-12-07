@@ -62,8 +62,10 @@ MINN = dict(
     names={f"Area {x}": f"Område {x}" for x in "ABC"},
     report=dict(title="Handräknat test av minn"),
 )
+ONE_AREAS = dict(SECOND_LONG, report=dict(title="Händelser efter område (syntetiska data)"))           # v1.5.0
+ONE_STRATA = dict(SECOND_LONG, report=dict(title="Händelser efter kön, ålder och utbildning (syntetiska data)"))
 CASES = {"golden VT": VT, "golden Malmö": MALMO, "second_long": SECOND_LONG, "second_microdata": SECOND_MICRODATA,
-         "minn": MINN, "second_long, one period": SECOND_LONG}
+         "minn": MINN, "second_long, one period": SECOND_LONG, "design areas": ONE_AREAS, "design strata": ONE_STRATA}
 
 # Word sets of the wording test of the Swedish sheet (item 6, grammar): en and ett nouns, plurals equal to the singular,
 # words of more than one word, case words that name a person and an event, and a count of one (rendered separately).
@@ -87,12 +89,13 @@ def add_sv(spec, case):
     s = copy.deepcopy(spec)
     s["report_language"] = "sv"
     s["units"] = dict(s["units"], sv=dict(singular=w["units"][0], plural=w["units"][1]))
-    s["area"]["sv"] = dict(label=w["area"][0], plural=w["area"][1])
-    if s["area"].get("group"):
-        s["area"]["group"]["sv"] = dict(label=w["group"])
-    for c in s["area"]["categories"]:
-        if c["label"] in w.get("names", {}):
-            c["sv"] = dict(name=w["names"][c["label"]])
+    if s.get("area") and not s["area"].get("internal"):            # v1.5.0: no area in design strata
+        s["area"]["sv"] = dict(label=w["area"][0], plural=w["area"][1])
+        if s["area"].get("group"):
+            s["area"]["group"]["sv"] = dict(label=w["group"])
+        for c in s["area"]["categories"]:
+            if c["label"] in w.get("names", {}):
+                c["sv"] = dict(name=w["names"][c["label"]])
     s["period"]["sv"] = dict(label=w["period"][0], plural=w["period"][1])
     if w.get("dataset"):
         s["source"]["sv"] = dict(dataset=w["dataset"])
@@ -100,7 +103,7 @@ def add_sv(spec, case):
         lab, sg, pl = w["outcomes"][o["alias"]]
         o["sv"] = dict(label=lab)
         o["case_words"] = dict(o.get("case_words") or {"singular": "case", "plural": "cases"}, sv=dict(singular=sg, plural=pl))
-    for d in s["sociodemographic"]:
+    for d in s.get("sociodemographic") or []:
         d["sv"] = dict(label=w["dims"][d["name"]])
         for c in d["categories"]:
             disp, text = w["cats"][c["label"]]
@@ -121,7 +124,8 @@ def with_sv_words(spec, ws):
     for i, o in enumerate(s["outcomes"]):
         o["case_words"]["sv"] = dict(singular=ws["cases"][0], plural=ws["cases"][1])
         o["sv"] = dict(label=ws["labels"][i % len(ws["labels"])] + ("" if len(s["outcomes"]) == 1 else f" {'ABC'[i]}"))
-    s["area"]["sv"] = dict(label=ws["area"][0], plural=ws["area"][1])
+    if not s["area"].get("internal"):                                 # v1.5.0: no area in design strata
+        s["area"]["sv"] = dict(label=ws["area"][0], plural=ws["area"][1])
     s["period"]["sv"] = dict(label=ws["period"][0], plural=ws["period"][1])
     for i, d in enumerate(s["sociodemographic"]):
         d["sv"]["label"] = ws["dims"][i % len(ws["dims"])]

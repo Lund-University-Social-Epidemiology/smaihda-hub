@@ -32,7 +32,7 @@ PY = sys.executable
 # what it checks
 TESTS = [
     ("unit/test_keys", "fast", ["tests/unit/test_keys.py"],
-     "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file."),
+     "The key system of hub/keys.py: keys and their formats, arrays, spec keys, the keys file. v1.5.0 (D3): planted keys of Questions 2 and 4 and of the level held at one value in designs areas and strata, refused by hub/build_results.py and hub/check_report.py, with clean controls in two_level and the keys of the groups. The keys of a table read from a PDF are refused in two_level and pass in areas and strata (the review of STOP B, N1)."),
     ("unit/test_spec", "fast", ["tests/unit/test_spec.py"],
      "The specification of hub/spec.py on the golden VT spec: its defaults, the pairing of twin_dimension, the masking "
      "handlings, sensitivity_extra and weights, and the lock (a change after locking is caught), each refusal with its "
@@ -55,7 +55,7 @@ TESTS = [
      "left-out area-period with an unknown area or period or without its reason or source, another status and a rerun_of "
      "with an invalid SHA-256 are refused (V14 to V17); a number word in a text of the specification that a report "
      "quotes stops the locking with the path and the word, and the texts of the golden and synthetic specs pass (C1); a "
-     "spec whose data file is missing loads for the check of a text only (D6)."),
+     "spec whose data file is missing loads for the check of a text only (D6). v1.5.0 (V25, V26): a spec of design areas and one of design strata load with their defaults; each field that does not apply in its design is refused with its question, one planted row each (among them twin_dimension and figures.category_order in design strata and a missing plural of the area in design areas, after the review of STOP B); a published table of a PDF loads in design areas and is refused with a SHA-256 that differs, none, a DOI that differs from its table profile, and as a table of areas in design strata."),
     ("unit/test_docs", "fast", ["tests/unit/test_docs.py"],
      "The documents against the code (from v1.0.1): the defaults table of docs/how_the_hub_works.md equals hub/spec.py "
      "(DEFAULT_SETTINGS, DEFAULT_MASKING, the defaults of the words, the required fields), the records (TEST_REPORT.md, "
@@ -69,7 +69,11 @@ TESTS = [
      "and docs/claude/project_instructions.md share their section Rules in every chat word for word, within the 16,000 "
      "characters of the project instructions of Claude Code (J1); after the review of STOP B, step 3 of the README names "
      "both modes and the review of the package, and the template of the release checklist pastes the project "
-     "instructions at the tag; each with planted errors and a clean control."),
+     "instructions at the tag; v1.5.0: the records of the stops stay outside the manifest, the sections of the request "
+     "named in the documents exist and the one of the mode holds it (g), the diagram and its links (i.1), the table of "
+     "mistakes (i.2), the glossary (i.4), a chat reads its prompt itself with pasting as the fallback, the stops committed "
+     "on the branch and the version line of each prompt (j), the checks for a plan at STOP A (k), and the check of the "
+     "tested commit in the release checklist (f); each with planted errors and a clean control. Round 2 of the review of STOP B of v1.5.0 (R1): the rule that a tested commit made again leaves out the checklist and the report of STOP B of the earlier round, in the release checklist, in the build prompt and the review prompt with their version lines, and in the table of mistakes, each removed (planted) and found."),
     ("unit/test_workflows", "fast", ["tests/unit/test_workflows.py"],
      "The workflows of GitHub Actions (v1.4.0, E7): release_assets.yml is started only by a published release, uses "
      "actions/checkout alone, pinned to the full SHA of v7.0.1 without kept credentials, has contents: write at the top "
@@ -86,6 +90,12 @@ TESTS = [
      "meta changed, with exit status 1; hub/measure_sheet.py gives 0 text blocks beyond their column on a clean page and "
      "finds a cell wider than its column; setup.sh --check installs nothing, writes environment_versions.txt and exits 0 "
      "with everything present, and exits 1 naming R with Rscript left off PATH."),
+    ("unit/test_release", "fast", ["tests/unit/test_release.py"],
+     "The check of the tested commit, python -m hub.manifest --tested <SHA> (v1.5.0, item f), on a git repository built "
+     "by the test: the checklist of an earlier version in the tree and the CHANGELOG.md entry dated with the committer "
+     "date in the commit's own time zone pass (clean controls); the checklist of its own version in the tree, an entry "
+     "dated one day before the commit, a CHANGELOG.md without the heading of the version and a SHA that names no commit "
+     "are each found (planted). R1 of round 2 of the review of STOP B of v1.5.0: the report of STOP B of its own version in the tree is found (planted), and that of an earlier version passes (clean control)."),
     ("request/test_request", "fast", ["tests/request/test_request.py", "--out", "{out}"],
      "The request template in Word (v1.4.0, J4, rebuilt at STOP W from Johan's form): the committed "
      "templates/request_template.docx holds the content controls and paragraphs of a fresh generation from "
@@ -126,6 +136,25 @@ TESTS = [
      "sentence of the first STOP B on the left-out units planted and found by C27, and a second word for the "
      "region-periods planted and found; the rule "
      "on the share does not flag a swing common to every region and flags a jump of one region beside it."),
+    ("unit/test_complement", "fast", ["tests/unit/test_complement.py", "--out", "{out}"],
+     "Decision D15 (v1.5.0): the analysed case formed as the denominator minus the published count (outcomes[].case_from: "
+     "complement, hub/spec.py V27, hub/ingest.py complement()). Planted: a complement without a denominator, with the "
+     "denominator as its case, an unknown case_from, a count not in source.measures, a favourable share without the "
+     "complement (the message of V2), a count larger than its denominator. Clean controls: the synthetic long table with "
+     "masked cells read with the complement equals it with the unfavourable count published (stratum table, margins, "
+     "pattern, masked units, reconciliation, H2 to H6); microdata with the complement equal the unfavourable value named; "
+     "the BMJ tables as no use of statins and the BMC tables as published, through the build; with the pinned engine on "
+     "BMJ Table 2 the VPC, VPC*, coAUC and coAUC* and their bootstrap intervals equal for the share and its complement, "
+     "the flagged groups not."),
+    ("golden/pdf/test_extract", "fast", ["tests/golden/pdf/test_extract.py", "--out", "{out}"],
+     "The route from a table of a published PDF (v1.5.0, task items d and e), hub/pdf_table.py on the two articles of "
+     "tests/golden/pdf/input/ (CC BY 4.0): BMJ Open 2023 Tables 2 and 3 and BMC Health Serv Res 2025 Tables 5 and 6 "
+     "give 21, 24, 21 and 36 rows, every share reproduces its printed percentage, the rows sum to the printed total "
+     "(BMC from Table 4 and its heading), the strata form the full grids of 2 x 2 x 3 x 2 and 2 x 3 x 3 x 2, the "
+     "characters U+2003 and BEL are replaced and recorded, the CSV does not depend on the spacing of the text layer, "
+     "and read again it gives the same bytes (clean controls). Planted: a changed digit, a missing row, a row from the "
+     "wrong table (two), a decimal comma, a separator of thousands below its digits and none above, a stratum twice and "
+     "one missing, a CSV changed after the extraction, a changed PDF, an unknown field of the table profile."),
     ("golden/malmo/test_malmo", "fast", ["tests/golden/malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
      "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "
@@ -143,7 +172,7 @@ TESTS = [
      "analysed case, the microdata one stated for the published direction and converted; the locked keys equal the spec "
      "and the comparisons recomputed from the arrays, the full report, the report sheet (one line, the legend, Question 1) "
      "and the analysis log state it, and the labels of both report sheets, rendered as PDF, lie inside their column and "
-     "the page."),
+     "the page. v1.5.0: the known structure of equal shares in design areas and in design strata, with the same tolerances for the groups."),
     ("minn/test_minn", "fast", ["tests/minn/test_minn.py", "--out", "{out}"],
      "Strata below settings.minn, hand-computed with exact fractions (3 areas by 3 strata, one stratum of 5 individuals "
      "below minn = 10, one of 10 below small_stratum = 15, level publication): every scalar and array value of the "
@@ -152,7 +181,7 @@ TESTS = [
      "crude partition and Tjur reading, the coAUC and the classification; a null decomposition and its own share and "
      "Wilson interval for the stratum below minn); the identities of the derived quantities with the engine; the figures "
      "and the full report by the rule; minn = 1 puts every stratum in every measure; example areas below minn stop the "
-     "run (R14); a stratum that reaches minn in no area stops the build (B11)."),
+     "run (R14); a stratum that reaches minn in no area stops the build (B11). v1.5.0: a group below minn in design areas and in design strata leaves the coAUC* (hand-computed) and enters the coAUC, with no stop."),
     ("golden/s8/test_toy", "fast", ["tests/golden/s8/test_toy.py", "--out", "{out}"],
      "The toy example of S8 File (3 areas by 2 strata): the hub, run end to end, gives every measure, variance and "
      "cell value that the spreadsheet computes by formula, within 1e-9, and the check cells of the spreadsheet are 0."),
@@ -175,7 +204,7 @@ TESTS = [
      "eleventh set; on every base the report sheet, the full report with its captions and Figure 1 name the periods of "
      "the analysis, with the range and the count of the source planted on the sheet and found. v1.4.0 (F2): an eighth "
      "base, the monthly export with the status preliminary, rerun_of, two known breaks and a left-out region-month; "
-     "(J5) in mode exceptions with both rules of the request applied, minn 1 and the units outside the grid declared."),
+     "(J5) in mode exceptions with both rules of the request applied, minn 1 and the units outside the grid declared. v1.5.0: two more bases, design areas and design strata over four quarters with masked cells, with every word set and every count 1."),
     ("swedish/test_swedish", "fast", ["tests/swedish/test_swedish.py", "--out", "{out}"],
      "The report sheet in Swedish (v1.1.0): the golden VT and Malmö cases and the long table of the second structure, "
      "with their Swedish words, run end to end with every check passed, the Swedish sheet among them (every number in its "
@@ -191,7 +220,7 @@ TESTS = [
      "passes the grammar and the vocabulary; every Swedish sheet names the periods of the analysis, with the range and "
      "the count of the source planted and found. v1.4.0 (F2): a sixth run, the monthly export with the status "
      "preliminary, rerun_of, two known breaks and a left-out region-month, with their Swedish words, through the grammar "
-     "with every word set and every count 1, and the vocabulary."),
+     "with every word set and every count 1, and the vocabulary. v1.5.0: two more runs, design areas and design strata with their Swedish words, through the vocabulary, the grammar with every word set and every count 1, and the layout."),
     ("matrix/test_matrix", "fast", ["tests/matrix/test_matrix.py", "--out", "{out}"],
      "The configurations of a specification in a pairwise design (v1.3.0, T1 and T2): eight runs cover every pair of "
      "values of level, example areas, masked cells (none, masked, masked with no handling), units outside the stratum "
@@ -211,12 +240,20 @@ TESTS = [
      "columns with its mode and the review Pending; planted: the sentence or the log row of a rule removed, a sentence "
      "written where none applies (C29), and a specification in mode exceptions without the status or units.person, "
      "refused before it is locked. Each data report lists the words of the reports, with a Swedish column for a Swedish "
-     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied."),
+     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied. v1.5.0: design areas and design strata with four quarters at level publication (Tables SI-5 and S1, Figure S9 and the Stata kit written) and with one at level standard, every check passed, Questions 2 and 4 not applicable, H6 or H5 run or recorded as not run with its reason; and their sheets with two and three outcomes, measured by hub/measure_sheet.py. Each of these runs passes check_wording(), with the caption of Figure S9 of a8b3da5 planted, and the swatch of the share in the legend of the sheet has the colour of the panel, with the grey swatch planted (the review of STOP B of v1.5.0, F1 and F3)."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "
      "the review of the wording planted in the golden VT reports, and a stratum that cannot wrap, longer than its "
-     "column, planted in the golden VT sheet, must be caught; the counts by kind are given below."),
+     "column, planted in the golden VT sheet, must be caught; the counts by kind are given below. v1.5.0 (D5): the sentences of Questions 2 and 4 with one grouping, a value in their place, a sentence about the decomposition and one about the level held at one value, and in design areas a row of Table S1 that names the strata, each found, with both designs as clean controls."),
+    ("golden/pdf/test_auc", "golden", ["tests/golden/pdf/test_auc.py", "--out", "{out}"],
+     "The designs with one grouping on tables of published articles (v1.5.0, task item e; D10): the four analyses of "
+     "tests/golden/pdf/specs/ (BMJ Open 2023 Tables 2 and 3 as no use of statins, the complement of D15, and BMC Health Serv "
+     "Res 2025 Tables 5 and 6 as published) run in full at level standard with every check passed; the coAUC of each "
+     "grouping, rounded to three decimals, equals the AUC printed on the table's own line for the model with that grouping "
+     "alone, read from the text layer; the reference of the full model (BMJ) is refused (planted); Questions 2 and 4 read "
+     "the sentence of D5 and no keys file holds a key of them or of the level held at one value; the sheets with 21, 24 "
+     "and 36 groups measured by hub/measure_sheet.py."),
     ("golden/vt/test_build", "golden", ["tests/golden/vt/test_build.py", "--out", "{out}"],
      "From the raw extract of 17 September 2026: the stratum tables, margins, masking and data report of the VT "
      "package v1.9.1, with the confirmed record-system changes flagged (Södermanland September 2025 in both phases, "

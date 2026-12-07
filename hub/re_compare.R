@@ -12,16 +12,21 @@
 #       outcome over90; the column phase of the CSV files becomes outcome.
 #   Q3. The heading of the area level names the area of the spec ("REGION LEVEL, fv (contexts = the 21 regions; ...)"
 #       for VT), and the contexts column says "area" in place of "region".
+#   Q4. v1.5.0 (D2 of the plan): the levels to run and the heading of the cells, given by hub/re_compare.py. With one
+#       grouping only the level "stratum" is run, with one random effect over the groups, which are the cells: in design
+#       areas the level "country" is the same model, and in design strata lme4 refuses a grouping factor with one level.
+#       The heading of the cells names the groups ("REGIONS, pim" or "STRATA, pim"); in two_level it is "A-SD STRATA".
 # Unchanged: the calls of compare_re() with nAGQ 7, the order of the levels, the printed lines, and the values written
 # to the summary and strata files.
 #
 # Usage: Rscript re_compare.R <compare_re file> <output.txt> <summary.csv> <strata.csv> <area> <areas> <n areas>
-#        <nAGQ> <alias1> <table1> [<alias2> <table2> ...]
+#        <nAGQ> <levels> <heading of the cells> <alias1> <table1> [<alias2> <table2> ...]
 a <- commandArgs(trailingOnly = TRUE)
 source(a[1])                                  # defines compare_re()
 out <- a[2]; f_sum <- a[3]; f_str <- a[4]
 A <- a[5]; Ap <- a[6]; nA <- a[7]; nagq <- as.integer(a[8])
-rest <- a[-(1:8)]
+levels <- strsplit(a[9], ",")[[1]]; cells_head <- a[10]   # Q4
+rest <- a[-(1:10)]
 tables <- setNames(rest[seq(2, length(rest), 2)], rest[seq(1, length(rest), 2)])
 summ <- list(); strata <- list()
 sink(out)
@@ -30,9 +35,9 @@ cat(sprintf("SI-4b (R %s, lme4 %s, glmer nAGQ = %d) from the stratum tables of t
 cat("The model is fitted in binomial form, cbind(cases, n - cases).\n\n")
 for (al in names(tables)) {
   tabla <- normalizePath(tables[[al]], mustWork = TRUE)
-  for (lev in c("stratum", "country")) {
+  for (lev in levels) {
     if (lev == "country") cat(sprintf("%s LEVEL, %s (contexts = the %s %s; Bryan and Jenkins 2016)\n", toupper(A), al, nA, Ap))
-    else cat(sprintf("A-SD STRATA, %s\n", al))
+    else cat(sprintf("%s, %s\n", cells_head, al))
     res <- compare_re(tabla, al, lev, nagq)
     cat("\n")
     key <- paste(al, lev)

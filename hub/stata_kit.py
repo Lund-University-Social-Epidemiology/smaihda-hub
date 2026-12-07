@@ -34,6 +34,12 @@ Adaptations (each change from the VT programs):
       found (layout.index_columns of the profile, or the columns before the year row), where v1.2.0 took the count of
       the spec, so that its check against the index columns of the spec can fail.
   T7. v1.3.0, Q4: the rebuild do-file drops the area-periods left out on the user's decision.
+  T8. v1.5.0 (task item c; D2 and D3 of the plan): with one grouping the expected values are the measures of the groups,
+      which smaihda reports as its A-SD strata (VPC crude and standardised and corrected, coAUC and coAUC*), and the
+      header says which measures of the log are not results of the analysis; the rebuild do-file is written for two_level
+      only.
+  T9. v1.5.0 (D15): for an outcome with case_from complement the rebuild do-file forms the analysed case as the
+      denominator minus the published count, as hub/ingest.py does, before the comparison with the stratum table.
 Unchanged: the import of the stratum table, `drop if n == 0` before the call (the Python engine skips those cells),
 the optional `compare` call, and what to report back.
 
@@ -80,9 +86,17 @@ def validation_do(spec, R, kitname):
         x = R.S[key]
         return f"*     {name:32} {x['value']:6.{d}f}%  ({x['lo']:.{d}f} to {x['hi']:.{d}f})"
     exp = []
+    one = specmod.one_grouping(spec)                                                                    # T8
+    G = specmod.group_words(spec)[1]
     for o in spec["outcomes"]:
         al = o["alias"]
         v = lambda k: R.S[f"{al}.{k}"]["value"]
+        if one:                                         # T8: the measures of the groups, the cells of smaihda
+            exp += [f"*   {al}: {o['label']} (prevalence {v('prevalence'):.2f}%, N = {keysmod.n0(v('N'))}, cases = {keysmod.n0(v('cases'))})",
+                    l(f"VPC {G}, crude (VPC/ICC_A+SD)", f"{al}.VPC_ASD"),
+                    l(f"VPC* {G} (A+SD std, corrected)", f"{al}.VPC_ASD_c"),
+                    l(f"coAUC {G} (A-SD strata)", f"{al}.AUC"), l(f"coAUC* {G} (A-SD strata, size-std)", f"{al}.AUC_s"), "*"]
+            continue
         exp += [f"*   {al}: {o['label']} (prevalence {v('prevalence'):.2f}%, N = {keysmod.n0(v('N'))}, cases = {keysmod.n0(v('cases'))})",
                 l("VPC/ICC_A+SD, crude", f"{al}.VPC_ASD"), l("VPC/ICC_A+SD std, corrected", f"{al}.VPC_ASD_c"),
                 l("VPC_A std, corrected", f"{al}.VPC_A_c"), l("CCI, std, corrected", f"{al}.GCCI_c"),
@@ -100,6 +114,12 @@ def validation_do(spec, R, kitname):
                   f'smaihda cases if outcome == "{al}", area(area) ///',
                   f"    sdstratum(strata_sociodem_id) n(n) minn({st['minn']}) bootstrap({st['B']}) seed({st['seed']})", ""]
     al0 = spec["outcomes"][0]["alias"]
+    rows_ = (f"{A if ' ' not in A.strip() else 'area'}-by-sociodemographic" if not one else
+             f"{specmod.group_words(spec)[0]} ({'each area is one cell, strata_sociodem_id 1' if specmod.design(spec) == 'areas' else 'one area, area 1'})")
+    note_ = ("" if not one else
+             f"\n* The analysis has one grouping, the {G}: smaihda reports them as its A-SD strata,\n"
+             f"* and its measures of the {'sociodemographic strata' if specmod.design(spec) == 'areas' else 'area'}, of the "
+             f"decomposition (CCI, G, CMI) and of\n* the EAR are not results of this analysis.\n*")
     return f"""* ==================================================================
 * {pid}: Simple-Means MAIHDA in Stata, an independent check
 * ==================================================================
@@ -108,11 +128,11 @@ def validation_do(spec, R, kitname):
 * with the expected values below. Report back as README.md says.
 *
 * The analysis runs with the smaihda command v{meta['engine']['version']}, unchanged, from the
-* stratum tables of the analysis, one row per {A if ' ' not in A.strip() else 'area'}-by-sociodemographic
+* stratum tables of the analysis, one row per {rows_}
 * stratum with the number of individuals (n) and of cases (cases). The command
 * reads the table with the option n(). Rows with n = 0 are dropped before the
 * call, as the Python engine skips them.
-*
+*{note_}
 * Requires: smaihda.ado and smaihda.sthlp of this folder. -which smaihda- must
 * report version {meta['engine']['version']}.
 * ==================================================================
@@ -195,10 +215,16 @@ def rebuild_do(spec, profile, periods_in_source, index_columns_found=None):
     den = measures.index(spec["outcomes"][0]["denominator"]) + 1
     L += [f"gen n     = real(x{den}_)                 // {measures[den - 1]}"]
     cases_by = {}
-    for o in spec["outcomes"]:
-        cases_by.setdefault(o["case"], measures.index(o["case"]) + 1)
-    for j, (m, k) in enumerate(cases_by.items()):
-        L.append(f"gen cases{'' if j == 0 else j + 1} = real(x{k}_) if !missing(n)   // {m}")
+    for o in spec["outcomes"]:                                                                          # T9 (V27)
+        k = measures.index(o["case"]) + 1
+        if specmod.case_from(o) == "complement":
+            d_ = measures.index(o["denominator"]) + 1
+            cases_by.setdefault(specmod.case_measure(o), (f"real(x{d_}_) - real(x{k}_)",
+                                                          f"{o['denominator']} minus {o['case']}, the analysed case"))
+        else:
+            cases_by.setdefault(o["case"], (f"real(x{k}_)", o["case"]))
+    for j, (m, (expr, what)) in enumerate(cases_by.items()):
+        L.append(f"gen cases{'' if j == 0 else j + 1} = {expr} if !missing(n)   // {what}")
     for t in spec["source"].get("identities", []):
         parts, total = build_strata.parse_identity(t)
         lhs = " + ".join(f"real(x{measures.index(p) + 1}_)" for p in parts)
@@ -219,7 +245,8 @@ def rebuild_do(spec, profile, periods_in_source, index_columns_found=None):
         terms.append(f"{ascii_name(d['name'])}_i*{mult}" if mult > 1 else f"{ascii_name(d['name'])}_i")
     L += [f"gen strata_sociodem_id = 1 + {' + '.join(terms)}", "assert !missing(area) & !missing(strata_sociodem_id)", ""]
     for j, o in enumerate(spec["outcomes"]):
-        cv = "cases" if list(cases_by).index(o["case"]) == 0 else f"cases{list(cases_by).index(o['case']) + 1}"
+        ix_ = list(cases_by).index(specmod.case_measure(o))
+        cv = "cases" if ix_ == 0 else f"cases{ix_ + 1}"
         cond = " & ".join(f"{v[k]} == {q(val)}" for k, val in (o.get("filter") or {}).items()) or "1"
         L += [f"* outcome {o['alias']}: {o['label']}", "preserve",
               f"    keep if {cond}",
@@ -254,7 +281,7 @@ estimates computed from the stratum tables, and (B) the handling of the source f
 
 | What | File |
 |---|---|
-| Stratum tables, one row per {A} by sociodemographic stratum, with `n` and `cases` | `{pid}_stratum_table_<alias>.csv` |
+| Stratum tables, one row per {A + " by sociodemographic stratum" if not specmod.one_grouping(spec) else specmod.group_words(spec)[0]}, with `n` and `cases` | `{pid}_stratum_table_<alias>.csv` |
 | Do-file of the analysis, with the expected values in its header | `{pid}_stata_validation.do` |
 | Do-file of the rebuild from the source file | `{pid}_rebuild_check.do` {"" if not rebuild_note else "(not written: " + rebuild_note + ")"} |
 | smaihda v{meta['engine']['version']} | `smaihda.ado`, `smaihda.sthlp` (licence in `LICENSE_smaihda.txt`) |
@@ -308,7 +335,9 @@ def run(spec_path, outdir):
         f.write(validation_do(spec, R, kit))
     profile = build_strata.load_profile(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path)))
     note = None
-    if profile["reader"] == "wide_xlsx":
+    if specmod.one_grouping(spec):                                                                      # T8
+        note = "the rebuild do-file is written for the design two_level only"
+    elif profile["reader"] == "wide_xlsx":
         with open(os.path.join(outdir, f"{pid}_data_report.json"), encoding="utf-8") as f:
             ch_ = __import__("json").load(f)["checks"]
         txt, note = rebuild_do(spec, profile, ch_["periods_in_source"], ch_.get("index_columns_found"))   # T6 (A4)

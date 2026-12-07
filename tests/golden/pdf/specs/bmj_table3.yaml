@@ -1,0 +1,93 @@
+# Specification of the golden case of BMJ Table 3 (tests/golden/pdf/README.md): the 24 sociodemographic strata of Table 3 of Merlo J, Öberg J, et al.
+# BMJ Open 2023;13:e063117, doi:10.1136/bmjopen-2022-063117, CC BY 4.0, read from the PDF by hub/pdf_table.py. The table
+# counts the patients who used statins, where a higher share is better, so the analysed case is its complement, the
+# patients who did not (case_from complement, D15). test_auc.py lays out a work folder with the PDF in input/, the
+# table profile, and the CSV and record of the extraction, and runs stage 1 and the run from this file there (v1.5.0).
+id: PDF-20261206-bmj-t3
+design: strata
+purpose: >-
+  Golden test of the hub, design strata, with the analysed case formed as a complement. No use of statins after acute
+  myocardial infarction in 24 strata of sex, age, income and country of birth, from Table 3 of a published article.
+level: standard
+report_language: en
+status: final
+
+source:
+  profile: published_pdf_table
+  dataset: "Table 3 of Merlo, Öberg et al., BMJ Open 2023, 13:e063117"
+  url: https://doi.org/10.1136/bmjopen-2022-063117
+  extract_date: 2026-12-06
+  legal_status: Aggregated table printed in a published open-access article
+  licence: CC BY 4.0
+  publisher: BMJ Publishing Group
+  files:
+    - path: bmj_table3.csv
+      sha256: 0a96258246943cba1ca06243576ddf931476a7bf471f3dd1facde8f0a2d9985b
+  measures: [n, N]
+  pdf_table:
+    pdf: input/bmjopen-2022-063117.pdf
+    sha256: dabc1a8795cf41e52d27e556f8075ec36e5d275cef4556babbf8900bf1d7fc7c
+    profile: bmj_table3.yaml
+    record: bmj_table3_extraction.json
+    doi: 10.1136/bmjopen-2022-063117
+    page: 9
+    table: 3
+
+units: {singular: patient, plural: patients, person: true}
+
+outcomes:
+  - alias: nst
+    label: No statin use after myocardial infarction
+    case: n
+    case_from: complement
+    denominator: N
+    direction: A case is a patient aged 40 to 80 who did not use statins 12 to 18 months after discharge with acute myocardial infarction, the complement of the published count of users. A higher share is worse.
+    higher_is_worse: true
+    case_words: {singular: patient without statins, plural: patients without statins}
+
+sociodemographic:
+  - variable: sex
+    name: sex
+    label: sex
+    margin: All
+    categories:
+      - {label: Women, text: women, code: 0}
+      - {label: Men, text: men, code: 1}
+  - variable: age
+    name: age
+    label: age group
+    margin: All
+    categories:
+      - {label: "40-64", display: "40–64", text: "aged 40–64", code: 1}
+      - {label: "65-80", display: "65–80", text: "aged 65–80", code: 2}
+  - variable: income
+    name: income
+    label: income
+    margin: All
+    categories:
+      - {label: low income, display: Low income, text: with low income, code: 1}
+      - {label: middle income, display: Middle income, text: with middle income, code: 2}
+      - {label: high income, display: High income, text: with high income, code: 3}
+  - variable: birth
+    name: birth
+    label: country of birth
+    margin: All
+    categories:
+      - {label: native, display: Native, text: born in Sweden, code: 0}
+      - {label: immigrant, display: Immigrant, text: born abroad, code: 1}
+
+period:
+  variable: none
+  label: table
+  plural: tables
+  periods: [cross-section]
+  pooled: true
+
+settings: {}
+sensitivity_extra: []
+design_constants: []
+toolkit: {}
+figures: {}
+
+report:
+  title: No use of statins after myocardial infarction by sex, age, income and country of birth

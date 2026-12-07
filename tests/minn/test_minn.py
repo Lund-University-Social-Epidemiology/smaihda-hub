@@ -37,6 +37,9 @@ Checks:
   6. example areas whose stratum of Figure 2 is below minn stop the run with the question (hub/build_results.py R14);
   7. minn = 25 leaves group 3 with no stratum of minn or more: the build stops with the question (hub/build_strata.py
      B11, the case of hub/derived.py D9), before the engine runs.
+8 (v1.5.0, task item c): a group below minn in design areas and in design strata (tests/synthetic/make_one.py): the
+run passes, the coAUC* equals the hand-computed AUC over the groups with n >= minn and the coAUC that over every group, and
+the full report names the rule.
 Run: python tests/minn/test_minn.py [--out <folder>]
 """
 import argparse
@@ -363,6 +366,39 @@ def main(argv=None):
         chk("7. a group with no stratum of minn or more stops the build (B11, the case of D9), with its question",
             m.startswith("build:") and "reaches 25 individuals in no area" in m and "Question for the user: lower settings.minn" in m,
             m[:200])
+
+    # 8 (v1.5.0, task item c): a group below minn in each design with one grouping (tests/synthetic/make_one.py) leaves
+    # the coAUC* and the VPC* by the rule of the engine and enters the coAUC and the crude shares, without a stop: the
+    # coAUC* equals the hand-computed AUC over the groups with n >= minn, the coAUC that over every group
+    sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
+    import make_one  # noqa: E402
+    for name, sp1 in make_one.write(os.path.join(out, "one_grouping"), ["minn_areas", "minn_strata"]).items():
+        o1 = os.path.join(out, name)
+        try:
+            run_analysis.run(sp1, o1, pdf=False, package=False, skip_manifest=True)
+        except Exception as e:                                   # noqa: BLE001
+            chk(f"8. {name}: the run passes every check", False, str(e)[:300])
+            continue
+        sx = specmod.load(sp1)
+        with open(os.path.join(o1, f"{sx['id']}_results_locked.json"), encoding="utf-8") as f:
+            L = json.load(f)
+        S = L["scalars"]
+        mn = sx["settings"]["minn"]
+        rows = list(csv.DictReader(open(os.path.join(o1, f"{sx['id']}_stratum_table_ev.csv"), encoding="utf-8")))
+        n = [int(r["n"]) for r in rows]
+        p = [Fr(int(r["cases"]), int(r["n"])) for r in rows]
+        keep = [i for i in range(len(n)) if n[i] >= mn]
+        a_s = float(auc([1] * len(keep), [p[i] for i in keep])) * 100
+        a_c = float(auc(n, p)) * 100
+        full = open(os.path.join(o1, f"{sx['id']}_full_report.md"), encoding="utf-8").read()
+        G = specmod.group_words(sx)
+        chk(f"8. {name} (design {sx['design']}): one {G[0]} below minn = {mn}, left out of the coAUC* (hand-computed "
+            f"over the {G[1]} with n >= minn) and kept in the coAUC (over every {G[0]}), with no stop, and the full report "
+            f"says so",
+            S["ev.d.n_below_minn"]["value"] == 1 and S["ev.K_std"]["value"] == S["ev.K_all"]["value"] - 1
+            and abs(S["ev.AUC_s"]["value"] - a_s) < 1e-9 and abs(S["ev.AUC"]["value"] - a_c) < 1e-9
+            and f"left out of the measures that give every {G[0]} the same weight, the VPC* and the coAUC*" in full,
+            f"{S['ev.AUC_s']['value']} {a_s} {S['ev.AUC']['value']} {a_c}")
     return report(res, out)
 
 

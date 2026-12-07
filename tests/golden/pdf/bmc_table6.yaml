@@ -1,0 +1,20 @@
+# The table profile of Table 6 of Öberg et al., BMC Health Serv Res 2025;25:1144 (hub/pdf_table.py): 36 strata of
+# sex (group rows), age, income and country of birth, the labels in columns; a comma between thousands. The total
+# as for Table 5, from Table 4. CC BY 4.0. A test input of tests/golden/pdf/.
+doi: 10.1186/s12913-025-13335-y
+page: 10
+table: 6
+grouping: strata
+start: "Table 6 Number"
+end: "Area under the ROC"
+columns: [n, N, P]
+thousands: ","
+thousands_from: 5
+dimensions: [sex, age, income, birth]
+group_rows: {Men: {sex: Men}, Women: {sex: Women}}
+label_split: {by: columns, dims: [age, income, birth]}
+total:
+  label: All
+  n: {page: 7, crop: [0, 0, 300, 794], line: "Total", after: "Total", before: "(", thousands: " "}
+  P: {page: 7, crop: [0, 0, 300, 794], line: "Total", after: "(", before: "%)"}
+  N: {page: 7, crop: [0, 0, 300, 794], line: "among", after: "among", before: "individuals", thousands: ","}

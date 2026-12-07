@@ -1,0 +1,90 @@
+# Specification of the golden case of BMJ Table 2 (tests/golden/pdf/README.md): the 21 regions of Table 2 of Merlo J, Öberg J, et al.
+# BMJ Open 2023;13:e063117, doi:10.1136/bmjopen-2022-063117, CC BY 4.0, read from the PDF by hub/pdf_table.py. The table
+# counts the patients who used statins, where a higher share is better, so the analysed case is its complement, the
+# patients who did not (case_from complement, D15). test_auc.py lays out a work folder with the PDF in input/, the
+# table profile, and the CSV and record of the extraction, and runs stage 1 and the run from this file there (v1.5.0).
+id: PDF-20261206-bmj-t2
+design: areas
+purpose: >-
+  Golden test of the hub, design areas, with the analysed case formed as a complement. No use of statins after acute
+  myocardial infarction in the 21 Swedish regions, from Table 2 of a published article.
+level: standard
+report_language: en
+status: final
+
+source:
+  profile: published_pdf_table
+  dataset: "Table 2 of Merlo, Öberg et al., BMJ Open 2023, 13:e063117"
+  url: https://doi.org/10.1136/bmjopen-2022-063117
+  extract_date: 2026-12-06
+  legal_status: Aggregated table printed in a published open-access article
+  licence: CC BY 4.0
+  publisher: BMJ Publishing Group
+  files:
+    - path: bmj_table2.csv
+      sha256: 2882e2fdaf2fd1e8665997d6bd2ccb59588c0c119344816ef614513aa3a35602
+  measures: [n, N]
+  pdf_table:
+    pdf: input/bmjopen-2022-063117.pdf
+    sha256: dabc1a8795cf41e52d27e556f8075ec36e5d275cef4556babbf8900bf1d7fc7c
+    profile: bmj_table2.yaml
+    record: bmj_table2_extraction.json
+    doi: 10.1136/bmjopen-2022-063117
+    page: 7
+    table: 2
+
+units: {singular: patient, plural: patients, person: true}
+
+outcomes:
+  - alias: nst
+    label: No statin use after myocardial infarction
+    case: n
+    case_from: complement
+    denominator: N
+    direction: A case is a patient aged 40 to 80 who did not use statins 12 to 18 months after discharge with acute myocardial infarction, the complement of the published count of users. A higher share is worse.
+    higher_is_worse: true
+    case_words: {singular: patient without statins, plural: patients without statins}
+
+area:
+  variable: region
+  label: region
+  plural: regions
+  margin: Sweden
+  categories:
+    - {label: Stockholm, code: 1, short: AB}
+    - {label: Uppsala, code: 3, short: C}
+    - {label: Södermanland, code: 4, short: D}
+    - {label: Östergötland, code: 5, short: E}
+    - {label: Jönköping, code: 6, short: F}
+    - {label: Kronoberg, code: 7, short: G}
+    - {label: Kalmar, code: 8, short: H}
+    - {label: Gotland, code: 9, short: I}
+    - {label: Blekinge, code: 10, short: K}
+    - {label: Skåne, code: 12, short: M}
+    - {label: Halland, code: 13, short: N}
+    - {label: Västra Götaland, code: 14, short: O}
+    - {label: Värmland, code: 17, short: S}
+    - {label: Örebro, code: 18, short: T}
+    - {label: Västmanland, code: 19, short: U}
+    - {label: Dalarna, code: 20, short: W}
+    - {label: Gävleborg, code: 21, short: X}
+    - {label: Västernorrland, code: 22, short: Y}
+    - {label: Jämtland, code: 23, short: Z}
+    - {label: Västerbotten, code: 24, short: AC}
+    - {label: Norrbotten, code: 25, short: BD}
+
+period:
+  variable: none
+  label: table
+  plural: tables
+  periods: [cross-section]
+  pooled: true
+
+settings: {}
+sensitivity_extra: []
+design_constants: []
+toolkit: {}
+figures: {}
+
+report:
+  title: No use of statins after myocardial infarction in the Swedish regions

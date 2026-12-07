@@ -70,6 +70,12 @@ GLOSSARY = [
     ("<area> alone, in the answers", "med <områden> som enda kontext"), ("masked", "maskerade"),
     ("not reported", "inte rapporterade"), ("complete case", "fullständiga fall (complete case)"), ("pooled", "sammanslagna"),
     ("an approximate guide", "en ungefärlig vägledning"),
+    # v1.5.0 (task item c; D5): the designs with one grouping, the groups being the areas or the strata
+    ('Not applicable: the source does not report the strata by area.', 'Ej tillämplig: källan redovisar inte strata uppdelade på områden.'),
+    ('Is the pattern of the strata the same in every area?', 'Är mönstret mellan strata detsamma i varje område?'),
+    ('How much of the heterogeneity between <units> is structured by <groups>?', 'Hur mycket av variationen mellan <enheter> struktureras av <grupper>?'),
+    ('How well are <cases> classified by <groups>?', 'Hur väl klassificeras <fall> av <grupper>?'),
+    ('high-risk <groups>', '<grupper> med hög risk'),
 ]
 KEEP = ["coAUC*", "coAUC", "coAUC*EAR", "VPC*", "CCI", "G", "CMI", "EAR", "ARD", "SE", "Simple-Means MAIHDA", "smaihda",
         "smaihda-hub", "γ"]
@@ -178,6 +184,35 @@ PHRASES = {
     "every_area": "alla {Ap}",
     "every_period": "alla {Pp}",                                                        # v1.4.0, B6
     "not_person": "Talen räknar {Up}, inte personer.",                                  # v1.4.0, W2
+    # v1.5.0 (task item c; D5): the sheet of a design with one grouping, the areas alone ({G} {Gp} the area) or the strata
+    # alone ({G} {Gp} stratum, strata); {gdim} the areas in the plural or the dimensions; {Gw} the groups after a count
+    "one_title": "{labels} efter {gdim}",
+    "one_sub_areas": "{Up_cap} i {n} {Gw}, {when}. {cdef}",
+    "one_sub_strata": "{Up_cap} i {n} {Gw}, kombinationerna av {dimp}, {when}. {cdef}",
+    "one_kpi_h": "Hur mycket betyder {gdim} för {cases_q}?",
+    "one_note": ("coAUC* ger varje {G} samma storlek och visar hur starkt {gdim} strukturerar {level}. coAUC räknar {Up} "
+                 "och visar hur väl {gdim} identifierar {cases_q}. Båda går från 50" + PC + " (ingen åtskillnad) till 100"
+                 + PC + " (fullständig åtskillnad)."),
+    "one_head_areas": "{Gp_cap}, ordnade efter andel",
+    "one_head_strata": "Strata efter {dimp}, ordnade efter andel",
+    "one_cap": "Andel {cases}: {Gp} ordnade efter sin andel, med 95" + PC + "-intervall{small}, och den totala andelen.",
+    "one_cap_small": " (strata med minst {small} {Up})",
+    "one_q1_areas": "Den totala andelen {cw} var {x}. Mellan {Gp} varierade andelen från {y} i {name1} till {z} i {name2}.",
+    "one_q1_strata": "Den totala andelen {cw} var {x}. Mellan strata efter {dimp} varierade andelen från {s1x} {s1} till {s2x} {s2}",
+    "one_Q2": "Är mönstret mellan strata detsamma i varje område?",
+    "one_na": "Ej tillämplig: källan redovisar inte strata uppdelade på områden.",
+    "one_Q3": "Hur mycket av variationen mellan {Up} struktureras av {gdim}?",
+    "one_q3": "Den kontextuella struktureringen var {bs}: coAUC* {x}. {Gp_cap} stod för {z} av variansen mellan {Up} (VPC*).",
+    "one_Q5": "Hur väl klassificeras {cases_q} av {gdim}?",
+    "one_q5": "Den diskriminerande förmågan var {bs} (coAUC {x}).",
+    "one_Q6": "Vad skulle nås, och vad skulle missas, med en strategi riktad mot {Gp} med hög risk?",
+    "one_q6": ("{Gp_cap} med hög risk, med en andel vid eller över den totala andelen, omfattade {x} av alla {Up} och {y} av "
+               "alla {cw}. Övriga {z} av alla {cw} fanns i {Gp} under den totala andelen."),
+    "one_method": ("Metod: Simple-Means MAIHDA, smaihda v{ver}. Analysen har en gruppering: {Gp}. coAUC* ger varje {G} samma "
+                   "storlek och anger den generella kontextuella effekten. coAUC räknar {Up} och anger den diskriminerande "
+                   "förmågan. Båda graderas med kategorierna obefintlig, mycket liten, liten, måttlig, stor och mycket stor, en "
+                   "ungefärlig vägledning. Total andel: andelen {cases} bland alla {Up} i utfallet. 95" + PC + "-intervallen "
+                   "för varje mått finns i den fullständiga rapporten, som är skriven på engelska."),
 }
 MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november",
           "december"]
@@ -213,14 +248,18 @@ class Words:
     def __init__(self, spec):
         self.spec = spec
         a = spec["area"]
-        self.A, self.Ap = a["sv"]["label"], a["sv"]["plural"]
+        if a.get("internal"):                    # v1.5.0, V25: design strata has no area, and no Swedish word of it
+            self.A, self.Ap = "", ""
+        else:
+            self.A, self.Ap = a["sv"]["label"], a["sv"]["plural"]
         self.U, self.Up = spec["units"]["sv"]["singular"], spec["units"]["sv"]["plural"]
         self.P, self.Pp = spec["period"]["sv"]["label"], spec["period"]["sv"]["plural"]
         self.dims = [d["sv"]["label"] for d in spec["sociodemographic"]]
         self.dimp = " och ".join(self.dims) if len(self.dims) <= 2 else ", ".join(self.dims[:-1]) + " och " + self.dims[-1]
-        self.adim = andlist([self.A] + self.dims)
+        self.adim = andlist(([self.A] if self.A else []) + self.dims) if (self.A or self.dims) else ""
         self.group = (a.get("group") or {}).get("sv", {}).get("label")
-        self.names = {c["label"]: (c.get("sv") or {}).get("name", c["label"]) for c in a["categories"]}
+        self.names = {} if a.get("internal") else {c["label"]: (c.get("sv") or {}).get("name", c["label"])
+                                                   for c in a["categories"]}
         self.outcome = {o["alias"]: dict(label=o["sv"]["label"], sg=o["case_words"]["sv"]["singular"],
                                          pl=o["case_words"]["sv"]["plural"]) for o in spec["outcomes"]}
         rep = spec.get("report") or {}

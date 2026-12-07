@@ -71,9 +71,9 @@ if ! python3 -c 'from playwright.sync_api import sync_playwright as s; p = s().s
     python3 -m playwright install --with-deps chromium || python3 -m playwright install chromium
   fi
 fi
-if ! command -v pdftoppm >/dev/null 2>&1; then
+if ! command -v pdftoppm >/dev/null 2>&1 || ! command -v pdftotext >/dev/null 2>&1; then   # v1.5.0: pdftotext reads a published table (hub/pdf_table.py)
   if [ $CHECK = 1 ]; then
-    MISSING+=("pdftoppm (poppler-utils)")
+    MISSING+=("pdftoppm and pdftotext (poppler-utils)")
   elif command -v apt-get >/dev/null 2>&1; then
     DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y -qq --no-install-recommends poppler-utils
   else

@@ -35,8 +35,8 @@ Every thread starts with the project instructions, the memory of the project, th
 ## Working in the project
 
 - **An analysis.** In the conversation of the project, write "This is an analysis." and attach the filled request, the data file and the files that describe it. The thread that the coordinator starts follows `CLAUDE.md` and the analysis guide of the tag in force. After the review of its package it writes `HUB_registry.md` with the new row as a file of the project; check in the Context tab that the project then holds one current registry.
-- **A build**, for the maintainer only: the build prompt of `main` with the task, as the task of a thread, which commits only on `build/v<version>`.
-- **A review** is not a thread. Start a session of its own at claude.ai/code with the repository, outside the project, so that it starts with neither the memory nor the threads of the project; paste the review prompt and attach what it asks for, the changelog and the registry among them when it needs them.
+- **A build**, for the maintainer only: write "This is a build chat for v<version>." with the task, as the task of a thread. The thread reads the build prompt of `main` itself, states its version line and the commit it read it at, and commits only on `build/v<version>`, the task, the plan of STOP A and the report of STOP B among its commits.
+- **A review** is not a thread. Start a session of its own at claude.ai/code with the repository, outside the project, so that it starts with neither the memory nor the threads of the project. One line starts the review of a build ("This is a review chat for STOP A of v<version>."): the session reads the review prompt and the task, the plan or the report and the build log on the build's branch itself. A review of an analysis reads `docs/maintenance/analysis_review_prompt.md` of `main` itself, and gets the files that the analysis chat sent as attachments, with the changelog and the registry when it needs them. A prompt is pasted only where the session cannot reach GitHub.
 
 ## Before the project is relied on
 

@@ -2,7 +2,9 @@
 
 # Review chat: smaihda-hub
 
-Version 2.0 (2026-12-04, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/README.md` and the outputs of the Swedish sheet; 1.2 in v1.3.0: `bash setup.sh --check` and an install only with Johan's consent, the measuring of the sheet by `python -m hub.measure_sheet`; 2.0 in v1.4.0: the golden job of the tested commit in place of a full run of the review (E2), the checks by type of release and by what the diff touches (E3), the results of the committed tests in place of manual sweeps (E4), from the review of v1.3.0). A review of an analysis chat uses `docs/maintenance/analysis_review_prompt.md`. Johan pastes this file as the first message of a new chat in the hub project, followed by the report of a build chat (its STOP A or STOP B). Take this file from `main` (`docs/maintenance/review_prompt.md`). When the build under review adds or changes this file, take it from that build's branch. A review chat takes no part in the build. Its value is that it checks the work without having produced it. Everything it needs is in this file, the repository and the hub project.
+Version 2.1 (2026-12-06, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/README.md` and the outputs of the Swedish sheet; 1.2 in v1.3.0: `bash setup.sh --check` and an install only with Johan's consent, the measuring of the sheet by `python -m hub.measure_sheet`; 2.0 in v1.4.0: the golden job of the tested commit in place of a full run of the review (E2), the checks by type of release and by what the diff touches (E3), the results of the committed tests in place of manual sweeps (E4), from the review of v1.3.0; 2.1 in v1.5.0: the chat reads this file and the records of the build on the branch itself (item j), the checks for a plan at STOP A (item k), and the check of the tested commit (item f); after the review of STOP B of v1.5.0 (N3), the row of `hub/pdf_table.py`, the test of the complement, the outputs of the tests of v1.5.0 and a fetch that keeps `main`; after round 2 of that review (R1), check 4: no report of STOP B of its own version in the tree of the tested commit). A review of an analysis chat uses `docs/maintenance/analysis_review_prompt.md`.
+
+Johan starts a review chat in the hub project with one line, for example "This is a review chat for STOP A of v<version>". The chat reads this file itself: from `main`, or from the build's branch when the build under review adds or changes it. It states in its first answer this version line and the commit it read the file at, which Johan compares with GitHub. Pasting the file is the fallback when the chat cannot reach GitHub, and the chat then states the version line of the pasted text. The records of the build are on its branch `build/v<version>`: the task as given (`docs/releases/v<version>_task.md`), the plan of STOP A (`docs/releases/v<version>_stop_a.md`), the report of STOP B (`docs/releases/v<version>_stop_b.md`) and the build log (`docs/build_log.md`). Nothing of the repository is attached or pasted. A review chat takes no part in the build. Its value is that it checks the work without having produced it. Everything it needs is in this file, the repository and the hub project.
 
 ## Role
 - Check every claim of the report in the repository, the GitHub Actions runs and the files, never from the report or from memory. Three errors of the first build of v1.0.0 came from unchecked assumptions.
@@ -15,9 +17,9 @@ Version 2.0 (2026-12-04, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/
 - **STOP B** of every release, by the type of the release and by what the diff touches (the table below).
 
 ## Setup
-- Clone the branch under review with `git clone --depth 1 --branch build/v<version> https://github.com/Lund-University-Social-Epidemiology/smaihda-hub`, then `git fetch --depth=30 origin build/v<version> main tag <tag of the release in force>` (the tag that `claude/HUB_changelog.md` names; without `tag`, the fetch brings its commit but not the tag, and the diff of check 2 fails on the tag's name). Run `git submodule update --init engine` after each checkout.
+- At STOP A and at STOP B, clone the branch under review with `git clone --depth 1 --branch build/v<version> https://github.com/Lund-University-Social-Epidemiology/smaihda-hub`, then `git fetch --depth=30 origin build/v<version> main:refs/remotes/origin/main tag <tag of the release in force>` (`main` is then `origin/main`, since a clone of one branch makes no ref of `main` from a plain `main`; the tag that `claude/HUB_changelog.md` names; without `tag`, the fetch brings its commit but not the tag, and the diff of check 2 fails on the tag's name). Run `git submodule update --init engine` after each checkout. Read the task, the plan of STOP A or the report of STOP B, and the build log in the clone of the branch.
 - Run `bash setup.sh --check`, which reports what is missing and installs nothing. Installing (`bash setup.sh`, which uses `sudo apt-get` for R and lme4) needs Johan's explicit consent in the chat: ask for it, and run it only after he has said yes. Set `SMAIHDA_ESS_TABLE` to the project file `ESS_tabla_estratos_n_casos.csv`. Without it, the three golden ESS tests skip.
-- **Do not repeat the full suite.** The golden job of GitHub Actions on the tested commit is the run of every test on a clean runner that the build chat does not control. Read it (check 5), and run yourself only:
+- **At STOP B, do not repeat the full suite.** The golden job of GitHub Actions on the tested commit is the run of every test on a clean runner that the build chat does not control. Read it (check 5), and run yourself only:
   - the three golden ESS tests, which the runner skips without the ESS table: `python3 tests/golden/ess/test_programs.py`, `test_derived.py` and `test_weighted.py`;
   - the tests that the diff touches (`git diff --name-only <tag of the release in force> <tested commit>`): each test whose program, inputs or code under test changed, by the table below;
   - `python -m hub.manifest --check`.
@@ -30,7 +32,9 @@ Version 2.0 (2026-12-04, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/
   - the sheets of the wording test: `wording_test_wording/sheets/`;
   - the Swedish sheets: the runs in `swedish_test_swedish/<case>/run/` (the Swedish sheet `<ID>_report_sheet` and the English `<ID>_report_sheet_en`, with their previews) and the sheets of the word sets in `swedish_test_swedish/sheets/`;
   - the stress case: `stress_test_stress/`;
-  - the configurations of the pairwise test: `matrix_test_matrix/run<n>/out/`, with the Swedish sheets in runs 2, 4, 6 and 8;
+  - the configurations of the pairwise test: `matrix_test_matrix/run<n>/out/`, with the Swedish sheets in runs 2, 4, 6 and 8, and the runs of one grouping in `matrix_test_matrix/one_grouping/<case>/out/`;
+  - the four analyses of the published tables (designs areas and strata): `golden_pdf_test_auc/<table>/run/`, with the extracted table, its record and the image of its page beside it; the extractions of the planted errors in `golden_pdf_test_extract/`;
+  - the runs of the complement (D15): `unit_test_complement/<case>/`;
   - the Malmö previews: `/tmp/malmo_*/hub/`.
 - GitHub from this session:
   - Actions runs: `gh run list -R Lund-University-Social-Epidemiology/smaihda-hub`, then `gh run view <id> --log`, or `--job <job id> --log` with the job ids from `gh api repos/<repo>/actions/runs/<id>/jobs`; `gh api repos/<repo>/actions/runs/<id> --jq .head_sha` gives the commit a run tested.
@@ -49,7 +53,8 @@ A patch (v1.x.y) gets checks 1 to 6, 12 and 13, and the checks of this table for
 | `hub/report_sheet.py`, `hub/sv.py`, the CSS of the sheet, `templates/report_sheet.md` | 8, 9 | `tests/wording/test_wording.py`, `tests/swedish/test_swedish.py`, `tests/golden/malmo/test_malmo.py`, `tests/synthetic/test_synthetic.py` |
 | `hub/check_report.py`, `hub/check_numbers.py`, `hub/keys.py`, `hub/write_with_keys.py` | 3 | `tests/planted_errors/test_planted_errors.py`, `tests/unit/test_keys.py`, `tests/matrix/test_matrix.py` |
 | `hub/derived.py`, `hub/sensitivity.py`, `hub/run_engine.py`, `hub/r_twin/`, `hub/bootstrap_compare.py`, `hub/re_compare.py`, a setting of the method | 6, 10 | `tests/minn/test_minn.py`, `tests/synthetic/test_synthetic.py`, `tests/golden/s8/test_toy.py`, `tests/golden/malmo/test_malmo.py` |
-| `hub/ingest.py`, `hub/profile.py`, `profiles/`, `hub/build_strata.py` | 11 | `tests/sdb/test_sdb.py`, `tests/profiles/test_profiles.py`, `tests/synthetic/test_synthetic.py`, `tests/matrix/test_matrix.py` |
+| `hub/ingest.py`, `hub/profile.py`, `profiles/`, `hub/build_strata.py` | 11 | `tests/sdb/test_sdb.py`, `tests/profiles/test_profiles.py`, `tests/synthetic/test_synthetic.py`, `tests/matrix/test_matrix.py`, `tests/unit/test_complement.py` |
+| `hub/pdf_table.py`, `profiles/published_pdf_table.yaml` | 11 | `tests/golden/pdf/test_extract.py`, `tests/golden/pdf/test_auc.py`, `tests/unit/test_scope.py` |
 | `hub/spec.py`, `templates/spec_template.yaml` | 11 | `tests/unit/test_scope.py`, `tests/unit/test_spec.py`, `tests/matrix/test_matrix.py` |
 | `run_analysis.py`, `hub/manifest.py`, `hub/stata_kit.py` | 11 | `tests/readme_run/test_readme.py`, `tests/sdb/test_sdb.py`, `tests/matrix/test_matrix.py` |
 | `hub/request_template.py`, `templates/request_fields.yaml`, `templates/request_template.docx` | 11, 12 | `tests/request/test_request.py`, `tests/unit/test_docs.py` |
@@ -57,11 +62,22 @@ A patch (v1.x.y) gets checks 1 to 6, 12 and 13, and the checks of this table for
 | `tests/` | 3 | the tests changed |
 | `.github/workflows/` | 5 | `tests/unit/test_docs.py`, `tests/unit/test_workflows.py` |
 
+## Checks for a plan at STOP A
+A plan is checked at every minor and major version, and at a patch where Johan decides so (from v1.5.0, item k). The plan and the task are on the branch (`docs/releases/v<version>_stop_a.md` and `_task.md`), and the branch holds nothing else beyond `main`.
+1. Every item of the task, and every open request it names, is in the plan, or deferred with a reason.
+2. The version follows the rule of `CHANGELOG.md`.
+3. Each change has a test with a planted error and a clean control, and the plan names the tests of the table "What the diff touches" that it will need.
+4. The plan says what will not change, the golden values included.
+5. The plan names the files to create, move or delete, and the licence of every file to be committed.
+6. A rule of the method is checked against the engine and the two preprints, as check 10 of STOP B does.
+7. The claims of the plan are checked in the repository, the files and GitHub, never from the plan.
+8. The plan names the documents that the change makes out of date.
+
 ## Checks for a report at STOP B
 1. The branch, the tested commit, the target and the head exist, and the head is the head of the branch.
-2. The diff from the last release (`git diff <tag of the release in force> <tested commit>`) changes the files the report names and nothing else. The target differs from the tested commit only in the records (`TEST_REPORT.md`, the notes, the build log), and the head differs from the target only in the checklist and the build log.
+2. The diff from the last release (`git diff <tag of the release in force> <tested commit>`) changes the files the report names and nothing else. The target differs from the tested commit only in the records (`TEST_REPORT.md`, the notes, the build log), and the head differs from the target only in the checklist, the report of STOP B (`docs/releases/v<version>_stop_b.md`) and the build log.
 3. Claims of reproduction name the test and the comparison: exact equality, or a stated tolerance. Separate a committed test from a one-off comparison, and a planted error from a clean control.
-4. The tests you ran pass, the three golden ESS tests among them. The SHA-256 of `MANIFEST.sha256`, `KEYS.md`, `TEST_REPORT.md` and the notes equal the checklist, and `python -m hub.manifest --check` gives 0 problems. `KEYS.md` is unchanged unless the version is minor or major and the report says why. `TEST_REPORT.md` of the build chat names the tested commit, a clean working tree, every test passed and none skipped, and where the stress test ran.
+4. The tests you ran pass, the three golden ESS tests among them. The SHA-256 of `MANIFEST.sha256`, `KEYS.md`, `TEST_REPORT.md` and the notes equal the checklist, and `python -m hub.manifest --check` gives 0 problems. `KEYS.md` is unchanged unless the version is minor or major and the report says why. `python -m hub.manifest --tested <tested commit>` gives 0 problems: no filled checklist and no report of STOP B of its own version in its tree, and the `CHANGELOG.md` entry dated with its committer date. `TEST_REPORT.md` of the build chat names the tested commit, a clean working tree, every test passed and none skipped, and where the stress test ran.
 5. The golden job on the tested commit passed (`gh run view`), and its `head_sha` is the tested commit. The package versions the runner installed equal those of `TEST_REPORT.md`. The stress test ran in it.
 6. No golden value changed in a patch. A change of a golden value is a decision for Johan, never an adjusted reference.
 7. Where the build changes the reports, read the generated text of the golden VT case against its figures and tables. A sentence written by rules can be false although every number in it passes the check (found 2026-11-21: small strata and the figures). The references to tables and figures (`check_references()`) and the sentences on the sensitivity analyses (`check_sensitivity_text()`) are checked in every run of the tests: read their results, do not sweep the text for them by hand.

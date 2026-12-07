@@ -6,6 +6,9 @@
 id: SOURCE-YYYYMMDD-short-name          # <SOURCE>-<YYYYMMDD>-<short name>, assigned at intake; the date of the intake
 purpose: >-
   One or two sentences: what the analysis is for.
+design: two_level                      # two_level | areas | strata (v1.5.0, V25; default two_level): areas crossed
+                                       # with sociodemographic strata, the areas alone (no sociodemographic block), or
+                                       # the strata alone (no area block); from section 4 of the request
 level: standard                        # standard | publication (publication adds SI-5, SI-4b, the full ESS figure set, the Stata kit)
 report_language: en                    # the report sheet: en, or sv with the Swedish words of the sv blocks below; the
                                        # full report, the data report and the log are in English; sv also writes the
@@ -14,7 +17,7 @@ status: preliminary                    # preliminary | final (default final): th
                                        # commented line with its question; written by the user's decision, the log
                                        # records it as USER, and a preliminary analysis says so on the report sheet,
                                        # in the full report, in the analysis log and in the registry row
-mode: exceptions                       # exceptions | steps (v1.4.0): how the analysis chat stops, from section 1 of the
+mode: exceptions                       # exceptions | steps (v1.4.0): how the analysis chat stops, from section 2 of the
                                        # request; a specification without it has steps, the flow of v1.3.0
 rules:                                 # (mode exceptions) the rule of the request for each case that only the data show
   no_stratum_reaches_minn: stop        # stop | minn_1 (then settings.minn: 1): an area in which no stratum reaches
@@ -80,13 +83,16 @@ outcomes:                              # analysed apart, never pooled
 #   sv: {label: Utfallets namn}        # with report_language sv: the label on the Swedish sheet
     filter: {Column: value}            # (optional) the rows of the outcome
     case: Measure of the numerator
+    # case_from: complement            # (optional, v1.5.0) the analysed case is the denominator minus the count of case,
+                                       #   for a source that publishes only the favourable count; default published
     denominator: Measure of the denominator
     direction: >-
       A case is ... A higher share is worse.
     higher_is_worse: true              # required, and must be true: the hub classifies high-risk strata and words its
                                        # reports for a share where a higher share is worse. If a higher published share
                                        # is better, analyse the unfavourable case instead (VT: waits over 90 days
-                                       # instead of the share within 90 days); anything else is refused
+                                       # instead of the share within 90 days, or case_from: complement); anything else
+                                       # is refused
     checksums: {K: 0, N: 0, cases: 0, share_pct: 0.0}    # (optional) published totals that the build must reproduce
     outside_grid:                      # (optional) units in the published totals that belong to no stratum, such as a
       meaning: >-                      #   sex or an age group outside the published categories; derived where no cell
@@ -175,8 +181,9 @@ weights: []                            # (optional, survey data) sensitivity ver
 #    column: weight                    #   (microdata only) the column of the weight of each record, a positive number;
                                        #   a stratum table carries the sums itself (columns <prefix>_sum and so on)
 
-twin_dimension:                        # (optional) the dimension of the pair of the most evident modification
-                                       # components (rule D5); default the first dimension when it has two categories
+twin_dimension:                        # (optional, design two_level only) the dimension of the pair of the most evident
+                                       # modification components (rule D5); default the first dimension when it has two
+                                       # categories
 
 design_constants: []                   # numbers the text may write without a key, with their meaning:
 #  - value: 90
@@ -185,7 +192,7 @@ design_constants: []                   # numbers the text may write without a ke
 figures:                               # (optional)
   colour_group: groupflag
   examples: [AB, CD, EF]               # three areas for Figure 2 and Table 3, low to high
-  category_order: {sex: [Women, Men]}  # the order of the categories in the figures, by label
+  category_order: {sex: [Women, Men]}  # the order of the categories in the figures, by label (design two_level only)
 
 report:                                # (optional) words of the reports
   title: Title of the report sheet and the full report

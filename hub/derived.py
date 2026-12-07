@@ -65,6 +65,12 @@ Adaptations (each change from the VT program):
       reaches minn has no EAR, and a sociodemographic stratum that reaches minn in no area has no shared component, so
       the decomposition does not exist for them. The run stops with a message that names the question for the user
       (lower minn, merge categories, or leave the area out).
+  D11. v1.5.0 (task item c; D2 and D3 of the plan): with one grouping (design areas or strata) the groups are the cells,
+      the modification is 0 by construction and one level is held at one value. The run does not stop on D9, since no EAR
+      and no shared component are reported (it stops where no group reaches minn), and the ratios and correlations that
+      would divide by a variance of 0 are null (_ratio(), _corr()); in two_level they keep their values. The scalars and
+      the fields of the arrays that do not exist in the design are not written (one_grouping_only()), nor are the most
+      evident modifications.
 Unchanged: derive() and reading(), apart from the three lines of D5 (the second stratum, the skip when it
 is not defined, and gamma_msq_twin_sd), the restriction of D10 and the printed lines.
 
@@ -76,15 +82,17 @@ import csv
 import json
 import os
 import sys
+import warnings
 
 import numpy as np
 
-from hub import run_engine, spec as specmod
+from hub import catalogue, run_engine, spec as specmod
 
 Z = 1.96
 sm = None           # D1: the engine module, set by run()
 SMALL = None        # D4: settings.small_stratum, set by run()
 TWIN = None         # D5: set by run()
+ONE = False         # D11: one grouping, set by run()
 
 
 class DerivedError(Exception):
@@ -105,6 +113,11 @@ def derive(rows, outcome, region_name, sd_label):
     sds = sorted(set(sd.tolist()))
     no_a = [c for c in areas if not keep[cc == c].any()]
     no_s = [s for s in sds if not keep[sd == s].any()]
+    if ONE:                                       # D11: with one grouping a group below minn leaves the standardised block
+        no_a = no_s = []
+        if not keep.any():
+            raise DerivedError(f"{outcome}: no group has {sm.MINN} or more individuals (settings.minn {sm.MINN}). Question "
+                               f"for the user: lower settings.minn, or merge categories?")
     if no_a or no_s:                                                                             # D9
         what = []
         if no_a:
@@ -182,7 +195,7 @@ def derive(rows, outcome, region_name, sd_label):
         S.update(Delta_topsd_min=None, Delta_topsd_min_region=None, Delta_topsd_max=None, Delta_topsd_max_region=None)
     # ---- modification (strata with n >= minn, D10) ----------------------------------------------------
     S.update(gamma_sig=int(g_sig.sum()), gamma_sig_chance=float(0.05 * Ks), gamma_min=float(gk.min()), gamma_max=float(gk.max()),
-             floor_cells=int(floor.sum()), floor_share_Vcmi=float((gamma[floor] ** 2).sum() / (gk ** 2).sum()),
+             floor_cells=int(floor.sum()), floor_share_Vcmi=_ratio((gamma[floor] ** 2).sum(), (gk ** 2).sum()),   # D11
              n_regions_ear_below_mindelta=int(sum(ear[c] < -delta[rd[0]] for c in areas)),
              gamma_rowmean_absmax=float(max(abs(gk[cck == c].mean()) for c in areas)),
              gamma_rowmean_absmax_region=max(areas, key=lambda c: abs(gk[cck == c].mean())),
@@ -191,8 +204,8 @@ def derive(rows, outcome, region_name, sd_label):
     stop = max(sds, key=lambda s: msq[s])
     msk = sdk == stop
     S.update(gamma_msq_top_sd=int(stop), gamma_msq_top=msq[stop],
-             gamma_ear_corr_top_sd=float(np.corrcoef(EARk[msk], gk[msk])[0, 1]) if msk.sum() > 1 else None,
-             gamma_ear_corr_all=float(np.corrcoef(EARk, gk)[0, 1]))
+             gamma_ear_corr_top_sd=_corr(EARk[msk], gk[msk]) if msk.sum() > 1 else None,                    # D11
+             gamma_ear_corr_all=_corr(EARk, gk))
     # most evident modifications (stated rule, built to reproduce the editorial selection of the ESS text, which
     # names the modifications of the strata aged 60 or over with income difficulties, women and men): the sex-age
     # stratum with the largest modification variance and the stratum of the same position in the other sex; in
@@ -215,10 +228,10 @@ def derive(rows, outcome, region_name, sd_label):
     Vb = np.mean((p[keep] - pstar) ** 2)                         # between-stratum variance, standardised, uncorrected
     vC = np.mean((CR[keep] - pstar) ** 2); vG = np.mean(DELP[keep] ** 2); vM = np.mean(gammap[keep] ** 2)
     vCs = np.mean((EARk - pstar) ** 2); vGs = np.mean(DEL[keep] ** 2); vMs = np.mean(gk ** 2)
-    S.update(crude_chain_country=float(vC / Vb), crude_chain_common=float(vG / Vb), crude_chain_mod=float(vM / Vb),
-             crude_chain_sum=float((vC + vG + vM) / Vb),
-             std_unc_cci=float(vCs / Vb), std_unc_g=float(vGs / Vb), std_unc_cmi=float(vMs / Vb), std_unc_sum=float((vCs + vGs + vMs) / Vb),
-             corr_gammaprime_gamma=float(np.corrcoef(gammap[keep], gk)[0, 1]), mean_deltaprime=float(np.mean(list(deltap.values()))))
+    S.update(crude_chain_country=_ratio(vC, Vb), crude_chain_common=_ratio(vG, Vb), crude_chain_mod=_ratio(vM, Vb),     # D11
+             crude_chain_sum=_ratio(vC + vG + vM, Vb),
+             std_unc_cci=_ratio(vCs, Vb), std_unc_g=_ratio(vGs, Vb), std_unc_cmi=_ratio(vMs, Vb), std_unc_sum=_ratio(vCs + vGs + vMs, Vb),
+             corr_gammaprime_gamma=_corr(gammap[keep], gk), mean_deltaprime=float(np.mean(list(deltap.values()))))
     out["gammaprime_mean"] = {c: float(gammap[(cc == c) & keep].mean()) for c in areas}
     # ---- Tjur reading of the VPC (SI-B B.3a): crude on every stratum, standardised on n >= minn (D10) -------
     for lab, w, pp in (("crude", n / N, p), ("std", np.full(Ks, 1.0 / Ks), p[keep])):
@@ -230,8 +243,8 @@ def derive(rows, outcome, region_name, sd_label):
     # D10: the identities of the standardised block with the engine
     assert dcmp["K_std"] == Ks and abs(pstar - dcmp["pbar_s"]) < 1e-12, "p* and K_std differ from the engine"
     assert abs(vCs - dcmp["V_A_s"]) < 1e-12 and abs(vGs + vMs - dcmp["V_SD_s"]) < 1e-12, "the decomposition differs from the engine"
-    assert abs(sm.auc(np.ones(len(areas)), np.array([ear[c] for c in areas])) - sm.auc_area_ear(area, n, p)) < 1e-12, \
-        "the EARs differ from those of the engine's coAUC*EAR"
+    assert ONE or abs(sm.auc(np.ones(len(areas)), np.array([ear[c] for c in areas])) - sm.auc_area_ear(area, n, p)) < 1e-12, \
+        "the EARs differ from those of the engine's coAUC*EAR"                   # D11: no EAR with one grouping
     S.update(VPC_ASD_noise=float(cf["VPC_ASD_s"] - cf["VPC_ASD_c"]), VPC_A_crude=float(cf["VPC_A"]), VPC_ASD_crude=float(cf["VPC_ASD"]),
              VPC_A_std_unc=float(cf["VPC_A_s"]), VPC_ASD_std_unc=float(cf["VPC_ASD_s"]), VPC_A_std_c=float(cf["VPC_A_c"]),
              VPC_ASD_std_c=float(cf["VPC_ASD_c"]), VPC_SD_std_c=float(cf["VPC_SD_c"]))
@@ -266,6 +279,32 @@ def derive(rows, outcome, region_name, sd_label):
     return out
 
 
+def _ratio(a, b):
+    """D11: a / b as float, None where b is 0 (with one grouping the modification and the area level are 0)."""
+    return None if b == 0 else float(a / b)
+
+
+def _corr(x, y):
+    """D11: the correlation of numpy, None where either has no variance (with one grouping gamma is 0 everywhere)."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if len(x) < 2 or np.ptp(x) == 0 or np.ptp(y) == 0:
+        return None
+    return float(np.corrcoef(x, y)[0, 1])
+
+
+def one_grouping_only(spec, d):
+    """D11: the scalars and the fields of the arrays that exist in a design with one grouping (hub/catalogue.py NOT_IN,
+    ARRAY_FIELDS_TWO_LEVEL); the most evident modifications do not exist there."""
+    from hub.build_results import DNAME
+    dz = specmod.design(spec)
+    d["scalars"] = {k: v for k, v in d["scalars"].items() if catalogue.in_design(f"xx.d.{DNAME.get(k, k)}", dz)}
+    for arr in ("regions", "sd", "cells"):
+        d[arr] = [{k: v for k, v in r.items() if k not in catalogue.ARRAY_FIELDS_TWO_LEVEL} for r in d[arr]]
+    d["top_modifications"] = []
+    d.pop("gammaprime_mean", None)
+    return d
+
+
 def reading(c):
     """The 'Reading' row of ESS Table 3, by the rule the ESS readings follow: a negative expected share is the
     floor; a modification within 1.96 SE is almost no modification; otherwise the sign of gamma against the sign
@@ -293,7 +332,7 @@ def sd_labels(spec):
 
 
 def run(spec_path, outdir, engine_dir=None):
-    global sm, SMALL, TWIN
+    global sm, SMALL, TWIN, ONE
     spec = specmod.load(spec_path)
     lock = specmod.check_lock(spec_path, outdir if os.path.exists(specmod.lock_path(spec_path, outdir)) else None)   # D8
     sm, einfo = run_engine.load_engine(engine_dir)
@@ -302,6 +341,7 @@ def run(spec_path, outdir, engine_dir=None):
     run_engine.apply_settings(sm, spec["settings"])
     SMALL = int(spec["settings"]["small_stratum"])
     TWIN = specmod.twin_map(spec)
+    ONE = specmod.one_grouping(spec)                                                                    # D11
     tw_name, tw_source = specmod.twin_dimension(spec)
     labels = sd_labels(spec)
     res = {"engine": einfo, "small_n": SMALL, "spec_sha256": lock["spec_sha256"],
@@ -312,9 +352,14 @@ def run(spec_path, outdir, engine_dir=None):
         with open(run_engine.table_path(spec, outdir, al), encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh))
         names = {r["cntry"]: r["area_label"] for r in rows}
-        d = derive(rows, al, lambda c: names[c], lambda s: labels[s])
+        with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
+            if ONE:                                   # D11: a group below minn has no EAR, which is not written
+                warnings.simplefilter("ignore", RuntimeWarning)
+            d = derive(rows, al, lambda c: names[c], lambda s: labels[s])
         for c in d["cells"]:
             c["reading"] = reading(c)
+        if ONE:                                                                                         # D11
+            d = one_grouping_only(spec, d)
         res["outcomes"][al] = d
         S = d["scalars"]
         L.append(f"\n######## {al}")

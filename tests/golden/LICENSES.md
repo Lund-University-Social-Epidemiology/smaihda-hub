@@ -41,3 +41,16 @@ The ESS stratum table (`ESS_tabla_estratos_n_casos.csv`) is never committed, in 
 Source: S8 File of the S-MAIHDA preprint (reference as for `malmo/`), renamed from `media-15.xlsx` to `s8/input/S8_File_toy_example.xlsx`, content unchanged.
 
 Licence: CC BY 4.0, with attribution to the authors and the preprint.
+
+## `pdf/`, tables of published articles (v1.5.0)
+
+Two open-access articles, committed unchanged (Johan, decision 2 of the review of round 1 of STOP A of v1.5.0). Only the text layers of the tables named in `pdf/README.md` are read; nothing from the data behind the articles enters the hub. The copy of BMJ Open carries the download stamp of the publisher on each page; the licence statement of the article governs.
+
+| File | Article | Licence | Source | SHA-256 | Changes |
+|---|---|---|---|---|---|
+| `pdf/input/bmjopen-2022-063117.pdf` | Merlo J, Öberg J, et al. BMJ Open 2023;13:e063117, doi:10.1136/bmjopen-2022-063117 | CC BY 4.0 (Creative Commons Attribution 4.0 Unported, as the article states) | The PDF of the article from bmjopen.bmj.com, as downloaded (`Statins.full.pdf`), renamed | `dabc1a8795cf41e52d27e556f8075ec36e5d275cef4556babbf8900bf1d7fc7c` | unchanged |
+| `pdf/input/s12913-025-13335-y.pdf` | Öberg J, et al. BMC Health Serv Res 2025;25:1144, doi:10.1186/s12913-025-13335-y | CC BY 4.0 (Creative Commons Attribution 4.0 International, as the article states) | The PDF of the article from BioMed Central, as downloaded (`Geographic_and_socioeconomic_differences_in_potentially_inappropriate_medication_among_older_adults.pdf`), renamed | `e57bd3943ae8e34ea8f6dbe6b5ead70e75ab788cfd2546ee304fdf777ee1d426` | unchanged |
+
+Third-party material: the map of Fig. 2 of the BMC article is based on the GSD overview map of Lantmäteriet (reference 31 of the article, "Overview Map County Borders 1:250,000"), Lantmäteriet open data under CC0 (Johan, D14 of the plan of v1.5.0). The hub uses only the text layer of Tables 4 to 6 of that article.
+
+The table profiles, the README and the tests of `pdf/` are files of the hub (MIT for the code, CC BY 4.0 for the documents).
