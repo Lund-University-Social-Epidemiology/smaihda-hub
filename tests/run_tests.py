@@ -240,12 +240,12 @@ TESTS = [
      "columns with its mode and the review Pending; planted: the sentence or the log row of a rule removed, a sentence "
      "written where none applies (C29), and a specification in mode exceptions without the status or units.person, "
      "refused before it is locked. Each data report lists the words of the reports, with a Swedish column for a Swedish "
-     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied. v1.5.0: design areas and design strata with four quarters and with one, every check passed, Questions 2 and 4 not applicable, H6 or H5 run or recorded as not run with its reason; and their sheets with two and three outcomes, measured by hub/measure_sheet.py."),
+     "sheet (B27). After the review of STOP B: the rules of the request in mode steps (run 8) are logged as not applied. v1.5.0: design areas and design strata with four quarters at level publication (Tables SI-5 and S1, Figure S9 and the Stata kit written) and with one at level standard, every check passed, Questions 2 and 4 not applicable, H6 or H5 run or recorded as not run with its reason; and their sheets with two and three outcomes, measured by hub/measure_sheet.py."),
     ("planted_errors/test_planted_errors", "fast", ["tests/planted_errors/test_planted_errors.py", "--out", "{out}"],
      "Errors planted in a correct full report, keys file, report sheet, figures keys and toolkit, in the benchmark "
      "of a small case (typed in the text, a line that differs from the spec, a missing line), the four sentences of "
      "the review of the wording planted in the golden VT reports, and a stratum that cannot wrap, longer than its "
-     "column, planted in the golden VT sheet, must be caught; the counts by kind are given below. v1.5.0 (D5): the sentences of Questions 2 and 4 with one grouping, a value in their place, a sentence about the decomposition and one about the level held at one value, each found, with both designs as clean controls."),
+     "column, planted in the golden VT sheet, must be caught; the counts by kind are given below. v1.5.0 (D5): the sentences of Questions 2 and 4 with one grouping, a value in their place, a sentence about the decomposition and one about the level held at one value, and in design areas a row of Table S1 that names the strata, each found, with both designs as clean controls."),
     ("golden/pdf/test_auc", "golden", ["tests/golden/pdf/test_auc.py", "--out", "{out}"],
      "The designs with one grouping on tables of published articles (v1.5.0, task item e; D10): the four analyses of "
      "tests/golden/pdf/specs/ (BMJ Open 2023 Tables 2 and 3 as no use of statins, the complement of D15, and BMC Health Serv "

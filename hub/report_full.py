@@ -182,7 +182,7 @@ class Report:
 
     def __init__(self, R, spec, figures=None, notes=None):
         self.R, self.spec = R, spec
-        self.B = T.builder(R, spec)                     # formula spans and tables share one registry (T20: by design)
+        self.B = T.builder(R, spec)                     # formula spans and tables share one registry (T22: by design)
         self.S = R.S
         self.A, self.Ap = spec["area"]["label"], spec["area"]["plural"]
         self.U = spec["units"]["plural"]

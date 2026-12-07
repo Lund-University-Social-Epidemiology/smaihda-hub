@@ -141,7 +141,8 @@ Adaptations (each change from the VT program):
       applicable: the source does not report the strata by area." (in Swedish "Ej tillämplig: källan redovisar inte strata
       uppdelade på områden.") for Questions 2 and 4 of the full report and of each report sheet, with no value in its
       place, and refuses a sentence about the level held at one value or about the decomposition (one_grouping_terms()).
-      Run by run_analysis.py.
+      In design areas it also refuses the rows of Table S1 that name the strata (level publication). Run by
+      run_analysis.py.
   C33. v1.5.0: check_references() sets aside the quoted texts of the specification (hub/spec.py quoted_spans()), so that a
       source named as a table of a published article is not read as a reference to a table of the report.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
@@ -571,7 +572,10 @@ def one_grouping_terms(spec, lang="en"):
     elif d == "areas":
         A, Ap = re.escape(spec["area"]["label"]), re.escape(spec["area"]["plural"])
         terms += [r"\bsociodemographic strata\b", r"\bstrata of\b", rf"\bstrata within (the |each )?({A}|{Ap})\b",
-                  rf"\b{A} alone\b", r"\bstrata efter\b"]
+                  rf"\b{A} alone\b", r"\bstrata efter\b",
+                  # the rows of Table S1 that name the strata (found in a run at level publication, v1.5.0)
+                  r"\b[Ss]trata classified\b", r"\b[Vv]ariance between strata\b", r"\bsize of the stratum\b",
+                  r"\b[Ss]tratum predictions\b", r"\bper stratum\b"]
     return terms
 
 

@@ -67,11 +67,6 @@ Adaptations (each change from the VT program):
   T17. v1.3.0, D2 and A1 (task of 2026-11-24, review of STOP A): at level standard the note of Table 6 names the figure
       that the report holds (Figure 3a) and the intervals as those of the ESS preprint, since Figures 3b and 3c and
       Table SI-5 are written at level publication only.
-  T20. v1.5.0 (task item c; D5 of the plan): BuilderOne writes the tables of a design with one grouping (builder()):
-      Table 1 by area in design areas and for the analytical sample in design strata, Table 4 with the VPC* and coAUC* of
-      the groups, Table 6 with Questions 2 and 4 not applicable, Table A in design areas only (a masked area-period marked
-      "masked"), Table B without the anomaly rules in design strata, Table SI-3 with the measures of D4, Table SI-5
-      without the cluster bootstrap in design strata, and Table S1 for the groups. Tables 2 and 3 are not written.
   T18. v1.3.0, B5 (answer 5 of STOP A): with one period, H5 and H6 leave out the same areas; Table SI-3 shows the row
       of H5, named as the same as H6, and leaves out that of H6. The locked results keep both rows.
   T19. v1.3.0, Q2 and Q4: Table A has two panels, the individuals and the share of cases by area and period (tableA.<o>
@@ -82,6 +77,13 @@ Adaptations (each change from the VT program):
       the note of Table A says "the margins of the <area>", not "the published margins".
   T21. v1.4.0, Q1: the note of Table B gives the count of area-periods flagged by the rule on the share of cases, for
       each outcome.
+  T22. v1.5.0 (task item c; D5 of the plan): BuilderOne writes the tables of a design with one grouping (builder()):
+      Table 1 by area in design areas and for the analytical sample in design strata, Table 4 with the VPC* and coAUC* of
+      the groups, Table 6 with Questions 2 and 4 not applicable, Table A in design areas only (a masked area-period marked
+      "masked"), Table B without the anomaly rules in design strata, Table SI-3 with the measures of D4, Table SI-5
+      without the cluster bootstrap in design strata, and Table S1 for the groups. Tables 2 and 3 are not written. The
+      rows, the section rows and the note of Table S1 name the groups, not the A-SD strata (found at level publication
+      before the release).
 Unchanged: the rows and notes of the tables as far as the ESS preprint keeps them, the decimals (shares and
 differences to 1, VPC* and coAUC to 2 with their intervals, CCI, G and CMI to 1), and md(), the Markdown of a table.
 
@@ -630,7 +632,7 @@ NOT_APPLICABLE = "Not applicable: the source does not report the strata by area.
 
 
 class BuilderOne(Builder):
-    """T20 (v1.5.0, task item c; D5 of the plan): the tables of a design with one grouping, the areas alone or the
+    """T22 (v1.5.0, task item c; D5 of the plan): the tables of a design with one grouping, the areas alone or the
     sociodemographic strata alone: Tables 1, 4, 5 and 6, Table A in design areas, Tables B, SI-3, SI-5 and S1. The groups
     are the cells of the engine; Questions 2 and 4 read NOT_APPLICABLE in Table 6, and no table holds a measure of the level
     held at one value or of the decomposition."""
@@ -866,8 +868,24 @@ class BuilderOne(Builder):
         super().tableS1()
         if len(self.tables) > n0:
             t = self.tables[-1]
-            sw = lambda x: x.replace("A-SD strata", self.Gp).replace("per A-SD stratum", f"per {self.G}") if isinstance(x, str) else x
-            t["body"] = [[sw(c) for c in r] if isinstance(r, list) else r for r in t["body"]]
+            # T22: the words of the A-SD strata become those of the groups, in the cells, the section rows and the note;
+            # in design areas the rows that name the strata name the areas (found in a run at level publication)
+            pairs = [("Stratum predictions (A-SD strata)", f"Predictions of the {self.Gp}"), ("A-SD strata", self.Gp),
+                     ("per A-SD stratum", f"per {self.G}"),
+                     ("the shrunken share of a stratum", f"the shrunken share, per {self.G}")]
+            if self.dz == "areas":
+                pairs += [("Variance between strata", f"Variance between {self.Gp}"),
+                          ("Strata classified as high risk", f"{cap(self.Gp)} classified as high risk"),
+                          ("size of the stratum", f"size of the {self.G}")]
+
+            def sw(x):
+                if not isinstance(x, str):
+                    return x
+                for a_, b_ in pairs:
+                    x = x.replace(a_, b_)
+                return x
+            t["body"] = [[sw(c) for c in r] if isinstance(r, list) else
+                         ({**r, "section": sw(r["section"])} if isinstance(r, dict) and "section" in r else r) for r in t["body"]]
             t["note"] = sw(t["note"])
 
     def build(self):
@@ -877,7 +895,7 @@ class BuilderOne(Builder):
 
 
 def builder(R, spec):
-    """T20: the builder of the tables of the design of the spec."""
+    """T22: the builder of the tables of the design of the spec."""
     return BuilderOne(R, spec) if specmod.one_grouping(spec) else Builder(R, spec)
 
 

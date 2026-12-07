@@ -249,7 +249,8 @@ def one_grouping_errors(out):
     (tests/synthetic/make_one.py) pass check_one_grouping() (clean controls); planted, each found: a value in place of the
     sentence of Question 2 or 4, in the full report and on the sheet; a sentence about the level held at one value, the
     area alone in design strata and the strata within the areas in design areas; a sentence about the decomposition (CCI)
-    in either. The planted keys of Questions 2 and 4 and of the level held at one value are in tests/unit/test_keys.py."""
+    in either; in design areas, a row of Table S1 that names the strata. The planted keys of Questions 2 and 4 and of the
+    level held at one value are in tests/unit/test_keys.py."""
     sys.path.insert(0, os.path.join(ROOT, "tests", "synthetic"))
     import make_one  # noqa: E402
     res = []
@@ -279,6 +280,10 @@ def one_grouping_errors(out):
             f"one_grouping_{d}_level_held_at_one_value": (
                 full.replace("## Methods\n\n", "## Methods\n\nThe coAUC* of the area alone was low. " if d == "strata"
                              else "## Methods\n\nThe strata within the areas differed. ", 1), "report")}
+        if d == "areas":                     # the rows of Table S1 of v1.5.0 before its fix, found at level publication
+            planted["one_grouping_areas_table_s1_strata"] = (
+                full.replace("## Tables and figures\n", "## Tables and figures\n\n| Strata classified as high risk | 7 | 7 |\n", 1),
+                "report")
         for pname, (txt, kind_) in planted.items():
             n, lines = C.check_one_grouping(sx, txt, "en", kind_)
             res.append((pname, n >= 1 and txt != (full if kind_ == "report" else sh), f"{n} findings", "\n".join(lines)))

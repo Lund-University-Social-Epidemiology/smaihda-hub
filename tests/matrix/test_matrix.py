@@ -51,9 +51,10 @@ B5: with one period and masked cells, Table SI-3 shows H5 and H6 once; with seve
 S1 and A6: without status the draft holds a commented line with its question and the log gives DEFAULT; with status
 written the log gives USER.
 v1.5.0 (task item c; D4 and D5 of the plan): four more runs, design areas and design strata (tests/synthetic/make_one.py)
-with four quarters and with one, each passing every check of the run, its sheet inside the page, Questions 2 and 4 not
-applicable; the handling of the masked cells (H6 in areas, H5 in strata) runs with four quarters and is recorded as not
-run, with its reason, with one. Two more: design areas with two outcomes and design strata with three on one sheet, measured
+with four quarters at level publication and with one at level standard, each passing every check of the run, its sheet
+inside the page, Questions 2 and 4 not applicable; the handling of the masked cells (H6 in areas, H5 in strata) runs with
+four quarters and is recorded as not run, with its reason, with one; at level publication Tables SI-5 and S1, Figure S9
+and the Stata kit are written. Two more: design areas with two outcomes and design strata with three on one sheet, measured
 by hub/measure_sheet.py with no text block beyond its column.
 Run: python tests/matrix/test_matrix.py [--out <folder>]
 """
@@ -507,6 +508,8 @@ def main(argv=None):
             if periods == "one":
                 x["period"]["periods"] = ["2026-Q3"]
                 x["id"] += "-q3"
+            else:                    # level publication: Tables SI-5 and S1, Figure S9, the random effects and the Stata kit
+                x["level"] = "publication"
             dd = os.path.join(out, "one_grouping", f"{name}_{periods}")
             shutil.rmtree(dd, ignore_errors=True)
             os.makedirs(dd)
@@ -524,9 +527,15 @@ def main(argv=None):
                 fl = C.check_sheet_layout([os.path.join(dd, "out", f"{sx['id']}_report_sheet.html")], required=False)[0]
                 ok = ((h in ran) if periods == "several" else (h in nr and h not in ran)) and fl == 0 \
                     and sh.count(C.NOT_APPLICABLE["en"]) == 2 and full.count(C.NOT_APPLICABLE["en"]) >= 2
-                chk(f"design {sx['design']}, {periods} period{'s' if periods == 'several' else ''}: the run passes every "
-                    f"check, the sheet lies inside its page, Questions 2 and 4 are not applicable, and {h} is "
-                    f"{'run' if periods == 'several' else 'not run, with its reason'}", ok, f"{ran} {nr} {fl}")
+                pub = periods == "several"
+                if pub:              # the tables and the figure of level publication, and the Stata kit
+                    ok = ok and all(t in full for t in ("Table SI-5.", "Table S1 (S4 Text).", "figS9")) \
+                        and os.path.isdir(os.path.join(dd, "out", f"{sx['id']}_stata_kit"))
+                chk(f"design {sx['design']}, {periods} period{'s' if periods == 'several' else ''}, level "
+                    f"{sx['level']}: the run passes every check, the sheet lies inside its page, Questions 2 and 4 are not "
+                    f"applicable, {h} is {'run' if periods == 'several' else 'not run, with its reason'}"
+                    + (", and Tables SI-5 and S1, Figure S9 and the Stata kit are written" if pub else ""),
+                    ok, f"{ran} {nr} {fl}")
             except Exception as e:                                   # noqa: BLE001
                 chk(f"design {name}, {periods} periods: the run passes every check", False, str(e)[:300])
 
