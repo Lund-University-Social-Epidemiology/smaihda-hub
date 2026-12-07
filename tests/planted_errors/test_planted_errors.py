@@ -30,6 +30,10 @@ Unchanged: the 13 tests of VT, each with the exit status and the message that mu
 v1.5.0 (task item c; D5 of the plan): the full report and the report sheet of design areas and design strata pass
 check_one_grouping() (clean controls), and each planted error is found: a value in place of the sentence of Question 2,
 in the full report and on the sheet, a sentence about the decomposition, and one about the level held at one value.
+v1.6.0 (task item 1.1, C34): a key left unrendered in the full report and on the report sheet, each found.
+v1.6.0 (task item 1.3, C35): a doubled full stop ("indicator..") in the full report, on the report sheet and in the data
+report, each found; clean controls, an ellipsis ("..." and "…") and "et al." in the full report, and the data report of
+the golden VT case.
 Run: python tests/planted_errors/test_planted_errors.py [--out <folder with the golden VT run>]
 Without --out, or where the folder holds no locked results, the golden VT chain is run first (about 2 minutes).
 """
@@ -358,7 +362,16 @@ def main(argv=None):
               ("references_ignored", base.replace("## References", "## References\n\n- Smith J. A typed 12.3; three AUC. 2020.", 1),
                None, 0, "RESULT: PASS"),
               ("contextual_AUC_in_text", planted("**First visit.** The analytical sample holds the contextual AUC* and 2,665,119 "
-                                                 "contacts"), None, 1, "'contextual AUC'")]
+                                                 "contacts"), None, 1, "'contextual AUC'"),
+              # v1.6.0, task item 1.1 (C34): a key left unrendered, as a period with an en dash left it in v1.5.0
+              ("unrendered_key", planted("**First visit.** The analytical sample holds "
+                                         "{arrays.tableA.fv[area=1].periods.2025–07.n|n} and 2,665,119 contacts"), None, 1,
+               "UNRENDERED text in braces (C34)"),
+              # v1.6.0, task item 1.3 (C35): a doubled full stop, and an ellipsis and "et al." as its clean control
+              ("doubled_full_stop", planted("**First visit.** The analytical sample of the indicator.. holds 2,665,119 "
+                                            "contacts"), None, 1, "STYLE doubled full stop"),
+              ("ellipsis_et_al_clean", planted("**First visit.** As Merlo et al. wrote... the analytical sample … holds "
+                                               "2,665,119 contacts"), None, 0, "RESULT: PASS")]
     results = []
     for name, text, rows, code, must in tests:
         rc, outp = text_check(text, rows)
@@ -373,7 +386,11 @@ def main(argv=None):
     for name, old, new, must in (("sheet_clean", None, None, "RESULT: PASS"),
                                  ("sheet_typed_number", "The overall share of long waits was",
                                   "The overall share of long waits, 17.2 in all, was", "NUMBER '17.2'"),
-                                 ("sheet_contextual_AUC", "coAUC* ", "contextual AUC* ", "'contextual AUC'")):
+                                 ("sheet_contextual_AUC", "coAUC* ", "contextual AUC* ", "'contextual AUC'"),
+                                 ("sheet_unrendered_key", "The overall share of long waits was",           # v1.6.0, C34
+                                  "The overall share of long waits {fv.prevalence|1%} was", "UNRENDERED text in braces"),
+                                 ("sheet_doubled_full_stop", "The overall share of long waits was",       # v1.6.0, C35
+                                  "The overall share of long waits of the indicator.. was", "STYLE doubled full stop")):
         hp = os.path.join(out, f"planted_{name}.html")
         with open(hp, "w", encoding="utf-8") as f:
             f.write(h if old is None else h.replace(old, new, 1))
@@ -382,6 +399,17 @@ def main(argv=None):
         want = 0 if old is None else 1
         results.append((name, (1 if fails else 0) == want and must in outp, f"failures {fails}, '{must}' "
                         f"{'found' if must in outp else 'NOT found'}", outp))
+
+    # v1.6.0, task item 1.3 (C35): the data report, which quotes the texts of outside_grid and of the breaks
+    with open(os.path.join(out, f"{pid}_data_report.md"), encoding="utf-8") as f:
+        dr = f.read()
+    for name, text, want, must in (("data_report_clean", dr, 0, "doubled full stops: 0 findings"),
+                                   ("data_report_doubled_full_stop", dr.replace("\n\n", "\n\nThe indicator..\n\n", 1), 1,
+                                    "STYLE doubled full stop")):
+        fails, lines = C.doubled_stops(text)
+        outp = "\n".join(lines)
+        results.append((name, (1 if fails else 0) == want and must in outp and (want == 0 or text != dr),
+                        f"failures {fails}, '{must}' {'found' if must in outp else 'NOT found'}", outp))
 
     # PE9: the layout of the text of the sheet (Johan's review of f447220): a stratum that cannot wrap, longer than its
     # column, in Question 1 of the first outcome; the clean sheet is the control
@@ -450,7 +478,7 @@ def main(argv=None):
     CONTROLS = {"clean", "working_appendix_ignored", "references_ignored", "sheet_clean", "figures_clean",
                 "spec_unchanged_after_lock", "manifest_matches", "engine_commit_pinned", "benchmark_text_clean",
                 "benchmark_sheet_clean", "wording_clean_report", "wording_clean_sheet", "sheet_layout_clean",
-                "one_grouping_clean_areas", "one_grouping_clean_strata"}
+                "one_grouping_clean_areas", "one_grouping_clean_strata", "ellipsis_et_al_clean", "data_report_clean"}
     WARNINGS = {"swapped_numbers"}
     kind = lambda n: "control" if n in CONTROLS else "warning" if n in WARNINGS else "error"
     nfail = 0

@@ -142,9 +142,24 @@ Adaptations (each change from the VT program):
       uppdelade på områden.") for Questions 2 and 4 of the full report and of each report sheet, with no value in its
       place, and refuses a sentence about the level held at one value or about the decomposition (one_grouping_terms()).
       In design areas it also refuses the rows of Table S1 that name the strata (level publication). Run by
-      run_analysis.py.
+      run_analysis.py. v1.6.0 (task item 1.2; D21 of the plan): the rendered citations of the specification (hub/spec.py
+      citation_spans(): the dataset and the sources of the benchmark, the breaks, the left-out area-periods and
+      outside_grid) are set aside before the terms are sought, since a published title cannot be rewritten, and the
+      locking applies the same terms to the other quoted texts (hub/spec.py text_problems()).
   C33. v1.5.0: check_references() sets aside the quoted texts of the specification (hub/spec.py quoted_spans()), so that a
       source named as a table of a published article is not read as a reference to a table of the report.
+  C34. v1.6.0 (task item 1.1; R3 of the review of STOP A): every text in braces left after rendering fails, in the full
+      report, the analyst notes and each report sheet, unless it is a temporary citation {Author, Year} (hub/keys.py
+      CITATION); the checks set aside only that form. The detector is wider than KEY, since the defect it guards was a
+      key that KEY did not match (a period written with an en dash): before, every text in braces was set aside as a
+      citation, and such a key passed every check.
+  C35. v1.6.0 (task item 1.3; #9 b and R12 of the review of STOP A): a doubled full stop ("indicator..", "et al..") fails
+      as a style rule, an ellipsis aside: two full stops side by side after a word, a closing bracket or quote or a per
+      cent sign, so that the status ".." of a cell that a source masks (a word of its own, after a space or a bar) and
+      the space that the cleaning leaves of a removed tag ("sens.<version>.change") are not read as one, in the full report with its analyst notes (check(), step 4), each report sheet
+      (check_sheet(), step 6) and the data report (doubled_stops(), run by run_analysis.py stage1); text_style() refuses
+      it in a quoted text at locking. A quoted text inside a sentence gets its full stop only where it lacks one
+      (hub/spec.py full_stop()).
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -198,6 +213,13 @@ def allow(spec):
     return a
 
 
+def unrendered(text):
+    """C34 (v1.6.0): the texts in braces of a rendered text that are not a temporary citation {Author, Year} (hub/keys.py
+    CITATION): a key left unrendered, whatever its path holds."""
+    t = K.CITATION.sub(" ", text)
+    return [m.group(0) for m in re.finditer(r"\{[^{}]*\}", t)]
+
+
 def remove_patterns(spec):
     small = spec["settings"]["small_stratum"]
     unit = re.escape((spec.get("units") or {}).get("plural", "individuals"))
@@ -206,7 +228,7 @@ def remove_patterns(spec):
                rf"\b(?:fewer than|at least) {small} (?:individuals|{unit})\b",
                rf"\b(?:fewer than|at least) {minn} (?:individuals|{unit})\b", r"\bversion \d+\b"]   # C17
     return phrases + [
-        r"\{[^{}]*\}",                                                       # temporary citations
+        K.CITATION.pattern,                                                  # temporary citations (C34: only this form)
         r"ORCID:?\s*\d{4}-\d{4}-\d{4}-\d{3}[\dX]",
         r"\b(?:Tables?|Figures?|Additional files?|Sections?|Questions?)\s+\d+[a-z]?(?:\s*(?:,|and|to)\s*\d+[a-z]?)*",
         r"\bQ[1-6]\b", r"\b[A-Z]{1,3}-\d+[a-z]?\b", r"\bH[1-6]\b", r"\bB\.\d\b",
@@ -247,8 +269,8 @@ def export_text(t):
 def text_style(t, spec, lang="en"):
     """C26 (v1.3.0, C1): the style checks of steps 3 and 4 of check() (and of the Swedish sheet) on one text of the
     specification, before any estimate (hub/spec.py text_problems(), at locking): number words, semicolon, em dash, en
-    dash outside a range of digits, exclamation mark, AUC other than coAUC, "contextual AUC", and the superseded terms.
-    Returns [(what, word)]."""
+    dash outside a range of digits, exclamation mark, AUC other than coAUC, "contextual AUC", and the superseded terms;
+    v1.6.0, a doubled full stop (C35). Returns [(what, word)]."""
     x = export_text(t)
     out = []
     if lang == "sv":
@@ -259,6 +281,7 @@ def text_style(t, spec, lang="en"):
     out += [("a semicolon", ";") for _ in re.finditer(";", x)]
     out += [("an em dash", "—") for _ in re.finditer("—", x)]
     out += [("an exclamation mark", "!") for _ in re.finditer("!", x)]
+    out += [("a doubled full stop", m.group(0)) for m in DOUBLE_STOP.finditer(x)]                        # C35 (v1.6.0)
     out += [("an en dash outside a range of digits", "–") for m in re.finditer("–", x)
             if not (x[m.start() - 1:m.start()].isdigit() and x[m.start() + 1:m.start() + 2].isdigit())]
     if lang != "sv":
@@ -303,6 +326,16 @@ def ctx(s, i, j=None, before=50, after=25):
 
 
 FORMULA = re.compile(r'<span class="formula">(.*?)</span>', re.S)
+DOUBLE_STOP = re.compile(r"(?<=[\w)\]\"'’%])\.\.(?!\.)")             # C35 (v1.6.0): an ellipsis (... or …) aside
+
+
+def doubled_stops(text):
+    """C35 (v1.6.0, task item 1.3): the doubled full stops of a Markdown text (the data report), each with its context.
+    Returns (failures, lines)."""
+    t = export_text(text)
+    out = [f"   STYLE doubled full stop: ...{t[max(0, m.start() - 50):m.end() + 30]!r}" for m in DOUBLE_STOP.finditer(t)]
+    out.append(f"doubled full stops: {len(out)} findings")
+    return len(out) - 1, out
 
 
 def whole(sp):
@@ -342,7 +375,8 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
     n_f = len(FORMULA.findall(text_raw))
     text_raw = FORMULA.sub(" ", text_raw)
     text = export_text(text_raw)
-    nocite = re.sub(r"\{[^{}]*\}", " ", text)
+    nocite = K.CITATION.sub(" ", text)                                                    # C34 (v1.6.0): citations only
+    left = unrendered(nocite)                                                             # C34
 
     # 1. keys
     key_numbers, spans, k_fail = collections.Counter(), set(), 0
@@ -363,8 +397,11 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
         else:
             spans.add(written)
     k_fail += design_failures(rows, spec, p)                                                     # C30
+    for x in left:                                                                                # C34
+        p(f"   UNRENDERED text in braces (C34): {x[:120]!r}")
+    k_fail += len(left)
     fails += k_fail
-    p(f"1. keys: {len(rows)} rows, {k_fail} failures")
+    p(f"1. keys: {len(rows)} rows, {len(left)} texts in braces left after rendering, {k_fail} failures")
     fails += len(bad_f)
     p(f"   formulas: {n_f} formula spans, {len(bad_f)} not generated by the toolkit")
 
@@ -411,6 +448,7 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
     st += [("AUC other than coAUC, coAUC* or coAUC*EAR", m.start()) for m in re.finditer(r"AUC", nocite)
            if nocite[max(0, m.start() - 2):m.start()] != "co"]                                        # C11
     st += [("'contextual AUC' (write coAUC or coAUC*)", m.start()) for m in re.finditer(r"contextual\s+AUC", nocite, re.I)]
+    st += [("doubled full stop", m.start()) for m in DOUBLE_STOP.finditer(nocite)]                      # C35
     ok_spans = [m.span() for pt in SUPERSEDED_OK for m in re.finditer(pt, nocite, re.I)]
     for pat, what in superseded(spec):
         for m in re.finditer(pat, nocite, re.I):
@@ -570,7 +608,8 @@ def one_grouping_terms(spec, lang="en"):
         terms += [r"\barea alone\b", r"\bbetween (the )?areas\b", r"\bthe area level\b", r"\bcoAUC of the area\b",
                   r"\bendast områden\b", r"\bmed områden som enda kontext\b"]
     elif d == "areas":
-        A, Ap = re.escape(spec["area"]["label"]), re.escape(spec["area"]["plural"])
+        ar = spec.get("area") if isinstance(spec.get("area"), dict) else {}
+        A, Ap = re.escape(str(ar.get("label") or "area")), re.escape(str(ar.get("plural") or "areas"))
         terms += [r"\bsociodemographic strata\b", r"\bstrata of\b", rf"\bstrata within (the |each )?({A}|{Ap})\b",
                   rf"\b{A} alone\b", r"\bstrata efter\b",
                   # the rows of Table S1 that name the strata (found in a run at level publication, v1.5.0)
@@ -604,6 +643,9 @@ def check_one_grouping(spec, text, lang="en", kind="report"):
                 out.append(f"   ONE GROUPING {q}: {(bad or ['no row'])[0][:120]!r} in place of {na!r}")
     probe = re.sub(r"<[^>]+>", " ", flat)
     probe = probe.split("\n## References")[0].split("\n## Provenance")[0]
+    probe = re.sub(r"\s+", " ", probe)
+    for c in specmod.citation_spans(spec):            # v1.6.0 (task item 1.2; D21): a published title is set aside
+        probe = probe.replace(c, " ")
     for t in one_grouping_terms(spec, lang):
         for m in re.finditer(t, probe):
             out.append(f"   ONE GROUPING a sentence about the level held at one value or Questions 2 and 4: ... "
@@ -908,10 +950,16 @@ def check_sheet(R, spec, html_paths, keys_path, lang="en"):
         st += [("AUC other than coAUC, coAUC* or coAUC*EAR", m.start()) for m in re.finditer(r"AUC", t)
                if t[max(0, m.start() - 2):m.start()] != "co"]
         st += [("'contextual AUC' (write coAUC or coAUC*)", m.start()) for m in re.finditer(r"contextual\s+AUC", t, re.I)]
+        st += [("doubled full stop", m.start()) for m in DOUBLE_STOP.finditer(t)]                     # C35
         for what, i in st:
             p(f"   STYLE {what}: ...{t[max(0, i - 40):i + 20]}")
         fails += len(st)
         p(f"6. style, {name}: {len(st)}")
+        left = unrendered(t)                                                              # C34 (v1.6.0)
+        for x in left:
+            p(f"   UNRENDERED text in braces (C34): {x[:120]!r}")
+        fails += len(left)
+        p(f"7. texts in braces left after rendering, {name}: {len(left)}")
         if lang == "sv":                                                                  # C21
             fails += check_swedish_text(t, probe, spec, name, p)
     p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))

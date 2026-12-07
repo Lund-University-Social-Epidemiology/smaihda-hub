@@ -16,7 +16,10 @@ the run at level standard (run_analysis.run, every check of the run). Then:
     level held at one value (hub/catalogue.py, the column Designs of KEYS.md);
   - hub/measure_sheet.py finds no text block of the report sheet beyond its column, with 21, 24 and 36 groups;
   - the BMJ tables are analysed as no use of statins, the complement of the printed count (D15), and the BMC tables as
-    published.
+    published;
+  - v1.6.0 (task item 1.1): BMJ Table 2 run again with its period written with an en dash (2011–2013): every check of
+    the run passes, Table A of the full report gives the period with its count (no key left in braces, C34), and the
+    coAUC equals that of the run with the period cross-section.
 Run: python tests/golden/pdf/test_auc.py [--out <folder>]
 """
 import argparse
@@ -75,10 +78,19 @@ def main(argv=None):
     a = ap.parse_args(argv)
     out = a.out or tempfile.mkdtemp(prefix="pdf_auc_")
     os.makedirs(out, exist_ok=True)
-    for name in CASES:
-        work = os.path.join(out, name)
+    aucs = {}
+    for name in CASES + ["bmj_table2_endash"]:
+        endash = name.endswith("_endash")
+        name = name.replace("_endash", "")
+        work = os.path.join(out, name + ("_endash" if endash else ""))
         shutil.rmtree(work, ignore_errors=True)
         sp, pdf = layout(name, work)
+        if endash:                                                   # v1.6.0, task item 1.1: the period with an en dash
+            s = yaml.safe_load(open(sp, encoding="utf-8"))
+            s["period"]["periods"] = ["2011–2013"]
+            with open(sp, "w", encoding="utf-8") as f:
+                yaml.safe_dump(s, f, sort_keys=False, allow_unicode=True)
+            name = name + " (period 2011–2013)"
         spec0 = specmod.load(sp)
         al = spec0["outcomes"][0]["alias"]
         _, r1, files = run_analysis.stage1(sp, os.path.join(work, "stage1"))
@@ -99,6 +111,17 @@ def main(argv=None):
         import json
         S = json.load(open(os.path.join(run_dir, f"{pid}_results_locked.json"), encoding="utf-8"))["scalars"]
         got = f"{S[al + '.AUC']['value'] / 100:.3f}"
+        if endash:
+            text = open(os.path.join(run_dir, f"{pid}_full_report.md"), encoding="utf-8").read()
+            rows = list(csv.DictReader(open(os.path.join(run_dir, f"{pid}_keys.csv"), encoding="utf-8")))
+            ta = [r for r in rows if ".periods.2011–2013." in r["key"]]
+            chk(f"{name}: Table A of the full report gives the period written with an en dash through its keys, and no "
+                f"text in braces is left (C34)", ta and not C.unrendered(text) and "2011–2013" in text,
+                f"{len(ta)} keys; {C.unrendered(text)[:2]}")
+            chk(f"{name}: the coAUC equals that of the run with the period cross-section", got == aucs.get("bmj_table2"),
+                f"{got} {aucs.get('bmj_table2')}")
+            continue
+        aucs[name] = got
         ref, full = references(name, pdf)
         chk(f"{name}: coAUC of the {specmod.group_words(spec)[1]}, rounded to three decimals, equals the AUC printed on the "
             f"table's own line for the model with that grouping alone", ref is not None and got == ref, f"{got} {ref}")

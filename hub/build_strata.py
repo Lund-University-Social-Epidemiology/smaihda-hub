@@ -109,6 +109,12 @@ Adaptations (each change from the VT program):
        stratum_table, which cannot read a wide export.
   B17. v1.2.0, item 5: where the source holds more periods than the analysis, the data report names the periods of the
        analysis beside those of the source.
+  B31. v1.6.0 (task item 1.3; F1 and R12 of the review of STOP A): the data report writes the meaning of the units
+       outside the stratum grid and the event of a known break with a full stop only where the text lacks one
+       (hub/spec.py full_stop()), as their sources; before, a meaning or an event without its own full stop ran into
+       "Source:". C35 of hub/check_report.py reads the data report for a doubled full stop. Task item 1.4 (D22): in
+       the table of a published PDF, a row whose printed percentage matches only some roundings of its share is marked
+       "passed, at a tie" with them (hub/pdf_table.py share_roundings()).
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -815,7 +821,7 @@ def outside_grid_md(spec, o, c, one):
     dims = spec["sociodemographic"]
     src = str(og["source"]).rstrip()
     L = [f"Units outside the stratum grid (outcomes[].outside_grid), counted in the published totals, in no stratum, and "
-         f"not analysed. Meaning: {og['meaning']} Source: {src}{'' if src.endswith(('.', '!', '?')) else '.'} The units whose category of a dimension is not "
+         f"not analysed. Meaning: {og['meaning']}{specmod.full_stop(og['meaning'])} Source: {src}{specmod.full_stop(src)} The units whose category of a dimension is not "
          f"published are the {A} total less the published margins of that dimension (not published: the margins are not "
          f"all published).", "",
          f"| {cap(A)} |" + ("" if one else " Period |") + " n | Cases |" + "".join(f" {cap(d['label'])} not published, n |" for d in dims),
@@ -951,7 +957,7 @@ def data_report_md(spec, rep):
             ar = f"every {A}" if b["areas"] == "all" else ", ".join(b["areas"])
             ar = "" if dz == "strata" else f", {ar}"                                                    # V25
             src_ = str(b["source"]).rstrip()
-            L.append(f"- From {b['first_period']}{ar}: {b['event'].strip()} Source: {src_}{'' if src_.endswith(('.', '!', '?')) else '.'}")
+            L.append(f"- From {b['first_period']}{ar}: {b['event'].strip()}{specmod.full_stop(b['event'])} Source: {src_}{specmod.full_stop(src_)}")
         L.append("")
     for o in spec["outcomes"]:
         c = ch[o["alias"]]
@@ -1146,6 +1152,12 @@ def published_table_md(pt):
     """B28 (v1.5.0, task item d): the extracted table beside the image of its page, for the requester."""
     rec = pt["record"]
     esc = lambda x: html.escape(str(x))
+
+    def check_txt(e):                     # v1.6.0, task item 1.4 (D22): the rounding of a row at a tie
+        rnd = e.get("share_roundings")
+        if not e["share_check"]:
+            return "FAILED"
+        return "passed" if rnd is None or len(rnd) == 3 else f"passed, at a tie ({', '.join(rnd)})"
     strata = rec.get("grouping") == "strata"
     head = ("<tr><th>Line</th>" + ("<th>Stratum</th>" if strata else "<th>Label</th>")
             + "<th>n</th><th>N</th><th>P printed</th><th>100·n/N</th><th>Check</th></tr>")
@@ -1155,7 +1167,7 @@ def published_table_md(pt):
         nd = len(e["printed"]["P"].split(".")[1]) if "." in e["printed"]["P"] else 0
         body.append(f"<tr><td>{e['line']}</td><td>{esc(lab)}</td><td>{esc(e['printed']['n'])}</td>"
                     f"<td>{esc(e['printed']['N'])}</td><td>{esc(e['printed']['P'])}</td>"
-                    f"<td>{e['share']:.{nd}f}</td><td>{'passed' if e['share_check'] else 'FAILED'}</td></tr>")
+                    f"<td>{e['share']:.{nd}f}</td><td>{check_txt(e)}</td></tr>")
     t = rec["total"]
     body.append(f"<tr><td>{t.get('line', '')}</td><td>{esc(t['label'])} (total)</td><td>{esc(t['printed'].get('n', t['n']))}"
                 f"</td><td>{esc(t['printed'].get('N', t['N']))}</td><td>{esc(t['printed'].get('P', ''))}</td><td></td>"

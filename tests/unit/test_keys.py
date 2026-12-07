@@ -4,7 +4,10 @@ an interval spec where no interval is stored, the words of the strata from the g
 catalogue's matching of keys. v1.5.0 (D3): the keys of each design, with planted keys of Questions 2 and 4 and of the
 level held at one value in designs areas and strata, refused by hub/build_results.py and hub/check_report.py, and the
 same keys passing in two_level (clean controls); the keys of a table read from a PDF refused in two_level and passing
-in areas and strata (the review of STOP B of v1.5.0, N1).
+in areas and strata (the review of STOP B of v1.5.0, N1). v1.6.0 (task item 1.1; R3 of the review of STOP A): a key
+whose period holds an en dash renders; C34 of hub/check_report.py finds a text in braces left after rendering (a key with
+an en dash rendered by the pattern of v1.5.0, a key whose path holds a slash or a space) and sets aside only a temporary
+citation {Author, Year}, in a text and on a report sheet.
 Run: python tests/unit/test_keys.py
 """
 import json
@@ -35,7 +38,8 @@ res = dict(meta=dict(engine=dict(version="1.10.0")), scalars={
     "sd.labels": S(json.dumps(labels, ensure_ascii=False)), "sd.words": S(json.dumps(words, ensure_ascii=False))},
     arrays=dict(areas=dict(fv=[dict(cntry="AB", p=0.0527615, p_lo=0.0523, p_hi=0.0532)]),
                 table1=dict(fv=[dict(area=1, pct=dict(sex={"2": 60.5035}), N=903613)]),
-                tableA=dict(fv=[dict(area=1, periods={"2025-07": dict(n=52820, masked=0)})]),
+                tableA=dict(fv=[dict(area=1, periods={"2025-07": dict(n=52820, masked=0),
+                                                      "2011–2013": dict(n=1234, masked=0)})]),
                 examples=dict(fv=dict(table3=dict(cells=[dict(cntry="M", gamma=-0.104, expected=-0.0042)]))),
                 re={"fv.strata": [dict(lab="AB 1", p_sm=0.0637)]}))
 R = K.Results(res, sp)
@@ -73,6 +77,33 @@ except ValueError:
 log = []
 txt = R.fill("{arrays.tableA.fv[area=1].periods.2025-07.n|n} contacts", log)
 check("fill() finds a key with a nested field that holds a hyphen", txt == "52,820 contacts", txt)
+
+# ---- v1.6.0, task item 1.1: a period with an en dash, and C34 ---------------------------------------------------------
+import re  # noqa: E402
+from hub import check_report  # noqa: E402
+log = []
+txt = R.fill("{arrays.tableA.fv[area=1].periods.2011–2013.n|n} contacts", log)
+check("fill() finds a key whose period holds an en dash (2011–2013), as Table A writes it", txt == "1,234 contacts"
+      and len(log) == 1, txt)
+OLD_KEY = re.compile(r"\{([A-Za-z][\w.]*(?:\[[^\]\s]*\])?(?:\.[\w\-]+)*)\|([^{}\s]+)\}")      # KEY of v1.5.0
+old_txt = OLD_KEY.sub(lambda m: R.render(m.group(1), m.group(2))[0], "{arrays.tableA.fv[area=1].periods.2011–2013.n|n} cases")
+left = check_report.unrendered(old_txt)
+check("PLANTED: the key with an en dash, left in braces by the pattern of v1.5.0, is found by C34", len(left) == 1
+      and "2011–2013" in left[0], f"{old_txt!r}: {left}")
+for what, t in (("a slash", "{spec.source/dataset|t}"), ("a space", "{arrays.tableA.fv[area=1].periods.2011 2013.n|n}"),
+                ("no spec", "{fv.N}")):
+    left = check_report.unrendered(f"The text holds {t} here.")
+    check(f"PLANTED: a key whose path holds {what} (which KEY does not match) is found by C34" if what != "no spec" else
+          "PLANTED: a text in braces that is neither a key nor a citation is found by C34", left == [t], str(left))
+cites = "As shown {Merlo, 2019}, and later {Merlo et al., 2019; Leckie, 2020a} and {Wagner, in press}."
+check("clean control: temporary citations {Author, Year} are set aside by C34 and by the checks", not check_report.unrendered(cites)
+      and not re.search(r"\{", K.CITATION.sub(" ", cites)), str(check_report.unrendered(cites)))
+pats = [re.compile(x) for x in check_report.remove_patterns(sp)]
+probe = "x {arrays.tableA.fv[area=1].periods.2011–2013.n|n} y"
+for pt in pats:
+    probe = pt.sub(" ", probe)
+check("PLANTED: a key-like text in braces is no longer removed as a citation before the number check (v1.5.0 removed "
+      "every text in braces)", "{arrays.tableA" in probe, probe)
 try:
     R.render("fv.missing", "1")
     check("a key not in the locked file is refused", False)

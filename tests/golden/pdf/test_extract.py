@@ -18,6 +18,12 @@ strata (the label does not split) and a region of the other article in a table o
 "23,8" (finding a); a separator of thousands below the declared number of digits, and none at or above it (adjustment
 6); a stratum twice and a stratum missing (the full grid, finding c); a CSV changed after the extraction and a changed
 PDF (reread()); an unknown field of the table profile.
+v1.6.0 (task item 1.4; R4 and D22 of the plan): check (1) at an exact tie. A row of BMJ Table 2 planted as n/N = 1/8 (the
+next row takes the difference, so that the sums hold) passes printed 13 (half up) and 12 (half to even, and the
+formatting of v1.5.0), and stops printed 14; 1/16 at one decimal passes printed 6.3 and 6.2 and stops printed 6.4; the
+record of 1/8 printed 13 names half_up alone, and a row away from a tie all three roundings. Clean: 3/2000 printed 0.1 (the
+formatting of v1.5.0 of the float 0.1499…) and 0.2 (the exact share) pass, and the four golden tables give the CSV bytes
+of v1.5.0 (V150_CSV, the SHA-256 of each CSV written by hub/pdf_table.py of v1.5.0).
 Run: python tests/golden/pdf/test_extract.py [--out <folder>]
 """
 import argparse
@@ -34,6 +40,10 @@ from hub import pdf_table as PT  # noqa: E402
 
 BMJ = os.path.join(HERE, "input", "bmjopen-2022-063117.pdf")
 BMC = os.path.join(HERE, "input", "s12913-025-13335-y.pdf")
+V150_CSV = {"bmj_table2": "2882e2fdaf2fd1e8665997d6bd2ccb59588c0c119344816ef614513aa3a35602",
+            "bmj_table3": "0a96258246943cba1ca06243576ddf931476a7bf471f3dd1facde8f0a2d9985b",
+            "bmc_table5": "57df3a00da6d7828e6f9c5cad101819ad9f8592533da78d415bdc8fc16c7a87e",
+            "bmc_table6": "013c0b11909ca9ee47c413ae9d585fe868780c4a1307476f9e092483aa195373"}
 TABLES = [("bmj_table2", BMJ, 21, None), ("bmj_table3", BMJ, 24, {"sex": 2, "age": 2, "income": 3, "birth": 2}),
           ("bmc_table5", BMC, 21, None), ("bmc_table6", BMC, 36, {"sex": 2, "age": 3, "income": 3, "birth": 2})]
 
@@ -57,6 +67,28 @@ def planted(name, pdf, out, change, page=None):
         return str(e)
     finally:
         PT.page_text = real
+
+
+def tie(out, n, N, P):
+    """v1.6.0 (task item 1.4): BMJ Table 2 with its largest region planted as n/N printed P, the second largest taking
+    the difference of n and N with its percentage reformatted, so that check (2) holds. Returns (record or None, message)."""
+    real = PT.read_rows
+
+    def fake(lines, prof):
+        rows, skipped = real(lines, prof)
+        a, b = sorted((r for r in rows if r["label"] != prof["total"].get("row")), key=lambda r: -r["N"])[:2]
+        dn, dN = a["n"] - n, a["N"] - N
+        a.update(n=n, N=N, P=P)
+        b.update(n=b["n"] + dn, N=b["N"] + dN)
+        b["P"] = f"{100.0 * b['n'] / b['N']:.{PT._decimals(b['P'])}f}"
+        return rows, skipped
+    PT.read_rows = fake
+    try:
+        return PT.extract(BMJ, profile("bmj_table2"), out, stem=f"tie_{n}_{N}_{P}"), ""
+    except PT.PdfTableError as e:
+        return None, str(e)
+    finally:
+        PT.read_rows = real
 
 
 def main(argv=None):
@@ -86,6 +118,12 @@ def main(argv=None):
             f"printed total" + (", the full grid of " + " × ".join(str(v) for v in grid.values()) if grid else "")
             + ", and the record holds the SHA-256 of the PDF, the DOI, the page and the table", ok,
             json.dumps({k: c[k] for k in c}))
+    same150 = {nm: r["csv"]["sha256"] == V150_CSV[nm] for nm, r in recs.items()}
+    chk("clean control (v1.6.0, 1.4): the four golden tables give the CSV bytes of v1.5.0", len(same150) == 4
+        and all(same150.values()), same150)
+    away = [e["share_roundings"] for r in recs.values() for e in r["rows"]]
+    chk("clean control (v1.6.0, 1.4): every row of the four golden tables, away from a tie, matches all three roundings",
+        away and all(x == list(PT.ROUNDINGS) for x in away), [x for x in away if x != list(PT.ROUNDINGS)][:3])
     if "bmj_table3" in recs:
         cps = {x["codepoint"] for x in recs["bmj_table3"]["characters_replaced"]}
         chk("clean control, bmj_table3: the characters U+2003 and BEL before the labels are replaced and recorded",
@@ -133,6 +171,21 @@ def main(argv=None):
         page = {"bmj_table2": 7, "bmj_table3": 9, "bmc_table5": 8, "bmc_table6": 10}[name]
         msg = planted(name, pdf, pl, change, page=page)
         chk(f"planted error: {what} stops the extraction ({must})", msg is not None and must in msg, (msg or "no stop")[:300])
+
+    # v1.6.0, task item 1.4 (R4, D22): check (1) at an exact tie
+    tw = os.path.join(out, "tie")
+    for n, N, P, passes, names in ((1, 8, "13", True, ["half_up"]), (1, 8, "12", True, ["half_even", "v1.5.0"]),
+                                   (1, 8, "14", False, None), (1, 16, "6.3", True, ["half_up"]),
+                                   (1, 16, "6.2", True, ["half_even", "v1.5.0"]), (1, 16, "6.4", False, None),
+                                   (3, 2000, "0.1", True, ["v1.5.0"]), (3, 2000, "0.2", True, ["half_up", "half_even"])):
+        rec, msg = tie(tw, n, N, P)
+        if passes:
+            got = next((e["share_roundings"] for e in rec["rows"] if e["n"] == n and e["N"] == N), None) if rec else None
+            chk(f"{'clean control' if N == 2000 else 'tie'}: {n}/{N} printed {P} passes check (1), and the record names "
+                f"{', '.join(names)}", rec is not None and got == names and rec["checks"]["passed"], msg or got)
+        else:
+            chk(f"planted error: {n}/{N} printed {P} stops the extraction (1)", rec is None and "(1) line" in msg
+                and "(2)" not in msg, msg[:300] if msg else "no stop")
 
     # a CSV changed after the extraction, and a changed PDF
     work = os.path.join(out, "changed")

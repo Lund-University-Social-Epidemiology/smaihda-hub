@@ -39,6 +39,8 @@ Run: python -m hub.sv     (prints every fixed phrase of the Swedish sheet)
 import re
 import sys
 
+from hub.keys import CITATION
+
 NB = " "                       # the non-breaking space of the Swedish numbers (hub/keys.py NBSP)
 PC = NB + "%"
 
@@ -220,12 +222,12 @@ MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "august
 
 def words_of_text(s):
     """The words of a text, for the closed vocabulary: letters, with the characters of the abbreviations."""
-    return re.findall(r"[^\W\d_](?:[\w*\-]*[^\W_])?\*?", re.sub(r"\{[^{}]*\}", " ", s))
+    return re.findall(r"[^\W\d_](?:[\w*\-]*[^\W_])?\*?", CITATION.sub(" ", s))     # C34 (v1.6.0): citations only
 
 
 VOCAB = set()
 for _t in list(PHRASES.values()) + list(BANDS.values()) + MONTHS + KEEP:
-    VOCAB |= {w.lower() for w in words_of_text(_t)}
+    VOCAB |= {w.lower() for w in words_of_text(re.sub(r"\{[^{}]*\}", " ", _t))}    # the placeholders of a phrase
 
 
 def phrase(key, **kw):

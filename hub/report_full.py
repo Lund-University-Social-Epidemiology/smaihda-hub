@@ -132,6 +132,12 @@ Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
       and strata, Methods, Sensitivity analyses and Checks for one grouping, and the tables and figures that apply (Tables
       1, 4, 5 and 6, Table A in design areas, Tables B, SI-3, SI-5 and S1, Figures 1, 3a and S9). The caption of Figure S9
       puts no article before the word of the groups (review of STOP B of v1.5.0, F1).
+  F26. v1.6.0 (task item 1.3; #9 b, D4 and D19 of the plan, F1 of round 2): a quoted text of the specification inside
+      a sentence of "Data and strata" (the reason, the event and the meaning, each with its source, the case of a rule
+      of the request, and the source of the benchmark) gets its full stop only where it lacks one (stop()). The
+      benchmark is written "The benchmark is a share of <cases> of at most <x>, met at or below it. Source of the
+      benchmark: <text>", so that the wording does not depend on how the text begins; before, a source that began with
+      a capital read "from The benchmark of the article", and one that ended with a full stop gave two (C35).
 Run: python -m hub.report_full --spec <spec.yaml> --out <folder> [--notes <notes.md>]
      (after hub/build_results.py and python -m hub.figures)
 """
@@ -176,6 +182,12 @@ def k(key, spec):
 
 def cap(s):
     return s[:1].upper() + s[1:]
+
+
+def stop(t):
+    """v1.6.0 (task item 1.3; D19 and F1 of the plan): the full stop after a quoted text of the specification, written
+    only where the text lacks one, so that a text with or without its own full stop gives one sentence (C35)."""
+    return specmod.full_stop(t)
 
 
 class Report:
@@ -326,7 +338,7 @@ class Report:
         for r in self.R.A.get("left_out") or []:
             sel = f"arrays.left_out[area={r['area']};period={r['period']}]"
             i = r["index"]
-            src_ = str(self.spec["exclude_area_periods"][i]["source"]).rstrip()
+            x_ = self.spec["exclude_area_periods"][i]
             if r["area_name"] in whole and not one:
                 if r["area_name"] in done:
                     continue
@@ -335,8 +347,8 @@ class Report:
             else:
                 when = "" if one else f" {k(sel + '.period', 'period')}"
             out.append(f"Left out on the decision of the user: {k(sel + '.area_name', 't')}" + when
-                       + f". Reason: {k(f'spec.exclude_area_periods.{i}.reason', 't')} Source: "
-                       f"{k(f'spec.exclude_area_periods.{i}.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'}")
+                       + f". Reason: {k(f'spec.exclude_area_periods.{i}.reason', 't')}{stop(x_['reason'])} Source: "
+                       f"{k(f'spec.exclude_area_periods.{i}.source', 't')}{stop(x_['source'])}")
         return out
 
     def rules_text(self):
@@ -348,9 +360,8 @@ class Report:
                                                f"{k('meta.settings.minn', 'n')}",
                     "outside_grid": f"the {self.U} outside the stratum grid were declared with the meaning and the source "
                                     f"that the request gives"}[x["rule"]]
-            case_ = str(x["case"]).rstrip()
             parts.append(f"{check_report.RULE_SENTENCE}, {what}. The case: {k(f'spec.rules_applied.{i}.case', 't')}"
-                         f"{'' if case_.endswith(('.', '!', '?')) else '.'}")
+                         f"{stop(x['case'])}")
         return " ".join(parts)
 
     def breaks_text(self):
@@ -363,10 +374,10 @@ class Report:
             else:
                 nm = list(b["areas"])
                 where = nm[0] if len(nm) == 1 else ", ".join(nm[:-1]) + " and " + nm[-1]
-            src_ = str(self.spec["source"]["breaks"][i]["source"]).rstrip()
+            b_ = self.spec["source"]["breaks"][i]
             parts.append(f"From {k(f'arrays.breaks[index={i}].period', 'period')}, in {where}: "
-                         f"{k(f'spec.source.breaks.{i}.event', 't')} Source: {k(f'spec.source.breaks.{i}.source', 't')}"
-                         f"{'' if src_.endswith(('.', '!', '?')) else '.'}")
+                         f"{k(f'spec.source.breaks.{i}.event', 't')}{stop(b_['event'])} Source: "
+                         f"{k(f'spec.source.breaks.{i}.source', 't')}{stop(b_['source'])}")
         if not parts:
             return ""
         return ("Known breaks in the reporting of the source, from the specification. " + " ".join(parts)
@@ -435,15 +446,15 @@ class Report:
             if og:
                 i_ = self.oi(al)
                 nk = b + "outside_grid_n"
-                src_ = str(self.outs[i_]["outside_grid"]["source"]).rstrip()
+                og_ = self.outs[i_]["outside_grid"]
                 t += (f"The published totals also count {self.c(nk, self.Usg, U)} "
                       f"({k(b + 'outside_grid_share', '2%')} of the published total of {k(b + 'published_national_total', 'n')}) "
                       f"and {self.c(b + 'outside_grid_cases', self.cw(al, 'singular'), self.cw(al))} "
                       f"that belong to no stratum, in {self.c(b + 'outside_grid_area_periods', self.AP, self.APp)} "
                       f"({k(b + 'outside_grid_list', 'aplist')}). {self.pl(nk, 'It is', 'They are')} not analysed. The "
                       f"specification describes {self.pl(nk, 'it', 'them')} as follows: "
-                      f"{k(f'spec.outcomes.{i_}.outside_grid.meaning', 't')} Source: "
-                      f"{k(f'spec.outcomes.{i_}.outside_grid.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'} ")
+                      f"{k(f'spec.outcomes.{i_}.outside_grid.meaning', 't')}{stop(og_['meaning'])} Source: "
+                      f"{k(f'spec.outcomes.{i_}.outside_grid.source', 't')}{stop(og_['source'])} ")
             built = self.built()                                                                    # v1.4.0, B3
             if self.has(b + "left_out_n"):                                                         # F19, Q4
                 nk = b + "left_out_n"
@@ -491,8 +502,8 @@ class Report:
                       f"{self.c(b + 'smallest_n', self.Usg, U)}. ")
             bm = o.get("benchmark")
             if bm:                                                                                      # F8
-                t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it, "
-                      f"from {k(al + '.bm.source', 't')}. ")
+                t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it. "
+                      f"Source of the benchmark: {k(al + '.bm.source', 't')}{stop(bm['source'])} ")         # v1.6.0, 1.3
                 if bm.get("published") is not None:
                     t += (f"It was stated for the published direction as {k(al + '.bm.published', '1%')} and is converted to "
                           f"the analysed case as 100% minus that value. ")
@@ -1069,8 +1080,8 @@ class ReportOne(Report):
             elif self.has(b + "smallest_sd"):
                 t += f"The smallest stratum, {k(b + 'smallest_sd', 'stratum')}, held {self.c(b + 'smallest_n', self.Usg, U)}. "
             if o.get("benchmark"):
-                t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it, "
-                      f"from {k(al + '.bm.source', 't')}. ")
+                t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it. "
+                      f"Source of the benchmark: {k(al + '.bm.source', 't')}{stop(o['benchmark']['source'])} ")  # v1.6.0
                 if o["benchmark"].get("published") is not None:
                     t += (f"It was stated for the published direction as {k(al + '.bm.published', '1%')} and is converted to "
                           f"the analysed case as 100% minus that value. ")

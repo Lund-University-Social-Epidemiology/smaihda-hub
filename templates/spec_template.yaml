@@ -108,7 +108,9 @@ outcomes:                              # analysed apart, never pooled
 #     valid_values: ["0", "1"]         # out and counted in the data report
     benchmark:                         # (optional) a benchmark (target) share for the analysed case, met at or below it
       value: 20                        # percent, 0 to 100, for the analysed case (where a higher share is worse)
-      source: Source of the benchmark, in words
+      source: the national target of the care guarantee   # where the benchmark comes from, in words; the full report
+                                       # quotes it as written after "Source of the benchmark:" and adds a full stop
+                                       # only where it lacks one, so a title or a sentence reads as written
       published:                       # (optional) when the benchmark was stated for the published direction: the
         value: 80                      # stated share (percent); value above must then be 100 minus it
         wording: at least 80% completed within 90 days

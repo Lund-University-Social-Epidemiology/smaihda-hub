@@ -331,4 +331,4 @@ outcome_fields:
     choices:
       - {value: "yes", label: "Yes"}
       - {value: "no", label: "No – analyse instead:", text: {key: unfavourable}}
-  - {key: benchmark, label: "Target level", alias: "target level", help: "Value in per cent, its source, and whether it applies to the analysed or the published proportion. Example: at least 80% within 90 days, the care guarantee", type: text, spec: "outcomes[].benchmark"}
+  - {key: benchmark, label: "Target level", alias: "target level", help: "Value in per cent, its source, and whether it applies to the analysed or the published proportion. The full report quotes the source as written, after \"Source of the benchmark:\". Example: at least 80% within 90 days, the care guarantee", type: text, spec: "outcomes[].benchmark"}

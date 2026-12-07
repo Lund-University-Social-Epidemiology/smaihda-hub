@@ -38,19 +38,22 @@ the command, as does a number with a separator below the declared number of digi
 
 The command stops, with nothing corrected by hand, when a line with numbers does not read as a row, a label does not
 split into its dimensions, (1) the share n/N of a row does not reproduce its printed percentage at the printed
-precision, (2) the rows do not sum to the printed total (n and N), the printed percentage of the total is not
+precision (v1.6.0, task item 1.4: the printed value passes where it equals the exact share rounded half up or half to
+even, or the formatting of v1.5.0 of the float share; the record gives each row the roundings it matches,
+share_roundings, so that a tie is seen), (2) the rows do not sum to the printed total (n and N), the printed percentage of the total is not
 reproduced, or in grouping strata the strata do not form the full grid, each combination once. The CSV is written from
 the parsed values only, so that it does not depend on the spacing of pdftotext (adjustment 7): UTF-8, LF, the columns
 in a fixed order, the rows in the order of the table, then the total.
 
 Outputs, in the folder given: <stem>.csv, <stem>_extraction.json (the SHA-256 of the PDF, the profile and the CSV, the
-DOI, the page, the table, the version of poppler, each row with its printed strings, the characters replaced, the lines
-skipped and the result of each check) and <stem>_page.png (the page, cropped as the profile says).
+DOI, the page, the table, the version of poppler, each row with its printed strings and the roundings its printed
+percentage matches, the characters replaced, the lines skipped and the result of each check) and <stem>_page.png (the page, cropped as the profile says).
 
 Run: python -m hub.pdf_table extract --pdf <file.pdf> --profile <table profile.yaml> --out <folder> [--stem <name>]
 """
 import argparse
 import csv
+import fractions
 import hashlib
 import io
 import itertools
@@ -192,6 +195,33 @@ def _decimals(p):
     return len(p.split(".")[1]) if "." in p else 0
 
 
+ROUNDINGS = ("half_up", "half_even", "v1.5.0")
+
+
+def share_roundings(n, N, printed):
+    """Check (1), v1.6.0 (task item 1.4; R4 and D22 of the plan): the roundings of the share 100·n/N that give the
+    printed percentage at its printed precision, of ROUNDINGS: the exact share (fractions.Fraction) rounded half up and
+    half to even, and the formatting of v1.5.0, f"{share:.{d}f}" of the float share. They differ only at an exact tie
+    (1/8 printed 13 or 12 at no decimal), and the formatting of v1.5.0 also at a tie that the float misses (3/2000 is
+    the float 0.1499…). An empty list fails the check."""
+    if not N:
+        return []
+    d = _decimals(printed)
+    x = fractions.Fraction(100 * n * 10 ** d, N)
+    lo = x.numerator // x.denominator
+    rem, half = x - lo, fractions.Fraction(1, 2)
+    up = lo + 1 if rem >= half else lo
+    even = lo + 1 if rem > half or (rem == half and lo % 2 == 1) else lo
+
+    def fmt(k):
+        if d == 0:
+            return str(k)
+        t = str(k).rjust(d + 1, "0")
+        return t[:-d] + "." + t[-d:]
+    got = dict(zip(ROUNDINGS, (fmt(up), fmt(even), f"{100.0 * n / N:.{d}f}")))
+    return [r for r in ROUNDINGS if got[r] == printed]
+
+
 # ---- the rows ----------------------------------------------------------------------------------------------------------
 def read_rows(lines, prof):
     """The rows of the table from the normalised lines of its page: (rows, skipped), each row {line, label, n, N, P,
@@ -314,9 +344,10 @@ def extract(pdf, profile_path, out, stem=None):
     problems = []
     for r in rows:
         share = 100.0 * r["n"] / r["N"] if r["N"] else float("nan")
-        ok = r["N"] > 0 and f"{share:.{_decimals(r['P'])}f}" == r["P"]
+        rnd = share_roundings(r["n"], r["N"], r["P"])                                   # v1.6.0, 1.4 (D22)
+        ok = r["N"] > 0 and bool(rnd)
         entry = {"line": r["line"], "printed": r["printed"], "n": r["n"], "N": r["N"], "share": round(share, 6),
-                 "share_check": ok}
+                 "share_check": ok, "share_roundings": rnd}
         if prof["grouping"] == "strata":
             entry["categories"] = split_label(r, prof)
         rec["rows"].append(entry)
@@ -332,7 +363,8 @@ def extract(pdf, profile_path, out, stem=None):
                         f"N {total.get('N')}")
     if total.get("P") is not None and total.get("N"):
         ts = 100.0 * total["n"] / total["N"]
-        rec["checks"]["total_P"] = f"{ts:.{_decimals(total['P'])}f}" == total["P"]
+        total["share_roundings"] = share_roundings(total["n"], total["N"], total["P"])        # v1.6.0, 1.4 (D22)
+        rec["checks"]["total_P"] = bool(total["share_roundings"])
         if not rec["checks"]["total_P"]:
             problems.append(f"the printed percentage of the total, {total['P']}, is not 100·{total['n']}/{total['N']} = "
                             f"{ts:.4f}")

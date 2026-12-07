@@ -45,6 +45,11 @@ Adaptations (each change from the VT programs):
       non-breaking space between the groups of thousands and before the percent sign (16,5 %, 2 665 119), the Unicode
       minus as in English, the months in lower case (juli 2025, 17 september 2026); stratum_texts() gives the Swedish
       words of the strata from the spec. English is the default, and every English form is unchanged.
+  K9. v1.6.0 (task item 1.1; D3 of the plan): a path segment after the selection may hold an en dash, so that a period
+      written 2011–2013 gives the key arrays.tableA.nst[area=1].periods.2011–2013.n (before, KEY did not match it and the
+      key was left unrendered). CITATION is the one form of a temporary citation, {Author, Year} or several joined by
+      semicolons; hub/check_report.py C34 refuses every other text in braces left in a rendered text, and the checks set
+      aside only this form (before, every text in braces).
 Unchanged: the scalar and meta keys, the selection syntax, the number formats of num() (thousands separator, Unicode
 minus, negative zero written 0) and fill().
 """
@@ -52,8 +57,10 @@ import json
 import math
 import re
 
-KEY = re.compile(r"\{([A-Za-z][\w.]*(?:\[[^\]\s]*\])?(?:\.[\w\-]+)*)\|([^{}\s]+)\}")
-PATH = re.compile(r"arrays\.([\w.]+)\[([^\]]*)\]\.([\w.\-]+)$")
+KEY = re.compile(r"\{([A-Za-z][\w.]*(?:\[[^\]\s]*\])?(?:\.[\w\-–]+)*)\|([^{}\s]+)\}")      # K9: the en dash
+PATH = re.compile(r"arrays\.([\w.]+)\[([^\]]*)\]\.([\w.\-–]+)$")
+_CITE1 = r"[^{}|,;]+,\s*(?:\d{4}[a-z]?|submitted|in press)"
+CITATION = re.compile(r"\{\s*" + _CITE1 + r"(?:\s*;\s*" + _CITE1 + r")*\s*\}")              # K9: {Author, Year}
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December"]
 MONTHS_SV = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november",

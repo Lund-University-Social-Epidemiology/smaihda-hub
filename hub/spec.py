@@ -84,6 +84,14 @@ refuses it with a message that names the question for the user, and run_analysis
   V18. quoted_texts() (v1.3.0, D4 and C1): every text of the spec that a report may write, with its path. Their numbers
       are accepted inside their span only (hub/check_numbers.py, hub/check_report.py), and lock() refuses a text that
       the style checks of the reports refuse (hub/check_report.py text_style()), naming the field and the word.
+      v1.6.0 (task item 1.2; D21 of the plan): in a design with one grouping, text_problems() also applies the terms
+      of C32 (hub/check_report.py one_grouping_terms()) to every quoted text, English and Swedish, so that a text
+      naming the level held at one value is refused at locking, with its question, and warned by stage1, before any
+      estimate; before, the run stopped at C32 of the full report. The citations (CITATION_PATHS: the dataset in both
+      languages and the sources of the benchmark, the breaks, the left-out area-periods and outside_grid) are set
+      aside, since a published title cannot be rewritten; C32 sets aside their rendered text (citation_spans()). In
+      every design, a text in braces that is not a temporary citation is refused too (C34), and
+      tests/unit/test_text_rules.py holds each rule of the reports that reads the text against the locking.
   V19. source.documents (v1.4.0, R3): the files that describe the data, each {path, description, licence} with an
       optional sha256 and url; listed with their SHA-256 in the data report and the analysis log, and copied into the
       package where their licence allows redistribution, otherwise referenced.
@@ -129,6 +137,10 @@ refuses it with a message that names the question for the user, and run_analysis
       (hub/ingest.py complement(); case_measure() names it), for a published share where a higher share is better: the
       analysed case stays the unfavourable one (V2). A complement needs the denominator and a case other than it, both in
       source.measures where the spec lists them; each refusal names its question.
+  V28. period.periods (v1.6.0, task item 1.1; D3 of the plan): a period is written with letters, digits, the hyphen,
+      the en dash and the underscore, the characters that a key of Table A accepts after its selection (hub/keys.py
+      K9). period_problems() refuses any other character (a space, a full stop, a slash) at locking, with its question,
+      and stage1 warns of it; before, such a period left the keys of Table A unrendered.
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -180,6 +192,7 @@ REQUIRED = ["id", "purpose", "level", "report_language", "source", "outcomes", "
             "sociodemographic", "period"]
 ID_RE = re.compile(r"^[A-Z0-9]+-\d{8}-[a-z0-9][a-z0-9-]*$")
 ALIAS_RE = re.compile(r"^[a-z]{2,3}$")
+PERIOD_RE = re.compile(r"^[\w\-–]+$")                                     # V28 (v1.6.0): letters, digits, - – _
 RESERVED_ALIASES = {"sd", "re"}          # sd.labels, sd.words, re.* of the key catalogue (hub/catalogue.py)
 
 
@@ -725,7 +738,8 @@ def package_stem(spec):
 def quoted_texts(spec, lang=None):
     """V18 (v1.3.0, D4 and C1): every text of the spec that a report may write, as (path, text, language). The full
     report writes purpose, source.dataset, .url, .legal_status and .licence (Analysis summary), the outcome label and
-    direction, outside_grid.meaning and .source (Data and strata), report.* and the breaks and left-out area-periods;
+    direction, outside_grid.meaning and .source and the benchmark source (Data and strata, hub/report_full.py; named
+    here from v1.6.0, task item 1.2), report.* and the breaks and left-out area-periods;
     the report sheets the outcome label, the case words, the dataset, report.* and the short breaks and left-out
     area-periods; the tables and figures the outcome label; the data report and the analysis log the outside_grid
     texts, the benchmark source and wording, the breaks and the left-out area-periods. v1.4.0, after the review of
@@ -790,6 +804,9 @@ def quoted_texts(spec, lang=None):
 
 
 WORD_PATHS = re.compile(r"^(?:units\.|area\.(?:label|plural|sv\.|group\.)|period\.)")
+# V18 (v1.6.0, D21): the quoted texts that cite a published title or source, which the terms of one grouping set aside
+CITATION_PATHS = re.compile(r"^(?:source\.(?:sv\.)?dataset|source\.breaks\[\d+\]\.source|exclude_area_periods\[\d+\]"
+                            r"\.source|outcomes\[[^\]]*\]\.(?:benchmark|outside_grid)\.source)$")
 
 
 def quoted_spans(spec):
@@ -801,17 +818,54 @@ def quoted_spans(spec):
                   key=len, reverse=True)
 
 
+def full_stop(t):
+    """v1.6.0 (task item 1.3; D19 and F1 of the plan): the full stop that a report writes after a quoted text inside a
+    sentence, "" where the text ends with its own (hub/report_full.py, hub/build_strata.py; C35)."""
+    return "" if str(t).rstrip().endswith((".", "!", "?")) else "."
+
+
+def citation_spans(spec):
+    """V18 (v1.6.0, D21): the quoted texts of CITATION_PATHS, whitespace collapsed, longest first, which C32
+    (hub/check_report.py check_one_grouping()) removes from a report before it looks for the terms of one grouping."""
+    return sorted({re.sub(r"\s+", " ", t).strip() for p, t, _ in quoted_texts(spec) if CITATION_PATHS.match(p)},
+                  key=len, reverse=True)
+
+
+def period_problems(spec):
+    """V28 (v1.6.0, task item 1.1; D3): each period of period.periods written with letters, digits, the hyphen, the en
+    dash and the underscore only. Returns the problems, each with its question; refused at locking, warned by stage1."""
+    bad = [str(p) for p in (spec.get("period") or {}).get("periods") or [] if not PERIOD_RE.match(str(p))]
+    return [f"period.periods: the period {p!r} holds a character other than a letter, a digit, a hyphen, an en dash or "
+            f"an underscore, which the keys of Table A cannot name. Question for the user: the period written with "
+            f"letters, digits, a hyphen, an en dash or an underscore (for example 2011–2013 or 2025-07)?" for p in bad]
+
+
 def text_problems(spec):
     """C1 (v1.3.0): each quoted text through the style checks of the reports (hub/check_report.py text_style()).
-    Returns the problems, each naming the field and the word."""
+    V18 (v1.6.0, task item 1.2): in a design with one grouping, also through the terms of C32 (one_grouping_terms()),
+    the citations of CITATION_PATHS aside; and in every design through C34, a text in braces that is not a temporary
+    citation (tests/unit/test_text_rules.py holds each rule of the reports against the locking). Returns the problems, each naming the field and the word."""
     from hub import check_report
     e = []
+    terms = {lg: check_report.one_grouping_terms(spec, lg) for lg in ("en", "sv")} if one_grouping(spec) else {}
     for path, t, lg in quoted_texts(spec):
         if path == "source.url":
             continue
         for what, word in check_report.text_style(t, spec, lg):
             e.append(f"{path}: {what} {word!r}. The reports quote this text word for word and refuse it there; rewrite it "
                      f"(docs/reporting_rules.md)")
+        for x in check_report.unrendered(str(t)):                                               # C34 (v1.6.0)
+            e.append(f"{path}: a text in braces {x!r}, which the reports write as it stands and C34 refuses (only a "
+                     f"temporary citation {{Author, Year}} is set aside); rewrite it without the braces")
+        if terms and not CITATION_PATHS.match(path):                                             # D21 (v1.6.0)
+            flat = re.sub(r"\s+", " ", str(t))
+            for pat in terms[lg]:
+                m = re.search(pat, flat)
+                if m:
+                    e.append(f"{path}: a word about the level held at one value or about Questions 2 and 4 in design "
+                             f"{design(spec)}, {m.group(0)!r}. The reports quote this text word for word, and C32 refuses "
+                             f"it there. Question for the user: the text rewritten without it (the reports answer "
+                             f"Questions 2 and 4 with \"Not applicable\" in this design)?")
     return e
 
 
@@ -1260,6 +1314,7 @@ def lock(spec_path, lock_dir=None):
     spec = load(spec_path)
     miss = [x for o in spec["outcomes"] for x in outside_grid_problems(o, at_lock=True)]
     miss += text_problems(spec)                                                           # V18, C1
+    miss += period_problems(spec)                                                         # V28 (v1.6.0)
     if miss:
         raise SpecError("; ".join(miss))
     sha = sha256_file(spec_path)

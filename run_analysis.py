@@ -115,12 +115,14 @@ def check_toolkit(skip_manifest=False, engine_dir=None, manifest_root=None, mani
 # ---- stage 1 ------------------------------------------------------------------------------------------------------------
 def check_data_report(res, path, spec=None):
     """C27 (v1.4.0, B3): the data report calls no total published where the hub built the totals, also after the area
-    word of the specification. A finding stops."""
+    word of the specification. C35 (v1.6.0, task item 1.3): it holds no doubled full stop. A finding stops."""
     from hub import check_report as C
     with open(path, encoding="utf-8") as f:
-        n, lines = C.check_margin_words(res["checks"].get("margins_built") or "published", f.read(), spec)
-    if n:
-        raise RunError("data report: " + "; ".join(x.strip() for x in lines[:-1]))
+        text = f.read()
+    n, lines = C.check_margin_words(res["checks"].get("margins_built") or "published", text, spec)
+    n2, lines2 = C.doubled_stops(text)                                                     # C35 (v1.6.0)
+    if n or n2:
+        raise RunError("data report: " + "; ".join(x.strip() for x in lines[:-1] + lines2[:-1]))
 
 
 def stage1(spec_path, out):
@@ -137,7 +139,7 @@ def stage1(spec_path, out):
         if isinstance(o.get("outside_grid"), dict) and c.get("outside_grid_declared"):      # v1.2.0, item 4 (V13)
             o["outside_grid"]["n"] = c["outside_grid_n"]
             o["outside_grid"]["cases"] = c["outside_grid_cases"]
-    texts = specmod.text_problems(spec)                    # v1.3.0, C1: refused at locking, warned here
+    texts = specmod.text_problems(spec) + specmod.period_problems(spec)    # C1, V28 (v1.6.0): refused at locking
     if texts:
         with open(files["data_report_md"], "a", encoding="utf-8") as f:
             f.write("\n## Texts of the specification\n\nThe reports quote these texts word for word, and the locking "

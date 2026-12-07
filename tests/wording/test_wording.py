@@ -82,6 +82,11 @@ the grid declared), so that their sentences in "Data and strata" are rendered wi
 v1.5.0 (task item c; D5): two more bases, the designs with one grouping (tests/synthetic/make_one.py): design areas and
 design strata over four quarters with masked cells, a benchmark and an area-quarter not reported, so that every sentence
 of the reports with one grouping is rendered with every word set and every count 1.
+v1.6.0 (task item 1.3; #9 b, D19 and F1 of the plan): the source of the benchmark (second_long) written as a sentence
+with its full stop ("The benchmark set by the article.") and as a noun phrase without one, and the reason, the event and
+the meaning (the base with the record fields) without their own, are each written with one full stop in the full
+report and the data report, and no report holds a doubled full stop (C35); clean controls, as the planted errors are in
+tests/planted_errors/.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
 import argparse
@@ -297,6 +302,54 @@ def render(R, spec, out, pid, figures, one=False):
     return tx, sheets
 
 
+def full_stops(bname, spec, res_json, bo, pid, figs):
+    """v1.6.0 (task item 1.3; #9 b, D19 and F1 of the plan): the quoted texts inside a sentence with one full stop each,
+    with and without their own. second_long: the source of the benchmark written as a sentence with its full stop
+    ("The benchmark set by the article.") and as a noun phrase without one. The base with the record fields: the reason
+    of the left-out area-period, the event of a break and the meaning of the units outside the grid without their full
+    stop. The full report, the sheet and the data report hold no doubled full stop (C35). Returns (name, ok, detail)."""
+    sp3, rj = copy.deepcopy(spec), copy.deepcopy(res_json)
+    bad = []
+    if bname == "second_long":
+        i, o = next((i, o) for i, o in enumerate(sp3["outcomes"]) if o.get("benchmark"))
+        variants = ["The benchmark set by the article.", "the national target of the test"]
+    else:
+        variants = [None]
+    for src in variants:
+        want = []
+        if src is not None:
+            o["benchmark"]["source"] = src
+            rj["scalars"][f"{o['alias']}.bm.source"]["value"] = src
+            want.append(f"met at or below it. Source of the benchmark: {src}{'' if src.endswith('.') else '.'} ")
+        else:
+            x = sp3["exclude_area_periods"][0]
+            x["reason"] = x["reason"].rstrip(".")
+            b = sp3["source"]["breaks"][0]
+            b["event"] = b["event"].rstrip(".")
+            og = next(o_["outside_grid"] for o_ in sp3["outcomes"] if o_.get("outside_grid"))
+            og["meaning"] = og["meaning"].rstrip(".")
+            want += [f"Reason: {x['reason']}. Source: ", f"{b['event']}. Source: ", f"{og['meaning']}. Source: "]
+        tx, sheets = render(K.Results(rj, sp3), sp3, bo, pid, figs)
+        if src is None:                                  # the data report reads the breaks from its own record
+            with open(os.path.join(bo, f"{pid}_data_report.json"), encoding="utf-8") as f:
+                rep = json.load(f)
+            for b_ in rep["checks"]["breaks"]:
+                b_["event"] = b_["event"].rstrip(".")
+            tx["data"] = build_strata.data_report_md(sp3, rep)
+        flat = {k_: re.sub(r"\s+", " ", v) for k_, v in tx.items()}
+        bad += [w for w in want if w not in flat["full"]]
+        if src is None:
+            bad += [f"data report: {w}" for w in want[1:] if w not in flat["data"]]
+        texts = dict(full=C.export_text(tx["full"]), data=C.export_text(tx["data"]))
+        texts.update({f"sheet {j + 1}": html.unescape(re.sub(r"<[^>]+>", " ", h)) for j, h in enumerate(sheets)})
+        bad += [f"{k_}: ...{v[max(0, m.start() - 40):m.end()]!r}" for k_, v in texts.items()
+                for m in C.DOUBLE_STOP.finditer(v)]
+    what = ("the source of the benchmark, with and without its own full stop" if bname == "second_long" else
+            "the reason, the event and the meaning without their own full stop")
+    return (f"1.3 ({bname}): {what}, written with one full stop in the full report and the data report, and no doubled "
+            f"full stop in any report (C35)", not bad, "; ".join(bad)[:300])
+
+
 def one_period_spec(d):
     """v1.0.1, request 1: the long table of the second structure restricted to its first quarter, written to d."""
     p = os.path.join(ROOT, "tests", "synthetic", "second_long.yaml")
@@ -395,6 +448,8 @@ def main(argv=None):
             if m:
                 figs.append((m.group(1), m.group(2) if m.group(2) in {o["alias"] for o in spec["outcomes"]} else None,
                              os.path.join(bo, fn)))
+        if bname in ("second_long", "statistical database, months 2 to 5, with the record fields"):   # v1.6.0, 1.3
+            chk(*full_stops(bname, spec, res_json, bo, pid, figs))
         own = []                                                 # the analysis log and HANDOFF.md, with the base's words
         for fn in (f"{pid}_analysis_log.md", "HANDOFF.md"):
             with open(os.path.join(bo, fn), encoding="utf-8") as f:
