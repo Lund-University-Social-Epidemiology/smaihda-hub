@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 860" width="1400" height="860" role="img" aria-labelledby="hub-overview-title hub-overview-desc">
   <title id="hub-overview-title">How the parts fit together</title>
-  <desc id="hub-overview-desc">GitHub holds the two repositories, smaihda-hub and smaihda. Route A is the hub project, with the analysis chat, the build chat and the review chat. Routes B and C run without AI. The requester orders analyses and approves their stops. The maintainer starts builds and reviews, approves STOP A and STOP B, and merges and releases in GitHub.</desc>
+  <desc id="hub-overview-desc">GitHub holds the two repositories, smaihda-hub and smaihda. Route A is a project of Claude Code or of claude.ai, with the analysis chat, the build chat and the review chat, each a thread or a chat of its own; a review ends with its reply and a next-build issue. Routes B and C run without AI. The requester orders analyses and approves their stops. The maintainer starts builds and reviews, approves STOP A and STOP B, and merges and releases in GitHub.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
       <path d="M 0 0 L 12 6 L 0 12 z" fill="#b8b4aa"/>
@@ -26,7 +26,7 @@
   <!-- GitHub -->
   <rect class="box" x="40" y="92" width="1320" height="106" rx="12"/>
   <text class="h2" x="70" y="132">GitHub: smaihda-hub (the hub) and smaihda (the engine)</text>
-  <text class="grey" x="70" y="168">main: the code of the last release · build/v…: the branch of a build · Releases: the versions and their assets · Actions: the tests</text>
+  <text class="grey" x="70" y="168">main: the last release · build/v…: a build · Releases: the versions · Actions: the tests · Issues: next-build, the proposals for a build</text>
 
   <!-- Arrows between GitHub and the chats -->
   <line class="arrow" x1="210" y1="198" x2="210" y2="298" marker-end="url(#arrow)"/>
@@ -40,7 +40,7 @@
 
   <!-- Route A -->
   <rect class="box" x="40" y="300" width="960" height="276" rx="12"/>
-  <text class="h2" x="70" y="530">Route A: an AI assistant in the hub project</text>
+  <text class="h2" x="70" y="530">Route A: an AI assistant in a project of Claude Code or of claude.ai</text>
   <text class="grey" x="70" y="556">with the project instructions, the changelog and the registry</text>
 
   <rect class="box" x="66" y="320" width="290" height="176" rx="10"/>
@@ -61,8 +61,8 @@
   <text class="h3" x="829" y="352" text-anchor="middle">Review chat</text>
   <text class="body" x="829" y="384" text-anchor="middle">Took no part in the work</text>
   <text class="body" x="829" y="406" text-anchor="middle">Checks an analysis or a build</text>
-  <text class="body" x="829" y="428" text-anchor="middle">At STOP B: reads the golden job,</text>
-  <text class="body" x="829" y="450" text-anchor="middle">reruns selected tests</text>
+  <text class="body" x="829" y="428" text-anchor="middle">At STOP B: reads the golden job</text>
+  <text class="body" x="829" y="450" text-anchor="middle">Ends with a reply and an issue</text>
   <text class="faint" x="829" y="472" text-anchor="middle">Read access only</text>
 
   <!-- Routes B and C -->

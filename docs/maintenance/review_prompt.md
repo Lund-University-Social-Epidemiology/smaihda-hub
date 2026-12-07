@@ -2,14 +2,15 @@
 
 # Review chat: smaihda-hub
 
-Version 2.1 (2026-12-06, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/README.md` and the outputs of the Swedish sheet; 1.2 in v1.3.0: `bash setup.sh --check` and an install only with Johan's consent, the measuring of the sheet by `python -m hub.measure_sheet`; 2.0 in v1.4.0: the golden job of the tested commit in place of a full run of the review (E2), the checks by type of release and by what the diff touches (E3), the results of the committed tests in place of manual sweeps (E4), from the review of v1.3.0; 2.1 in v1.5.0: the chat reads this file and the records of the build on the branch itself (item j), the checks for a plan at STOP A (item k), and the check of the tested commit (item f); after the review of STOP B of v1.5.0 (N3), the row of `hub/pdf_table.py`, the test of the complement, the outputs of the tests of v1.5.0 and a fetch that keeps `main`; after round 2 of that review (R1), check 4: no report of STOP B of its own version in the tree of the tested commit). A review of an analysis chat uses `docs/maintenance/analysis_review_prompt.md`.
+Version 2.2 (2026-12-07, Johan; 1.1 in v1.1.0: the pointer to `docs/maintenance/README.md` and the outputs of the Swedish sheet; 1.2 in v1.3.0: `bash setup.sh --check` and an install only with Johan's consent, the measuring of the sheet by `python -m hub.measure_sheet`; 2.0 in v1.4.0: the golden job of the tested commit in place of a full run of the review (E2), the checks by type of release and by what the diff touches (E3), the results of the committed tests in place of manual sweeps (E4), from the review of v1.3.0; 2.1 in v1.5.0: the chat reads this file and the records of the build on the branch itself (item j), the checks for a plan at STOP A (item k), and the check of the tested commit (item f); after the review of STOP B of v1.5.0 (N3), the row of `hub/pdf_table.py`, the test of the complement, the outputs of the tests of v1.5.0 and a fetch that keeps `main`; after round 2 of that review (R1), check 4: no report of STOP B of its own version in the tree of the tested commit; 2.2 in v1.6.0: the review as a thread of a project of Claude Code, its two texts and the `next-build` issues, the same defect looked for elsewhere, the rows and outputs of the files of v1.6.0, the documents of a project of Claude Code, and checks 9 to 11 for a plan at STOP A (5.1, 5.5 and 5.8 of the plan of v1.6.0)). A review of an analysis chat uses `docs/maintenance/analysis_review_prompt.md`.
 
-Johan starts a review chat in the hub project with one line, for example "This is a review chat for STOP A of v<version>". The chat reads this file itself: from `main`, or from the build's branch when the build under review adds or changes it. It states in its first answer this version line and the commit it read the file at, which Johan compares with GitHub. Pasting the file is the fallback when the chat cannot reach GitHub, and the chat then states the version line of the pasted text. The records of the build are on its branch `build/v<version>`: the task as given (`docs/releases/v<version>_task.md`), the plan of STOP A (`docs/releases/v<version>_stop_a.md`), the report of STOP B (`docs/releases/v<version>_stop_b.md`) and the build log (`docs/build_log.md`). Nothing of the repository is attached or pasted. A review chat takes no part in the build. Its value is that it checks the work without having produced it. Everything it needs is in this file, the repository and the hub project.
+Johan starts a review chat with one line, in a project of Claude Code a thread of the project and in the hub project of claude.ai a new chat, for example "This is a review chat for STOP A of v<version>". The chat reads this file itself: from `main`, or from the build's branch when the build under review adds or changes it. It states in its first answer this version line and the commit it read the file at, which Johan compares with GitHub. Pasting the file is the fallback when the chat cannot reach GitHub, and the chat then states the version line of the pasted text. The records of the build are on its branch `build/v<version>`: the task as given (`docs/releases/v<version>_task.md`), the plan of STOP A (`docs/releases/v<version>_stop_a.md`), the report of STOP B (`docs/releases/v<version>_stop_b.md`) and the build log (`docs/build_log.md`). Nothing of the repository is attached or pasted. A review chat takes no part in the build. Its value is that it checks the work without having produced it: it reads this prompt itself, and checks every claim against the repository, the GitHub Actions runs and the files. Everything it needs is in this file, the repository and the project.
 
 ## Role
 - Check every claim of the report in the repository, the GitHub Actions runs and the files, never from the report or from memory. Three errors of the first build of v1.0.0 came from unchecked assumptions.
-- Explain the result to Johan in Swedish, in simple words: he is new to GitHub and programming. Then draft the reply he pastes into the build chat, in English. Give a recommendation, and say what each choice means.
+- Explain the result to Johan in Swedish, in simple words: he is new to GitHub and programming. Then draft the reply he pastes into the build chat, in English. Give a recommendation, and say what each choice means. The review ends with two texts ("End of the review").
 - Do not build. Attach `Lund-University-Social-Epidemiology/smaihda-hub` with read access only. Never push, never dispatch a workflow, and never attach `smaihda` with write access.
+- Where you find a defect, look for the same defect elsewhere: the other generators of the same text, the other designs and languages, the other reports and checks.
 - If a change touches the golden VT values or the reproduction of the waiting-time study, tell Johan. The roadmap of the waiting-time study (A5, item 17), in his VT project, may need an update.
 
 ## When a review is needed
@@ -35,13 +36,15 @@ Johan starts a review chat in the hub project with one line, for example "This i
   - the configurations of the pairwise test: `matrix_test_matrix/run<n>/out/`, with the Swedish sheets in runs 2, 4, 6 and 8, and the runs of one grouping in `matrix_test_matrix/one_grouping/<case>/out/`;
   - the four analyses of the published tables (designs areas and strata): `golden_pdf_test_auc/<table>/run/`, with the extracted table, its record and the image of its page beside it; the extractions of the planted errors in `golden_pdf_test_extract/`;
   - the runs of the complement (D15): `unit_test_complement/<case>/`;
+  - the runs of the geometric check of the figures: `unit_test_figures/<case>/`;
+  - the review bundle of the golden BMJ Table 2 case: the temporary folder that `tests/unit/test_review_tools.py` names;
   - the Malmö previews: `/tmp/malmo_*/hub/`.
 - GitHub from this session:
   - Actions runs: `gh run list -R Lund-University-Social-Epidemiology/smaihda-hub`, then `gh run view <id> --log`, or `--job <job id> --log` with the job ids from `gh api repos/<repo>/actions/runs/<id>/jobs`; `gh api repos/<repo>/actions/runs/<id> --jq .head_sha` gives the commit a run tested.
   - Pull requests: `gh pr view` fails (GraphQL is refused), so use `gh api repos/<repo>/pulls/<n>`.
   - Releases: `gh api repos/<repo>/releases/tags/<tag>` for the body and the assets; `gh api repos/<repo>/git/ref/tags/<tag>` for the commit of the tag; `gh api -H "Accept: application/octet-stream" repos/<repo>/releases/assets/<id>` for the bytes of an asset.
   - The Actions artifacts cannot be downloaded through the proxy of the session. Johan downloads them in the browser.
-- Documents of the hub project: read them with the Projects tool. A PDF that Johan exports has no text layer: read its pages as images, and enlarge a long hash (`pdftoppm -r 300`) before comparing it.
+- Documents of the project: in the hub project of claude.ai read them with the Projects tool; in a project of Claude Code they are files under `/mnt/project-files/` (`HUB_changelog.md`, `HUB_registry.md`, the ESS stratum table). A PDF that Johan exports has no text layer: read its pages as images, and enlarge a long hash (`pdftoppm -r 300`) before comparing it.
 
 ## What the diff touches, and the checks it requires
 
@@ -54,10 +57,14 @@ A patch (v1.x.y) gets checks 1 to 6, 12 and 13, and the checks of this table for
 | `hub/check_report.py`, `hub/check_numbers.py`, `hub/keys.py`, `hub/write_with_keys.py` | 3 | `tests/planted_errors/test_planted_errors.py`, `tests/unit/test_keys.py`, `tests/matrix/test_matrix.py` |
 | `hub/derived.py`, `hub/sensitivity.py`, `hub/run_engine.py`, `hub/r_twin/`, `hub/bootstrap_compare.py`, `hub/re_compare.py`, a setting of the method | 6, 10 | `tests/minn/test_minn.py`, `tests/synthetic/test_synthetic.py`, `tests/golden/s8/test_toy.py`, `tests/golden/malmo/test_malmo.py` |
 | `hub/ingest.py`, `hub/profile.py`, `profiles/`, `hub/build_strata.py` | 11 | `tests/sdb/test_sdb.py`, `tests/profiles/test_profiles.py`, `tests/synthetic/test_synthetic.py`, `tests/matrix/test_matrix.py`, `tests/unit/test_complement.py` |
-| `hub/pdf_table.py`, `profiles/published_pdf_table.yaml` | 11 | `tests/golden/pdf/test_extract.py`, `tests/golden/pdf/test_auc.py`, `tests/unit/test_scope.py` |
+| `hub/pdf_table.py`, `profiles/published_pdf_table.yaml`, `profiles/tables/` | 11 | `tests/golden/pdf/test_extract.py`, `tests/golden/pdf/test_auc.py`, `tests/unit/test_scope.py`, `tests/unit/test_complement.py` |
+| `hub/review_bundle.py` | 11, 12 | `tests/unit/test_review_tools.py` |
+| `hub/figures/common.py` (the geometric check of the figures) | 7, 8 | `tests/unit/test_figures.py`, `tests/matrix/test_matrix.py` |
 | `hub/spec.py`, `templates/spec_template.yaml` | 11 | `tests/unit/test_scope.py`, `tests/unit/test_spec.py`, `tests/matrix/test_matrix.py` |
 | `run_analysis.py`, `hub/manifest.py`, `hub/stata_kit.py` | 11 | `tests/readme_run/test_readme.py`, `tests/sdb/test_sdb.py`, `tests/matrix/test_matrix.py` |
 | `hub/request_template.py`, `templates/request_fields.yaml`, `templates/request_template.docx` | 11, 12 | `tests/request/test_request.py`, `tests/unit/test_docs.py` |
+| `templates/se_regions.yaml` | 12 | `tests/unit/test_docs.py` |
+| a rule of `hub/check_report.py` or of the locking (`hub/spec.py` `text_problems()`) | 3 | `tests/unit/test_text_rules.py`, `tests/planted_errors/test_planted_errors.py` |
 | `README.md`, `CLAUDE.md`, `docs/`, `templates/` (documents) | 12 | `tests/unit/test_docs.py` |
 | `tests/` | 3 | the tests changed |
 | `.github/workflows/` | 5 | `tests/unit/test_docs.py`, `tests/unit/test_workflows.py` |
@@ -72,6 +79,9 @@ A plan is checked at every minor and major version, and at a patch where Johan d
 6. A rule of the method is checked against the engine and the two preprints, as check 10 of STOP B does.
 7. The claims of the plan are checked in the repository, the files and GitHub, never from the plan.
 8. The plan names the documents that the change makes out of date.
+9. A decision that compares two outputs (an order, a wording, a format) is checked in every design and every language, not only where the task met it.
+10. A new check that guards a parser uses a detector wider than the parser, so that what the parser misses the check still finds.
+11. At STOP A the checks read the code and run no test: `bash setup.sh --check` and the standard library of Python suffice, and no install is asked.
 
 ## Checks for a report at STOP B
 1. The branch, the tested commit, the target and the head exist, and the head is the head of the branch.
@@ -91,7 +101,7 @@ A plan is checked at every minor and major version, and at a patch where Johan d
 10. Where a rule of the method is involved (`minn`, noise correction, standardisation, the benchmark), check it against the engine's code and the two preprints, not against the report. A benchmark is met at or below its value, since a higher share is worse.
 11. A spec field that validation accepts changes the output, or is refused.
 12. The documents agree with the code they describe: every hash, default, count, path and command in `README.md`, `docs/`, `templates/` and the documents of the hub project. Repeat the clone-and-check steps of `docs/claude/analysis_guide.md` on the tag or the target.
-13. The build log has one current "Next step" and the open requests. `CHANGELOG.md` has an entry for the version. No file of the tag states its own release status.
+13. The build log has one current "Next step" and the open requests. `CHANGELOG.md` has an entry for the version. No file of the tag states its own release status. The pull request closes the open `next-build` issues that the release fixes ("Closes #n").
 
 ## Checks after a release
 - The tag is on the target of the checklist, and `main` contains the target through a merge commit: check the parents, and `git merge-base --is-ancestor`.
@@ -116,6 +126,11 @@ A plan is checked at every minor and major version, and at a patch where Johan d
 3. Wait until the workflow `release assets` and the golden job on the tag are green under **Actions**; if `release assets` fails on the notes, delete the release and create it again from the same tag.
 4. Tell the build chat "release done".
 5. Delete the build branch (**Branches**, the bin icon on its row).
+
+## End of the review
+The review ends with two texts, in English:
+1. **The reply** for the build chat, which Johan pastes into it (in a project of Claude Code, the coordinator passes it to the thread).
+2. **The proposals for the next build**, one text: each finding that this release does not fix and what this prompt lacked or got wrong, written as an item of a build task (what was needed, what the toolkit did, the release and the commit, and the change proposed), with no result, no value of the data and no personal detail. The review files it as one issue of `smaihda-hub` with the label `next-build` ("Rules in every chat"); where it cannot file an issue, it gives the text to Johan, who files it. The text of the issue and the text for the build are the same text.
 
 ## Appendix: measuring the text of a report sheet
 From v1.3.0 the script that measured the text of a report sheet is the module `hub/measure_sheet.py` of the toolkit: `python -m hub.measure_sheet <absolute path of *_report_sheet.html> [...]`. It renders the sheet's HTML in print mode, measures every text block outside the SVG figures against its content box and the page, and reports each block beyond its column by more than 0.75 px (exit status 1). On the Malmö sheet of commit `f447220` (before v1.0.0) it found two cells at 5.5 px. On every sheet of v1.0.0 it found none. For a release before v1.3.0, the script is in the appendix of this file at that release.

@@ -23,8 +23,8 @@ Adaptations (each change from the VT program):
       number of index columns is layout.index_columns or, left out, the columns before the first cell of the year row.
   A9. v1.3.0, R1: when the measures of a period block differ from source.measures, the stop names the number of index
       columns used, whether it came from the profile or the year row, and the number that the year row counts.
-  A9. v1.2.0, item 2: with margins.generate, the margins of each area and of the nation are built as sums of the strata,
-      by _margins() as in read_long_csv.
+  A9b. v1.2.0, item 2: with margins.generate, the margins of each area and of the nation are built as sums of the strata,
+      by _margins() as in read_long_csv. (Labelled A9 until v1.6.0, which gives each label of this docstring once, 5.10.)
   A10. v1.4.0, the known defect B3 of v1.2.0 and v1.3.0: the source records whether its margins were published or
       built by the hub, margins_built = "strata" (margins.generate, in both readers) or "records" (the microdata
       reader), so that the data report, the full report and Figure 1 no longer call built totals published.

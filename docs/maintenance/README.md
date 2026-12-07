@@ -10,7 +10,7 @@ The diagram is `docs/figures/hub_overview.svg`. A change of the roles, the kinds
 
 ## Three kinds of chat
 
-Each runs in the hub project (`docs/claude/project_instructions.md` are its instructions), or in a project of Claude Code, where `CLAUDE.md` holds the same rules and a review is a session of its own outside the project (`docs/claude/setup_claude_code.md`). The person who starts a new chat says which kind it is and what to do. The chat reads its prompt itself from the repository and states in its first answer the version line of the prompt and the commit it read it at: compare them with the file on GitHub. Pasting the prompt is the fallback when the chat cannot reach GitHub, and the chat then states the version line of the pasted text.
+Each runs in a project of Claude Code, the recommended environment, where `CLAUDE.md` holds the rules and each analysis and each review is a thread of its own (`docs/claude/setup_claude_code.md`), or in the hub project of claude.ai, the alternative for simpler use (`docs/claude/project_instructions.md` are its instructions). A review takes no part in the work it checks: it reads its prompt on `main` itself, checks every claim against the data, the clone and the files, and runs the analysis again from the locked specification. The person who starts a new chat says which kind it is and what to do. The chat reads its prompt itself from the repository and states in its first answer the version line of the prompt and the commit it read it at: compare them with the file on GitHub. Pasting the prompt is the fallback when the chat cannot reach GitHub, and the chat then states the version line of the pasted text.
 
 | Chat | Does | May not |
 |---|---|---|
@@ -25,7 +25,7 @@ In a new chat of the hub project, write which kind of chat it is and give the ta
 ```
 This is a build chat for v<version>. Read the build prompt on main and confirm its version. Task: …
 ```
-Attach the files that the task needs. The build chat reads `docs/maintenance/build_prompt.md` on `main` and states its version line and the commit of `main`. It attaches `smaihda-hub` with push access and works on `build/v<version>`. At STOP A it creates the branch and commits the task as given and the plan (`docs/releases/v<version>_task.md`, `_stop_a.md`), and nothing else, and names the commit. It stops for your approval at STOP A (the plan), at any stop the task names, and at STOP B (the report, committed as `docs/releases/v<version>_stop_b.md` in the checklist commit). A large release is built in packages, each with its own commits, its tests and a golden job on its last commit.
+Attach the files that the task needs. The build chat reads `docs/maintenance/build_prompt.md` on `main` and states its version line and the commit of `main`. It attaches `smaihda-hub` with push access and works on `build/v<version>`. At STOP A it creates the branch and commits the task as given and the plan (`docs/releases/v<version>_task.md`, `_stop_a.md`), and nothing else, and names the commit. It stops for your approval at STOP A (the plan), at any stop the task names, and at STOP B (the report, committed as `docs/releases/v<version>_stop_b.md` in the checklist commit). A large release is built in packages, each with its own commits and its tests, which the build chat runs in its own session with the ESS stratum table; the golden job of GitHub Actions runs on the tested commit and on the tag. The build chat reads the open issues labelled `next-build` with the task.
 
 ## Starting a review chat
 
@@ -33,7 +33,7 @@ A review chat checks the plan of STOP A of every minor and major version, and of
 ```
 This is a review chat for STOP A of v<version>.
 ```
-(or STOP B). The review chat reads `docs/maintenance/review_prompt.md` on `main`, or on the build's branch when the build changes it, and states its version line and commit. It reads the task, the plan or the report and the build log on the branch, so that nothing is attached or pasted. At STOP B it reads the golden job that GitHub Actions ran on the tested commit and runs itself only the three golden ESS tests and the tests that the diff touches; it does not repeat the full suite. The review chat explains its verdict to you in Swedish and drafts the reply that you paste into the build chat, since it has read access only.
+(or STOP B). The review chat reads `docs/maintenance/review_prompt.md` on `main`, or on the build's branch when the build changes it, and states its version line and commit. It reads the task, the plan or the report and the build log on the branch, so that nothing is attached or pasted. At STOP B it reads the golden job that GitHub Actions ran on the tested commit and runs itself only the three golden ESS tests and the tests that the diff touches; it does not repeat the full suite. The review chat explains its verdict to you in Swedish and ends with two texts: the reply that you paste into the build chat, since it has read access only, and the proposals for the next build, which it files as a `next-build` issue.
 
 ## Starting a review of an analysis
 
@@ -41,13 +41,13 @@ When an analysis chat reaches the STOP of stage 1, or has built its package (in 
 ```
 This is a review chat for an analysis. Read the analysis review prompt on main and confirm its version.
 ```
-The chat reads `docs/maintenance/analysis_review_prompt.md` on `main` and states its version line and commit. Attach the report of the analysis chat and the files that it sent and named: at the STOP of stage 1 the request, the data file, the specification given to stage 1, the draft specification, the data report and any profile file; when the package is built the request, the data file, the package and the registry row (in mode exceptions, with the files of stage 1). The review comes before the package is delivered and before the row is added to `claude/HUB_registry.md`. The review chat explains its verdict to you and drafts the reply that you paste into the analysis chat.
+The chat reads `docs/maintenance/analysis_review_prompt.md` on `main` and states its version line and commit. In a project of Claude Code the coordinator starts it as a thread with the folder of the delivery connected. Attach the report of the analysis chat and the files that it sent and named, gathered by `python -m hub.review_bundle`: at the STOP of stage 1 the request, the data file, the specification given to stage 1, the draft specification, the data report and any profile file; when the package is built the request, the data file, the package and the registry row (in mode exceptions, with the files of stage 1). The review comes before the package is delivered and before the row is added to `claude/HUB_registry.md`. The review chat explains its verdict to you and ends with two texts: the reply that you paste into the analysis chat, and the proposals for the next build, which it files as a `next-build` issue (or gives to you where it cannot file one).
 
 ## The order of a release
 
 1. **STOP A.** The build chat commits the task and its plan on the branch and reports; a review chat checks the plan there (always for a minor or a major version); you approve it or change it.
 2. **The stops of the task.** For example STOP S of v1.1.0, the Swedish report sheet.
-3. **STOP B.** The build chat runs every test on the tested commit while the golden job of GitHub Actions runs on the same commit, checks the tested commit (`python -m hub.manifest --tested <SHA>`), makes the records commit (the target of the release) and the checklist commit with the report of STOP B, opens a draft pull request, and reports.
+3. **STOP B.** The build chat runs every test on the tested commit in its session while the golden job of GitHub Actions runs on the same commit, checks the tested commit (`python -m hub.manifest --tested <SHA>`), makes the records commit (the target of the release) and the checklist commit with the report of STOP B, opens a draft pull request that closes the `next-build` issues of the release ("Closes #n"), and reports.
 4. **The review.** A review chat checks the report; you bring its verdict back to the build chat.
 5. **The merge and the release.** You merge the pull request with a merge commit (the only merge the repository allows) and create the release on the target, following `docs/releases/v<version>_checklist.md`, made from `docs/maintenance/release_checklist.md`.
 6. **"Release done".** You say so in the build chat, or in a new build chat that reads the build log first.

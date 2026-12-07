@@ -62,6 +62,8 @@ swatch of the share in the legend of the sheet has the colour of the dots of the
 is found (F3).
 v1.6.0 (task item 2.3; D6): every run, whose source is not a published PDF, dates the source "extracted" in the full
 report and the data report and "extract of" on the English sheet ("uttag" on the Swedish one), never "downloaded".
+v1.6.0 (5.10; n2 of round 2 of the review of STOP B of v1.5.0): the planted check of F1 asserts that it ran: in design
+areas at level publication the caption of Figure S9 that it replaces stands in the full report, and the check ran once.
 Run: python tests/matrix/test_matrix.py [--out <folder>]
 """
 import argparse
@@ -523,6 +525,8 @@ def main(argv=None):
         sw_ = m.group(1) if m else None
         return len(dots) == 1 and sw_ in dots, f"panel {sorted(dots)}, legend {sw_}"
 
+    f1_ran = []
+
     def one_wording(sx, o, what, full):
         """The review of STOP B of v1.5.0, F1: check_wording() on the full report and the English sheet of each run of one
         grouping (check_wording_sv() on a Swedish sheet), with the sentence of a8b3da5 planted in the caption of Figure S9
@@ -542,6 +546,12 @@ def main(argv=None):
         chk(f"{what}: the wording of the full report and the sheets (check_wording, check_wording_sv)", nf == 0,
             "; ".join(x for _, ls in wr for x in ls if not x.startswith("wording"))[:600])
         new = f"joins the observed share and the shrunken prediction of the same {specmod.group_words(sx)[0]}."
+        if sx["design"] == "areas" and sx.get("level") == "publication":
+            # v1.6.0 (5.10; n2 of round 2 of the review of STOP B of v1.5.0): the planted check must run where the
+            # caption stands, so that a changed caption fails here instead of leaving the check out
+            chk(f"{what}: the caption of Figure S9 that the planted check of F1 replaces stands in the full report",
+                new in full, "the caption was not found, so the planted check of F1 would not run")
+            f1_ran.append(new in full)
         if sx["design"] == "areas" and new in full:
             G = specmod.group_words(sx)[0]
             n_p, ls = C.check_wording(sx, full.replace(new, f"joins the values of a {G}.", 1), strata, aside)
@@ -593,6 +603,9 @@ def main(argv=None):
                     ok, f"{ran} {nr} {fl}")
             except Exception as e:                                   # noqa: BLE001
                 chk(f"design {name}, {periods} periods: the run passes every check", False, str(e)[:300])
+
+    chk("v1.6.0 (5.10, n2): the planted check of F1 (the caption of Figure S9 in design areas at level publication) ran",
+        f1_ran == [True], f"{f1_ran}")
 
     # v1.5.0: the sheets of one grouping with two and three outcomes, measured by hub/measure_sheet.py (build prompt: a change
     # of the report sheet is measured on the sheets with two or three outcomes)

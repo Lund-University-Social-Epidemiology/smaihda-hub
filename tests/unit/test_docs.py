@@ -65,7 +65,7 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    as the fallback, the build prompt commits the task and the plan at STOP A, the review prompt clones the branch at
    STOP A, check 2 of the review prompt and step 3 of the release checklist name the report of STOP B, and each prompt
    has its version line (j; a planted error for each); the review prompt has the section "Checks for a plan at STOP A"
-   with its eight checks (k; planted: the section removed); step 1 of the release checklist runs the check of the
+   with its eight checks, eleven from v1.6.0 (k; planted: the section removed); step 1 of the release checklist runs the check of the
    tested commit and updates the date of the CHANGELOG.md entry of a tested commit made again (f; planted: each
    removed). Round 2 of the review of STOP B of v1.5.0 (R1): a tested commit made again after a review starts from the
    head of the earlier round and leaves out its checklist and its report of STOP B, in step 1 of the release checklist,
@@ -78,6 +78,12 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    two_level only." (4.7), each with a planted removal; templates/se_regions.yaml holds the 21 Swedish regions with unique
    county codes and letters and their source, equal to area.categories of the golden BMC Table 5 and BMJ Table 2
    specifications (4.5; planted: a code given twice, a letter changed).
+14. v1.6.0, package 5: no current document sends a review outside the project (5.1; planted, the sentence of v1.5.0);
+   the setup script of the cloud environment in docs/claude/setup_claude_code.md installs the packages that setup.sh
+   installs with apt (5.3; planted, a package removed from either); the rule of the next-build issues stands in both
+   files of the rules, both review prompts end with the two texts, and the build prompt reads the issues in step 2 and
+   closes them by its pull request (5.5; each planted removed); the analysis guide has a version line (5.6; planted,
+   removed). Check k counts eleven checks for a plan at STOP A from v1.6.0 (D23).
 Run: python tests/unit/test_docs.py
 """
 import copy
@@ -773,7 +779,7 @@ pl = {
     "a review prompt whose setup does not clone at STOP A": stop_files_problems(BP, RP.replace("At STOP A and at STOP B, clone", "Clone", 1), RCL),
     "a check 2 without the report of STOP B": stop_files_problems(BP, RP.replace("only in the checklist, the report of STOP B (`docs/releases/v<version>_stop_b.md`) and the build log", "only in the checklist and the build log", 1), RCL),
     "a step 3 of the release checklist without it": stop_files_problems(BP, RP, RCL.replace(", the report of STOP B `docs/releases/v<version>_stop_b.md`", "", 1)),
-    "a prompt without its version line": version_line_problems({"review_prompt.md": re.sub(r"^Version 2\.1 \(", "Revision (", RP, flags=re.M)}),
+    "a prompt without its version line": version_line_problems({"review_prompt.md": re.sub(r"^Version \d+\.\d+ \(", "Revision (", RP, flags=re.M)}),
 }
 check("j, planted errors: " + ", ".join(pl) + " are each found", all(len(v) >= 1 for v in pl.values()),
       {k: v for k, v in pl.items() if not v})
@@ -785,12 +791,12 @@ def stop_a_checks_problems(rp):
     if not m:
         return ["the review prompt has no section Checks for a plan at STOP A"]
     n = len(re.findall(r"^\d+\. ", m.group(1), re.M))
-    return [] if n == 8 else [f"Checks for a plan at STOP A holds {n} checks, not 8"]
+    return [] if n == 11 else [f"Checks for a plan at STOP A holds {n} checks, not 11"]   # 8, and 9 to 11 from v1.6.0 (D23)
 
 
 k0 = stop_a_checks_problems(RP)
 k1 = stop_a_checks_problems(re.sub(r"^## Checks for a plan at STOP A\n.*?(?=^## )", "", RP, flags=re.M | re.S))
-check("k: the review prompt has the section Checks for a plan at STOP A with its eight checks (clean control)",
+check("k: the review prompt has the section Checks for a plan at STOP A with its eleven checks (clean control)",
       not k0, "; ".join(k0))
 check("k, planted error: the review prompt without the section is found",
       k1 == ["the review prompt has no section Checks for a plan at STOP A"], "; ".join(k1))
@@ -947,6 +953,95 @@ r_let["regions"][9]["short"] = "L"
 rg1, rg2 = region_problems(r_dup, {}), region_problems(r_let, GOLDEN_REGION_SPECS)
 check("v1.6.0 (4.5), planted errors: a county code given twice, and a letter changed (Skåne as L), are each found",
       any("given twice" in x for x in rg1) and len(rg2) == 2 and all("differ" in x for x in rg2), "; ".join(rg1 + rg2))
+
+# ---- 14. v1.6.0, package 5: the documents and the way of working ---------------------------------------------------------
+SETUP_CC = readf("docs", "claude", "setup_claude_code.md")
+SETUP_SH = readf("setup.sh")
+OUTSIDE_DOCS = {"CLAUDE.md": CMD, "docs/claude/project_instructions.md": PI, "docs/claude/setup_claude_code.md": SETUP_CC,
+                "docs/maintenance/README.md": MREADME, "docs/claude/analysis_guide.md": GUIDE,
+                "docs/maintenance/review_prompt.md": RP, "docs/maintenance/analysis_review_prompt.md": ARP,
+                "docs/user_guide.md": UG}
+
+
+def outside_problems(texts):
+    """5.1 (#9 i): a review runs in a thread of the project; a document that sends it outside the project is found."""
+    return [f"{n}: '{m.group(0)}'" for n, t in texts.items()
+            for m in re.finditer(r"[^.\n]*\boutside the project\b[^.\n]*", t)]
+
+
+o0 = outside_problems(OUTSIDE_DOCS)
+o1 = outside_problems({"planted": "- **A review** is a session of its own outside the project, which took no part in the "
+                                  "work."})
+check("v1.6.0 (5.1): no current document sends a review outside the project (clean control), and the sentence of v1.5.0, "
+      "planted, is found", not o0 and len(o1) == 1, "; ".join(o0 + o1)[:400])
+
+
+def apt_packages(text):
+    """The packages of every apt-get install of a text, in order of appearance, as a set."""
+    out = set()
+    for m in re.finditer(r"apt-get install[^\n]*?--no-install-recommends ([^\n]+)", text):
+        out |= {w for w in m.group(1).split() if re.fullmatch(r"[a-z0-9][a-z0-9.+-]+", w)}
+    return out
+
+
+def setup_script_problems(doc, sh):
+    """5.3 (R6): the setup script of the cloud environment installs the packages that setup.sh installs with apt."""
+    a, b = apt_packages(doc), apt_packages(sh)
+    return [] if a and a == b else [f"the setup script of the environment installs {sorted(a)}, setup.sh {sorted(b)}"]
+
+
+e0 = setup_script_problems(SETUP_CC, SETUP_SH)
+e1 = setup_script_problems(SETUP_CC.replace(" fonts-crosextra-carlito", "", 1), SETUP_SH)
+e2 = setup_script_problems(SETUP_CC, SETUP_SH.replace(" poppler-utils", "", 1))
+check(f"v1.6.0 (5.3): the setup script of the cloud environment in docs/claude/setup_claude_code.md installs the packages "
+      f"that setup.sh installs ({', '.join(sorted(apt_packages(SETUP_SH)))}) (clean control)", not e0, "; ".join(e0))
+check("v1.6.0 (5.3), planted errors: a package removed from the setup script of the environment, and one removed from "
+      "setup.sh, are each found", len(e1) == 1 and len(e2) == 1, "; ".join(e1 + e2))
+
+TWO_TEXTS = ("1. **The reply**", "2. **The proposals for the next build**", "label `next-build`")
+
+
+def issue_rule_problems(cmd, pi, rp, arp, bp):
+    """5.5 (#9 m and n; D16; R11): the rule of the next-build issues in both files of the rules, the two texts in the end
+    of both review prompts, the issues read in step 2 of the build prompt and closed by its pull request."""
+    probs = []
+    for n, t in (("CLAUDE.md", cmd), ("docs/claude/project_instructions.md", pi)):
+        r = rules_section(t) or ""
+        if "label `next-build`" not in r or "gives the text to Johan, who files it" not in r:
+            probs.append(f"{n}: the rules do not hold the next-build issue")
+    for n, t in (("review_prompt.md", rp), ("analysis_review_prompt.md", arp)):
+        m = re.search(r"^## End of the review\n(.*?)(?=^## |\Z)", t, re.M | re.S)
+        if not m or not all(w in m.group(1) for w in TWO_TEXTS):
+            probs.append(f"{n}: the end of the review does not give the two texts")
+    st2 = re.search(r"^2\. Read in this order:.*$", bp, re.M)
+    if not st2 or "labelled `next-build`" not in st2.group(0):
+        probs.append("build prompt: step 2 does not read the open next-build issues")
+    if "\"Closes #n\"" not in bp:
+        probs.append("build prompt: the pull request does not close the next-build issues")
+    return probs
+
+
+i0 = issue_rule_problems(CMD, PI, RP, ARP, BP)
+pl5 = {
+    "the rule removed from CLAUDE.md": issue_rule_problems(CMD.replace("label `next-build`", "label", 1), PI, RP, ARP, BP),
+    "the rule removed from the project instructions": issue_rule_problems(CMD, PI.replace("gives the text to Johan, who "
+                                                                                          "files it", "", 1), RP, ARP, BP),
+    "the second text removed from the review prompt": issue_rule_problems(CMD, PI, RP.replace(
+        "2. **The proposals for the next build**", "2. The rest", 1), ARP, BP),
+    "the second text removed from the analysis review prompt": issue_rule_problems(CMD, PI, RP, ARP.replace(
+        "2. **The proposals for the next build**", "2. The rest", 1), BP),
+    "the issues removed from step 2 of the build prompt": issue_rule_problems(CMD, PI, RP, ARP, BP.replace(
+        "labelled `next-build`", "", 1)),
+}
+check("v1.6.0 (5.5): the rule of the next-build issues stands in both files of the rules, both review prompts end with "
+      "the two texts, and the build prompt reads the issues in step 2 and closes them by its pull request (clean control)",
+      not i0, "; ".join(i0))
+check("v1.6.0 (5.5), planted errors: " + ", ".join(pl5) + " are each found", all(len(v) == 1 for v in pl5.values()),
+      {k: v for k, v in pl5.items() if len(v) != 1})
+g0 = version_line_problems({"analysis_guide.md": GUIDE})
+g1_ = version_line_problems({"analysis_guide.md": re.sub(r"^Version \d+\.\d+ \(", "Revision (", GUIDE, flags=re.M)})
+check("v1.6.0 (5.6): the analysis guide has a version line of the form of the prompts (clean control), and a guide without "
+      "it, planted, is found", not g0 and len(g1_) == 1, "; ".join(g0 + g1_))
 
 n_ok = sum(ok for _, ok, _ in results)
 for name, ok, d in results:
