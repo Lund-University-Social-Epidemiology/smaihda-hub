@@ -28,6 +28,8 @@ Deviations in package e (build prompt, "Change only what the task asks"). Two de
 
 After the first tested commit `b31fa2f` (USER procedure, build prompt: a failure is fixed before the work goes on): a run of BMC Table 5 at level publication in development stopped at C32, since Table S1 of design areas named the A-SD strata and the strata in its rows. `BuilderOne.tableS1()` now names the groups in the rows, the section rows and the note (T22, the label of package e renamed from T20, which v1.4.0 already used), C32 refuses the rows of Table S1 that name the strata in design areas (planted in `tests/planted_errors/`), and the runs of `tests/matrix/` over four quarters are at level publication, so that Tables SI-5 and S1, Figure S9 and the Stata kit of one grouping are run by a committed test. The tested commit was made again, and the local run and the golden job of `b31fa2f` were not used.
 
+Release (build prompt, Release, steps 1 and 2): the tested commit `a8b3da5`; `python -m hub.manifest --tested` 0 problems. Every test run on it locally with the ESS stratum table and a clean working tree, 31 of 31 passed, none skipped, the stress test included (`TEST_REPORT.md`). The golden job on it, run 47720065085 with `head_sha` the tested commit, passed: the fast job 20 of 20, the golden job 28 passed and the three ESS tests skipped without the table, the stress test 6 of 6. The golden jobs of package e (47718026506 on `c75454e`) and of `b31fa2f` passed. A one-off comparison, not committed: the golden VT and Malmö cases and the synthetic long table run with a clone of the tag `v1.4.0` and with the tested commit give equal values in every JSON output and byte-equal PNG figures, and their reports differ only in the version and commit of the toolkit.
+
 ## Requests for later versions
 
 Found in v1.5.0 (build chat 14), not changed:
@@ -48,4 +50,4 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-07, build chat 14): packages a to f committed; next, the release of v1.5.0 (VERSION, CHANGELOG, CITATION.cff, .zenodo.json), the tested commit with the golden job and the full local run, the records commit, the checklist commit with the report of STOP B, and a draft pull request into `main`.
+State (2026-12-07, build chat 14): the tested commit `a8b3da5` and the records commit, the target of v1.5.0; next, the checklist commit with the report of STOP B, a draft pull request into `main`, and the review of STOP B.
