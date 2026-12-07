@@ -74,14 +74,14 @@ def refused(name, s, tmp, must):
 
 
 def layout_pdf(name, work):
-    """The work folder of a golden PDF spec: the PDF in input/, the table profile, the CSV and the record of the
-    extraction, and the spec (as tests/golden/pdf/test_auc.py lays it out)."""
+    """The work folder of a golden PDF spec: the PDF in input/, the CSV and the record of the extraction with the
+    approved table profile of profiles/tables/ (read by name from v1.6.0), and the spec (as tests/golden/pdf/test_auc.py
+    lays it out)."""
     os.makedirs(os.path.join(work, "input"), exist_ok=True)
     s = yaml.safe_load(open(os.path.join(GPDF, "specs", name + ".yaml"), encoding="utf-8"))
     pdf = os.path.join(work, "input", os.path.basename(s["source"]["pdf_table"]["pdf"]))
     shutil.copy2(os.path.join(GPDF, "input", os.path.basename(pdf)), pdf)
-    shutil.copy2(os.path.join(GPDF, name + ".yaml"), os.path.join(work, name + ".yaml"))
-    PT.extract(pdf, os.path.join(work, name + ".yaml"), work, stem=name)
+    PT.extract(pdf, name, work, stem=name)
     sp = os.path.join(work, "spec.yaml")
     shutil.copy2(os.path.join(GPDF, "specs", name + ".yaml"), sp)
     return sp

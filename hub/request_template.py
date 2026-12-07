@@ -25,6 +25,12 @@ of its answers. From it:
              its default in another design is an error; a published table (data.pdf_*) needs its DOI, page and number
              together; a form of an earlier release, which lacks the rows marked new_in, is read with the default
              design, two_level, and the answers say so under _notes.
+             v1.6.0 (form version 4; chat 2, c; #9 l; D9): every content control is locked against deletion
+             (w:lock sdtLocked), so that an answer typed over a grey field stays inside its control. Where a text
+             field is missing all the same (a form of version 3, or a lock removed), the error says that its grey
+             field was deleted and that the answer belongs inside it, and quotes the text left in its cell
+             (answer_cells(), the only place that reads a cell by its label), for the analysis chat to confirm with
+             the requester; nothing is read from that text. A form of version 3 is read as before.
 
 The specification stays in English: the analysis chat writes it from the answers and the data
 (docs/claude/analysis_guide.md). The requester's name, organisation, email and date are returned, and written in no
@@ -52,6 +58,7 @@ FIXED_DATE = (2026, 12, 4, 0, 0, 0)
 TYPES = ("text", "list", "date", "choice", "multi")
 LABEL_W, FIELD_W = 3345, 6293                                    # twentieths of a point, as in the form of 2026-12-05
 UNCHECKED, CHECKED = "☐", "☒"
+LOCK = "sdtLocked"                       # v1.6.0 (form version 4; D9): a content control that cannot be deleted
 GREY, RED, NAVY, FIELD_FILL, BOX_FILL = "595959", "C00000", "1F3864", "F2F5F9", "E8EEF6"
 
 
@@ -203,7 +210,8 @@ class _Ids:
 
 def _text_control(key, alias, shown, ids, multiline=True):
     pr = [_el("w:alias", {"w:val": alias}), _el("w:tag", {"w:val": key}), _el("w:id", {"w:val": ids.next()}),
-          _el("w:showingPlcHdr"), _el("w:text", {"w:multiLine": "1"} if multiline else None)]
+          _el("w:lock", {"w:val": LOCK}), _el("w:showingPlcHdr"),
+          _el("w:text", {"w:multiLine": "1"} if multiline else None)]
     return _el("w:sdt", None, [_el("w:sdtPr", None, pr), _el("w:sdtContent", None, [_run(shown, style="PlaceholderText")])])
 
 
@@ -213,7 +221,8 @@ def _checkbox(tag, alias, checked, ids):
                                   _w14("uncheckedState", {"val": "2610", "font": "MS Gothic"})])
     font = _el("w:rPr", None, [_el("w:rFonts", {"w:ascii": "MS Gothic", "w:eastAsia": "MS Gothic", "w:hAnsi": "MS Gothic",
                                                 "w:hint": "eastAsia"})])
-    pr = [font, _el("w:alias", {"w:val": alias}), _el("w:tag", {"w:val": tag}), _el("w:id", {"w:val": ids.next()}), box]
+    pr = [font, _el("w:alias", {"w:val": alias}), _el("w:tag", {"w:val": tag}), _el("w:id", {"w:val": ids.next()}),
+          _el("w:lock", {"w:val": LOCK}), box]
     return _el("w:sdt", None, [_el("w:sdtPr", None, pr),
                                _el("w:sdtContent", None, [_run(CHECKED if checked else UNCHECKED, fonts="MS Gothic")])])
 
@@ -466,9 +475,31 @@ def controls(docx_path):
                 t = "".join(x.text or "" if x.tag == f"{{{W}}}t" else "\n"
                             for x in p.iter(f"{{{W}}}t", f"{{{W}}}br", f"{{{W}}}cr"))
                 lines += t.split("\n")
-        out.append({"tag": get("tag") or None, "alias": get("alias"), "box": box,
+        out.append({"tag": get("tag") or None, "alias": get("alias"), "box": box, "lock": get("lock"),
                     "placeholder": pr is not None and pr.find("w:showingPlcHdr", ns) is not None,
                     "text": "\n".join(lines).strip()})
+    return out
+
+
+def answer_cells(docx_path):
+    """v1.6.0 (form version 4; D9): (label, text of the answer cell) of each row of the form, in the order of the
+    document; the label is the first paragraph of the left cell, without the red *. Used only to quote, in the
+    error of a field whose control was deleted, what was typed in its cell; an answer is never read from it."""
+    from lxml import etree
+    with zipfile.ZipFile(docx_path) as z:
+        root = etree.fromstring(z.read("word/document.xml"))
+    ns = {"w": W}
+    text = lambda el: "".join(x.text or "" for x in el.iter(f"{{{W}}}t"))
+    out = []
+    for tr in root.iter(f"{{{W}}}tr"):
+        tcs = tr.findall("w:tc", ns)
+        if len(tcs) != 2:
+            continue
+        ps = tcs[0].findall("w:p", ns)
+        if not ps:
+            continue
+        label = text(ps[0]).rstrip(" *").strip()
+        out.append((label, " ".join(text(p) for p in tcs[1].findall(".//w:p", ns)).strip()))
     return out
 
 
@@ -497,6 +528,12 @@ def parse(docx_path, path=FIELDS):
             seen[c["tag"]] = c
     by_key = {f["key"]: f for f in fields}
     answers, ticked, filled = {}, {}, {}
+    _cells = []
+
+    def cells():
+        if not _cells:
+            _cells.extend(answer_cells(docx_path) or [("", "")])
+        return _cells
     # v1.5.0 (form version 3): a form of an earlier release lacks the rows marked new_in; it is read with the default
     # design, and the missing rows are not errors
     older = not any(t.startswith("analysis.design=") for t in seen)
@@ -536,7 +573,14 @@ def parse(docx_path, path=FIELDS):
             if skip_missing(f):
                 answers[f["key"]] = None
                 continue
-            errors.append(f"{_name(f)}: the field is missing from the document")
+            same = [g for g in fields if g.get("label") == f.get("label") and g["type"] not in ("choice", "multi")]
+            rows_ = [t for lab, t in cells() if lab == f.get("label")]
+            i_ = same.index(f) if f in same else 0
+            cell = rows_[i_] if i_ < len(rows_) else ""
+            errors.append(f"{_name(f)}: the field is missing from the document: its grey field was deleted, and the answer "
+                          f"belongs inside it" + (f". The text left in its cell reads {cell!r}; question for the requester: "
+                                                   f"is this the answer?" if cell else "; fill in a fresh copy of the request "
+                                                   f"template"))
             continue
         v = text_value(f)
         filled[f["key"]] = v is not None

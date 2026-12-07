@@ -132,6 +132,10 @@ refuses it with a message that names the question for the user, and run_analysis
       (locked with the spec), the table profile (its SHA-256 locked with the spec by lock()), the record of the
       extraction, and the DOI, the page and the number of the table, which must equal those of the table profile.
       stage1 and run read the table again and stop where the CSV differs from it (hub/build_strata.py B28).
+      v1.6.0 (4.4; D11, R2): source.pdf_table.profile is read by the rule of is_path() (hub/pdf_table.py
+      resolve_profile()): a path for a drafted profile beside the specification, a name for an approved profile of
+      profiles/tables/; a name not there is refused, and the SHA-256 of the PDF must equal the pdf_sha256 of the profile
+      where it names one.
   V27. outcomes[].case_from (v1.5.0, D15; Johan, 2026-12-06): published (default), the count of outcomes[].case as the
       source publishes it, or complement, the denominator minus that count, which the reader forms row by row
       (hub/ingest.py complement(); case_measure() names it), for a published share where a higher share is better: the
@@ -141,6 +145,11 @@ refuses it with a message that names the question for the user, and run_analysis
       the en dash and the underscore, the characters that a key of Table A accepts after its selection (hub/keys.py
       K9). period_problems() refuses any other character (a space, a full stop, a slash) at locking, with its question,
       and stage1 warns of it; before, such a period left the keys of Table A unrendered.
+  V29. outcomes[].denominator_definition (v1.6.0, task item 4.3; chat 2, e; D10): the denominator in words, a noun
+      phrase as the source defines it, optional, from the row Denominator of the request; outcomes[].denominator stays
+      the measure of the data. A text in quoted_texts(), so that the style rules and C32 apply to it at locking; a
+      value that is not a text is refused with its question. The full report writes "Denominator: <text>." in the
+      definition of the outcome in the Analysis summary (F29).
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -550,16 +559,25 @@ def pdf_table_problems(spec, base_dir=".", data=True):
         e.append(f"source.pdf_table: unknown field(s) {extra}; the fields are {', '.join(PDF_TABLE_KEYS)}")
     if e or not data:
         return e
+    from hub import pdf_table as PT
     path = lambda x: x if os.path.isabs(x) else os.path.join(base_dir, x)
-    for k in ("pdf", "profile", "record"):
-        if not os.path.exists(path(t[k])):
+    try:                                                                                  # v1.6.0, 4.4 (D11)
+        prof_path = PT.resolve_profile(t["profile"], base_dir)
+    except PT.PdfTableError as x:
+        return [f"source.pdf_table.profile: {x}"]
+    for k, fp in (("pdf", path(t["pdf"])), ("profile", prof_path), ("record", path(t["record"]))):
+        if not os.path.exists(fp):
             e.append(f"source.pdf_table.{k}: file not found: {t[k]}")
     if e:
         return e
     if sha256_file(path(t["pdf"])) != t["sha256"]:
         e.append(f"source.pdf_table.pdf {t['pdf']}: SHA-256 differs from the spec")
-    with open(path(t["profile"]), encoding="utf-8") as f:
+    with open(prof_path, encoding="utf-8") as f:
         prof = yaml.safe_load(f) or {}
+    if prof.get("pdf_sha256") and prof["pdf_sha256"] != t["sha256"]:                     # v1.6.0, 4.4 (D11)
+        e.append(f"source.pdf_table.sha256 differs from the pdf_sha256 of the table profile {t['profile']}, which was made "
+                 f"for another PDF. Question for the user: is this the publication, and the version of it, that the "
+                 f"request names?")
     for k in ("doi", "page", "table"):
         if str(prof.get(k)) != str(t.get(k)):
             e.append(f"source.pdf_table.{k} {t.get(k)!r} differs from the table profile ({prof.get(k)!r}). Question for "
@@ -771,6 +789,7 @@ def quoted_texts(spec, lang=None):
         pre = f"outcomes[{o.get('alias', i)}]"
         add(f"{pre}.label", o.get("label"), "en")
         add(f"{pre}.direction", o.get("direction"), "en")
+        add(f"{pre}.denominator_definition", o.get("denominator_definition"), "en")     # V29 (v1.6.0)
         for n_ in ("singular", "plural"):
             add(f"{pre}.case_words.{n_}", (o.get("case_words") or {}).get(n_), "en")
             add(f"{pre}.case_words.sv.{n_}", ((o.get("case_words") or {}).get("sv") or {}).get(n_), "sv")
@@ -1017,6 +1036,10 @@ def validate(spec, base_dir=".", data=True):
                     "published share within 90 days)? Where the source publishes only the favourable count, the hub forms "
                     "the unfavourable case as the denominator minus it: outcomes[].case_from: complement (V27)")
         e.extend(case_from_problems(o, spec["source"].get("measures")))                     # V27 (v1.5.0, D15)
+        dd = o.get("denominator_definition")                                                   # V29 (v1.6.0, D10)
+        if dd is not None and (not isinstance(dd, str) or not dd.strip()):
+            e.append(f"outcome {o.get('alias')}: denominator_definition must be a text, the denominator in words as the "
+                     f"source defines it. Question for the user: how does the source define the denominator?")
         bm = o.get("benchmark")                                                             # V6
         if bm is not None:
             pre = f"outcome {o.get('alias')}: benchmark"
@@ -1336,8 +1359,8 @@ def lock(spec_path, lock_dir=None):
                profile=profmod.record(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path))))   # V12
     pt = spec["source"].get("pdf_table")                                                  # V26 (v1.5.0)
     if pt:
-        base = os.path.dirname(os.path.abspath(spec_path))
-        pp = pt["profile"] if os.path.isabs(pt["profile"]) else os.path.join(base, pt["profile"])
+        from hub import pdf_table as PT
+        pp = PT.resolve_profile(pt["profile"], os.path.dirname(os.path.abspath(spec_path)))   # v1.6.0, 4.4
         rec["pdf_table"] = dict(profile=pt["profile"], profile_sha256=sha256_file(pp), pdf_sha256=pt["sha256"])
     out = lock_path(spec_path, lock_dir)
     with open(out, "w", encoding="utf-8") as f:
@@ -1365,10 +1388,12 @@ def check_lock(spec_path, lock_dir=None):
         raise SpecError(f"the spec was changed after locking: SHA-256 {sha} differs from {rec['spec_sha256']}")
     check_profile_lock(spec_path, rec)
     if rec.get("pdf_table"):                                                              # V26 (v1.5.0)
-        base = os.path.dirname(os.path.abspath(spec_path))
-        pp = rec["pdf_table"]["profile"]
-        pp = pp if os.path.isabs(pp) else os.path.join(base, pp)
-        if not os.path.exists(pp) or sha256_file(pp) != rec["pdf_table"]["profile_sha256"]:
+        from hub import pdf_table as PT
+        try:                                                                              # v1.6.0, 4.4
+            pp = PT.resolve_profile(rec["pdf_table"]["profile"], os.path.dirname(os.path.abspath(spec_path)))
+        except PT.PdfTableError:
+            pp = None
+        if not pp or not os.path.exists(pp) or sha256_file(pp) != rec["pdf_table"]["profile_sha256"]:
             raise SpecError(f"the table profile {rec['pdf_table']['profile']} was changed after locking, or is missing")
     return rec
 

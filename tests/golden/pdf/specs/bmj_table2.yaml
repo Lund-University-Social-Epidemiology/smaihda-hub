@@ -1,8 +1,8 @@
-# Specification of the golden case of BMJ Table 2 (tests/golden/pdf/README.md): the 21 regions of Table 2 of Merlo J, Öberg J, et al.
-# BMJ Open 2023;13:e063117, doi:10.1136/bmjopen-2022-063117, CC BY 4.0, read from the PDF by hub/pdf_table.py. The table
-# counts the patients who used statins, where a higher share is better, so the analysed case is its complement, the
-# patients who did not (case_from complement, D15). test_auc.py lays out a work folder with the PDF in input/, the
-# table profile, and the CSV and record of the extraction, and runs stage 1 and the run from this file there (v1.5.0).
+# Specification of the golden case of BMJ Table 2 (tests/golden/pdf/README.md): the 21 regions of Table 2 of Merlo J,
+# Öberg J, et al. BMJ Open 2023;13:e063117, doi:10.1136/bmjopen-2022-063117, CC BY 4.0, read from the PDF by
+# hub/pdf_table.py. The table counts the patients who used statins, where a higher share is better, so the analysed case
+# is its complement, the patients who did not (case_from complement, D15). test_auc.py lays out a work folder with the
+# PDF in input/ and the CSV and record of the extraction, and runs stage 1 and the run from this file there (v1.5.0).
 id: PDF-20261206-bmj-t2
 design: areas
 purpose: >-
@@ -27,7 +27,7 @@ source:
   pdf_table:
     pdf: input/bmjopen-2022-063117.pdf
     sha256: dabc1a8795cf41e52d27e556f8075ec36e5d275cef4556babbf8900bf1d7fc7c
-    profile: bmj_table2.yaml
+    profile: bmj_table2                      # v1.6.0 (4.4): the approved profile of profiles/tables/, by name
     record: bmj_table2_extraction.json
     doi: 10.1136/bmjopen-2022-063117
     page: 7

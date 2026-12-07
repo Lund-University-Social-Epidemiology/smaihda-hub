@@ -27,6 +27,10 @@ of v1.5.0 (V150_CSV, the SHA-256 of each CSV written by hub/pdf_table.py of v1.5
 v1.6.0 (task items 2.2 and 2.3; #9 g, G7, R10, D6): the data report of BMJ Tables 2 and 3, built by hub/build_strata.py
 from the golden specifications, writes no "Title: ." or "Footer: ." for the CSV, writes the size of the smallest area
 or stratum with the word of the unit, not "n =", and dates the source "downloaded"; planted, "n =" in that row is found.
+v1.6.0 (4.4; D11, R2): the four table profiles are approved profiles of profiles/tables/, read by name, each with the
+SHA-256 of its PDF, and the record of each clean extraction says so; a name reads the approved profile and never a file
+of the same name beside the specification, and a path reads that file. Planted: a name not in profiles/tables/, an
+approved profile with the PDF of the other article, and an approved profile without pdf_sha256 each stop.
 Run: python tests/golden/pdf/test_extract.py [--out <folder>]
 """
 import argparse
@@ -55,7 +59,12 @@ TABLES = [("bmj_table2", BMJ, 21, None), ("bmj_table3", BMJ, 24, {"sex": 2, "age
 
 
 def profile(name):
-    return os.path.join(HERE, f"{name}.yaml")
+    """v1.6.0 (4.4): the four table profiles are approved profiles of profiles/tables/, read by name."""
+    return name
+
+
+def profile_file(name):
+    return os.path.join(ROOT, "profiles", "tables", f"{name}.yaml")
 
 
 def planted(name, pdf, out, change, page=None):
@@ -102,8 +111,7 @@ def data_report(name, pdf, work):
     hub/build_strata.py (stage 1, no R) in a folder laid out as tests/golden/pdf/test_auc.py lays it out."""
     os.makedirs(os.path.join(work, "input"), exist_ok=True)
     shutil.copy2(pdf, os.path.join(work, "input", os.path.basename(pdf)))
-    shutil.copy2(profile(name), os.path.join(work, name + ".yaml"))
-    PT.extract(os.path.join(work, "input", os.path.basename(pdf)), os.path.join(work, name + ".yaml"), work, stem=name)
+    PT.extract(os.path.join(work, "input", os.path.basename(pdf)), profile(name), work, stem=name)
     sp = os.path.join(work, "spec.yaml")
     shutil.copy2(os.path.join(HERE, "specs", name + ".yaml"), sp)
     _, _, files = build_strata.run(sp, os.path.join(work, "stage1"))
@@ -251,7 +259,7 @@ def main(argv=None):
                    os.path.join(out, "clean", "bmj_table2_extraction.json"), os.path.join(work, "reread2"))
     chk("planted error: a changed PDF is found by its SHA-256", len(r2) == 1 and "SHA-256 differs" in r2[0], r2)
     bad = os.path.join(work, "bad_profile.yaml")
-    with open(profile("bmj_table2"), encoding="utf-8") as f:
+    with open(profile_file("bmj_table2"), encoding="utf-8") as f:
         txt = f.read()
     with open(bad, "w", encoding="utf-8") as f:
         f.write(txt + "rows: 21\n")
@@ -260,6 +268,45 @@ def main(argv=None):
         chk("planted error: an unknown field of the table profile is refused", False, "loaded")
     except PT.PdfTableError as e:
         chk("planted error: an unknown field of the table profile is refused", "unknown field rows" in str(e), str(e))
+
+    # v1.6.0 (4.4; D11, R2): the approved table profiles of profiles/tables/
+    names = PT.approved_names()
+    chk("v1.6.0 (4.4): the four table profiles are approved profiles of profiles/tables/, each with the SHA-256 of its "
+        "PDF, and the record of each clean extraction says so", names == sorted(n for n, *_ in TABLES)
+        and all(len(PT.load_profile(n).get("pdf_sha256") or "") == 64 for n in names)
+        and all(r["profile"].get("approved") is True for r in recs.values()), f"{names}")
+    beside = os.path.join(work, "beside")
+    os.makedirs(beside, exist_ok=True)
+    with open(os.path.join(beside, "bmj_table2.yaml"), "w", encoding="utf-8") as f:
+        f.write(txt.replace("page: 7", "page: 8"))
+    chk("v1.6.0 (4.4): a name reads the approved profile, never a file of the same name beside the specification, and "
+        "a path reads that file", PT.resolve_profile("bmj_table2", beside) == profile_file("bmj_table2")
+        and PT.resolve_profile("bmj_table2.yaml", beside) == os.path.join(beside, "bmj_table2.yaml"))
+    for what, pdf_, name_, must in (
+            ("a name that is not an approved profile of profiles/tables/", BMJ, "bmj_table9",
+             "is not an approved profile of profiles/tables/"),
+            ("an approved profile with the PDF of the other article (BMJ Table 2 on the BMC PDF)", BMC, "bmj_table2",
+             "differs from that of the PDF of the table profile bmj_table2.yaml")):
+        try:
+            PT.extract(pdf_, name_, os.path.join(work, "approved"), stem="planted_approved")
+            chk(f"v1.6.0 (4.4) planted error: {what} stops the extraction", False, "extracted")
+        except PT.PdfTableError as e:
+            chk(f"v1.6.0 (4.4) planted error: {what} stops the extraction", must in str(e)
+                and not os.path.exists(os.path.join(work, "approved", "planted_approved.csv")), str(e)[:300])
+    nosha = os.path.join(work, "nosha")
+    os.makedirs(nosha, exist_ok=True)
+    with open(os.path.join(nosha, "bmj_table2.yaml"), "w", encoding="utf-8") as f:
+        f.write("\n".join(x for x in txt.split("\n") if not x.startswith("pdf_sha256:")))
+    real_tables = PT.TABLES
+    PT.TABLES = nosha
+    try:
+        PT.load_profile("bmj_table2")
+        chk("v1.6.0 (4.4) planted error: an approved profile without pdf_sha256 is refused", False, "loaded")
+    except PT.PdfTableError as e:
+        chk("v1.6.0 (4.4) planted error: an approved profile without pdf_sha256 is refused", "pdf_sha256 missing" in str(e),
+            str(e)[:300])
+    finally:
+        PT.TABLES = real_tables
 
     n_ok = sum(ok for _, ok, _ in res)
     for name, ok, d in res:

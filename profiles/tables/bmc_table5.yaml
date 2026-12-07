@@ -1,0 +1,22 @@
+# The table profile of Table 5 of Öberg et al., BMC Health Serv Res 2025;25:1144 (hub/pdf_table.py): 21 regions in the
+# left column of page 8. The table prints no total: n and P stand in the row Total of Table 4 (page 7, a space between
+# thousands), and N in the heading of Table 4 (a comma). CC BY 4.0. An approved profile of profiles/tables/ (v1.6.0,
+# 4.4), read by name by the golden tests of tests/golden/pdf/.
+# pdf_sha256: the SHA-256 of the PDF that this profile reads; the extraction stops on another PDF.
+pdf_sha256: e57bd3943ae8e34ea8f6dbe6b5ead70e75ab788cfd2546ee304fdf777ee1d426
+doi: 10.1186/s12913-025-13335-y
+page: 8
+table: 5
+grouping: areas
+crop: [0, 0, 300, 794]
+start: "Table 5 Number"
+end: "Area under the ROC"
+columns: [n, N, P]
+thousands: " "
+thousands_from: 5
+area: region
+total:
+  label: Total
+  n: {page: 7, crop: [0, 0, 300, 794], line: "Total", after: "Total", before: "(", thousands: " "}
+  P: {page: 7, crop: [0, 0, 300, 794], line: "Total", after: "(", before: "%)"}
+  N: {page: 7, crop: [0, 0, 300, 794], line: "among", after: "among", before: "individuals", thousands: ","}

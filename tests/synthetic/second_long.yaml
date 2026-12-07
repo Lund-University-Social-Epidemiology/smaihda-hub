@@ -21,6 +21,7 @@ outcomes:
     label: Event
     case: cases
     denominator: total
+    denominator_definition: persons of the population of the area in the quarter   # V29 (v1.6.0), invented for the test
     direction: A case is a person with the event. A higher share is worse.
     higher_is_worse: true
     case_words: {singular: event, plural: events}

@@ -1233,7 +1233,8 @@ def published_table(spec, base, outdir):
     path = lambda x: x if os.path.isabs(x) else os.path.join(base, x)
     f0 = spec["source"]["files"][0]["path"]
     work = os.path.join(outdir, f"{spec['id']}_published_table_reread")
-    stops = pdf_table.reread(path(t["pdf"]), path(t["profile"]), path(f0), path(t["record"]), work)
+    stops = pdf_table.reread(path(t["pdf"]), pdf_table.resolve_profile(t["profile"], base), path(f0), path(t["record"]),
+                             work)                                         # v1.6.0, 4.4: a name or a path (D11)
     with open(path(t["record"]), encoding="utf-8") as f:
         rec = json.load(f)
     img = os.path.join(work, "reread_page.png")

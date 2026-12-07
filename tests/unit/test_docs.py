@@ -71,6 +71,13 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    head of the earlier round and leaves out its checklist and its report of STOP B, in step 1 of the release checklist,
    in release step 1 of the build prompt and its version line, and in check 4 of the review prompt and its version line,
    and the table of mistakes has a row for a record of an earlier round in the tag (planted: each removed).
+13. v1.6.0, package 4: the help of the fields of a published PDF in templates/request_fields.yaml names what the
+   request needs (the publisher of the article, not the journal; the table and the article without a semicolon; the page
+   counted from the first page of the file; where the total stands; the date the PDF was downloaded, printed in its
+   margin) (4.2), and the help of the four fields of Appendix B that apply only in design two_level begins "Design
+   two_level only." (4.7), each with a planted removal; templates/se_regions.yaml holds the 21 Swedish regions with unique
+   county codes and letters and their source, equal to area.categories of the golden BMC Table 5 and BMJ Table 2
+   specifications (4.5; planted: a code given twice, a letter changed).
 Run: python tests/unit/test_docs.py
 """
 import copy
@@ -158,6 +165,9 @@ def rule_holds(field, text):
         swapped = dict(sp, sociodemographic=[sp["sociodemographic"][1], sp["sociodemographic"][0]])
         none_ = len(swapped["sociodemographic"][0]["categories"]) != 2 and S.twin_dimension(swapped) == (None, "DEFAULT")
         return text == "the first dimension when it has two categories, otherwise none" and first2 and none_
+    if field == "outcomes[].denominator_definition":                           # v1.6.0, V29 (D10): optional, no default
+        raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
+        return text == "none" and all("denominator_definition" not in o for o in S.with_defaults(raw)["outcomes"])
     return False
 
 
@@ -844,6 +854,99 @@ r1 = r1_prompt_problems(BP.replace(" " + RULE_R1, "", 1).replace("leaves out the
                                    "of its own version", 1).replace("check 4: no report of STOP B", "", 1))
 check("R1, planted errors: the rule removed from the build prompt and from its version line, and the report of STOP B "
       "removed from check 4 of the review prompt and from its version line, are each found", len(r1) == 4, "; ".join(r1))
+
+# ---- 13. v1.6.0, package 4: the help of the request and the regions ----------------------------------------------------
+REQ_FIELDS = yaml.safe_load(open(os.path.join(ROOT, "templates", "request_fields.yaml"), encoding="utf-8"))
+PDF_POINTS = {                                   # 4.2 (chat 2, d; #9 l; comment 1 of #9): what the request needs of a PDF
+    "data.publisher": ("the publisher of the article, not the journal",),
+    "data.dataset": ("the table and the article", "without a semicolon"),
+    "data.pdf_page": ("counted from the first page of the file",),
+    "data.pdf_total": ("where the total stands in the publication",),
+    "data.extract_date": ("the date the PDF was downloaded", "printed in its margin"),
+}
+TWO_LEVEL_ONLY = ("figures.examples", "figures.order", "area.group", "twin_dimension")   # 4.7 (D15)
+
+
+def request_helps(req):
+    return {f["key"]: f.get("help") or "" for part in req["parts"] for f in part.get("rows", [])
+            if isinstance(f, dict) and "key" in f}
+
+
+def pdf_help_problems(req):
+    h = request_helps(req)
+    return [f"{k}: the help does not say '{w}'" for k, ws in PDF_POINTS.items() for w in ws if w not in h.get(k, "")]
+
+
+def two_level_problems(req):
+    h = request_helps(req)
+    return [f"{k}: the help does not begin 'Design two_level only.'" for k in TWO_LEVEL_ONLY
+            if not h.get(k, "").startswith("Design two_level only.")]
+
+
+def planted_help(req, key, old, new):
+    r = copy.deepcopy(req)
+    for part in r["parts"]:
+        for f in part.get("rows", []):
+            if isinstance(f, dict) and f.get("key") == key:
+                f["help"] = f["help"].replace(old, new, 1)
+    return r
+
+
+hp = pdf_help_problems(REQ_FIELDS)
+check(f"v1.6.0 (4.2): the help of the fields of a published PDF names what the request needs, the publisher of the "
+      f"article, the table and the article without a semicolon, the page of the file, where the total stands and the "
+      f"date the PDF was downloaded ({sum(len(w) for w in PDF_POINTS.values())} points; clean control)", not hp,
+      "; ".join(hp))
+hp1 = pdf_help_problems(planted_help(REQ_FIELDS, "data.publisher", ", not the journal", ""))
+hp2 = pdf_help_problems(planted_help(REQ_FIELDS, "data.pdf_page", ", counted from the first page of the file", ""))
+check("v1.6.0 (4.2), planted errors: the help of the publisher without 'not the journal', and of the page without "
+      "'counted from the first page of the file', are each found", len(hp1) == 1 and len(hp2) == 1,
+      "; ".join(hp1 + hp2))
+tp = two_level_problems(REQ_FIELDS)
+check("v1.6.0 (4.7): the help of the four fields of Appendix B that apply only in design two_level (example areas, the "
+      "order of categories, the group of areas to colour, the dimension of the pair) says so (clean control)", not tp,
+      "; ".join(tp))
+tp1 = two_level_problems(planted_help(REQ_FIELDS, "area.group", "Design two_level only.", ""))
+check("v1.6.0 (4.7), planted error: the help of the group of areas to colour without 'Design two_level only.' is found",
+      len(tp1) == 1, "; ".join(tp1))
+
+REGIONS = yaml.safe_load(open(os.path.join(ROOT, "templates", "se_regions.yaml"), encoding="utf-8"))
+
+
+def region_problems(regions, specs):
+    """4.5 (D12): 21 regions with unique codes and letters, equal to area.categories of each golden specification."""
+    rows = regions["regions"]
+    probs = []
+    if len(rows) != 21:
+        probs.append(f"{len(rows)} regions, not 21")
+    for fld in ("code", "short", "label"):
+        vals = [r[fld] for r in rows]
+        dup = sorted({str(v) for v in vals if vals.count(v) > 1})
+        if dup:
+            probs.append(f"the {fld} {', '.join(dup)} given twice")
+    if not regions.get("source"):
+        probs.append("no source of the identifiers")
+    want = [(r["label"], r["code"], r["short"]) for r in rows]
+    for name, sp in specs.items():
+        got = [(c["label"], c["code"], c["short"]) for c in sp["area"]["categories"]]
+        if got != want:
+            probs.append(f"{name}: area.categories differ from the list ({sorted(set(got) ^ set(want))[:2]})")
+    return probs
+
+
+GOLDEN_REGION_SPECS = {n: yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "pdf", "specs", n), encoding="utf-8"))
+                       for n in ("bmc_table5.yaml", "bmj_table2.yaml")}
+rg = region_problems(REGIONS, GOLDEN_REGION_SPECS)
+check("v1.6.0 (4.5): templates/se_regions.yaml holds the 21 Swedish regions with unique county codes and letters and the "
+      "source of these identifiers, equal to area.categories of the golden BMC Table 5 and BMJ Table 2 specifications "
+      "(clean control)", not rg, "; ".join(rg))
+r_dup = copy.deepcopy(REGIONS)
+r_dup["regions"][3]["code"] = r_dup["regions"][2]["code"]
+r_let = copy.deepcopy(REGIONS)
+r_let["regions"][9]["short"] = "L"
+rg1, rg2 = region_problems(r_dup, {}), region_problems(r_let, GOLDEN_REGION_SPECS)
+check("v1.6.0 (4.5), planted errors: a county code given twice, and a letter changed (Skåne as L), are each found",
+      any("given twice" in x for x in rg1) and len(rg2) == 2 and all("differ" in x for x in rg2), "; ".join(rg1 + rg2))
 
 n_ok = sum(ok for _, ok, _ in results)
 for name, ok, d in results:

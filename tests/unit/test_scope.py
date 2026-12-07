@@ -30,6 +30,8 @@ single stratum and H6; in two_level no dimension; an unknown design. V3 refuses 
 two_level and in areas, and its message points to design strata (adjustment 5).
 V26: a spec of design areas with the published table of BMJ Table 2 (tests/golden/pdf/) loads; a SHA-256 of the PDF
 that differs, none, a DOI that differs from the table profile, and a table of areas in design strata are refused.
+v1.6.0 (4.4; D11): the table profile is the approved profile bmj_table2 of profiles/tables/, given by name; a name not
+there, and the PDF of the other article with that profile, are refused.
 v1.6.0, V28 (task item 1.1; D3): a period with a space, a full stop or a slash is refused at locking with its question;
 2011–2013, 2025-07, cross-section, 2026_Q1, 2026 and the periods of the golden VT and Malmö specs pass.
 v1.6.0, task item 1.2 (D21): in a design with one grouping, a quoted text naming the level held at one value is refused
@@ -205,10 +207,10 @@ def main():
     # ---- V26 (v1.5.0): source.pdf_table --------------------------------------------------------------------------
     from hub import pdf_table as PT
     gpdf = os.path.join(ROOT, "tests", "golden", "pdf")
-    rec = PT.extract(os.path.join(gpdf, "input", "bmjopen-2022-063117.pdf"), os.path.join(gpdf, "bmj_table2.yaml"),
+    rec = PT.extract(os.path.join(gpdf, "input", "bmjopen-2022-063117.pdf"), "bmj_table2",       # v1.6.0, 4.4: by name
                      os.path.join(tmp, "pdf"), stem="bmj_table2")
     pt0 = {"pdf": os.path.join(gpdf, "input", "bmjopen-2022-063117.pdf"), "sha256": rec["pdf"]["sha256"],
-           "profile": os.path.join(gpdf, "bmj_table2.yaml"), "record": os.path.join(tmp, "pdf", "bmj_table2_extraction.json"),
+           "profile": "bmj_table2", "record": os.path.join(tmp, "pdf", "bmj_table2_extraction.json"),
            "doi": "10.1136/bmjopen-2022-063117", "page": 7, "table": 2}
     s26 = areas_base()
     s26["source"]["pdf_table"] = dict(pt0)
@@ -223,7 +225,13 @@ def main():
             ("no SHA-256 of the PDF", lambda t: t.pop("sha256"), areas_base, "source.pdf_table.sha256 missing"),
             ("a DOI that differs from the table profile", lambda t: t.update(doi="10.1186/s12913-025-13335-y"), areas_base,
              "source.pdf_table.doi"),
-            ("a table of areas in design strata", lambda t: None, strata_base, "the table profile reads grouping 'areas'")):
+            ("a table of areas in design strata", lambda t: None, strata_base, "the table profile reads grouping 'areas'"),
+            ("v1.6.0 (4.4): a table profile named that is not an approved profile of profiles/tables/",
+             lambda t: t.update(profile="bmj_table9"), areas_base, "is not an approved profile of profiles/tables/"),
+            ("v1.6.0 (4.4): the PDF of another article with an approved profile",
+             lambda t: t.update(pdf=os.path.join(gpdf, "input", "s12913-025-13335-y.pdf"),
+                                sha256=PT.sha256_file(os.path.join(gpdf, "input", "s12913-025-13335-y.pdf"))),
+             areas_base, "differs from the pdf_sha256 of the table profile bmj_table2")):
         sx = base_()
         sx["source"]["pdf_table"] = dict(pt0)
         change(sx["source"]["pdf_table"])
@@ -373,6 +381,23 @@ def main():
         msg = str(e)
     res.append(("C1 planted: the number word 'one' in outcomes[].outside_grid.source stops the locking with the path and "
                 "the word", "outside_grid.source: a number word 'one'" in msg, msg[:200]))
+    # V29 (v1.6.0, task item 4.3; D10): the definition of the denominator, a quoted text checked at locking
+    for what, bad, mark in (("a number word", "persons of the two quarters", "a number word 'two'"),
+                            ("a semicolon", "persons of the area; the quarter", "a semicolon")):
+        s = copy.deepcopy(vt)
+        s["outcomes"][0]["denominator_definition"] = bad
+        p_ = os.path.join(tmp, "v29.yaml")
+        with open(p_, "w", encoding="utf-8") as f:
+            yaml.safe_dump(s, f, sort_keys=False, allow_unicode=True)
+        try:
+            specmod.lock(p_, tmp)
+            msg = ""
+        except specmod.SpecError as e:
+            msg = str(e)
+        res.append((f"V29 planted: {what} in outcomes[].denominator_definition stops the locking with the path and the "
+                    f"finding", "denominator_definition" in msg and mark in msg, msg[:200]))
+    refused("V29 a denominator_definition that is not a text refused",
+            lambda s: s["outcomes"][0].update(denominator_definition=["contacts"]), "denominator_definition must be a text")
     clean = []
     for sp_ in (VT, MALMO, os.path.join(ROOT, "tests", "synthetic", "second_long.yaml"),
                 os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")):

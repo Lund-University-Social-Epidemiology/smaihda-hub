@@ -675,8 +675,12 @@ def build_package(spec, spec_path, out, log, decisions=None):
             files.append(os.path.join("data", n))
         pt = spec["source"].get("pdf_table")                                              # v1.5.0, V26 (B28)
         if pt:
+            from hub import pdf_table as PTm
             for k in ("pdf", "profile", "record"):
-                p = pt[k] if os.path.isabs(pt[k]) else os.path.join(base, pt[k])
+                if k == "profile":                     # v1.6.0, 4.4: a name of profiles/tables/ or a path (D11)
+                    p = PTm.resolve_profile(pt[k], base)
+                else:
+                    p = pt[k] if os.path.isabs(pt[k]) else os.path.join(base, pt[k])
                 shutil.copy2(p, os.path.join(pk, "data", os.path.basename(p)))
                 files.append(os.path.join("data", os.path.basename(p)))
             img = f"{pid}_published_table.png"

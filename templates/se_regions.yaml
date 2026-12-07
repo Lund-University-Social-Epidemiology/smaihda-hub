@@ -1,0 +1,35 @@
+# The 21 Swedish regions (län), for area.categories of a specification (v1.6.0, chat 2, g2; D12). The analysis chat
+# copies the rows it needs into area.categories and writes each label as the source writes it, so that the data and
+# the labels agree; the codes and letters are official identifiers, not data.
+#   code:  the county code (länskod) of Statistics Sweden, "Län och kommuner i kodnummerordning"
+#          (https://www.scb.se/hitta-statistik/regional-statistik-och-kartor/regionala-indelningar/lan-och-kommuner/lan-och-kommuner-i-kodnummerordning/),
+#          written without its leading zero, as the golden specifications write it
+#   short: the county letter (länsbeteckning) of Kungörelse (1973:105) om länsbeteckningar, last amended by SFS 1997:810
+#   label: the name of the region without "län" or "Region", as the golden specifications write it
+# Checked by tests/unit/test_docs.py against area.categories of tests/golden/pdf/specs/bmc_table5.yaml and
+# bmj_table2.yaml.
+source: >-
+  Statistics Sweden, Län och kommuner i kodnummerordning (county codes); Kungörelse (1973:105) om länsbeteckningar,
+  last amended by SFS 1997:810 (county letters)
+regions:
+  - {label: Stockholm, code: 1, short: AB}
+  - {label: Uppsala, code: 3, short: C}
+  - {label: Södermanland, code: 4, short: D}
+  - {label: Östergötland, code: 5, short: E}
+  - {label: Jönköping, code: 6, short: F}
+  - {label: Kronoberg, code: 7, short: G}
+  - {label: Kalmar, code: 8, short: H}
+  - {label: Gotland, code: 9, short: I}
+  - {label: Blekinge, code: 10, short: K}
+  - {label: Skåne, code: 12, short: M}
+  - {label: Halland, code: 13, short: N}
+  - {label: Västra Götaland, code: 14, short: O}
+  - {label: Värmland, code: 17, short: S}
+  - {label: Örebro, code: 18, short: T}
+  - {label: Västmanland, code: 19, short: U}
+  - {label: Dalarna, code: 20, short: W}
+  - {label: Gävleborg, code: 21, short: X}
+  - {label: Västernorrland, code: 22, short: Y}
+  - {label: Jämtland, code: 23, short: Z}
+  - {label: Västerbotten, code: 24, short: AC}
+  - {label: Norrbotten, code: 25, short: BD}

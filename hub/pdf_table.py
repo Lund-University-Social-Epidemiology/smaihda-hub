@@ -4,7 +4,13 @@ of the hub (v1.5.0, task item d; D8 and D9 of the plan, the findings a to d of t
 adjustments 6 and 7 of round 2).
 
 The table profile, a short YAML file beside the specification that the analysis chat drafts and the requester
-approves with it, says where the table is and how its rows read. It holds no code and no number of the table:
+approves with it, says where the table is and how its rows read. It holds no code and no number of the table.
+v1.6.0 (4.4; chat 2, g1; D11, R2): an approved table profile stands in profiles/tables/ and carries pdf_sha256, the
+SHA-256 of the PDF it reads; the extraction stops on another PDF. A profile is given by the rule of is_path() of
+hub/profile.py (resolve_profile()): a value that ends in .yaml or .yml or holds a slash is the path of a file, any other
+value the name of an approved profile, so that a file beside the specification never stands in for an approved profile
+of the same name; a name not in profiles/tables/ stops. Its fields:
+  pdf_sha256              the SHA-256 of the PDF (required in profiles/tables/, optional in a drafted profile)
   doi, page, table        the DOI, the page of the PDF file (1 is the first) and the number of the table
   grouping                areas | strata: the design of the analysis (hub/spec.py, V25)
   crop                    [x, y, width, height] in points of the page (optional): the part of the page that holds the
@@ -49,7 +55,8 @@ Outputs, in the folder given: <stem>.csv, <stem>_extraction.json (the SHA-256 of
 DOI, the page, the table, the version of poppler, each row with its printed strings and the roundings its printed
 percentage matches, the characters replaced, the lines skipped and the result of each check) and <stem>_page.png (the page, cropped as the profile says).
 
-Run: python -m hub.pdf_table extract --pdf <file.pdf> --profile <table profile.yaml> --out <folder> [--stem <name>]
+Run: python -m hub.pdf_table extract --pdf <file.pdf> --profile <name of profiles/tables/, or table profile.yaml>
+     --out <folder> [--stem <name>]
 """
 import argparse
 import csv
@@ -68,7 +75,9 @@ import yaml
 
 GROUPINGS = ("areas", "strata")
 PROFILE_KEYS = {"doi", "page", "table", "grouping", "crop", "start", "end", "columns", "thousands", "thousands_from",
-                "area", "dimensions", "group_rows", "label_split", "total", "margin", "measures", "note"}
+                "area", "dimensions", "group_rows", "label_split", "total", "margin", "measures", "note", "pdf_sha256"}
+HUB_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TABLES = os.path.join(HUB_ROOT, "profiles", "tables")     # v1.6.0 (4.4): the approved table profiles
 TOTAL_ITEM_KEYS = {"page", "crop", "line", "after", "before", "thousands", "thousands_from"}
 
 
@@ -91,19 +100,49 @@ def poppler_version():
 
 
 # ---- the profile ------------------------------------------------------------------------------------------------------
+def approved_names():
+    """The names of the approved table profiles of profiles/tables/."""
+    return sorted(f[:-5] for f in os.listdir(TABLES) if f.endswith(".yaml")) if os.path.isdir(TABLES) else []
+
+
+def is_approved(path):
+    """True for a file of profiles/tables/."""
+    return os.path.dirname(os.path.abspath(path)) == os.path.abspath(TABLES)
+
+
+def resolve_profile(value, base_dir=None):
+    """v1.6.0 (4.4; D11, R2): the file of a table profile, by the rule of is_path() of hub/profile.py: a value that ends
+    in .yaml or .yml or holds a slash is the path of a file, absolute or from base_dir (the folder of the specification);
+    any other value is the name of an approved profile of profiles/tables/. A name not there stops."""
+    from hub import profile as profmod
+    v = str(value)
+    if profmod.is_path(v):
+        return v if os.path.isabs(v) else os.path.normpath(os.path.join(base_dir or os.getcwd(), v))
+    if not re.fullmatch(r"[a-z0-9_]+", v) or not os.path.exists(os.path.join(TABLES, f"{v}.yaml")):
+        raise PdfTableError(f"the table profile {v!r} is not an approved profile of profiles/tables/ (approved: "
+                            f"{', '.join(approved_names()) or 'none'}). Give the name of an approved profile, or the path of "
+                            f"a drafted profile file ending in .yaml, for the requester to approve with the specification")
+    return os.path.join(TABLES, f"{v}.yaml")
+
+
 def load_profile(path):
+    path = resolve_profile(path)
     with open(path, encoding="utf-8") as f:
         p = yaml.safe_load(f)
-    probs = profile_problems(p)
+    probs = profile_problems(p, approved=is_approved(path))
     if probs:
         raise PdfTableError(f"table profile {path}: " + "; ".join(probs))
     return p
 
 
-def profile_problems(p):
+def profile_problems(p, approved=False):
     if not isinstance(p, dict):
         return ["the table profile is not a mapping"]
     e = [f"unknown field {k}" for k in sorted(set(p) - PROFILE_KEYS)]
+    if "pdf_sha256" in p and not re.fullmatch(r"[0-9a-f]{64}", str(p["pdf_sha256"])):
+        e.append("pdf_sha256 must be the SHA-256 of the PDF, 64 hexadecimal digits")
+    elif approved and "pdf_sha256" not in p:
+        e.append("pdf_sha256 missing: an approved table profile of profiles/tables/ names the SHA-256 of its PDF")
     for k in ("doi", "page", "table", "grouping", "start", "end", "columns", "thousands", "total"):
         if k not in p:
             e.append(f"{k} missing")
@@ -318,14 +357,22 @@ def read_total_item(pdf, item, name):
 def extract(pdf, profile_path, out, stem=None):
     """Reads the table, checks it, and writes the CSV, the record and the image of the page. Returns the record.
     Raises PdfTableError, with nothing written but the record of the failed checks, when a check fails."""
+    profile_path = resolve_profile(profile_path)
     prof = load_profile(profile_path)
     stem = stem or os.path.splitext(os.path.basename(profile_path))[0]
+    pdf_sha = sha256_file(pdf)
+    if prof.get("pdf_sha256") and pdf_sha != prof["pdf_sha256"]:                         # v1.6.0, 4.4 (D11)
+        raise PdfTableError(f"{os.path.basename(pdf)}: its SHA-256 ({pdf_sha[:12]}…) differs from that of the PDF of the "
+                            f"table profile {os.path.basename(profile_path)} ({prof['pdf_sha256'][:12]}…), so the profile "
+                            f"was made for another PDF. Question for the requester: is this the publication, and the "
+                            f"version of it, that the request names?")
     os.makedirs(out, exist_ok=True)
     lines, chars = normalise(page_text(pdf, prof["page"], prof.get("crop")))
     rows, skipped = read_rows(lines, prof)
-    rec = {"pdf": {"file": os.path.basename(pdf), "sha256": sha256_file(pdf)}, "doi": prof["doi"], "page": prof["page"],
+    rec = {"pdf": {"file": os.path.basename(pdf), "sha256": pdf_sha}, "doi": prof["doi"], "page": prof["page"],
            "table": prof["table"], "grouping": prof["grouping"],
-           "profile": {"file": os.path.basename(profile_path), "sha256": sha256_file(profile_path)},
+           "profile": {"file": os.path.basename(profile_path), "sha256": sha256_file(profile_path),
+                       "approved": is_approved(profile_path)},                               # v1.6.0, 4.4
            "poppler": poppler_version(), "characters_replaced": chars, "lines_skipped": skipped, "rows": [], "checks": {}}
     tot = prof["total"]
     if "row" in tot:

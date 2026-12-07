@@ -1,13 +1,16 @@
 """
 Golden test of the designs with one grouping on tables of published articles (v1.5.0, task item e; D10 of the plan).
 
-Each of the four analyses of tests/golden/pdf/specs/ is laid out in a work folder (the PDF in input/, the table profile,
-and the CSV and record of the extraction of hub/pdf_table.py), and run in full: stage 1, the checksums of its draft, and
+Each of the four analyses of tests/golden/pdf/specs/ is laid out in a work folder (the PDF in input/, and the CSV and
+record of the extraction of hub/pdf_table.py with the approved table profile of profiles/tables/, read by name from
+v1.6.0), and run in full: stage 1, the checksums of its draft, and
 the run at level standard (run_analysis.run, every check of the run). Then:
   - the coAUC of the grouping, rounded to three decimals, equals the AUC that the article prints for the model with that
     grouping alone, read from the table's own line in the text layer, so that no reference is typed (Round 2,
     adjustment 4): BMJ Tables 2 and 3, the row "AUC", first column; BMC Tables 5 and 6, the line "Area under the ROC
     curve (AUC) = ..." under the table (BMC Table 5 in the left column of its page, the crop of its table profile);
+  - v1.6.0 (4.4): the run of BMJ Table 2 builds its package, which holds the PDF, the approved table profile named by its
+    name and the record of the extraction;
   - planted: the reference taken from the column of the full model (BMJ, the second column of the row "AUC") is refused
     by the same comparison;
   - Questions 2 and 4 read "Not applicable: the source does not report the strata by area." in the full report and in
@@ -55,8 +58,7 @@ def layout(name, work):
     s = yaml.safe_load(open(os.path.join(HERE, "specs", name + ".yaml"), encoding="utf-8"))
     pdf = os.path.join(work, "input", os.path.basename(s["source"]["pdf_table"]["pdf"]))
     shutil.copy2(os.path.join(HERE, "input", os.path.basename(pdf)), pdf)
-    shutil.copy2(os.path.join(HERE, name + ".yaml"), os.path.join(work, name + ".yaml"))
-    PT.extract(pdf, os.path.join(work, name + ".yaml"), work, stem=name)
+    PT.extract(pdf, name, work, stem=name)              # v1.6.0 (4.4): the approved profile of profiles/tables/, by name
     sp = os.path.join(work, "spec.yaml")
     shutil.copy2(os.path.join(HERE, "specs", name + ".yaml"), sp)
     return sp, pdf
@@ -64,7 +66,7 @@ def layout(name, work):
 
 def references(name, pdf):
     """The printed AUC of the model with the grouping alone, and for BMJ that of the full model, from the table's own line."""
-    prof = PT.load_profile(os.path.join(HERE, name + ".yaml"))
+    prof = PT.load_profile(name)
     lines = PT.normalise(PT.page_text(pdf, prof["page"], prof.get("crop")))[0]
     if name.startswith("bmj"):
         hits = [BMJ_AUC.match(x) for x in lines]
@@ -103,7 +105,8 @@ def main(argv=None):
             yaml.safe_dump(s, f, sort_keys=False, allow_unicode=True)
         run_dir = os.path.join(work, "run")
         try:
-            run_analysis.run(sp, run_dir, pdf=False, package=False, skip_manifest=True)
+            pkg = name == "bmj_table2" and not endash      # v1.6.0, 4.4: the package of an approved table profile
+            run_analysis.run(sp, run_dir, pdf=False, package=pkg, skip_manifest=True)
             chk(f"{name}: stage 1 and the run, every check of the run passes", not r1["stop"])
         except Exception as e:                                                   # noqa: BLE001
             chk(f"{name}: stage 1 and the run, every check of the run passes", False, str(e)[:300])
@@ -123,6 +126,15 @@ def main(argv=None):
             chk(f"{name}: the coAUC equals that of the run with the period cross-section", got == aucs.get("bmj_table2"),
                 f"{got} {aucs.get('bmj_table2')}")
             continue
+        if name == "bmj_table2":
+            import zipfile
+            zp = os.path.join(run_dir, specmod.package_stem(spec) + ".zip")
+            names = zipfile.ZipFile(zp).namelist() if os.path.exists(zp) else []
+            want = {"bmjopen-2022-063117.pdf", "bmj_table2.yaml", "bmj_table2_extraction.json"}
+            got_ = {os.path.basename(n) for n in names if "/data/" in "/" + n}
+            chk(f"{name}: the package holds the PDF, the approved table profile of profiles/tables/ named in the "
+                f"specification by its name, and the record of the extraction (v1.6.0, 4.4)", want <= got_,
+                f"{sorted(want - got_)}; {len(names)} files")
         aucs[name] = got
         ref, full = references(name, pdf)
         chk(f"{name}: coAUC of the {specmod.group_words(spec)[1]}, rounded to three decimals, equals the AUC printed on the "

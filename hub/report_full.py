@@ -146,6 +146,9 @@ Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
       is "downloaded", of every other source "extracted" (hub/spec.py source_verb()), in the Analysis summary and the
       captions. The purpose, the direction, the legal status, the licence, the changes of a rerun and the label of the
       group of areas get their full stop only where they lack one (F26, C35).
+  F29. v1.6.0 (task item 4.3; chat 2, e; D10): with outcomes[].denominator_definition (V29) the definition of the
+      outcome in the Analysis summary adds "Denominator: <text>.", the full stop only where the text lacks one. The
+      Methods hold no definition of the outcome, so the sentence stands once.
 Run: python -m hub.report_full --spec <spec.yaml> --out <folder> [--notes <notes.md>]
      (after hub/build_results.py and python -m hub.figures)
 """
@@ -331,6 +334,8 @@ class Report:
                  f"{stop(src_['legal_status'])} Licence: {k('spec.source.licence', 't')}{stop(src_['licence'])}"]
         for i, o in enumerate(self.outs):
             items.append(f"Outcome {self.lab(o['alias'])}: {k(f'spec.outcomes.{i}.direction', 't')}{stop(o['direction'])}"
+                         + (f" Denominator: {k(f'spec.outcomes.{i}.denominator_definition', 't')}"             # F29 (V29)
+                            f"{stop(o['denominator_definition'])}" if o.get("denominator_definition") else "")
                          + (f" The analysed case is the complement of the published indicator: the hub forms it as "     # F24
                             f"{k(f'spec.outcomes.{i}.denominator', 't')} minus {k(f'spec.outcomes.{i}.case', 't')}, the "
                             f"published count, row by row from the numbers read."

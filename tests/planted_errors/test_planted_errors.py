@@ -34,6 +34,8 @@ v1.6.0 (task item 1.1, C34): a key left unrendered in the full report and on the
 v1.6.0 (task item 1.3, C35): a doubled full stop ("indicator..") in the full report, on the report sheet and in the data
 report, each found; clean controls, an ellipsis ("..." and "…") and "et al." in the full report, and the data report of
 the golden VT case.
+v1.6.0 (task item 4.3; V29, F29): the definition of the denominator in the Analysis summary with a doubled full stop is
+found (C35); with one full stop it passes (clean control).
 Run: python tests/planted_errors/test_planted_errors.py [--out <folder with the golden VT run>]
 Without --out, or where the folder holds no locked results, the golden VT chain is run first (about 2 minutes).
 """
@@ -371,7 +373,14 @@ def main(argv=None):
               ("doubled_full_stop", planted("**First visit.** The analytical sample of the indicator.. holds 2,665,119 "
                                             "contacts"), None, 1, "STYLE doubled full stop"),
               ("ellipsis_et_al_clean", planted("**First visit.** As Merlo et al. wrote... the analytical sample … holds "
-                                               "2,665,119 contacts"), None, 0, "RESULT: PASS")]
+                                               "2,665,119 contacts"), None, 0, "RESULT: PASS"),
+              # v1.6.0, task item 4.3 (V29, F29): the definition of the denominator with a doubled full stop, and with one
+              ("denominator_definition_doubled_full_stop",
+               once(base, "A higher share is worse. The published indicator", "A higher share is worse. Denominator: "
+                    "contacts with a completed first visit.. The published indicator"), None, 1, "STYLE doubled full stop"),
+              ("denominator_definition_clean",
+               once(base, "A higher share is worse. The published indicator", "A higher share is worse. Denominator: "
+                    "contacts with a completed first visit. The published indicator"), None, 0, "RESULT: PASS")]
     results = []
     for name, text, rows, code, must in tests:
         rc, outp = text_check(text, rows)

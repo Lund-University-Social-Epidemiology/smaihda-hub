@@ -92,6 +92,9 @@ every combination (second_long in two_level, and the two designs with one groupi
 met: Question 1 of the full report writes "none" and 1 with "its", 2 with "their", the English sheet "in <n> of" or, for
 0, "but in none of" and "or in any of", and check_wording() finds nothing; planted, "1 met it by their" and "0 met it by
 their" are found (C36).
+v1.6.0 (task item 4.3; D10, V29, F29): second_long gives outcomes[].denominator_definition, and its full report writes
+"Denominator: <text>." once in the definition of the outcome, which every word set renders; the golden Malmö base,
+without the field, writes no denominator.
 Run: python tests/wording/test_wording.py [--out <folder>]
 """
 import argparse
@@ -511,6 +514,13 @@ def main(argv=None):
                 "the words begin with a preposition (no finding); the planted 'largest for with high income' is found",
                 "The departures were largest for " in q_plain and q_prep.endswith("largest in the stratum (with high income).")
                 and g_ok == 0 and g_for == 0 and g_bad >= 1, f"{q_plain[-60:]} / {q_prep[-60:]} / {g_ok} {g_for} {g_bad}")
+        if bname in ("second_long", "golden Malmö"):                     # v1.6.0, task item 4.3 (V29, F29)
+            full_ = open(os.path.join(bo, f"{pid}_full_report.md"), encoding="utf-8").read()
+            dd = spec["outcomes"][0].get("denominator_definition")
+            got_ = re.findall(r"Denominator: [^\n]*?\.(?= |\n|$)", full_)
+            chk(f"4.3 ({bname}): the definition of the outcome in the Analysis summary "
+                + (f"writes 'Denominator: {dd}.' once" if dd else "writes no denominator, since the spec gives none"),
+                got_ == [f"Denominator: {dd}."] if dd else not got_, str(got_)[:200])
         figs = []
         for fn in sorted(os.listdir(bo)):                        # the figures of the run, for the captions
             m = re.fullmatch(re.escape(pid) + r"_(fig\w+?)(?:_(\w+))?\.png", fn)

@@ -86,6 +86,9 @@ outcomes:                              # analysed apart, never pooled
     # case_from: complement            # (optional, v1.5.0) the analysed case is the denominator minus the count of case,
                                        #   for a source that publishes only the favourable count; default published
     denominator: Measure of the denominator
+    # denominator_definition: contacts with primary care in the month   # (optional, v1.6.0, V29) the denominator in
+                                       #   words, a noun phrase as the source defines it, from the request; the full
+                                       #   report writes "Denominator: <text>." in the definition of the outcome
     direction: >-
       A case is ... A higher share is worse.
     higher_is_worse: true              # required, and must be true: the hub classifies high-risk strata and words its

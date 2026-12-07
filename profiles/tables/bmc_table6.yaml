@@ -1,6 +1,9 @@
-# The table profile of Table 6 of Öberg et al., BMC Health Serv Res 2025;25:1144 (hub/pdf_table.py): 36 strata of
-# sex (group rows), age, income and country of birth, the labels in columns; a comma between thousands. The total
-# as for Table 5, from Table 4. CC BY 4.0. A test input of tests/golden/pdf/.
+# The table profile of Table 6 of Öberg et al., BMC Health Serv Res 2025;25:1144 (hub/pdf_table.py): 36 strata of sex
+# (group rows), age, income and country of birth, the labels in columns; a comma between thousands. The total as for
+# Table 5, from Table 4. CC BY 4.0. An approved profile of profiles/tables/ (v1.6.0, 4.4), read by name by the golden
+# tests of tests/golden/pdf/.
+# pdf_sha256: the SHA-256 of the PDF that this profile reads; the extraction stops on another PDF.
+pdf_sha256: e57bd3943ae8e34ea8f6dbe6b5ead70e75ab788cfd2546ee304fdf777ee1d426
 doi: 10.1186/s12913-025-13335-y
 page: 10
 table: 6

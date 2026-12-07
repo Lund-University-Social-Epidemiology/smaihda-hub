@@ -55,7 +55,7 @@ TESTS = [
      "left-out area-period with an unknown area or period or without its reason or source, another status and a rerun_of "
      "with an invalid SHA-256 are refused (V14 to V17); a number word in a text of the specification that a report "
      "quotes stops the locking with the path and the word, and the texts of the golden and synthetic specs pass (C1); a "
-     "spec whose data file is missing loads for the check of a text only (D6). v1.5.0 (V25, V26): a spec of design areas and one of design strata load with their defaults; each field that does not apply in its design is refused with its question, one planted row each (among them twin_dimension and figures.category_order in design strata and a missing plural of the area in design areas, after the review of STOP B); a published table of a PDF loads in design areas and is refused with a SHA-256 that differs, none, a DOI that differs from its table profile, and as a table of areas in design strata. v1.6.0: a period with a space, a full stop or a slash refused at locking with its question, and 2011–2013 passing (V28); in a design with one grouping, a quoted text naming the level held at one value refused at locking with its question, table-driven, with the same texts in two_level and the four golden PDF specifications as clean controls, and a dataset title and a benchmark source that name the strata locking as citations and set aside by C32, while the same words outside the citation fail C32 (task item 1.2, D21)."),
+     "spec whose data file is missing loads for the check of a text only (D6). v1.5.0 (V25, V26): a spec of design areas and one of design strata load with their defaults; each field that does not apply in its design is refused with its question, one planted row each (among them twin_dimension and figures.category_order in design strata and a missing plural of the area in design areas, after the review of STOP B); a published table of a PDF loads in design areas and is refused with a SHA-256 that differs, none, a DOI that differs from its table profile, and as a table of areas in design strata. v1.6.0: a period with a space, a full stop or a slash refused at locking with its question, and 2011–2013 passing (V28); in a design with one grouping, a quoted text naming the level held at one value refused at locking with its question, table-driven, with the same texts in two_level and the four golden PDF specifications as clean controls, and a dataset title and a benchmark source that name the strata locking as citations and set aside by C32, while the same words outside the citation fail C32 (task item 1.2, D21). v1.6.0, package 4: a denominator_definition with a number word or a semicolon, and one that is not a text, refused (V29); the published table read with the approved table profile bmj_table2 by name, and a name not in profiles/tables/ and the PDF of the other article with that profile refused (4.4)."),
     ("unit/test_text_rules", "fast", ["tests/unit/test_text_rules.py"],
      "v1.6.0 (task item 1.2): each rule of hub/check_report.py that reads the text of a report against the locking of the specification. A table holds one row for each labelled rule of its docstring and each style rule of check() and check_sheet(): a rule applied at locking must refuse its probe both in a report and in a quoted text at locking (hub/spec.py text_problems()), and a rule not applied names why. A rule without a row, or a row without its rule, fails. Planted: text_style() without the semicolon, the terms of one grouping removed from the locking, and a rule added to the docstring without a row."),
     ("unit/test_docs", "fast", ["tests/unit/test_docs.py"],
@@ -75,7 +75,7 @@ TESTS = [
      "named in the documents exist and the one of the mode holds it (g), the diagram and its links (i.1), the table of "
      "mistakes (i.2), the glossary (i.4), a chat reads its prompt itself with pasting as the fallback, the stops committed "
      "on the branch and the version line of each prompt (j), the checks for a plan at STOP A (k), and the check of the "
-     "tested commit in the release checklist (f); each with planted errors and a clean control. Round 2 of the review of STOP B of v1.5.0 (R1): the rule that a tested commit made again leaves out the checklist and the report of STOP B of the earlier round, in the release checklist, in the build prompt and the review prompt with their version lines, and in the table of mistakes, each removed (planted) and found."),
+     "tested commit in the release checklist (f); each with planted errors and a clean control. Round 2 of the review of STOP B of v1.5.0 (R1): the rule that a tested commit made again leaves out the checklist and the report of STOP B of the earlier round, in the release checklist, in the build prompt and the review prompt with their version lines, and in the table of mistakes, each removed (planted) and found. v1.6.0, package 4: the help of the fields of a published PDF names what the request needs (4.2), the four fields of Appendix B that apply only in design two_level say so (4.7), and templates/se_regions.yaml holds the 21 regions with unique codes and letters equal to the golden BMC Table 5 and BMJ Table 2 specifications (4.5), each with planted errors; the defaults table has the row of outcomes[].denominator_definition, no default."),
     ("unit/test_workflows", "fast", ["tests/unit/test_workflows.py"],
      "The workflows of GitHub Actions (v1.4.0, E7): release_assets.yml is started only by a published release, uses "
      "actions/checkout alone, pinned to the full SHA of v7.0.1 without kept credentials, has contents: write at the top "
@@ -91,7 +91,10 @@ TESTS = [
      "times of creation and locking, and reports one scalar changed, a key removed, an array changed and another field of "
      "meta changed, with exit status 1; hub/measure_sheet.py gives 0 text blocks beyond their column on a clean page and "
      "finds a cell wider than its column; setup.sh --check installs nothing, writes environment_versions.txt and exits 0 "
-     "with everything present, and exits 1 naming R with Rscript left off PATH."),
+     "with everything present, and exits 1 naming R with Rscript left off PATH. v1.6.0 (4.6, D13): hub/review_bundle.py "
+     "gathers the golden BMJ Table 2 case with stage 1, a request, a decisions file and a locked run, with a manifest "
+     "that verifies and a specification that loads in the bundle; a file changed after it was gathered, a missing "
+     "decisions file and a missing PDF are each found, and the command line ends with STOP and exit 1."),
     ("unit/test_release", "fast", ["tests/unit/test_release.py"],
      "The check of the tested commit, python -m hub.manifest --tested <SHA> (v1.5.0, item f), on a git repository built "
      "by the test: the checklist of an earlier version in the tree and the CHANGELOG.md entry dated with the committer "
@@ -108,7 +111,9 @@ TESTS = [
      "tag, two boxes ticked in a group of one choice, no box ticked in a required group, Other: ticked without its text, "
      "a text without its box, no dimension, an empty required field, a date not YYYY-MM-DD, outcome 2 with One ticked "
      "and outcome 2 without its denominator each give an error that names the field; the command line ends them with "
-     "STOP and exit 1."),
+     "STOP and exit 1. v1.6.0 (form version 4): every control is locked against deletion (planted, one without its lock); "
+     "forms of version 4 and 3 parse with the same answers; a control deleted with its answer left in its cell gives the "
+     "error that quotes that text; the row Denominator informs outcomes[].denominator_definition."),
     ("profiles/test_profiles", "fast", ["tests/profiles/test_profiles.py", "--out", "{out}"],
      "Source profiles (v1.1.0): every profile of profiles/ passes the schema of hub/profile.py; the long table of the "
      "second structure written as an Excel workbook and read with a profile file given by its path gives the same locked "
@@ -158,7 +163,7 @@ TESTS = [
      "characters U+2003 and BEL are replaced and recorded, the CSV does not depend on the spacing of the text layer, "
      "and read again it gives the same bytes (clean controls). Planted: a changed digit, a missing row, a row from the "
      "wrong table (two), a decimal comma, a separator of thousands below its digits and none above, a stratum twice and "
-     "one missing, a CSV changed after the extraction, a changed PDF, an unknown field of the table profile. v1.6.0: a share at a tie passes by either rounding and the data report marks it; the four golden tables give the CSV bytes of v1.5.0; their data reports write no 'Title: .' or 'Footer: .', the size of the smallest group with the word of the unit, and the source 'downloaded', with 'n =' in that row planted and found."),
+     "one missing, a CSV changed after the extraction, a changed PDF, an unknown field of the table profile. v1.6.0: a share at a tie passes by either rounding and the data report marks it; the four golden tables give the CSV bytes of v1.5.0; their data reports write no 'Title: .' or 'Footer: .', the size of the smallest group with the word of the unit, and the source 'downloaded', with 'n =' in that row planted and found. Package 4 (4.4): the four table profiles are approved profiles of profiles/tables/, read by name with the SHA-256 of their PDF; a name reads the approved profile and never a file beside the specification; a name not there, the PDF of the other article and an approved profile without pdf_sha256 each stop."),
     ("golden/malmo/test_malmo", "fast", ["tests/golden/malmo/test_malmo.py"],
      "The Malmö stratum table of the S-MAIHDA preprint (S5 File): the R engine reproduces the output published as "
      "S6 Text, text_numbers_decomposition.py (S6 File) confirms the numbers of the text from the hub's derived "
