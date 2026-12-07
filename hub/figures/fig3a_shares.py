@@ -10,13 +10,18 @@ of the locked file through Fig.val() (areas, cells, sd) and the overall share fr
 the stratum table); F2. the areas, strata, labels, unit and case words of the spec, the strata in the order of the
 figures; F3. the labelled areas are the example areas of the spec after the first (VT: Skåne and Västerbotten, the
 parts of Sweden and Croatia) and the areas at the two ends of each band; F4. the colour group of the spec; F5. the
-output <ID>_fig3a_<o>.png and .pdf. Unchanged: the geometry, the axis rule of the ESS program for its secondary
+output <ID>_fig3a_<o>.png and .pdf; F6. v1.6.0 (task items 3.3 and 3.4; #9 d, G4; D7): the label of the overall share
+on an opaque white ground above its dashed line, as the labels of the strata are, checked by hub/figures/common.py
+Layout (G7); in the designs with one grouping (draw_one) the lowest share at the top, as in the top band of the
+two-level figure and in the panel of the report sheet. Unchanged: the geometry, the axis rule of the ESS program for its secondary
 outcomes (the next tenth above the largest upper limit), the marks and the legend.
 """
 import numpy as np
 import matplotlib.pyplot as plt
 
-from hub.figures.common import C_GROUP, C_OTHER, Fig, akey, outfile, save, sd_order
+from hub.figures.common import C_GROUP, C_OTHER, Fig, Layout, akey, outfile, save, sd_order
+
+WHITE = dict(boxstyle="square,pad=0.12", fc="white", ec="none", alpha=1.0)             # F6 (v1.6.0)
 
 
 def draw(R, spec, al, outdir, log):
@@ -81,8 +86,9 @@ def draw(R, spec, al, outdir, log):
             ax.axhline(tops[b] - H_SD - GAP / 2, color="0.85", lw=0.7, zorder=0)
         labels.append(F.lab(akey(f"sd.{al}", {"sd": s}) + ".label", "t"))
     prev = F.val(f"{al}.prevalence") / 100
-    ax.axvline(prev, color="k", ls="--", lw=1, zorder=0)
-    ax.text(prev, tops[0] + 0.35, F.lab(f"{al}.prevalence", "1%"), ha="center", va="bottom", fontsize=10)
+    vl = ax.axvline(prev, color="k", ls="--", lw=1, zorder=0)
+    lab = ax.text(prev, tops[0] + 0.35, F.lab(f"{al}.prevalence", "1%"), ha="center", va="bottom", fontsize=10, zorder=5,
+                  bbox=WHITE)                                                                          # F6
     ax.set_yticks(centres, [f"{F.Ap[:1].upper()}{F.Ap[1:]}\ncrude (filled)\nstandardised (open)"] + labels, fontsize=10)
     cw = o["case_words"]["plural"]
     ax.set_xlabel(f"{cw[:1].upper()}{cw[1:]} (%)", fontsize=12)
@@ -100,6 +106,9 @@ def draw(R, spec, al, outdir, log):
           plt.Line2D([], [], color="black", lw=1.6, label=f"Stratum, all {F.Ap} pooled")]
     ax.legend(handles=h, frameon=False, loc="upper right", fontsize=9.5)
     fig.tight_layout()
+    lay = Layout(F, fig, ax)                                                                             # G7
+    lay.label_on_line("the overall share", lab, vl)
+    lay.check()
     out = outfile(outdir, spec["id"], f"fig3a_{al}")
     save(fig, out)
     return out + ".png"
@@ -125,15 +134,16 @@ def draw_one(R, spec, al, outdir, log):
     rows = sorted(rows, key=lambda r: r["p"])
     xmax = float(np.ceil(max(r["p_hi"] for r in rows) * 10) / 10)
     fig, ax = plt.subplots(figsize=(8.5, 1.6 + 0.22 * len(rows)))
-    ys = np.arange(len(rows))
+    ys = np.arange(len(rows))[::-1]                                     # F6 (D7): the lowest share at the top
     for r, y in zip(rows, ys):
         p, lo, hi = F.val(key(r, "p")), F.val(key(r, "p_lo")), F.val(key(r, "p_hi"))
         ax.hlines(y, lo, hi, color=C_OTHER, lw=1.2, alpha=0.45, zorder=1)
         ax.plot(p, y, "o", ms=4.5, color=C_OTHER, zorder=3)
     ax.set_yticks(ys, [F.lab(key(r, lk), "t") for r in rows], fontsize=8.5)
     prev = F.val(f"{al}.prevalence") / 100
-    ax.axvline(prev, color="k", ls="--", lw=1, zorder=0)
-    ax.text(prev, len(rows) - 0.2, F.lab(f"{al}.prevalence", "1%"), ha="center", va="bottom", fontsize=9.5)
+    vl = ax.axvline(prev, color="k", ls="--", lw=1, zorder=0)
+    lab = ax.text(prev, len(rows) - 0.2, F.lab(f"{al}.prevalence", "1%"), ha="center", va="bottom", fontsize=9.5,
+                  zorder=5, bbox=WHITE)                                                                # F6
     cw = o["case_words"]["plural"]
     ax.set_xlabel(f"{cw[:1].upper()}{cw[1:]} (%)", fontsize=11)
     ax.xaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}")
@@ -142,6 +152,9 @@ def draw_one(R, spec, al, outdir, log):
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     fig.tight_layout()
+    lay = Layout(F, fig, ax)                                                                             # G7
+    lay.label_on_line("the overall share", lab, vl)
+    lay.check()
     out = outfile(outdir, spec["id"], f"fig3a_{al}")
     save(fig, out)
     return out + ".png"

@@ -105,6 +105,14 @@ Adaptations (each change from the VT program):
       but in none of the <N> <groups>" or "was not met overall or in any of the <N> <groups>" ("uppnåddes totalt men inte
       i någon av" or "uppnåddes inte totalt och inte i någon av"), with no number for the zero. The note of the strata
       without reported units takes the singular after a count of one ("its cells", "It is left out"; strata_note_one).
+  S23. v1.6.0 (task items 3.2 and 3.4; comment 1 of #9, p, G6, G9; R1, R13): the rows of a panel are at least a line of
+      their labels apart (ROW_LH x the font size, the panel growing with its rows), so that no two labels overlap (v1.5.0:
+      1.76 mm for a label of 2.04 mm); the band labels of the band scale (band_labels()) stay on one line where no two
+      touch, and otherwise alternate between two lines, so that "absent" and "very small" ("obefintlig" and "mycket
+      liten") get room at every width of the scale; a heading of a panel wrapped on two lines keeps its first line in
+      place and goes down into the room left for it (v1.5.0 centred it, so that its first line rose into the label of
+      the overall share). check_sheet_layout() of hub/check_report.py fails two labels of a panel, or two band labels,
+      that overlap (C38). The order is unchanged: the lowest share at the top of every panel.
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -129,6 +137,8 @@ GROUP_C, OTHER_C = "#2a78d6", "#eb6834"   # dataviz reference slots 1 and 2, val
 # Categorisation of coAUC* and coAUC, ESS Table 5 (constants of the method, not results)
 BANDS = [(50, 55, "absent"), (55, 61, "very small"), (61, 66, "small"), (66, 72, "moderate"), (72, 77, "large"),
          (77, 100, "very large")]
+ROW_LH = LH                               # S23 (v1.6.0): the pitch of the rows of a panel, in units of the font size
+BAND_FS, BAND_GAP = 2.25, 0.6             # S23: the font size of the band labels and the least space between two, in mm
 BAND_FILL = ["#f3f3f0", "#e8e8e4", "#dddcd7", "#d0cfc9", "#c3c2bb", "#b5b4ad"]
 MONTHS = K.MONTHS
 
@@ -208,6 +218,18 @@ def text(x, y, s, size, anchor="start", fill=INK, weight=400, cls=None, halo=Fal
     h = ' stroke="#ffffff" stroke-width="0.9" paint-order="stroke" stroke-linejoin="round"' if halo else ""
     return (f'<text{c} x="{f3(x)}" y="{f3(y)}" font-size="{size}" text-anchor="{anchor}" fill="{fill}" '
             f'font-weight="{weight}" dominant-baseline="middle"{h}>{s}</text>')
+
+
+def band_labels(sc, name_of, y):
+    """S23 (v1.6.0): the labels of the bands of the band scale, each centred on its band at y; where two neighbours would
+    come closer than BAND_GAP (measure()), the labels alternate between y and the line below. Returns (the SVG texts,
+    the height that the second line adds, 0 where one line suffices)."""
+    pos = [((sc(a_) + sc(b_)) / 2, name_of(name)) for a_, b_, name in BANDS]
+    ext = [(x - measure(t, BAND_FS) / 2, x + measure(t, BAND_FS) / 2) for x, t in pos]
+    two = any(ext[i][1] + BAND_GAP > ext[i + 1][0] for i in range(len(ext) - 1))
+    dy = LH * BAND_FS if two else 0.0
+    return [text(x, y + (dy if two and i % 2 else 0.0), t, BAND_FS, "middle", MUTED, cls="band")
+            for i, (x, t) in enumerate(pos)], dy
 
 
 def text_lines(x, yc, lines, size, anchor="end", fill=INK, weight=400, halo=False):
@@ -537,7 +559,7 @@ class Sheet:
         head_s = wrap(self.t_head_strata(), FH, True, W - 0.5)
         bm = (p + ".bm.value") in self.S                                       # S10
         off = 3.2 if bm else 0.0                                               # a row for the label of the benchmark
-        ROW = 1.76
+        ROW = max(1.76, ROW_LH * FA)                                           # S23 (v1.6.0)
         Y_REG = 8.2 + off + (len(head_a) - 1) * LH * FH
         y_sep = Y_REG + ROW * len(areas) + 1.2
         BH, GAP = max(6.75, nl * LH * FS + 0.9), 0.75
@@ -572,7 +594,8 @@ class Sheet:
             b = self.v(p + ".bm.value")
             o.append(vline(sc, p + ".bm.value", b, 3.6 + off, y_end, BM_C, 0.35, unit=100.0))
             o.append(top_label(b, 2.0 + off, self.t_bm(self.pct(p + '.bm.value')), BM_C))
-        o.append(text_lines(0, 6.2 + off, [esc(x) for x in head_a], FH, "start", MUTED, 600, halo=True))
+        o.append(text_lines(0, 6.2 + off + (len(head_a) - 1) * LH * FH / 2, [esc(x) for x in head_a], FH, "start", MUTED,
+                            600, halo=True))                                 # S23: a second line goes down, not up
         gflag = {r["cntry"]: r.get("group") for r in areas}
         for i, r in enumerate(areas):
             y = Y_REG + (i + 0.5) * ROW
@@ -626,10 +649,8 @@ class Sheet:
         sc = Scale(50.0, 100.0, X0, X1)
         gce, da = self.t_gauge_heads()
         groups = [("AUC_s", "AUC_area_s", gce, "coAUC*"), ("AUC", "AUC_area", da, "coAUC")]
-        o = []
-        for (a_, b_, name) in BANDS:
-            o.append(text((sc(a_) + sc(b_)) / 2, 1.6, self.band_name(name), 2.25, "middle", MUTED))
-        y = 3.6
+        o, dy = band_labels(sc, self.band_name, 1.6)                                          # S23
+        y = 3.6 + dy
         for meas, area_key, head, short in groups:
             o.append(text(0, y + 1.6, f'<tspan font-weight="700">{head}</tspan><tspan fill="{MUTED}">, {short}</tspan>',
                           2.6, "start", INK))
@@ -1174,7 +1195,7 @@ class OneGrouping:
         head = wrap(self.t_head_one(), FH, True, W - 0.5)
         bm = (p + ".bm.value") in self.S
         off = 3.2 if bm else 0.0
-        ROW = 1.76 if self.dz == "areas" else 2.2
+        ROW = max(1.76 if self.dz == "areas" else 2.2, ROW_LH * FA)                  # S23 (v1.6.0)
         Y0 = 8.2 + off + (len(head) - 1) * LH * FH
         y_end = Y0 + ROW * len(rows) + 0.6
         H = y_end + 8.4
@@ -1204,7 +1225,8 @@ class OneGrouping:
             b = self.v(p + ".bm.value")
             o.append(vline(sc, p + ".bm.value", b, 3.6 + off, y_end, BM_C, 0.35, unit=100.0))
             o.append(top_label(b, 2.0 + off, self.t_bm(self.pct(p + '.bm.value')), BM_C))
-        o.append(text_lines(0, 6.2 + off, [esc(x) for x in head], FH, "start", MUTED, 600, halo=True))
+        o.append(text_lines(0, 6.2 + off + (len(head) - 1) * LH * FH / 2, [esc(x) for x in head], FH, "start", MUTED,
+                            600, halo=True))                                 # S23: a second line goes down, not up
         for i, r in enumerate(rows):
             y = Y0 + (i + 0.5) * ROW
             sel = {self.sk: r[self.sk]}
@@ -1241,10 +1263,8 @@ class OneGrouping:
         X0, X1 = LW + 2.0, min(134.0, W - 0.5 - 3.0 - right)
         sc = Scale(50.0, 100.0, X0, X1)
         gce, da = self.t_gauge_heads()
-        o = []
-        for (a_, b_, name) in BANDS:
-            o.append(text((sc(a_) + sc(b_)) / 2, 1.6, self.band_name(name), 2.25, "middle", MUTED))
-        y = 3.6
+        o, dy = band_labels(sc, self.band_name, 1.6)                                          # S23
+        y = 3.6 + dy
         for meas, head, short in (("AUC_s", gce, "coAUC*"), ("AUC", da, "coAUC")):
             o.append(text(0, y + 1.6, f'<tspan font-weight="700">{head}</tspan><tspan fill="{MUTED}">, {short}</tspan>',
                           2.6, "start", INK))

@@ -148,6 +148,8 @@ TESTS = [
      "the BMJ tables as no use of statins and the BMC tables as published, through the build; with the pinned engine on "
      "BMJ Table 2 the VPC, VPC*, coAUC and coAUC* and their bootstrap intervals equal for the share and its complement, "
      "the flagged groups not. v1.6.0: with case_from complement the column of the published count in the data report is headed 'Complement of the published count', with the heading of v1.5.0 planted and found."),
+    ("unit/test_figures", "fast", ["tests/unit/test_figures.py", "--out", "{out}"],
+     "v1.6.0 (task items 3.1 to 3.4; D7, D8): the toy example of S8 File and the synthetic designs areas and strata run end to end with every check passed; the record of the figures holds the rows of the geometric check of Figures 1 and 3a (hub/figures/common.py Layout), each 'ok' (C37), and check 7 of each sheet finds no two labels that overlap (C38); the rows of the panel of the sheet are those of Figure 3a, top down, the lowest share at the top, in each design. Planted: Figure 1 with one outcome as v1.5.0 drew it (an arrowhead in the air), a long line in the box Excluded, the label of the overall share of Figure 3a crossed by its line, a failed row read by check_figures(), the panel with the pitch of v1.5.0, the Swedish band labels on one line on a narrow scale, and the order of Figure 3a of v1.5.0 in design areas."),
     ("golden/pdf/test_extract", "fast", ["tests/golden/pdf/test_extract.py", "--out", "{out}"],
      "The route from a table of a published PDF (v1.5.0, task items d and e), hub/pdf_table.py on the two articles of "
      "tests/golden/pdf/input/ (CC BY 4.0): BMJ Open 2023 Tables 2 and 3 and BMC Health Serv Res 2025 Tables 5 and 6 "

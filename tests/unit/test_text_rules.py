@@ -5,7 +5,7 @@ refuses a word or a character of a report also refuses that word in a quoted tex
 since a report quotes those texts word for word; otherwise a specification locks, every measure is estimated, and the
 run stops at the check of the report.
 
-The table RULES has one row for each labelled rule of the docstring of hub/check_report.py (C1 to C36) and for each
+The table RULES has one row for each labelled rule of the docstring of hub/check_report.py (C1 to C38) and for each
 style rule of check() and check_sheet() (the number words and the labels of their lists "st"). A row is either
 "lock", with a probe: the report side (check(), check_one_grouping(), or the Swedish number words of check_sheet())
 must find the probe in a report, and text_problems() must refuse it in a quoted text with the field named; or "none",
@@ -91,6 +91,8 @@ RULES = {
     "C34": ("lock", ("two_level", "purpose", "en", "The regions {of the source}.", "UNRENDERED text in braces",
                      "a text in braces")),
     "C36": ("none", "check_wording(): the possessive after a count in the clauses of the benchmark, " + GENERATED),
+    "C37": ("none", "check_figures(): the geometric check of the boxes, arrows and labels of the figures, not a rule on words"),
+    "C38": ("none", "check_sheet_layout(): two labels of the sheet that overlap, a rule of the layout, not of words"),
     "C35": ("lock", ("two_level", "purpose", "en", "As Merlo et al.. wrote", "STYLE doubled full stop",
                      "a doubled full stop")),
 }

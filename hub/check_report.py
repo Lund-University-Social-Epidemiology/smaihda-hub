@@ -164,6 +164,13 @@ Adaptations (each change from the VT program):
       a count of zero written 0 and a possessive that does not follow the rule of the clause, "none" and 1 with "its", 2
       or more with "their" ("1 met it by their share", "0 met it by their share"). Run in the tests only, as the rest of
       check_wording().
+  C37. v1.6.0 (task items 3.1 to 3.3; #9 c, d, f, G3, G4, G6; D8): check_figures() fails a row of the record of the
+      figures with the spec "layout" that is not "ok": the geometric check of Figures 1 and 3a (hub/figures/common.py
+      Layout, G7), a text outside its box, two boxes that overlap, an arrowhead that ends on no box or a box with other
+      than one arrowhead, and a label crossed by its line without an opaque ground.
+  C38. v1.6.0 (task item 3.4; comment 1 of #9, p, G9; R1): check_sheet_layout() (check 7) fails two labels of a panel of
+      the report sheet whose boxes overlap, and two band labels of the band scale of page 1 that overlap, measured in
+      Chromium as the rest of check 7.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -355,7 +362,7 @@ def design_failures(rows, spec, p, field="key"):
     n = 0
     for r in rows:
         k = r[field]
-        if k.startswith("spec."):
+        if k.startswith(("spec.", "layout.")):                                # layout.: C37, a check, not a key
             continue
         why = (catalogue.array_path_outside(k, dz) if k.startswith("arrays.") else
                None if catalogue.in_design(k, dz) else "a key that does not exist there (KEYS.md, column Designs)")
@@ -1007,6 +1014,18 @@ LAYOUT_JS = """() => {
         out.push({page: pi + 1, col: col, text: t.textContent, ok: inCol && inPage,
                   over: [r.left - b.left, b.right - r.right, r.top - b.top, b.bottom - r.bottom].map(x => Math.round(x * 10) / 10)});
       });
+      // C38 (v1.6.0): no two labels of a panel, and no two band labels of the band scale, overlap
+      const panel = svg.hasAttribute('data-panel');
+      const ts = Array.from(svg.querySelectorAll(panel ? 'text' : 'text.band')).map(t => [t, t.getBoundingClientRect()])
+        .filter(([t, b]) => b.width > 0 && b.height > 0);
+      for (let i = 0; i < ts.length; i++) {
+        for (let j = i + 1; j < ts.length; j++) {
+          const a = ts[i][1], c = ts[j][1];
+          const w = Math.min(a.right, c.right) - Math.max(a.left, c.left), h = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
+          if (w > tol && h > tol) out.push({page: pi + 1, col: col, text: ts[i][0].textContent + ' / ' + ts[j][0].textContent,
+                                            ok: false, overlap: true, over: [Math.round(w * 10) / 10, Math.round(h * 10) / 10]});
+        }
+      }
     });
     pg.querySelectorAll('.ph-t, .ph-k, .li, h1, h2, .cap, .note, .sub').forEach(e => {
       const b = e.getBoundingClientRect();
@@ -1062,7 +1081,8 @@ def check_sheet_layout(html_paths, required=True):
     the page; P2, text (Johan's review of f447220, 2026-11-22): every word of the text outside the figures (headings, the
     question table, the notes and the footer) lies inside the content box of its column (a cell of a table, else the
     nearest block, without its padding) and inside the page. Measured in Chromium (Playwright) on the HTML that is
-    printed, A4 width. Returns (failures, lines). Without Playwright or its browser: with required=False (a run without
+    printed, A4 width. C38 (v1.6.0): no two labels of a panel, and no two band labels of the band scale, overlap.
+    Returns (failures, lines). Without Playwright or its browser: with required=False (a run without
     a PDF), (0, a line saying the check was not run); with required=True, the error."""
     out = []
     p = out.append
@@ -1085,17 +1105,21 @@ def check_sheet_layout(html_paths, required=True):
         for path in html_paths:
             pg.goto("file://" + os.path.abspath(path))
             rows = pg.evaluate(LAYOUT_JS)
-            labels = [r for r in rows if not r.get("line") and "lines" not in r]
+            labels = [r for r in rows if not r.get("line") and "lines" not in r and not r.get("overlap")]
             nlines = sum(r["lines"] for r in rows if "lines" in r)
             bad = [r for r in rows if not r["ok"]]
+            n_over = sum(1 for r in bad if r.get("overlap"))
             for r in bad[:20]:
-                if r.get("line"):
+                if r.get("overlap"):
+                    p(f"   LABELS OVERLAP page {r['page']} {r['col']}: {r['text'][:70]!r} by {r['over']} px (width, height)")
+                elif r.get("line"):
                     p(f"   TEXT OUTSIDE page {r['page']} {r['col']}: {r['text'][:50]!r} by {r['over']} px (left, right)")
                 else:
                     p(f"   LABEL OUTSIDE page {r['page']} {r['col']}: {r['text'][:50]!r} by {r['over']} px (left, right, top, bottom)")
             fails += len(bad)
-            p(f"7. layout, {os.path.basename(path)}: {len(labels)} labels and {nlines} lines of text inside their column "
-              f"and the page, {len(bad)} outside")
+            p(f"7. layout, {os.path.basename(path)}: {n_over} pairs of labels that overlap in a panel or the band scale "
+              f"(C38); {len(labels)} labels and {nlines} lines of text inside their column and the page, "
+              f"{len(bad) - n_over} outside")
         b.close()
     return fails, out
 
@@ -1484,8 +1508,15 @@ def check_figures(R, keys_path, spec=None, text=None):
     if spec is not None:
         fails += design_failures(rows, spec, p)                                                  # C30
     small_seen, minn_seen = {}, {}
+    n_layout = 0
     for r in rows:
         figs.add(r["figure"])
+        if r["spec"] == "layout":                                                            # C37 (v1.6.0)
+            n_layout += 1
+            if r["written"] != "ok":
+                fails += 1
+                p(f"   LAYOUT {r['figure']} {r['key'][7:].replace('_', ' ')}: {r['written']}")
+            continue
         if r["spec"] == "minn":                                                              # C15
             n_minn += 1
             minn_seen.setdefault(r["figure"], set()).add(r["key"])
@@ -1548,7 +1579,7 @@ def check_figures(R, keys_path, spec=None, text=None):
                 p(f"   STRATA BELOW MINN: the full report does not hold the sentence written from the rule: {sent!r}")
             p(f"   the sentence on the strata below minn: {'found' if sent in text else 'NOT found'}")
     p(f"figures: {len(figs)} figures, {n_val} values drawn, {n_lab} labels printed, {n_small} small strata and {n_minn} "
-      f"strata below minn checked, {fails} failures")
+      f"strata below minn checked, {n_layout} checks of the layout, {fails} failures")
     p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
     return fails, out
 
