@@ -114,7 +114,7 @@ For a review: `python -m hub.compare_results <a> <b>` compares two locked result
 ```
 bash tests/run_tests.sh [fast|golden|all]
 ```
-GitHub Actions (`.github/workflows/tests.yml`) runs the fast tests on every push and all tests on every tag, after the commands above, with no Claude taking part. The golden ESS tests need the ESS stratum table, given with the environment variable `SMAIHDA_ESS_TABLE`; without it they are skipped and the report says why.
+GitHub Actions (`.github/workflows/tests.yml`) runs the fast tests on every pull request and every push to `main`, and all tests on every tag and when started by hand, after the commands above, with no Claude taking part. A push to another branch starts no run: a build chat tests each package in its own session, with the ESS stratum table (from v1.6.0). The golden ESS tests need the ESS stratum table, given with the environment variable `SMAIHDA_ESS_TABLE`; without it they are skipped and the report says why.
 
 ## Use of generative AI
 The hub is built and run with Claude (Anthropic). The design, the decisions and every step of the build, with its checks, are recorded in `docs/history/` (the build log of the first release and of each later release) and, for the build in progress, in `docs/build_log.md`. Claude orchestrates and reports. All computation is done by the code in this repository and the pinned engine, and is tested against independent references.

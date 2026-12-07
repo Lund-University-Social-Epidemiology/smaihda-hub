@@ -1,12 +1,12 @@
 """
 Runs the tests of smaihda-hub and writes TEST_REPORT.md (build prompt, step 3). Called by tests/run_tests.sh.
 
-Groups: fast (on every push in GitHub Actions) and golden (on every tag); "all" runs both. Each test is a program of
-tests/ run as a subprocess; exit status 0 is a pass, 77 a skip with its reason, anything else a failure. The report
-names the commit it was produced from and whether the working tree was clean, the environment, one row per test with
-what it checks and its summary line, every failing line, the planted errors by kind, the skipped tests with their
-reasons, and what is not tested. It states no result of an analysis: the golden tests compare the hub with reference
-files and report counts and agreement.
+Groups: fast (on every pull request and push to main in GitHub Actions) and golden (on every tag); "all" runs both. Each
+test is a program of tests/ run as a subprocess; exit status 0 is a pass, 77 a skip with its reason, anything else a
+failure. The report names the commit it was produced from and whether the working tree was clean, the environment, one
+row per test with what it checks and its summary line, every failing line, the planted errors by kind, the skipped tests
+with their reasons, and what is not tested. It states no result of an analysis: the golden tests compare the hub with
+reference files and report counts and agreement.
 
 Run: python tests/run_tests.py [fast|golden|all] [--no-stress] [--out <work folder>] [--report <path>]
      The golden ESS tests read the ESS stratum table from SMAIHDA_ESS_TABLE; without it they are skipped.

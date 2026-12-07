@@ -10,6 +10,8 @@ The checks of the release of v1.5.0 (build prompt, "After Johan's release", step
 
 Decisions (USER, 2026-12-07): D1 to D23 of the plan. D20 (Johan's choice "Ändra flödet och testa lokalt"): the private repository had used about 1,800 of the organisation's 2,000 job-minutes a month from 2026-12-01 to 07, mostly by the push and pull_request runs of each push to a branch with an open pull request, the fast job of each dispatched run and a golden job per package and round. The fast job therefore runs on a pull request and a push to `main` only (package 0), each package is tested in the session of the build with the ESS stratum table, and the golden job runs on GitHub on the tested commit and the tag. The commit of round 2 of the plan carried `[skip ci]` and started no run.
 
+Package 0 (D20; USER): `.github/workflows/tests.yml` runs on a push to `main` or of a tag `v*`, a pull request and a dispatch; the job fast on a pull request and a push to `main` only, the job golden unchanged (a tag or a dispatch); a group of concurrency per workflow, event and ref, which stops an older run of a pull request only. `tests/unit/test_workflows.py` check 5 reads the triggers and evaluates the conditions of both jobs and of `cancel-in-progress` for a push to `main`, to another branch and of a tag, a pull request and a dispatch, with three planted errors (the push of every branch, the condition of fast of v1.5.0, which ran it on a dispatch, and `cancel-in-progress` for every event): 21 of 21. `docs/how_the_hub_works.md` and the docstring of `tests/run_tests.py` say when the jobs run. Fast tests here 20 of 20. The golden group was not run for this package, since its diff touches no file that a golden test runs; package 1 runs every test.
+
 ## Requests for later versions
 
 Found in v1.5.0 (build chat 14), not changed:
@@ -33,4 +35,4 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-07, build chat 15): STOP A of v1.6.0 approved. Next, package 0 (the workflow of the tests), then packages 1 to 5 in their order (`docs/releases/v1.6.0_stop_a.md`, section 5).
+State (2026-12-07, build chat 15): package 0 of v1.6.0 committed. Next, packages 1 to 5 in their order (`docs/releases/v1.6.0_stop_a.md`, section 5), each tested in the session of the build with the ESS stratum table.

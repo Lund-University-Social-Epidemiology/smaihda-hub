@@ -17,10 +17,15 @@
   4. No command of a workflow pipes its output into a reader that stops early (grep -q, --quiet or --silent, grep -m
      or -l, head): under pipefail the writer can then fail with a broken pipe, and the condition is false although the
      line was found (review of STOP B of v1.4.0, item 9).
+  5. tests.yml runs only where it is needed (v1.6.0, D20, the minutes of GitHub Actions): its triggers are a push to
+     main or of a tag v*, a pull request and a dispatch; its conditions, evaluated for a push to main, to another branch
+     and of a tag, a pull request and a dispatch, run the job fast on a pull request and a push to main only, and the job
+     golden on a tag and a dispatch only; its concurrency stops an older run of a pull request and no other run.
 Planted errors, each against the file itself as the clean control: a push trigger added, the checkout pinned to the tag
 @v4, a second action, a git push, permissions at the level of the job, and contents: write in tests.yml; the line of
 release_assets.yml of the first STOP B of v1.4.0 (gh release view piped into grep -qxF), and | head -1 in tests.yml,
-are each found by 4; and the second step with that line, run on a release with the three files attached, takes a file
+are each found by 4; in tests.yml, a push of every branch, the condition of fast of v1.5.0 (which runs it on a
+dispatch) and cancel-in-progress for every event are each found by 5; and the second step with that line, run on a release with the three files attached, takes a file
 attached for missing and stops when gh refuses to attach it again (the race of item 9, reproduced by the stand-in).
 Run: python tests/unit/test_workflows.py
 """
@@ -32,6 +37,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 
 import yaml
 
@@ -126,6 +132,52 @@ def read_problems(wf, name):
     return p
 
 
+# 5. tests.yml (v1.6.0, D20): the triggers, and the events on which each job runs, as (event_name, ref)
+TESTS_ON = {"push": {"branches": ["main"], "tags": ["v*"]}, "pull_request": None, "workflow_dispatch": None}
+EVENTS = {"a push to main": ("push", "refs/heads/main"), "a push to another branch": ("push", "refs/heads/build/v9.9.9"),
+          "a push of a tag": ("push", "refs/tags/v9.9.9"), "a pull request": ("pull_request", "refs/pull/1/merge"),
+          "a dispatch": ("workflow_dispatch", "refs/heads/build/v9.9.9")}
+RUNS = {"fast": {"a push to main", "a pull request"}, "golden": {"a push of a tag", "a dispatch"},
+        "cancel-in-progress": {"a pull request"}}
+
+
+def gh_eval(expr, event, ref):
+    """The value of a condition of GitHub Actions for an event, for the few forms that tests.yml uses: ==, !=, !, &&,
+    ||, startsWith() and the context github.event_name and github.ref. Any other call or character raises an error."""
+    if isinstance(expr, bool):
+        return expr
+    e = str(expr).strip()
+    if e.startswith("${{") and e.endswith("}}"):
+        e = e[3:-2]
+    if set(re.findall(r"([A-Za-z_]\w*)\s*\(", e)) - {"startsWith"} or re.search(r"[^\w\s.'()=!&|,/*-]", e):
+        raise ValueError(f"a condition this test cannot read: {expr!r}")
+    e = re.sub(r"startsWith\(([^,()]+),\s*([^()]+)\)", r"(\1).startswith(\2)", e)
+    e = re.sub(r"!(?!=)", " not ", e.replace("&&", " and ").replace("||", " or "))
+    return bool(eval(e, {"__builtins__": {}}, {"github": SimpleNamespace(event_name=event, ref=ref)}))
+
+
+def tests_problems(wf):
+    """Check 5: the triggers, the conditions and the concurrency of tests.yml."""
+    p = []
+    if triggers(wf) != TESTS_ON:
+        p.append(f"tests.yml: triggers {triggers(wf)!r}, not {TESTS_ON!r}")
+    conds = {"fast": (wf.get("jobs") or {}).get("fast", {}).get("if", True),
+             "golden": (wf.get("jobs") or {}).get("golden", {}).get("if", True),
+             "cancel-in-progress": (wf.get("concurrency") or {}).get("cancel-in-progress", False)}
+    for name, cond in conds.items():
+        try:
+            on = {w for w, (ev, ref) in EVENTS.items() if gh_eval(cond, ev, ref)}
+        except ValueError as e:
+            p.append(f"tests.yml, {name}: {e}")
+            continue
+        if on != RUNS[name]:
+            p.append(f"tests.yml, {name}: true for {sorted(on)}, not for {sorted(RUNS[name])}")
+    if (wf.get("concurrency") or {}).get("group") != "${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}":
+        p.append(f"tests.yml: concurrency group {(wf.get('concurrency') or {}).get('group')!r}, not one per workflow, "
+                 f"event and ref")
+    return p
+
+
 def load(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
@@ -144,6 +196,11 @@ allwf = ["release_assets.yml"] + others
 p9 = [x for f in allwf for x in pipe_problems(yaml.safe_load(load(os.path.join(WF, f))), f)]
 check(f"no workflow ({', '.join(allwf)}) pipes the output of a command into a reader that stops early, such as "
       "grep -q (clean control)", NEW_LINES in rel_text and OLD_LINE not in rel_text and not p9, "; ".join(p9))
+tests_wf = yaml.safe_load(load(os.path.join(WF, "tests.yml")))
+p5 = tests_problems(tests_wf)
+check("tests.yml: triggered by a push to main or of a tag v*, a pull request and a dispatch; fast on a pull request and "
+      "a push to main only, golden on a tag and a dispatch only; an older run stopped only on a pull request (clean "
+      "control)", not p5, "; ".join(p5))
 
 # ---- planted errors ---------------------------------------------------------------------------------------------------
 plants = []
@@ -178,6 +235,17 @@ st0 = next(s_ for j in t["jobs"].values() for s_ in j["steps"] if "run" in s_)
 st0["run"] = "ls tests | head -1\n" + st0["run"]
 p = pipe_problems(t, "tests.yml")
 check("planted in tests.yml: ls piped into head -1 is found", len(p) == 1 and "head -1" in p[0], "; ".join(p) or "not found")
+for what, change, word in [
+        ("a push of every branch (the trigger of v1.5.0)",
+         lambda w: w[True if True in w else "on"]["push"].update(branches=["**"]), "triggers"),
+        ("the condition of fast of v1.5.0, which runs it on a dispatch",
+         lambda w: w["jobs"]["fast"].update({"if": "${{ !startsWith(github.ref, 'refs/tags/') }}"}), "fast: true for"),
+        ("cancel-in-progress for every event", lambda w: w["concurrency"].update({"cancel-in-progress": True}),
+         "cancel-in-progress: true for")]:
+    x = copy.deepcopy(tests_wf)
+    change(x)
+    p = tests_problems(x)
+    check(f"planted in tests.yml: {what} is found", any(word in s_ for s_ in p), "; ".join(p) or "not found")
 
 # ---- the two steps, run with a stand-in for gh -----------------------------------------------------------------------
 GH = r'''#!/usr/bin/env python3
