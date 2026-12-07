@@ -50,4 +50,4 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-07, build chat 14): the tested commit `a8b3da5` and the records commit, the target of v1.5.0; next, the checklist commit with the report of STOP B, a draft pull request into `main`, and the review of STOP B.
+State (2026-12-07, build chat 14): STOP B of v1.5.0. The tested commit `a8b3da5`, the target `7eea17b`, and the checklist commit with `docs/releases/v1.5.0_checklist.md` and the report `docs/releases/v1.5.0_stop_b.md`; the draft pull request #8 into `main`. Next: the review of STOP B in a chat of its own ("This is a review chat for STOP B of v1.5.0"), then Johan's steps of the checklist, or a revision that makes the three commits again.
