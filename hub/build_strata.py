@@ -109,6 +109,18 @@ Adaptations (each change from the VT program):
        stratum_table, which cannot read a wide export.
   B17. v1.2.0, item 5: where the source holds more periods than the analysis, the data report names the periods of the
        analysis beside those of the source.
+  B31. v1.6.0 (task item 1.3; F1 and R12 of the review of STOP A): the data report writes the meaning of the units
+       outside the stratum grid and the event of a known break with a full stop only where the text lacks one
+       (hub/spec.py full_stop()), as their sources; before, a meaning or an event without its own full stop ran into
+       "Source:". C35 of hub/check_report.py reads the data report for a doubled full stop. Task item 1.4 (D22): in
+       the table of a published PDF, a row whose printed percentage matches only some roundings of its share is marked
+       "passed, at a tie" with them (hub/pdf_table.py share_roundings()).
+  B32. v1.6.0 (task item 2.2; #9 g, G7, R10): the size of the smallest stratum or area is written with the word of the
+       unit ("stratum 7, 1234 individuals", fmt_stratum()), not "n = 1234", since n is the count of cases in a PDF
+       table; an empty title or footer of the source file is left out ("Footer: ." for a CSV of hub/pdf_table.py); with
+       case_from complement, the column of the national series that holds the complement of the published count is
+       headed "Complement of the published count". Task item 2.3 (D6): the source of a table read from a published
+       PDF is dated "downloaded", every other source "extracted" (hub/spec.py source_verb()).
 Unchanged: complete case at the level of the stratum-period (a stratum-period whose denominator is
 not a count is set aside), pooling of the included periods, and the stop on every failed check.
 
@@ -815,7 +827,7 @@ def outside_grid_md(spec, o, c, one):
     dims = spec["sociodemographic"]
     src = str(og["source"]).rstrip()
     L = [f"Units outside the stratum grid (outcomes[].outside_grid), counted in the published totals, in no stratum, and "
-         f"not analysed. Meaning: {og['meaning']} Source: {src}{'' if src.endswith(('.', '!', '?')) else '.'} The units whose category of a dimension is not "
+         f"not analysed. Meaning: {og['meaning']}{specmod.full_stop(og['meaning'])} Source: {src}{specmod.full_stop(src)} The units whose category of a dimension is not "
          f"published are the {A} total less the published margins of that dimension (not published: the margins are not "
          f"all published).", "",
          f"| {cap(A)} |" + ("" if one else " Period |") + " n | Cases |" + "".join(f" {cap(d['label'])} not published, n |" for d in dims),
@@ -847,13 +859,20 @@ def period_analysis_md(spec, ch):
 
 
 def fmt_stratum(x, spec=None):
+    """The smallest stratum or area of the data report. B32 (v1.6.0, task item 2.2): its size written with the word of
+    the unit of the specification ("stratum 7, 1234 individuals"), since n is the count of cases in a PDF table."""
     if not x:
         return "none"
+    if spec is None:
+        size = f"n = {x['n']}"
+    else:
+        u = spec.get("units") or {}
+        size = f"{x['n']} {u.get('singular', 'individual') if x['n'] == 1 else u.get('plural', 'individuals')}"
     if spec is not None and specmod.design(spec) == "areas":                            # V25: the area is the group
-        return f"{x['area_label']}, n = {x['n']}"
+        return f"{x['area_label']}, {size}"
     if spec is not None and specmod.internal_area(spec):                                # V25: no area in design strata
-        return f"stratum {x['strata_sociodem_id']}, n = {x['n']}"
-    return f"{x['area_label']}, stratum {x['strata_sociodem_id']}, n = {x['n']}"
+        return f"stratum {x['strata_sociodem_id']}, {size}"
+    return f"{x['area_label']}, stratum {x['strata_sociodem_id']}, {size}"
 
 
 def words_md(spec):
@@ -905,8 +924,10 @@ def data_report_md(spec, rep):
     one = specmod.single_period(spec)                                               # B13
     cap = lambda x: x[:1].upper() + x[1:]
     L = [f"# Data report: {spec['id']}", "",
-         f"Source: {spec['source']['dataset']}, {spec['source'].get('url', '')}, extracted {spec['source']['extract_date']}. "
-         f"Licence: {spec['source']['licence']}. Profile: {spec['source']['profile']}.", "",
+         f"Source: {spec['source']['dataset']}, {spec['source'].get('url', '')}, {specmod.source_verb(spec)} "      # D6
+         f"{spec['source']['extract_date']}. "
+         f"Licence: {spec['source']['licence']}{specmod.full_stop(spec['source']['licence'])} Profile: "
+         f"{spec['source']['profile']}.", "",                                                       # C35 (v1.6.0)
          f"Checks that stop the run: {'none failed' if not rep['stop'] else 'FAILED'}", ""]
     for s in rep["stop"]:
         L.append(f"- {s}")
@@ -915,7 +936,8 @@ def data_report_md(spec, rep):
     Pub = "Published" if not built else "Built"
     pub_tot = "published total" if not built else "total built from the " + built
     L += ["## Source file", "",
-          f"Title: {ch['workbook']['title']}. Footer: {ch['workbook']['footer']}. "
+          "".join(f"{w_}: {ch['workbook'][k_]}{specmod.full_stop(ch['workbook'][k_])} "                   # B32, C35
+                  for w_, k_ in (("Title", "title"), ("Footer", "footer")) if str(ch['workbook'].get(k_) or "").strip()) +
           f"{ch['workbook']['data_rows']} data {'row' if ch['workbook']['data_rows'] == 1 else 'rows'}, "             # B14
           f"{ch['workbook']['columns']} {'column' if ch['workbook']['columns'] == 1 else 'columns'}.", "",
           "Cells by status over the whole file: " + ", ".join(f"{k}: {v}" for k, v in ch["symbols_all_cells"].items()) + ".", "",
@@ -951,7 +973,7 @@ def data_report_md(spec, rep):
             ar = f"every {A}" if b["areas"] == "all" else ", ".join(b["areas"])
             ar = "" if dz == "strata" else f", {ar}"                                                    # V25
             src_ = str(b["source"]).rstrip()
-            L.append(f"- From {b['first_period']}{ar}: {b['event'].strip()} Source: {src_}{'' if src_.endswith(('.', '!', '?')) else '.'}")
+            L.append(f"- From {b['first_period']}{ar}: {b['event'].strip()}{specmod.full_stop(b['event'])} Source: {src_}{specmod.full_stop(src_)}")
         L.append("")
     for o in spec["outcomes"]:
         c = ch[o["alias"]]
@@ -1100,7 +1122,8 @@ def data_report_md(spec, rep):
             L.append("")
         if cpl:                                                                                         # B30
             L += complement_md(spec, o, rep)
-        L += ["National series by period", "", f"| Period | {Pub} n | {Pub} cases | Analysed n | Analysed cases |"
+        cases_h = f"Complement of the {Pub.lower()} count" if cpl else f"{Pub} cases"                  # B32 (v1.6.0)
+        L += ["National series by period", "", f"| Period | {Pub} n | {cases_h} | Analysed n | Analysed cases |"
               + (" Outside the stratum grid n | Outside the stratum grid cases |" if og else ""),
               "|---|---|---|---|---|" + ("---|---|" if og else "")]
         L += [f"| {s['period']} | {s['published_n']} | {s['published_cases']} | {s['analysed_n']} | {s['analysed_cases']} |"
@@ -1146,6 +1169,12 @@ def published_table_md(pt):
     """B28 (v1.5.0, task item d): the extracted table beside the image of its page, for the requester."""
     rec = pt["record"]
     esc = lambda x: html.escape(str(x))
+
+    def check_txt(e):                     # v1.6.0, task item 1.4 (D22): the rounding of a row at a tie
+        rnd = e.get("share_roundings")
+        if not e["share_check"]:
+            return "FAILED"
+        return "passed" if rnd is None or len(rnd) == 3 else f"passed, at a tie ({', '.join(rnd)})"
     strata = rec.get("grouping") == "strata"
     head = ("<tr><th>Line</th>" + ("<th>Stratum</th>" if strata else "<th>Label</th>")
             + "<th>n</th><th>N</th><th>P printed</th><th>100·n/N</th><th>Check</th></tr>")
@@ -1155,7 +1184,7 @@ def published_table_md(pt):
         nd = len(e["printed"]["P"].split(".")[1]) if "." in e["printed"]["P"] else 0
         body.append(f"<tr><td>{e['line']}</td><td>{esc(lab)}</td><td>{esc(e['printed']['n'])}</td>"
                     f"<td>{esc(e['printed']['N'])}</td><td>{esc(e['printed']['P'])}</td>"
-                    f"<td>{e['share']:.{nd}f}</td><td>{'passed' if e['share_check'] else 'FAILED'}</td></tr>")
+                    f"<td>{e['share']:.{nd}f}</td><td>{check_txt(e)}</td></tr>")
     t = rec["total"]
     body.append(f"<tr><td>{t.get('line', '')}</td><td>{esc(t['label'])} (total)</td><td>{esc(t['printed'].get('n', t['n']))}"
                 f"</td><td>{esc(t['printed'].get('N', t['N']))}</td><td>{esc(t['printed'].get('P', ''))}</td><td></td>"
@@ -1204,7 +1233,8 @@ def published_table(spec, base, outdir):
     path = lambda x: x if os.path.isabs(x) else os.path.join(base, x)
     f0 = spec["source"]["files"][0]["path"]
     work = os.path.join(outdir, f"{spec['id']}_published_table_reread")
-    stops = pdf_table.reread(path(t["pdf"]), path(t["profile"]), path(f0), path(t["record"]), work)
+    stops = pdf_table.reread(path(t["pdf"]), pdf_table.resolve_profile(t["profile"], base), path(f0), path(t["record"]),
+                             work)                                         # v1.6.0, 4.4: a name or a path (D11)
     with open(path(t["record"]), encoding="utf-8") as f:
         rec = json.load(f)
     img = os.path.join(work, "reread_page.png")

@@ -27,6 +27,13 @@ and its one source, templates/request_fields.yaml.
    its field: design strata with no dimension, design areas with no geographic level, a dimension ticked in design
    areas, a geographic level ticked in design strata, the page of a published table without its DOI, and a DOI without
    the number of the table.
+7. v1.6.0 (form version 4, 4.1 and 4.3 of the plan): every content control of the committed template and of a fresh
+   generation is locked against deletion (planted, one control without its lock, found alone); a filled form of
+   version 4, and the same form without its locks (version 3), are parsed with the same answers and no error (clean
+   controls); a control deleted with its answer left in the cell, a field of the form and a field of outcome 2, gives
+   the error that says the grey field was deleted and quotes the text of its own cell; a control deleted with nothing
+   left asks for a fresh copy of the template; the row Denominator of each outcome informs
+   outcomes[].denominator_definition and asks for the definition in words.
 Run: python tests/request/test_request.py [--out <folder>]
 """
 import argparse
@@ -103,6 +110,21 @@ def without_sdt(x, tag):
     s = x.rfind("<w:sdt>", 0, i)
     e = x.find("</w:sdt>", i) + len("</w:sdt>")
     return x[:s] + x[e:]
+
+
+def unwrap_sdt(x, tag):
+    """The document with the content control whose tag is given replaced by its content: what Word leaves when a field
+    is typed over and its control is lost (v1.6.0, 4.1)."""
+    i = x.find(f'<w:tag w:val="{tag}"/>')
+    s = x.rfind("<w:sdt>", 0, i)
+    e = x.find("</w:sdt>", i) + len("</w:sdt>")
+    inner = re.search(r"<w:sdtContent>(.*)</w:sdtContent>", x[s:e], re.S).group(1)
+    return x[:s] + inner + x[e:]
+
+
+def unlocked(path):
+    """The tags of the content controls that are not locked against deletion."""
+    return [c["tag"] for c in RT.controls(path) if c.get("lock") != RT.LOCK]
 
 
 def ans_ok(path, key):
@@ -249,6 +271,45 @@ def main(argv=None):
         _, e6 = RT.parse(p)
         chk(f"v1.5.0 planted error: {what} gives an error that names the field", any(msg in x for x in e6),
             "; ".join(e6)[:400])
+
+    # 7. v1.6.0: locked controls, a deleted control, and the definition of the denominator
+    n_ctl = len(RT.controls(RT.TEMPLATE))
+    chk(f"v1.6.0: every content control of the committed template ({n_ctl}) and of a fresh generation is locked against "
+        f"deletion (w:lock {RT.LOCK})", not unlocked(RT.TEMPLATE) and not unlocked(fresh),
+        f"{unlocked(RT.TEMPLATE)[:3]} {unlocked(fresh)[:3]}")
+    p = edit(fresh, os.path.join(out, "planted_unlocked.docx"),
+             lambda x: x.replace(f'<w:lock w:val="{RT.LOCK}"/>', "", 1))
+    chk("v1.6.0 planted error: a template with one control without its lock is found, and only that one",
+        len(unlocked(p)) == 1, unlocked(p))
+    t7 = dict(TEXTS, **{"outcome2.denominator": "Contacts with primary care in the quarter"})
+    f7 = RT.fill(fresh, os.path.join(out, "filled_v4.docx"), t7, TICKS)
+    a7, e7 = RT.parse(f7)
+    chk("v1.6.0 clean control: a filled form of version 4 is parsed with no error",
+        not e7 and a7.get("outcome2.denominator") == "Contacts with primary care in the quarter", f"{e7[:3]}")
+    v3 = edit(f7, os.path.join(out, "filled_v3.docx"), lambda x: x.replace(f'<w:lock w:val="{RT.LOCK}"/>', ""))
+    a3_, e3_ = RT.parse(v3)
+    chk("v1.6.0 clean control: a filled form of version 3 (the same form without the locks) is read as before, with the "
+        "same answers and no error", len(unlocked(v3)) == len(RT.controls(v3)) and not e3_ and a3_ == a7, f"{e3_[:3]}")
+    deleted = [("data.publisher", "data.publisher (Publisher)", "Socialstyrelsen"),
+               ("outcome2.denominator", "outcome2.denominator (Outcome 2: denominator)",
+                "Contacts with primary care in the quarter")]
+    for tag, name, cell in deleted:
+        p = edit(f7, os.path.join(out, f"deleted_{tag}.docx"), lambda x, t=tag: unwrap_sdt(x, t))
+        _, ed = RT.parse(p)
+        want = (f"{name}: the field is missing from the document: its grey field was deleted, and the answer belongs "
+                f"inside it. The text left in its cell reads {cell!r}; question for the requester: is this the answer?")
+        chk(f"v1.6.0 planted error: the control of {tag} deleted with its answer left in the cell gives an error that "
+            f"says the grey field was deleted and quotes the text of its own cell", ed == [want], "; ".join(ed)[:400])
+    p = edit(fresh, os.path.join(out, "deleted_empty.docx"), lambda x: without_sdt(x, "data.dataset"))
+    _, ed = RT.parse(p)
+    chk("v1.6.0 planted error: a control deleted with nothing left in its cell asks for a fresh copy of the template",
+        any(e.startswith("data.dataset (Table or dataset): the field is missing from the document") and
+            e.endswith("fill in a fresh copy of the request template") for e in ed), "; ".join(ed)[:400])
+    den = [f for f in fields if f["key"].endswith(".denominator")]
+    chk(f"v1.6.0: the row Denominator of each outcome ({len(den)}) informs outcomes[].denominator_definition, the "
+        f"definition in words, and asks for it in words",
+        den and all(f.get("spec") == "outcomes[].denominator_definition" and "in words" in (f.get("help") or "")
+                    for f in den), [(f["key"], f.get("spec")) for f in den])
 
     # 5. the command line
     r = subprocess.run([sys.executable, "-m", "hub.request_template", "parse", os.path.join(out, "planted_3.docx")],

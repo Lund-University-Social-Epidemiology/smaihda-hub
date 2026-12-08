@@ -30,6 +30,17 @@ single stratum and H6; in two_level no dimension; an unknown design. V3 refuses 
 two_level and in areas, and its message points to design strata (adjustment 5).
 V26: a spec of design areas with the published table of BMJ Table 2 (tests/golden/pdf/) loads; a SHA-256 of the PDF
 that differs, none, a DOI that differs from the table profile, and a table of areas in design strata are refused.
+v1.6.0 (4.4; D11): the table profile is the approved profile bmj_table2 of profiles/tables/, given by name; a name not
+there, and the PDF of the other article with that profile, are refused.
+v1.6.0, V28 (task item 1.1; D3): a period with a space, a full stop or a slash is refused at locking with its question;
+2011–2013, 2025-07, cross-section, 2026_Q1, 2026 and the periods of the golden VT and Malmö specs pass.
+v1.6.0, task item 1.2 (D21): in a design with one grouping, a quoted text naming the level held at one value is refused
+at locking with its question, table-driven (design areas: the wording of the benchmark, the direction and the purpose;
+design strata: the purpose with "area alone" and the Swedish title); clean controls, the same texts in two_level, the
+four golden PDF specifications, and in design areas a dataset title with "per stratum" and a benchmark source naming the
+sociodemographic strata, which lock as citations, and whose rendered text C32 sets aside, while the same words outside
+the citation fail C32 (planted). The wording of the benchmark stands for "a benchmark source that is not a citation of a
+title" of the plan, since D21 sets the source itself aside.
 Run: python tests/unit/test_scope.py
 """
 import copy
@@ -196,10 +207,10 @@ def main():
     # ---- V26 (v1.5.0): source.pdf_table --------------------------------------------------------------------------
     from hub import pdf_table as PT
     gpdf = os.path.join(ROOT, "tests", "golden", "pdf")
-    rec = PT.extract(os.path.join(gpdf, "input", "bmjopen-2022-063117.pdf"), os.path.join(gpdf, "bmj_table2.yaml"),
+    rec = PT.extract(os.path.join(gpdf, "input", "bmjopen-2022-063117.pdf"), "bmj_table2",       # v1.6.0, 4.4: by name
                      os.path.join(tmp, "pdf"), stem="bmj_table2")
     pt0 = {"pdf": os.path.join(gpdf, "input", "bmjopen-2022-063117.pdf"), "sha256": rec["pdf"]["sha256"],
-           "profile": os.path.join(gpdf, "bmj_table2.yaml"), "record": os.path.join(tmp, "pdf", "bmj_table2_extraction.json"),
+           "profile": "bmj_table2", "record": os.path.join(tmp, "pdf", "bmj_table2_extraction.json"),
            "doi": "10.1136/bmjopen-2022-063117", "page": 7, "table": 2}
     s26 = areas_base()
     s26["source"]["pdf_table"] = dict(pt0)
@@ -214,7 +225,13 @@ def main():
             ("no SHA-256 of the PDF", lambda t: t.pop("sha256"), areas_base, "source.pdf_table.sha256 missing"),
             ("a DOI that differs from the table profile", lambda t: t.update(doi="10.1186/s12913-025-13335-y"), areas_base,
              "source.pdf_table.doi"),
-            ("a table of areas in design strata", lambda t: None, strata_base, "the table profile reads grouping 'areas'")):
+            ("a table of areas in design strata", lambda t: None, strata_base, "the table profile reads grouping 'areas'"),
+            ("v1.6.0 (4.4): a table profile named that is not an approved profile of profiles/tables/",
+             lambda t: t.update(profile="bmj_table9"), areas_base, "is not an approved profile of profiles/tables/"),
+            ("v1.6.0 (4.4): the PDF of another article with an approved profile",
+             lambda t: t.update(pdf=os.path.join(gpdf, "input", "s12913-025-13335-y.pdf"),
+                                sha256=PT.sha256_file(os.path.join(gpdf, "input", "s12913-025-13335-y.pdf"))),
+             areas_base, "differs from the pdf_sha256 of the table profile bmj_table2")):
         sx = base_()
         sx["source"]["pdf_table"] = dict(pt0)
         change(sx["source"]["pdf_table"])
@@ -364,12 +381,120 @@ def main():
         msg = str(e)
     res.append(("C1 planted: the number word 'one' in outcomes[].outside_grid.source stops the locking with the path and "
                 "the word", "outside_grid.source: a number word 'one'" in msg, msg[:200]))
+    # V29 (v1.6.0, task item 4.3; D10): the definition of the denominator, a quoted text checked at locking
+    for what, bad, mark in (("a number word", "persons of the two quarters", "a number word 'two'"),
+                            ("a semicolon", "persons of the area; the quarter", "a semicolon")):
+        s = copy.deepcopy(vt)
+        s["outcomes"][0]["denominator_definition"] = bad
+        p_ = os.path.join(tmp, "v29.yaml")
+        with open(p_, "w", encoding="utf-8") as f:
+            yaml.safe_dump(s, f, sort_keys=False, allow_unicode=True)
+        try:
+            specmod.lock(p_, tmp)
+            msg = ""
+        except specmod.SpecError as e:
+            msg = str(e)
+        res.append((f"V29 planted: {what} in outcomes[].denominator_definition stops the locking with the path and the "
+                    f"finding", "denominator_definition" in msg and mark in msg, msg[:200]))
+    refused("V29 a denominator_definition that is not a text refused",
+            lambda s: s["outcomes"][0].update(denominator_definition=["contacts"]), "denominator_definition must be a text")
     clean = []
     for sp_ in (VT, MALMO, os.path.join(ROOT, "tests", "synthetic", "second_long.yaml"),
                 os.path.join(ROOT, "tests", "synthetic", "second_microdata.yaml")):
         clean += [f"{os.path.basename(sp_)}: {x}" for x in specmod.text_problems(specmod.load(sp_, data=False))]
     res.append(("C1 clean control: the texts of the golden and synthetic specs pass the checks of the locking", not clean,
                 "; ".join(clean)[:300]))
+    # V28 (v1.6.0, task item 1.1; D3): the characters of a period, refused at locking with the question
+    def lock_msg(change, name):
+        s_ = copy.deepcopy(vt)
+        change(s_)
+        q_ = os.path.join(tmp, f"{name}.yaml")
+        with open(q_, "w", encoding="utf-8") as f:
+            yaml.safe_dump(s_, f, sort_keys=False, allow_unicode=True)
+        try:
+            specmod.lock(q_, tmp)
+            return ""
+        except specmod.SpecError as e:
+            return str(e)
+    last = str(vt["period"]["periods"][-1])
+    for what, bad in (("a space", last.replace("-", " ")), ("a full stop", last.replace("-", ".")),
+                      ("a slash", last.replace("-", "/"))):
+        msg = lock_msg(lambda s_: s_["period"].update(periods=[str(x) for x in s_["period"]["periods"][:-1]] + [bad]),
+                       "v28")
+        res.append((f"V28 planted: a period with {what} ({bad!r}) refused at locking with its question",
+                    f"the period {bad!r} holds a character" in msg and "Question for the user: the period written" in msg,
+                    msg[:200]))
+    clean28 = [x for pp in ("2011–2013", "2025-07", "cross-section", "2026_Q1", "2026")
+               for x in specmod.period_problems({"period": {"periods": [pp]}})]
+    clean28 += [x for sp_ in (VT, MALMO) for x in specmod.period_problems(specmod.load(sp_, data=False))]
+    res.append(("V28 clean control: 2011–2013, 2025-07, cross-section, 2026_Q1, 2026 and the periods of the golden VT "
+                "and Malmö specs pass", not clean28, "; ".join(clean28)[:200]))
+    # v1.6.0, task item 1.2 (D21): the terms of one grouping in the quoted texts, refused at locking with the question
+    from hub import check_report as CR
+
+    def lock_spec(s_, name):
+        q_ = os.path.join(tmp, f"{name}.yaml")
+        with open(q_, "w", encoding="utf-8") as f:
+            yaml.safe_dump(s_, f, sort_keys=False, allow_unicode=True)
+        try:
+            specmod.lock(q_, tmp)
+            return ""
+        except specmod.SpecError as e:
+            return str(e)
+    bm_word = dict(value=20, source="the national target of the care guarantee",
+                   published=dict(value=80, wording="at least 80% of contacts within 90 days in the sociodemographic strata"))
+    G_ROWS = [
+        ("areas", "the wording of the benchmark (a text of the benchmark that is not its source)",
+         lambda s_: s_["outcomes"][0].update(benchmark=copy.deepcopy(bm_word)), "benchmark.published.wording",
+         "sociodemographic strata"),
+        ("areas", "the direction", lambda s_: s_["outcomes"][0].update(
+            direction="A higher share is worse in the sociodemographic strata."), ".direction", "sociodemographic strata"),
+        ("areas", "the purpose", lambda s_: s_.update(purpose="To compare the strata within each region."), "purpose",
+         "strata within each region"),
+        ("strata", "the purpose", lambda s_: s_.update(purpose="To describe the strata, with the area alone beside them."),
+         "purpose", "area alone"),
+        ("strata", "the Swedish title of the report", lambda s_: s_["report"].setdefault("sv", {}).update(
+            title="Långa väntetider med områden som enda kontext"), "report.sv.title", "med områden som enda kontext"),
+    ]
+    for d, what, change, path_, word in G_ROWS:
+        s_ = areas_base() if d == "areas" else strata_base()
+        change(s_)
+        msg = lock_spec(s_, "g12")
+        res.append((f"1.2 planted, design {d}: {what} naming the level held at one value refused at locking with its "
+                    f"question", f"{path_}: a word about the level held at one value" in msg and repr(word) in msg
+                    and "Question for the user: the text rewritten without it" in msg, msg[:220]))
+    clean12 = []
+    for d, what, change, path_, word in G_ROWS:
+        s_ = copy.deepcopy(vt)
+        change(s_)
+        m_ = lock_spec(s_, "g12c")
+        if m_:
+            clean12.append(f"{what}: {m_[:120]}")
+    res.append(("1.2 clean control: the same texts lock in design two_level", not clean12, "; ".join(clean12)[:300]))
+    gp = sorted(os.path.join(ROOT, "tests", "golden", "pdf", "specs", f) for f in
+                os.listdir(os.path.join(ROOT, "tests", "golden", "pdf", "specs")) if f.endswith(".yaml"))
+    clean12 = [f"{os.path.basename(x)}: {y}" for x in gp for y in specmod.text_problems(specmod.load(x, data=False))]
+    res.append((f"1.2 clean control: the texts of the {len(gp)} golden PDF specifications pass, in design areas and "
+                f"strata", len(gp) == 4 and not clean12, "; ".join(clean12)[:300]))
+    # D21: a citation is set aside at locking and in C32, the same words outside it are found by C32
+    title = "Table 1 of a report, waiting times per stratum and region"
+    s_ = areas_base()
+    s_["source"]["dataset"] = title
+    s_["outcomes"][0]["benchmark"] = dict(value=20, source="the national target for the sociodemographic strata")
+    msg = lock_spec(s_, "d21")
+    res.append(("D21 clean control, design areas: a dataset title with 'per stratum' and a benchmark source naming the "
+                "sociodemographic strata lock (citations set aside)", msg == "", msg[:220]))
+    na = CR.NOT_APPLICABLE["en"]
+    report = (f"# Report\n\n## Analysis summary\n\nSource: {title}, https://example.org, extracted 7 December 2026. "
+              f"The benchmark is a share of at most 20%. Source of the benchmark: the national target for the\n"
+              f"sociodemographic strata.\n\n## Question 2. The strata\n\n{na}\n\n## Question 4. The modification\n\n"
+              f"{na}\n\n## References\n\n")
+    f32, l32 = CR.check_one_grouping(s_, report)
+    res.append(("D21 clean control: C32 sets aside the rendered dataset title and benchmark source, the second broken "
+                "across a line", f32 == 0, "; ".join(l32)[:300]))
+    f32, l32 = CR.check_one_grouping(s_, report.replace("## Question 2.", "The shares per stratum differ.\n\n## Question 2."))
+    res.append(("D21 planted: the same words outside the citation fail C32", f32 == 1 and "per stratum" in l32[0],
+                "; ".join(l32)[:300]))
     # D6: validation without the data
     s = copy.deepcopy(vt)
     s["source"]["files"][0]["path"] = os.path.join(tmp, "no_such_file.xlsx")

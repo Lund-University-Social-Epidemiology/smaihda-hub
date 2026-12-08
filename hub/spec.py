@@ -84,6 +84,14 @@ refuses it with a message that names the question for the user, and run_analysis
   V18. quoted_texts() (v1.3.0, D4 and C1): every text of the spec that a report may write, with its path. Their numbers
       are accepted inside their span only (hub/check_numbers.py, hub/check_report.py), and lock() refuses a text that
       the style checks of the reports refuse (hub/check_report.py text_style()), naming the field and the word.
+      v1.6.0 (task item 1.2; D21 of the plan): in a design with one grouping, text_problems() also applies the terms
+      of C32 (hub/check_report.py one_grouping_terms()) to every quoted text, English and Swedish, so that a text
+      naming the level held at one value is refused at locking, with its question, and warned by stage1, before any
+      estimate; before, the run stopped at C32 of the full report. The citations (CITATION_PATHS: the dataset in both
+      languages and the sources of the benchmark, the breaks, the left-out area-periods and outside_grid) are set
+      aside, since a published title cannot be rewritten; C32 sets aside their rendered text (citation_spans()). In
+      every design, a text in braces that is not a temporary citation is refused too (C34), and
+      tests/unit/test_text_rules.py holds each rule of the reports that reads the text against the locking.
   V19. source.documents (v1.4.0, R3): the files that describe the data, each {path, description, licence} with an
       optional sha256 and url; listed with their SHA-256 in the data report and the analysis log, and copied into the
       package where their licence allows redistribution, otherwise referenced.
@@ -124,11 +132,24 @@ refuses it with a message that names the question for the user, and run_analysis
       (locked with the spec), the table profile (its SHA-256 locked with the spec by lock()), the record of the
       extraction, and the DOI, the page and the number of the table, which must equal those of the table profile.
       stage1 and run read the table again and stop where the CSV differs from it (hub/build_strata.py B28).
+      v1.6.0 (4.4; D11, R2): source.pdf_table.profile is read by the rule of is_path() (hub/pdf_table.py
+      resolve_profile()): a path for a drafted profile beside the specification, a name for an approved profile of
+      profiles/tables/; a name not there is refused, and the SHA-256 of the PDF must equal the pdf_sha256 of the profile
+      where it names one.
   V27. outcomes[].case_from (v1.5.0, D15; Johan, 2026-12-06): published (default), the count of outcomes[].case as the
       source publishes it, or complement, the denominator minus that count, which the reader forms row by row
       (hub/ingest.py complement(); case_measure() names it), for a published share where a higher share is better: the
       analysed case stays the unfavourable one (V2). A complement needs the denominator and a case other than it, both in
       source.measures where the spec lists them; each refusal names its question.
+  V28. period.periods (v1.6.0, task item 1.1; D3 of the plan): a period is written with letters, digits, the hyphen,
+      the en dash and the underscore, the characters that a key of Table A accepts after its selection (hub/keys.py
+      K9). period_problems() refuses any other character (a space, a full stop, a slash) at locking, with its question,
+      and stage1 warns of it; before, such a period left the keys of Table A unrendered.
+  V29. outcomes[].denominator_definition (v1.6.0, task item 4.3; chat 2, e; D10): the denominator in words, a noun
+      phrase as the source defines it, optional, from the row Denominator of the request; outcomes[].denominator stays
+      the measure of the data. A text in quoted_texts(), so that the style rules and C32 apply to it at locking; a
+      value that is not a text is refused with its question. The full report writes "Denominator: <text>." in the
+      definition of the outcome in the Analysis summary (F29).
   V9. single_period() (v1.0.1, request 1; Johan, STOP A of 2026-11-23, rule b): with one period (a cross-section) an
       area-period is an area and a stratum-period a stratum, so area_period() and stratum_period() give the words of
       the area and of the stratum ("in 25 of the 25 areas", "the masked strata"), and the generators leave out the
@@ -180,6 +201,7 @@ REQUIRED = ["id", "purpose", "level", "report_language", "source", "outcomes", "
             "sociodemographic", "period"]
 ID_RE = re.compile(r"^[A-Z0-9]+-\d{8}-[a-z0-9][a-z0-9-]*$")
 ALIAS_RE = re.compile(r"^[a-z]{2,3}$")
+PERIOD_RE = re.compile(r"^[\w\-–]+$")                                     # V28 (v1.6.0): letters, digits, - – _
 RESERVED_ALIASES = {"sd", "re"}          # sd.labels, sd.words, re.* of the key catalogue (hub/catalogue.py)
 
 
@@ -537,16 +559,25 @@ def pdf_table_problems(spec, base_dir=".", data=True):
         e.append(f"source.pdf_table: unknown field(s) {extra}; the fields are {', '.join(PDF_TABLE_KEYS)}")
     if e or not data:
         return e
+    from hub import pdf_table as PT
     path = lambda x: x if os.path.isabs(x) else os.path.join(base_dir, x)
-    for k in ("pdf", "profile", "record"):
-        if not os.path.exists(path(t[k])):
+    try:                                                                                  # v1.6.0, 4.4 (D11)
+        prof_path = PT.resolve_profile(t["profile"], base_dir)
+    except PT.PdfTableError as x:
+        return [f"source.pdf_table.profile: {x}"]
+    for k, fp in (("pdf", path(t["pdf"])), ("profile", prof_path), ("record", path(t["record"]))):
+        if not os.path.exists(fp):
             e.append(f"source.pdf_table.{k}: file not found: {t[k]}")
     if e:
         return e
     if sha256_file(path(t["pdf"])) != t["sha256"]:
         e.append(f"source.pdf_table.pdf {t['pdf']}: SHA-256 differs from the spec")
-    with open(path(t["profile"]), encoding="utf-8") as f:
+    with open(prof_path, encoding="utf-8") as f:
         prof = yaml.safe_load(f) or {}
+    if prof.get("pdf_sha256") and prof["pdf_sha256"] != t["sha256"]:                     # v1.6.0, 4.4 (D11)
+        e.append(f"source.pdf_table.sha256 differs from the pdf_sha256 of the table profile {t['profile']}, which was made "
+                 f"for another PDF. Question for the user: is this the publication, and the version of it, that the "
+                 f"request names?")
     for k in ("doi", "page", "table"):
         if str(prof.get(k)) != str(t.get(k)):
             e.append(f"source.pdf_table.{k} {t.get(k)!r} differs from the table profile ({prof.get(k)!r}). Question for "
@@ -725,7 +756,8 @@ def package_stem(spec):
 def quoted_texts(spec, lang=None):
     """V18 (v1.3.0, D4 and C1): every text of the spec that a report may write, as (path, text, language). The full
     report writes purpose, source.dataset, .url, .legal_status and .licence (Analysis summary), the outcome label and
-    direction, outside_grid.meaning and .source (Data and strata), report.* and the breaks and left-out area-periods;
+    direction, outside_grid.meaning and .source and the benchmark source (Data and strata, hub/report_full.py; named
+    here from v1.6.0, task item 1.2), report.* and the breaks and left-out area-periods;
     the report sheets the outcome label, the case words, the dataset, report.* and the short breaks and left-out
     area-periods; the tables and figures the outcome label; the data report and the analysis log the outside_grid
     texts, the benchmark source and wording, the breaks and the left-out area-periods. v1.4.0, after the review of
@@ -757,6 +789,7 @@ def quoted_texts(spec, lang=None):
         pre = f"outcomes[{o.get('alias', i)}]"
         add(f"{pre}.label", o.get("label"), "en")
         add(f"{pre}.direction", o.get("direction"), "en")
+        add(f"{pre}.denominator_definition", o.get("denominator_definition"), "en")     # V29 (v1.6.0)
         for n_ in ("singular", "plural"):
             add(f"{pre}.case_words.{n_}", (o.get("case_words") or {}).get(n_), "en")
             add(f"{pre}.case_words.sv.{n_}", ((o.get("case_words") or {}).get("sv") or {}).get(n_), "sv")
@@ -790,6 +823,9 @@ def quoted_texts(spec, lang=None):
 
 
 WORD_PATHS = re.compile(r"^(?:units\.|area\.(?:label|plural|sv\.|group\.)|period\.)")
+# V18 (v1.6.0, D21): the quoted texts that cite a published title or source, which the terms of one grouping set aside
+CITATION_PATHS = re.compile(r"^(?:source\.(?:sv\.)?dataset|source\.breaks\[\d+\]\.source|exclude_area_periods\[\d+\]"
+                            r"\.source|outcomes\[[^\]]*\]\.(?:benchmark|outside_grid)\.source)$")
 
 
 def quoted_spans(spec):
@@ -801,17 +837,65 @@ def quoted_spans(spec):
                   key=len, reverse=True)
 
 
+def full_stop(t):
+    """v1.6.0 (task item 1.3; D19 and F1 of the plan): the full stop that a report writes after a quoted text inside a
+    sentence, "" where the text ends with its own (hub/report_full.py, hub/build_strata.py; C35)."""
+    return "" if str(t).rstrip().endswith((".", "!", "?")) else "."
+
+
+def source_verb(spec, lang="en"):
+    """v1.6.0 (task item 2.3; comment 1 of #9, D6): the word of the date of the source, "downloaded" ("hämtad") for a
+    table read from a published PDF (source.pdf_table), "extracted" ("uttag") for every other source. The Swedish words
+    are PHRASES got_pdf and got_extract of hub/sv.py, so that they belong to the closed vocabulary of the sheet."""
+    pdf = bool(((spec or {}).get("source") or {}).get("pdf_table"))
+    if lang == "sv":
+        from hub import sv as svmod
+        return svmod.PHRASES["got_pdf" if pdf else "got_extract"]
+    return ("extracted", "downloaded")[pdf]
+
+
+def citation_spans(spec):
+    """V18 (v1.6.0, D21): the quoted texts of CITATION_PATHS, whitespace collapsed, longest first, which C32
+    (hub/check_report.py check_one_grouping()) removes from a report before it looks for the terms of one grouping."""
+    return sorted({re.sub(r"\s+", " ", t).strip() for p, t, _ in quoted_texts(spec) if CITATION_PATHS.match(p)},
+                  key=len, reverse=True)
+
+
+def period_problems(spec):
+    """V28 (v1.6.0, task item 1.1; D3): each period of period.periods written with letters, digits, the hyphen, the en
+    dash and the underscore only. Returns the problems, each with its question; refused at locking, warned by stage1."""
+    bad = [str(p) for p in (spec.get("period") or {}).get("periods") or [] if not PERIOD_RE.match(str(p))]
+    return [f"period.periods: the period {p!r} holds a character other than a letter, a digit, a hyphen, an en dash or "
+            f"an underscore, which the keys of Table A cannot name. Question for the user: the period written with "
+            f"letters, digits, a hyphen, an en dash or an underscore (for example 2011–2013 or 2025-07)?" for p in bad]
+
+
 def text_problems(spec):
     """C1 (v1.3.0): each quoted text through the style checks of the reports (hub/check_report.py text_style()).
-    Returns the problems, each naming the field and the word."""
+    V18 (v1.6.0, task item 1.2): in a design with one grouping, also through the terms of C32 (one_grouping_terms()),
+    the citations of CITATION_PATHS aside; and in every design through C34, a text in braces that is not a temporary
+    citation (tests/unit/test_text_rules.py holds each rule of the reports against the locking). Returns the problems, each naming the field and the word."""
     from hub import check_report
     e = []
+    terms = {lg: check_report.one_grouping_terms(spec, lg) for lg in ("en", "sv")} if one_grouping(spec) else {}
     for path, t, lg in quoted_texts(spec):
         if path == "source.url":
             continue
         for what, word in check_report.text_style(t, spec, lg):
             e.append(f"{path}: {what} {word!r}. The reports quote this text word for word and refuse it there; rewrite it "
                      f"(docs/reporting_rules.md)")
+        for x in check_report.unrendered(str(t)):                                               # C34 (v1.6.0)
+            e.append(f"{path}: a text in braces {x!r}, which the reports write as it stands and C34 refuses (only a "
+                     f"temporary citation {{Author, Year}} is set aside); rewrite it without the braces")
+        if terms and not CITATION_PATHS.match(path):                                             # D21 (v1.6.0)
+            flat = re.sub(r"\s+", " ", str(t))
+            for pat in terms[lg]:
+                m = re.search(pat, flat)
+                if m:
+                    e.append(f"{path}: a word about the level held at one value or about Questions 2 and 4 in design "
+                             f"{design(spec)}, {m.group(0)!r}. The reports quote this text word for word, and C32 refuses "
+                             f"it there. Question for the user: the text rewritten without it (the reports answer "
+                             f"Questions 2 and 4 with \"Not applicable\" in this design)?")
     return e
 
 
@@ -952,6 +1036,10 @@ def validate(spec, base_dir=".", data=True):
                     "published share within 90 days)? Where the source publishes only the favourable count, the hub forms "
                     "the unfavourable case as the denominator minus it: outcomes[].case_from: complement (V27)")
         e.extend(case_from_problems(o, spec["source"].get("measures")))                     # V27 (v1.5.0, D15)
+        dd = o.get("denominator_definition")                                                   # V29 (v1.6.0, D10)
+        if dd is not None and (not isinstance(dd, str) or not dd.strip()):
+            e.append(f"outcome {o.get('alias')}: denominator_definition must be a text, the denominator in words as the "
+                     f"source defines it. Question for the user: how does the source define the denominator?")
         bm = o.get("benchmark")                                                             # V6
         if bm is not None:
             pre = f"outcome {o.get('alias')}: benchmark"
@@ -1260,6 +1348,7 @@ def lock(spec_path, lock_dir=None):
     spec = load(spec_path)
     miss = [x for o in spec["outcomes"] for x in outside_grid_problems(o, at_lock=True)]
     miss += text_problems(spec)                                                           # V18, C1
+    miss += period_problems(spec)                                                         # V28 (v1.6.0)
     if miss:
         raise SpecError("; ".join(miss))
     sha = sha256_file(spec_path)
@@ -1270,8 +1359,8 @@ def lock(spec_path, lock_dir=None):
                profile=profmod.record(spec["source"]["profile"], os.path.dirname(os.path.abspath(spec_path))))   # V12
     pt = spec["source"].get("pdf_table")                                                  # V26 (v1.5.0)
     if pt:
-        base = os.path.dirname(os.path.abspath(spec_path))
-        pp = pt["profile"] if os.path.isabs(pt["profile"]) else os.path.join(base, pt["profile"])
+        from hub import pdf_table as PT
+        pp = PT.resolve_profile(pt["profile"], os.path.dirname(os.path.abspath(spec_path)))   # v1.6.0, 4.4
         rec["pdf_table"] = dict(profile=pt["profile"], profile_sha256=sha256_file(pp), pdf_sha256=pt["sha256"])
     out = lock_path(spec_path, lock_dir)
     with open(out, "w", encoding="utf-8") as f:
@@ -1299,10 +1388,12 @@ def check_lock(spec_path, lock_dir=None):
         raise SpecError(f"the spec was changed after locking: SHA-256 {sha} differs from {rec['spec_sha256']}")
     check_profile_lock(spec_path, rec)
     if rec.get("pdf_table"):                                                              # V26 (v1.5.0)
-        base = os.path.dirname(os.path.abspath(spec_path))
-        pp = rec["pdf_table"]["profile"]
-        pp = pp if os.path.isabs(pp) else os.path.join(base, pp)
-        if not os.path.exists(pp) or sha256_file(pp) != rec["pdf_table"]["profile_sha256"]:
+        from hub import pdf_table as PT
+        try:                                                                              # v1.6.0, 4.4
+            pp = PT.resolve_profile(rec["pdf_table"]["profile"], os.path.dirname(os.path.abspath(spec_path)))
+        except PT.PdfTableError:
+            pp = None
+        if not pp or not os.path.exists(pp) or sha256_file(pp) != rec["pdf_table"]["profile_sha256"]:
             raise SpecError(f"the table profile {rec['pdf_table']['profile']} was changed after locking, or is missing")
     return rec
 

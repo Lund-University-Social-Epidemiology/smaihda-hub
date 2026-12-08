@@ -1,0 +1,16 @@
+# The table profile of Table 2 of Merlo, Öberg et al., BMJ Open 2023;13:e063117 (hub/pdf_table.py): 21 regions, the
+# total in the row Sweden. CC BY 4.0. An approved profile of profiles/tables/ (v1.6.0, 4.4), read by name by the golden
+# tests of tests/golden/pdf/.
+# pdf_sha256: the SHA-256 of the PDF that this profile reads; the extraction stops on another PDF.
+pdf_sha256: dabc1a8795cf41e52d27e556f8075ec36e5d275cef4556babbf8900bf1d7fc7c
+doi: 10.1136/bmjopen-2022-063117
+page: 7
+table: 2
+grouping: areas
+start: "Table 2 Number"
+end: "AUC"
+columns: [n, N, P]
+thousands: " "
+thousands_from: 5
+area: region
+total: {row: Sweden}

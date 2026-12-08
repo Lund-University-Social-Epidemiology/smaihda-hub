@@ -30,6 +30,8 @@ names it in the legend and in the answer to Question 1; the analysis log records
 conversion); and, both runs being rendered as PDF, the labels of the report sheet lie inside their column and the page.
 v1.5.0 (task item c): the known structure (a) in each design with one grouping, the areas and the strata of known_equal
 (tests/synthetic/make_one.py), with the tolerances of (a) for the coAUC*, the coAUC and the VPC* of the groups.
+v1.6.0 (task item 1.3): the full report writes the benchmark as "..., met at or below it. Source of the benchmark:
+<source>", with a full stop added only where the source lacks one.
 Run: python tests/synthetic/test_synthetic.py [--out <folder>]
 """
 import argparse
@@ -105,7 +107,8 @@ def benchmark_checks(chk, o, pid, spec_path, sub):
         f"(overall share {prev:.1f}%, {'met' if met(prev) else 'not met'})", ok, "")
     with open(os.path.join(o, f"{pid}_full_report.md"), encoding="utf-8") as f:
         text = f.read()
-    want = [f"The benchmark is a share of {oc['case_words']['plural']} of at most {b:.1f}%, met at or below it, from {bm['source']}.",
+    want = [f"The benchmark is a share of {oc['case_words']['plural']} of at most {b:.1f}%, met at or below it. Source of the "
+            f"benchmark: {bm['source']}{specmod.full_stop(bm['source'])}",                       # v1.6.0, task item 1.3
             ("The overall share met the benchmark of" if met(prev) else "The overall share did not meet the benchmark of"),
             "met it by their crude share and"]
     if "published" in bm:

@@ -53,4 +53,4 @@ Two open-access articles, committed unchanged (Johan, decision 2 of the review o
 
 Third-party material: the map of Fig. 2 of the BMC article is based on the GSD overview map of Lantmäteriet (reference 31 of the article, "Overview Map County Borders 1:250,000"), Lantmäteriet open data under CC0 (Johan, D14 of the plan of v1.5.0). The hub uses only the text layer of Tables 4 to 6 of that article.
 
-The table profiles, the README and the tests of `pdf/` are files of the hub (MIT for the code, CC BY 4.0 for the documents).
+The README and the tests of `pdf/`, and the table profiles of these tables, which are in `profiles/tables/` from v1.6.0, are files of the hub (MIT for the code, CC BY 4.0 for the documents).

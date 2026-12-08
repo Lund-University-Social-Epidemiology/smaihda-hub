@@ -132,6 +132,23 @@ Figures 3a to 3c, SI-A, SI-B, S4 Text, SI-3, SI-5).
       and strata, Methods, Sensitivity analyses and Checks for one grouping, and the tables and figures that apply (Tables
       1, 4, 5 and 6, Table A in design areas, Tables B, SI-3, SI-5 and S1, Figures 1, 3a and S9). The caption of Figure S9
       puts no article before the word of the groups (review of STOP B of v1.5.0, F1).
+  F26. v1.6.0 (task item 1.3; #9 b, D4 and D19 of the plan, F1 of round 2): a quoted text of the specification inside
+      a sentence of "Data and strata" (the reason, the event and the meaning, each with its source, the case of a rule
+      of the request, and the source of the benchmark) gets its full stop only where it lacks one (stop()). The
+      benchmark is written "The benchmark is a share of <cases> of at most <x>, met at or below it. Source of the
+      benchmark: <text>", so that the wording does not depend on how the text begins; before, a source that began with
+      a capital read "from The benchmark of the article", and one that ended with a full stop gave two (C35).
+  F27. v1.6.0 (task item 2.1; #9 a, G1, comment 1 of #9, G8, D5): the benchmark met by the groups in Question 1 is
+      written clause by clause by one rule (none_or(), its()): a count of zero "none" with "its", a count of one with
+      "its", two or more with "their" ("Of the 21 regions, none met it by its crude share and 2 by their EAR, and none
+      of the 336 A-SD strata by its share."); before, every count took "their" and zero was written 0.
+  F28. v1.6.0 (task item 2.3; comment 1 of #9, D6): the date of a source read from a published PDF (source.pdf_table)
+      is "downloaded", of every other source "extracted" (hub/spec.py source_verb()), in the Analysis summary and the
+      captions. The purpose, the direction, the legal status, the licence, the changes of a rerun and the label of the
+      group of areas get their full stop only where they lack one (F26, C35).
+  F29. v1.6.0 (task item 4.3; chat 2, e; D10): with outcomes[].denominator_definition (V29) the definition of the
+      outcome in the Analysis summary adds "Denominator: <text>.", the full stop only where the text lacks one. The
+      Methods hold no definition of the outcome, so the sentence stands once.
 Run: python -m hub.report_full --spec <spec.yaml> --out <folder> [--notes <notes.md>]
      (after hub/build_results.py and python -m hub.figures)
 """
@@ -176,6 +193,12 @@ def k(key, spec):
 
 def cap(s):
     return s[:1].upper() + s[1:]
+
+
+def stop(t):
+    """v1.6.0 (task item 1.3; D19 and F1 of the plan): the full stop after a quoted text of the specification, written
+    only where the text lacks one, so that a text with or without its own full stop gives one sentence (C35)."""
+    return specmod.full_stop(t)
 
 
 class Report:
@@ -257,6 +280,15 @@ class Report:
         """The word that follows a stored count: singular for 1, plural otherwise (a rule on the stored value)."""
         return singular if self.v(key) == 1 else plural
 
+    def none_or(self, key):
+        """F27 (v1.6.0, task item 2.1; #9 a, G1, G8, D5): a count at the head of a clause, "none" for a count of zero
+        and its key otherwise."""
+        return "none" if self.v(key) == 0 else k(key, "n")
+
+    def its(self, key):
+        """F27: the possessive after a count, "its" for zero ("none") and one, "their" for two or more."""
+        return "its" if self.v(key) in (0, 1) else "their"
+
     def c(self, key, singular, plural):
         """F14: a stored count and the word that follows it, singular for 1 (v1.0.1, request 2)."""
         return f"{k(key, 'n')} {self.pl(key, singular, plural)}"
@@ -294,13 +326,16 @@ class Report:
         sec = "Analysis summary"
         sp = self.spec
         self.add("h2", sec, sec)
+        src_ = sp["source"]
         items = [f"Analysis: {k('meta.id', 't')}, level {k('meta.level', 't')}.",
-                 f"Purpose: {k('spec.purpose', 't')}",
-                 f"Source: {k('spec.source.dataset', 't')}, {k('spec.source.url', 't')}, extracted "
-                 f"{k('build.extract_date', 'date')}. Legal status: {k('spec.source.legal_status', 't')}. Licence: "
-                 f"{k('spec.source.licence', 't')}."]
+                 f"Purpose: {k('spec.purpose', 't')}{stop(sp['purpose'])}",                              # F26
+                 f"Source: {k('spec.source.dataset', 't')}, {k('spec.source.url', 't')}, {specmod.source_verb(sp)} "  # F28
+                 f"{k('build.extract_date', 'date')}. Legal status: {k('spec.source.legal_status', 't')}"
+                 f"{stop(src_['legal_status'])} Licence: {k('spec.source.licence', 't')}{stop(src_['licence'])}"]
         for i, o in enumerate(self.outs):
-            items.append(f"Outcome {self.lab(o['alias'])}: {k(f'spec.outcomes.{i}.direction', 't')}"
+            items.append(f"Outcome {self.lab(o['alias'])}: {k(f'spec.outcomes.{i}.direction', 't')}{stop(o['direction'])}"
+                         + (f" Denominator: {k(f'spec.outcomes.{i}.denominator_definition', 't')}"             # F29 (V29)
+                            f"{stop(o['denominator_definition'])}" if o.get("denominator_definition") else "")
                          + (f" The analysed case is the complement of the published indicator: the hub forms it as "     # F24
                             f"{k(f'spec.outcomes.{i}.denominator', 't')} minus {k(f'spec.outcomes.{i}.case', 't')}, the "
                             f"published count, row by row from the numbers read."
@@ -310,7 +345,8 @@ class Report:
             items.append(f"Rerun {k('meta.rerun_of.this_run', 't')} of this analysis. It replaces run "
                          f"{k('meta.rerun_of.run', 't')}, delivered {k('meta.rerun_of.delivered', 'date')} with smaihda-hub "
                          f"{k('meta.rerun_of.release', 't')} from the specification of SHA-256 "
-                         f"{k('meta.rerun_of.spec_sha256', 't')}. What changed: {k('spec.rerun_of.changes', 't')}")
+                         f"{k('meta.rerun_of.spec_sha256', 't')}. What changed: {k('spec.rerun_of.changes', 't')}"
+                         f"{stop(sp['rerun_of']['changes'])}")
         items += self.left_out_items()                                                               # F19, Q4
         items += [f"Toolkit: smaihda-hub {k('meta.toolkit.version', 't')}, commit {k('meta.toolkit.commit', 't')}. Engine: smaihda "
                   f"{k('meta.engine.version', 't')}, commit {k('meta.engine.commit', 't')}.",
@@ -326,7 +362,7 @@ class Report:
         for r in self.R.A.get("left_out") or []:
             sel = f"arrays.left_out[area={r['area']};period={r['period']}]"
             i = r["index"]
-            src_ = str(self.spec["exclude_area_periods"][i]["source"]).rstrip()
+            x_ = self.spec["exclude_area_periods"][i]
             if r["area_name"] in whole and not one:
                 if r["area_name"] in done:
                     continue
@@ -335,8 +371,8 @@ class Report:
             else:
                 when = "" if one else f" {k(sel + '.period', 'period')}"
             out.append(f"Left out on the decision of the user: {k(sel + '.area_name', 't')}" + when
-                       + f". Reason: {k(f'spec.exclude_area_periods.{i}.reason', 't')} Source: "
-                       f"{k(f'spec.exclude_area_periods.{i}.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'}")
+                       + f". Reason: {k(f'spec.exclude_area_periods.{i}.reason', 't')}{stop(x_['reason'])} Source: "
+                       f"{k(f'spec.exclude_area_periods.{i}.source', 't')}{stop(x_['source'])}")
         return out
 
     def rules_text(self):
@@ -348,9 +384,8 @@ class Report:
                                                f"{k('meta.settings.minn', 'n')}",
                     "outside_grid": f"the {self.U} outside the stratum grid were declared with the meaning and the source "
                                     f"that the request gives"}[x["rule"]]
-            case_ = str(x["case"]).rstrip()
             parts.append(f"{check_report.RULE_SENTENCE}, {what}. The case: {k(f'spec.rules_applied.{i}.case', 't')}"
-                         f"{'' if case_.endswith(('.', '!', '?')) else '.'}")
+                         f"{stop(x['case'])}")
         return " ".join(parts)
 
     def breaks_text(self):
@@ -363,10 +398,10 @@ class Report:
             else:
                 nm = list(b["areas"])
                 where = nm[0] if len(nm) == 1 else ", ".join(nm[:-1]) + " and " + nm[-1]
-            src_ = str(self.spec["source"]["breaks"][i]["source"]).rstrip()
+            b_ = self.spec["source"]["breaks"][i]
             parts.append(f"From {k(f'arrays.breaks[index={i}].period', 'period')}, in {where}: "
-                         f"{k(f'spec.source.breaks.{i}.event', 't')} Source: {k(f'spec.source.breaks.{i}.source', 't')}"
-                         f"{'' if src_.endswith(('.', '!', '?')) else '.'}")
+                         f"{k(f'spec.source.breaks.{i}.event', 't')}{stop(b_['event'])} Source: "
+                         f"{k(f'spec.source.breaks.{i}.source', 't')}{stop(b_['source'])}")
         if not parts:
             return ""
         return ("Known breaks in the reporting of the source, from the specification. " + " ".join(parts)
@@ -435,15 +470,15 @@ class Report:
             if og:
                 i_ = self.oi(al)
                 nk = b + "outside_grid_n"
-                src_ = str(self.outs[i_]["outside_grid"]["source"]).rstrip()
+                og_ = self.outs[i_]["outside_grid"]
                 t += (f"The published totals also count {self.c(nk, self.Usg, U)} "
                       f"({k(b + 'outside_grid_share', '2%')} of the published total of {k(b + 'published_national_total', 'n')}) "
                       f"and {self.c(b + 'outside_grid_cases', self.cw(al, 'singular'), self.cw(al))} "
                       f"that belong to no stratum, in {self.c(b + 'outside_grid_area_periods', self.AP, self.APp)} "
                       f"({k(b + 'outside_grid_list', 'aplist')}). {self.pl(nk, 'It is', 'They are')} not analysed. The "
                       f"specification describes {self.pl(nk, 'it', 'them')} as follows: "
-                      f"{k(f'spec.outcomes.{i_}.outside_grid.meaning', 't')} Source: "
-                      f"{k(f'spec.outcomes.{i_}.outside_grid.source', 't')}{'' if src_.endswith(('.', '!', '?')) else '.'} ")
+                      f"{k(f'spec.outcomes.{i_}.outside_grid.meaning', 't')}{stop(og_['meaning'])} Source: "
+                      f"{k(f'spec.outcomes.{i_}.outside_grid.source', 't')}{stop(og_['source'])} ")
             built = self.built()                                                                    # v1.4.0, B3
             if self.has(b + "left_out_n"):                                                         # F19, Q4
                 nk = b + "left_out_n"
@@ -491,8 +526,8 @@ class Report:
                       f"{self.c(b + 'smallest_n', self.Usg, U)}. ")
             bm = o.get("benchmark")
             if bm:                                                                                      # F8
-                t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it, "
-                      f"from {k(al + '.bm.source', 't')}. ")
+                t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it. "
+                      f"Source of the benchmark: {k(al + '.bm.source', 't')}{stop(bm['source'])} ")         # v1.6.0, 1.3
                 if bm.get("published") is not None:
                     t += (f"It was stated for the published direction as {k(al + '.bm.published', '1%')} and is converted to "
                           f"the analysed case as 100% minus that value. ")
@@ -669,9 +704,10 @@ class Report:
                 t += f" The overall share met the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points below it."
             else:
                 t += f" The overall share did not meet the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points above it."
-            t += (f" Of the {self.c(d + 'n_areas', self.A, Ap)}, {k(b + 'areas_crude_met', 'n')} met it by their crude share and "   # F14
-                  f"{k(b + 'areas_ear_met', 'n')} by their EAR, and {k(b + 'strata_met', 'n')} of the "
-                  f"{self.c(p + '.K_all', 'A-SD stratum', 'A-SD strata')} by their share.")
+            ac, ae, sm = b + "areas_crude_met", b + "areas_ear_met", b + "strata_met"                       # F14, F27
+            t += (f" Of the {self.c(d + 'n_areas', self.A, Ap)}, {self.none_or(ac)} met it by {self.its(ac)} crude share "
+                  f"and {self.none_or(ae)} by {self.its(ae)} EAR, and {self.none_or(sm)} of the "
+                  f"{self.c(p + '.K_all', 'A-SD stratum', 'A-SD strata')} by {self.its(sm)} share.")
         return t
 
     def q2(self, p):
@@ -842,8 +878,8 @@ class Report:
         A, Ap, U = self.A, self.Ap, self.U
         small = self.spec["settings"]["small_stratum"]
         g = self.spec["area"].get("group")
-        grp = (f" Blue, {k('spec.area.group.label', 't')}. Orange, other {Ap}." if g else "")
-        src = f" Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}."
+        grp = (f" Blue, {k('spec.area.group.label', 't')}{stop(g['label'])} Orange, other {Ap}." if g else "")
+        src = f" Source: {k('spec.source.dataset', 't')}, {specmod.source_verb(self.spec)} {k('build.extract_date', 'date')}."
         minn = self.spec["settings"]["minn"]
         hatch = lambda al, what: (f" Hatched: strata with fewer than {minn} {self.Usg if minn == 1 else U}, which have no {what} (minn)."
                                   if self.v(al + ".d.n_below_minn") else "")                                         # F7
@@ -1069,8 +1105,8 @@ class ReportOne(Report):
             elif self.has(b + "smallest_sd"):
                 t += f"The smallest stratum, {k(b + 'smallest_sd', 'stratum')}, held {self.c(b + 'smallest_n', self.Usg, U)}. "
             if o.get("benchmark"):
-                t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it, "
-                      f"from {k(al + '.bm.source', 't')}. ")
+                t += (f"The benchmark is a share of {self.cw(al)} of at most {k(al + '.bm.value', '1%')}, met at or below it. "
+                      f"Source of the benchmark: {k(al + '.bm.source', 't')}{stop(o['benchmark']['source'])} ")  # v1.6.0
                 if o["benchmark"].get("published") is not None:
                     t += (f"It was stated for the published direction as {k(al + '.bm.published', '1%')} and is converted to "
                           f"the analysed case as 100% minus that value. ")
@@ -1188,7 +1224,8 @@ class ReportOne(Report):
                 t += f" The overall share met the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points below it."
             else:
                 t += f" The overall share did not meet the benchmark of {k(b + 'value', '1%')}: it lay {k(b + 'diff_abs', '1')} points above it."
-            t += f" Of the {self.c(p + '.K_all', G, Gp)}, {k(b + 'strata_met', 'n')} met it by their share."
+            sm = b + "strata_met"                                                                         # F27
+            t += f" Of the {self.c(p + '.K_all', G, Gp)}, {self.none_or(sm)} met it by {self.its(sm)} share."
         return t
 
     def q3(self, p):
@@ -1283,7 +1320,7 @@ class ReportOne(Report):
     def captions(self):
         Gp, U = self.Gp, self.U
         small = self.spec["settings"]["small_stratum"]
-        src = f" Source: {k('spec.source.dataset', 't')}, extracted {k('build.extract_date', 'date')}."
+        src = f" Source: {k('spec.source.dataset', 't')}, {specmod.source_verb(self.spec)} {k('build.extract_date', 'date')}."
         cap = {}
         cap["fig1"] = lambda al: f"Figure 1. Flow into the analytical sample. The counts are those of the locked file.{src}"
         cap["fig3a"] = lambda al: (

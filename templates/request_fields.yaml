@@ -22,7 +22,11 @@
 # of a PDF (section 3). "designs" lists the designs in which a row applies (default: all three): it is required only
 # there, and a value other than its default in another design is an error. "new_in: 3" marks the rows of form version
 # 3, which a form of an earlier release lacks; such a form is read with the default design, two_level.
-version: 3
+# v1.6.0 (form version 4; chat 2, c to e; #9 l; D9, D10, D15): every content control is locked against deletion, the
+# note says that each answer is written inside its grey field, the help of the fields of a published PDF names what the
+# request needs, and the four fields of Appendix B that apply only in design two_level say so. A form of version 3 has
+# the same fields and is read as before.
+version: 4
 title: "Request for an S-MAIHDA analysis"
 subtitle: "SMAIHDA analysis hub – Simple-Means MAIHDA of published health statistics and open survey data"
 header: "SMAIHDA analysis hub · Request for an analysis"
@@ -34,7 +38,7 @@ intro:
     - "The hub checks the request against the data. If something is missing or does not agree, you are asked."
     - "The analysis runs to a finished package: locked results, a data report, a full report and a report sheet."
     - "The package is reviewed before you receive it."
-  note: "Fields marked * are required. Where you choose between options, tick one box unless the question says otherwise. A grey value is a default or an example: leave it to keep the default. If you are unsure, leave the field empty; you are asked if the answer matters."
+  note: "Fields marked * are required. Where you choose between options, tick one box unless the question says otherwise. A grey value is a default or an example: leave it to keep the default. Write each answer inside its grey field, in words, not as a reference to the source; a field that is deleted cannot be read. If you are unsure, leave the field empty; you are asked if the answer matters."
 
 parts:
   - heading: "1. Requester"
@@ -111,15 +115,15 @@ parts:
         spec: source.legal_status
         choices:
           - {value: "yes", label: "The data are not register microdata, pseudonymised data, unpublished tables from the systems of a region or an agency, or data covered by secrecy."}
-      - {key: data.publisher, label: "Publisher", help: "Example: Socialstyrelsen", required: true, type: text, spec: source.publisher}
-      - {key: data.dataset, label: "Table or dataset", help: "Its name as the publisher writes it. Example: Väntetider till primärvård", required: true, type: text, spec: source.dataset}
+      - {key: data.publisher, label: "Publisher", help: "Example: Socialstyrelsen. For a table of an article: the publisher of the article, not the journal. Example: BMC (Springer Nature)", required: true, type: text, spec: source.publisher}
+      - {key: data.dataset, label: "Table or dataset", help: "Its name as the publisher writes it. Example: Väntetider till primärvård. For a table of an article: the table and the article, without a semicolon. Example: Table 5 of Öberg et al., BMC Health Serv Res 2025, 25:1144", required: true, type: text, spec: source.dataset}
       - {key: data.file_name, label: "Data file", help: "The attached file, CSV or Excel, as published, or the PDF of the publication that prints the table. The hub does not download data.", required: true, type: text, placeholder: "file name", spec: "source.files[].path"}
       - {key: data.pdf_doi, label: "Published table: DOI", alias: "DOI", help: "If the data are a table in a published article or report (PDF): the DOI of the publication. Example: 10.1136/bmjopen-2022-063117", type: text, new_in: 3, spec: source.pdf_table.doi}
-      - {key: data.pdf_page, label: "Published table: page", alias: "Page", help: "The page of the PDF file that prints the table.", type: text, new_in: 3, spec: source.pdf_table.page}
+      - {key: data.pdf_page, label: "Published table: page", alias: "Page", help: "The page of the PDF file that prints the table, counted from the first page of the file, not the number printed on the page.", type: text, new_in: 3, spec: source.pdf_table.page}
       - {key: data.pdf_table, label: "Published table: number", alias: "Table", help: "The number of the table, as the publication gives it. Example: 2", type: text, new_in: 3, spec: source.pdf_table.table}
-      - {key: data.pdf_total, label: "Published table: total", alias: "Total", help: "Only if the table does not print its total: where the total is printed. Example: Table 4, row Total, and its heading", type: text, new_in: 3, spec: source.pdf_table.total}
+      - {key: data.pdf_total, label: "Published table: total", alias: "Total", help: "Only if the table does not print its total: where the total stands in the publication. Example: Table 4, row Total, and its heading", type: text, new_in: 3, spec: source.pdf_table.total}
       - {key: data.url, label: "Web address", help: "If the data are published online.", type: text, placeholder: "https://", spec: source.url}
-      - {key: data.extract_date, label: "Extract date", help: "The date the data were downloaded. YYYY-MM-DD", required: true, type: date, spec: source.extract_date}
+      - {key: data.extract_date, label: "Extract date", help: "The date the data were downloaded. For a published PDF: the date the PDF was downloaded, which is printed in its margin where the publisher prints one. YYYY-MM-DD", required: true, type: date, spec: source.extract_date}
       - key: data.licence
         label: "Licence of the data"
         alias: "Licence"
@@ -304,10 +308,10 @@ parts:
       - {key: report.case_definition, label: "Definition of a case", help: "One sentence for the reports.", type: text, spec: report.case_definition}
       - {key: report.data_note, label: "Note on the data", help: "About the unit and the source, not about the authors.", type: text, spec: report.data_note}
       - {key: report.design_constants, label: "Fixed numbers in the text", help: "Numbers the reports may state as fixed. Example: a legal limit of 90 days", type: list, spec: design_constants}
-      - {key: figures.examples, label: "Example areas", help: "Three areas from low to high, for figure 2 and table 3.", type: list, spec: figures.examples}
-      - {key: figures.order, label: "Order of categories in the figures", type: text, spec: figures.category_order}
-      - {key: area.group, label: "Group of areas to colour in the figures", type: text, spec: "area.group, figures.colour_group"}
-      - {key: twin_dimension, label: "Dimension for the pair of clearest modifications", help: "Default: the first dimension with two categories.", type: text, spec: twin_dimension}
+      - {key: figures.examples, label: "Example areas", help: "Design two_level only. Three areas from low to high, for figure 2 and table 3.", type: list, spec: figures.examples}
+      - {key: figures.order, label: "Order of categories in the figures", help: "Design two_level only.", type: text, spec: figures.category_order}
+      - {key: area.group, label: "Group of areas to colour in the figures", help: "Design two_level only.", type: text, spec: "area.group, figures.colour_group"}
+      - {key: twin_dimension, label: "Dimension for the pair of clearest modifications", help: "Design two_level only. Default: the first dimension with two categories.", type: text, spec: twin_dimension}
       - {key: weights, label: "Weights", help: "Survey data only.", type: text, spec: weights}
       - {key: sensitivity_extra, label: "Further sensitivity analyses", help: "Each as a change of the numerator or the denominator, one per line.", type: list, spec: sensitivity_extra}
       - {key: notes, label: "What the hub should know about the source", help: "Definitions, exceptions, replies from the publisher.", type: text}
@@ -318,7 +322,7 @@ parts:
 outcome_fields:
   - {key: name, label: "Outcome", alias: "", help: "Example: waiting more than 90 days", required: true, type: text, spec: "outcomes[].label, outcomes[].alias, outcomes[].case_words"}
   - {key: case, label: "What counts as a case", alias: "case", help: "The numerator, as the source defines it.", required: true, type: text, spec: "outcomes[].case"}
-  - {key: denominator, label: "Denominator", alias: "denominator", help: "As the source defines it.", required: true, type: text, spec: "outcomes[].denominator"}
+  - {key: denominator, label: "Denominator", alias: "denominator", help: "As the source defines it, in words. Example: contacts with primary care in the month", required: true, type: text, spec: "outcomes[].denominator_definition"}
   - {key: rows, label: "Rows of the data file", alias: "rows", help: "Only if the file holds several outcomes: the rows of this one.", type: text, spec: "outcomes[].filter"}
   - key: higher_is_worse
     label: "Is a higher proportion worse?"
@@ -331,4 +335,4 @@ outcome_fields:
     choices:
       - {value: "yes", label: "Yes"}
       - {value: "no", label: "No – analyse instead:", text: {key: unfavourable}}
-  - {key: benchmark, label: "Target level", alias: "target level", help: "Value in per cent, its source, and whether it applies to the analysed or the published proportion. Example: at least 80% within 90 days, the care guarantee", type: text, spec: "outcomes[].benchmark"}
+  - {key: benchmark, label: "Target level", alias: "target level", help: "Value in per cent, its source, and whether it applies to the analysed or the published proportion. The full report quotes the source as written, after \"Source of the benchmark:\". Example: at least 80% within 90 days, the care guarantee", type: text, spec: "outcomes[].benchmark"}

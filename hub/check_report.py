@@ -142,9 +142,35 @@ Adaptations (each change from the VT program):
       uppdelade på områden.") for Questions 2 and 4 of the full report and of each report sheet, with no value in its
       place, and refuses a sentence about the level held at one value or about the decomposition (one_grouping_terms()).
       In design areas it also refuses the rows of Table S1 that name the strata (level publication). Run by
-      run_analysis.py.
+      run_analysis.py. v1.6.0 (task item 1.2; D21 of the plan): the rendered citations of the specification (hub/spec.py
+      citation_spans(): the dataset and the sources of the benchmark, the breaks, the left-out area-periods and
+      outside_grid) are set aside before the terms are sought, since a published title cannot be rewritten, and the
+      locking applies the same terms to the other quoted texts (hub/spec.py text_problems()).
   C33. v1.5.0: check_references() sets aside the quoted texts of the specification (hub/spec.py quoted_spans()), so that a
       source named as a table of a published article is not read as a reference to a table of the report.
+  C34. v1.6.0 (task item 1.1; R3 of the review of STOP A): every text in braces left after rendering fails, in the full
+      report, the analyst notes and each report sheet, unless it is a temporary citation {Author, Year} (hub/keys.py
+      CITATION); the checks set aside only that form. The detector is wider than KEY, since the defect it guards was a
+      key that KEY did not match (a period written with an en dash): before, every text in braces was set aside as a
+      citation, and such a key passed every check.
+  C35. v1.6.0 (task item 1.3; #9 b and R12 of the review of STOP A): a doubled full stop ("indicator..", "et al..") fails
+      as a style rule, an ellipsis aside: two full stops side by side after a word, a closing bracket or quote or a per
+      cent sign, so that the status ".." of a cell that a source masks (a word of its own, after a space or a bar) and
+      the space that the cleaning leaves of a removed tag ("sens.<version>.change") are not read as one. It reads the
+      full report with its analyst notes (check(), step 4), each report sheet (check_sheet(), step 6) and the data
+      report (doubled_stops(), run by run_analysis.py stage1 and run); text_style() refuses it in a quoted text at
+      locking. A quoted text inside a sentence gets its full stop only where it lacks one (hub/spec.py full_stop()).
+  C36. v1.6.0 (task item 2.1; #9 a, G1, G8, D5): check_wording() finds, in the clauses of the benchmark met by the groups,
+      a count of zero written 0 and a possessive that does not follow the rule of the clause, "none" and 1 with "its", 2
+      or more with "their" ("1 met it by their share", "0 met it by their share"). Run in the tests only, as the rest of
+      check_wording().
+  C37. v1.6.0 (task items 3.1 to 3.3; #9 c, d, f, G3, G4, G6; D8): check_figures() fails a row of the record of the
+      figures with the spec "layout" that is not "ok": the geometric check of Figures 1 and 3a (hub/figures/common.py
+      Layout, G7), a text outside its box, two boxes that overlap, an arrowhead that ends on no box or a box with other
+      than one arrowhead, and a label crossed by its line without an opaque ground.
+  C38. v1.6.0 (task item 3.4; comment 1 of #9, p, G9; R1): check_sheet_layout() (check 7) fails two labels of a panel of
+      the report sheet whose boxes overlap, and two band labels of the band scale of page 1 that overlap, measured in
+      Chromium as the rest of check 7.
 Unchanged: the rest of the cleaning of the text, the token pattern, the multiset comparison, the number words, the style checks and the
 context warning with --write-context.
 
@@ -198,6 +224,13 @@ def allow(spec):
     return a
 
 
+def unrendered(text):
+    """C34 (v1.6.0): the texts in braces of a rendered text that are not a temporary citation {Author, Year} (hub/keys.py
+    CITATION): a key left unrendered, whatever its path holds."""
+    t = K.CITATION.sub(" ", text)
+    return [m.group(0) for m in re.finditer(r"\{[^{}]*\}", t)]
+
+
 def remove_patterns(spec):
     small = spec["settings"]["small_stratum"]
     unit = re.escape((spec.get("units") or {}).get("plural", "individuals"))
@@ -206,7 +239,7 @@ def remove_patterns(spec):
                rf"\b(?:fewer than|at least) {small} (?:individuals|{unit})\b",
                rf"\b(?:fewer than|at least) {minn} (?:individuals|{unit})\b", r"\bversion \d+\b"]   # C17
     return phrases + [
-        r"\{[^{}]*\}",                                                       # temporary citations
+        K.CITATION.pattern,                                                  # temporary citations (C34: only this form)
         r"ORCID:?\s*\d{4}-\d{4}-\d{4}-\d{3}[\dX]",
         r"\b(?:Tables?|Figures?|Additional files?|Sections?|Questions?)\s+\d+[a-z]?(?:\s*(?:,|and|to)\s*\d+[a-z]?)*",
         r"\bQ[1-6]\b", r"\b[A-Z]{1,3}-\d+[a-z]?\b", r"\bH[1-6]\b", r"\bB\.\d\b",
@@ -247,8 +280,8 @@ def export_text(t):
 def text_style(t, spec, lang="en"):
     """C26 (v1.3.0, C1): the style checks of steps 3 and 4 of check() (and of the Swedish sheet) on one text of the
     specification, before any estimate (hub/spec.py text_problems(), at locking): number words, semicolon, em dash, en
-    dash outside a range of digits, exclamation mark, AUC other than coAUC, "contextual AUC", and the superseded terms.
-    Returns [(what, word)]."""
+    dash outside a range of digits, exclamation mark, AUC other than coAUC, "contextual AUC", and the superseded terms;
+    v1.6.0, a doubled full stop (C35). Returns [(what, word)]."""
     x = export_text(t)
     out = []
     if lang == "sv":
@@ -259,6 +292,7 @@ def text_style(t, spec, lang="en"):
     out += [("a semicolon", ";") for _ in re.finditer(";", x)]
     out += [("an em dash", "—") for _ in re.finditer("—", x)]
     out += [("an exclamation mark", "!") for _ in re.finditer("!", x)]
+    out += [("a doubled full stop", m.group(0)) for m in DOUBLE_STOP.finditer(x)]                        # C35 (v1.6.0)
     out += [("an en dash outside a range of digits", "–") for m in re.finditer("–", x)
             if not (x[m.start() - 1:m.start()].isdigit() and x[m.start() + 1:m.start() + 2].isdigit())]
     if lang != "sv":
@@ -303,6 +337,16 @@ def ctx(s, i, j=None, before=50, after=25):
 
 
 FORMULA = re.compile(r'<span class="formula">(.*?)</span>', re.S)
+DOUBLE_STOP = re.compile(r"(?<=[\w)\]\"'’%])\.\.(?!\.)")             # C35 (v1.6.0): an ellipsis (... or …) aside
+
+
+def doubled_stops(text):
+    """C35 (v1.6.0, task item 1.3): the doubled full stops of a Markdown text (the data report), each with its context.
+    Returns (failures, lines)."""
+    t = export_text(text)
+    out = [f"   STYLE doubled full stop: ...{t[max(0, m.start() - 50):m.end() + 30]!r}" for m in DOUBLE_STOP.finditer(t)]
+    out.append(f"doubled full stops: {len(out)} findings")
+    return len(out) - 1, out
 
 
 def whole(sp):
@@ -318,7 +362,7 @@ def design_failures(rows, spec, p, field="key"):
     n = 0
     for r in rows:
         k = r[field]
-        if k.startswith("spec."):
+        if k.startswith(("spec.", "layout.")):                                # layout.: C37, a check, not a key
             continue
         why = (catalogue.array_path_outside(k, dz) if k.startswith("arrays.") else
                None if catalogue.in_design(k, dz) else "a key that does not exist there (KEYS.md, column Designs)")
@@ -342,7 +386,8 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
     n_f = len(FORMULA.findall(text_raw))
     text_raw = FORMULA.sub(" ", text_raw)
     text = export_text(text_raw)
-    nocite = re.sub(r"\{[^{}]*\}", " ", text)
+    nocite = K.CITATION.sub(" ", text)                                                    # C34 (v1.6.0): citations only
+    left = unrendered(nocite)                                                             # C34
 
     # 1. keys
     key_numbers, spans, k_fail = collections.Counter(), set(), 0
@@ -363,8 +408,11 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
         else:
             spans.add(written)
     k_fail += design_failures(rows, spec, p)                                                     # C30
+    for x in left:                                                                                # C34
+        p(f"   UNRENDERED text in braces (C34): {x[:120]!r}")
+    k_fail += len(left)
     fails += k_fail
-    p(f"1. keys: {len(rows)} rows, {k_fail} failures")
+    p(f"1. keys: {len(rows)} rows, {len(left)} texts in braces left after rendering, {k_fail} failures")
     fails += len(bad_f)
     p(f"   formulas: {n_f} formula spans, {len(bad_f)} not generated by the toolkit")
 
@@ -411,6 +459,7 @@ def check(R, spec, text_raw, rows, ris=None, write_context=None, formulas=None):
     st += [("AUC other than coAUC, coAUC* or coAUC*EAR", m.start()) for m in re.finditer(r"AUC", nocite)
            if nocite[max(0, m.start() - 2):m.start()] != "co"]                                        # C11
     st += [("'contextual AUC' (write coAUC or coAUC*)", m.start()) for m in re.finditer(r"contextual\s+AUC", nocite, re.I)]
+    st += [("doubled full stop", m.start()) for m in DOUBLE_STOP.finditer(nocite)]                      # C35
     ok_spans = [m.span() for pt in SUPERSEDED_OK for m in re.finditer(pt, nocite, re.I)]
     for pat, what in superseded(spec):
         for m in re.finditer(pat, nocite, re.I):
@@ -570,7 +619,8 @@ def one_grouping_terms(spec, lang="en"):
         terms += [r"\barea alone\b", r"\bbetween (the )?areas\b", r"\bthe area level\b", r"\bcoAUC of the area\b",
                   r"\bendast områden\b", r"\bmed områden som enda kontext\b"]
     elif d == "areas":
-        A, Ap = re.escape(spec["area"]["label"]), re.escape(spec["area"]["plural"])
+        ar = spec.get("area") if isinstance(spec.get("area"), dict) else {}
+        A, Ap = re.escape(str(ar.get("label") or "area")), re.escape(str(ar.get("plural") or "areas"))
         terms += [r"\bsociodemographic strata\b", r"\bstrata of\b", rf"\bstrata within (the |each )?({A}|{Ap})\b",
                   rf"\b{A} alone\b", r"\bstrata efter\b",
                   # the rows of Table S1 that name the strata (found in a run at level publication, v1.5.0)
@@ -604,6 +654,9 @@ def check_one_grouping(spec, text, lang="en", kind="report"):
                 out.append(f"   ONE GROUPING {q}: {(bad or ['no row'])[0][:120]!r} in place of {na!r}")
     probe = re.sub(r"<[^>]+>", " ", flat)
     probe = probe.split("\n## References")[0].split("\n## Provenance")[0]
+    probe = re.sub(r"\s+", " ", probe)
+    for c in specmod.citation_spans(spec):            # v1.6.0 (task item 1.2; D21): a published title is set aside
+        probe = probe.replace(c, " ")
     for t in one_grouping_terms(spec, lang):
         for m in re.finditer(t, probe):
             out.append(f"   ONE GROUPING a sentence about the level held at one value or Questions 2 and 4: ... "
@@ -908,10 +961,16 @@ def check_sheet(R, spec, html_paths, keys_path, lang="en"):
         st += [("AUC other than coAUC, coAUC* or coAUC*EAR", m.start()) for m in re.finditer(r"AUC", t)
                if t[max(0, m.start() - 2):m.start()] != "co"]
         st += [("'contextual AUC' (write coAUC or coAUC*)", m.start()) for m in re.finditer(r"contextual\s+AUC", t, re.I)]
+        st += [("doubled full stop", m.start()) for m in DOUBLE_STOP.finditer(t)]                     # C35
         for what, i in st:
             p(f"   STYLE {what}: ...{t[max(0, i - 40):i + 20]}")
         fails += len(st)
         p(f"6. style, {name}: {len(st)}")
+        left = unrendered(t)                                                              # C34 (v1.6.0)
+        for x in left:
+            p(f"   UNRENDERED text in braces (C34): {x[:120]!r}")
+        fails += len(left)
+        p(f"7. texts in braces left after rendering, {name}: {len(left)}")
         if lang == "sv":                                                                  # C21
             fails += check_swedish_text(t, probe, spec, name, p)
     p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
@@ -955,6 +1014,18 @@ LAYOUT_JS = """() => {
         out.push({page: pi + 1, col: col, text: t.textContent, ok: inCol && inPage,
                   over: [r.left - b.left, b.right - r.right, r.top - b.top, b.bottom - r.bottom].map(x => Math.round(x * 10) / 10)});
       });
+      // C38 (v1.6.0): no two labels of a panel, and no two band labels of the band scale, overlap
+      const panel = svg.hasAttribute('data-panel');
+      const ts = Array.from(svg.querySelectorAll(panel ? 'text' : 'text.band')).map(t => [t, t.getBoundingClientRect()])
+        .filter(([t, b]) => b.width > 0 && b.height > 0);
+      for (let i = 0; i < ts.length; i++) {
+        for (let j = i + 1; j < ts.length; j++) {
+          const a = ts[i][1], c = ts[j][1];
+          const w = Math.min(a.right, c.right) - Math.max(a.left, c.left), h = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
+          if (w > tol && h > tol) out.push({page: pi + 1, col: col, text: ts[i][0].textContent + ' / ' + ts[j][0].textContent,
+                                            ok: false, overlap: true, over: [Math.round(w * 10) / 10, Math.round(h * 10) / 10]});
+        }
+      }
     });
     pg.querySelectorAll('.ph-t, .ph-k, .li, h1, h2, .cap, .note, .sub').forEach(e => {
       const b = e.getBoundingClientRect();
@@ -1010,7 +1081,8 @@ def check_sheet_layout(html_paths, required=True):
     the page; P2, text (Johan's review of f447220, 2026-11-22): every word of the text outside the figures (headings, the
     question table, the notes and the footer) lies inside the content box of its column (a cell of a table, else the
     nearest block, without its padding) and inside the page. Measured in Chromium (Playwright) on the HTML that is
-    printed, A4 width. Returns (failures, lines). Without Playwright or its browser: with required=False (a run without
+    printed, A4 width. C38 (v1.6.0): no two labels of a panel, and no two band labels of the band scale, overlap.
+    Returns (failures, lines). Without Playwright or its browser: with required=False (a run without
     a PDF), (0, a line saying the check was not run); with required=True, the error."""
     out = []
     p = out.append
@@ -1033,17 +1105,21 @@ def check_sheet_layout(html_paths, required=True):
         for path in html_paths:
             pg.goto("file://" + os.path.abspath(path))
             rows = pg.evaluate(LAYOUT_JS)
-            labels = [r for r in rows if not r.get("line") and "lines" not in r]
+            labels = [r for r in rows if not r.get("line") and "lines" not in r and not r.get("overlap")]
             nlines = sum(r["lines"] for r in rows if "lines" in r)
             bad = [r for r in rows if not r["ok"]]
+            n_over = sum(1 for r in bad if r.get("overlap"))
             for r in bad[:20]:
-                if r.get("line"):
+                if r.get("overlap"):
+                    p(f"   LABELS OVERLAP page {r['page']} {r['col']}: {r['text'][:70]!r} by {r['over']} px (width, height)")
+                elif r.get("line"):
                     p(f"   TEXT OUTSIDE page {r['page']} {r['col']}: {r['text'][:50]!r} by {r['over']} px (left, right)")
                 else:
                     p(f"   LABEL OUTSIDE page {r['page']} {r['col']}: {r['text'][:50]!r} by {r['over']} px (left, right, top, bottom)")
             fails += len(bad)
-            p(f"7. layout, {os.path.basename(path)}: {len(labels)} labels and {nlines} lines of text inside their column "
-              f"and the page, {len(bad)} outside")
+            p(f"7. layout, {os.path.basename(path)}: {n_over} pairs of labels that overlap in a panel or the band scale "
+              f"(C38); {len(labels)} labels and {nlines} lines of text inside their column and the page, "
+              f"{len(bad) - n_over} outside")
         b.close()
     return fails, out
 
@@ -1146,6 +1222,9 @@ def check_wording(spec, text, strata=(), set_aside=()):
       COUNT ONE    the count 1 before a plural, with at most two other words between them ("1 stratum-months",
                    "1 sociodemographic strata"; C19; v1.0.1, request 2): the plurals of the spec and of its combinations,
                    and the fixed plurals of the generators (FIXED_PLURALS).
+      COUNT POSSESSIVE  (C36, v1.6.0) in the clauses of the benchmark met by the groups ("<n> met it by <its|their>",
+                   "and <n> by", "and <n> of the ... by"), a count of zero written as a digit, and a possessive that
+                   does not follow the rule of the clause: "none" and 1 take "its", 2 or more "their".
     Run by tests/wording/test_wording.py on the full report, the report sheet and the data report rendered with the
     words of every test spec, and by tests/planted_errors on planted errors and a clean control. It is not run on an
     analysis: a word of a spec may coincide with a fixed word of the text (a unit called "share"), which the rules
@@ -1222,9 +1301,20 @@ def check_wording(spec, text, strata=(), set_aside=()):
         if any(w.lower() in COUNT_ONE_STOP or not re.search(r"[a-z]", w, re.I) for w in between):
             continue
         hit("COUNT ONE", m, f"'{m.group(2)}' for '{plurals[m.group(2).lower()]}'")
+    for m in COUNT_POSSESSIVE.finditer(flat):                                             # C36 (v1.6.0)
+        c, poss = (m.group("c1"), m.group("p1")) if m.group("c1") else (m.group("c2"), m.group("p2"))
+        if c == "0":
+            hit("COUNT POSSESSIVE", m, "a count of zero written 0, not 'none'")
+        elif poss != ("its" if c == "none" or c.replace(",", "") == "1" else "their"):
+            hit("COUNT POSSESSIVE", m, f"'{poss}' after '{c}'")
     lines = [f"wording: {len(found)} findings ({len(words)} words of the spec, {len(set(strata))} strata)"]
     lines += ["  " + x for x in found[:40]]
     return len(found), lines
+
+
+# C36 (v1.6.0, task item 2.1; #9 a, G1, G8, D5): the clauses of the benchmark met by the groups (hub/report_full.py F27)
+COUNT_POSSESSIVE = re.compile(r"(?:\b(?P<c1>[\d,]+|none) met it by (?P<p1>its|their)\b)|"
+                              r"(?:\band (?P<c2>[\d,]+|none) (?:of the [^.,]*? )?by (?P<p2>its|their)\b)")
 
 
 SV_DETERMINERS = r"(?:en|ett|den|det|denna|detta|någon|något|ingen|inget|sin|sitt|vilken|vilket|annan|annat|min|mitt|varenda|vartenda)"
@@ -1418,8 +1508,15 @@ def check_figures(R, keys_path, spec=None, text=None):
     if spec is not None:
         fails += design_failures(rows, spec, p)                                                  # C30
     small_seen, minn_seen = {}, {}
+    n_layout = 0
     for r in rows:
         figs.add(r["figure"])
+        if r["spec"] == "layout":                                                            # C37 (v1.6.0)
+            n_layout += 1
+            if r["written"] != "ok":
+                fails += 1
+                p(f"   LAYOUT {r['figure']} {r['key'][7:].replace('_', ' ')}: {r['written']}")
+            continue
         if r["spec"] == "minn":                                                              # C15
             n_minn += 1
             minn_seen.setdefault(r["figure"], set()).add(r["key"])
@@ -1482,7 +1579,7 @@ def check_figures(R, keys_path, spec=None, text=None):
                 p(f"   STRATA BELOW MINN: the full report does not hold the sentence written from the rule: {sent!r}")
             p(f"   the sentence on the strata below minn: {'found' if sent in text else 'NOT found'}")
     p(f"figures: {len(figs)} figures, {n_val} values drawn, {n_lab} labels printed, {n_small} small strata and {n_minn} "
-      f"strata below minn checked, {fails} failures")
+      f"strata below minn checked, {n_layout} checks of the layout, {fails} failures")
     p("RESULT: " + ("PASS" if fails == 0 else f"FAIL ({fails})"))
     return fails, out
 

@@ -65,12 +65,25 @@ Unit test of the documents of the repository against the code (v1.0.1, decisions
    as the fallback, the build prompt commits the task and the plan at STOP A, the review prompt clones the branch at
    STOP A, check 2 of the review prompt and step 3 of the release checklist name the report of STOP B, and each prompt
    has its version line (j; a planted error for each); the review prompt has the section "Checks for a plan at STOP A"
-   with its eight checks (k; planted: the section removed); step 1 of the release checklist runs the check of the
+   with its eight checks, eleven from v1.6.0 (k; planted: the section removed); step 1 of the release checklist runs the check of the
    tested commit and updates the date of the CHANGELOG.md entry of a tested commit made again (f; planted: each
    removed). Round 2 of the review of STOP B of v1.5.0 (R1): a tested commit made again after a review starts from the
    head of the earlier round and leaves out its checklist and its report of STOP B, in step 1 of the release checklist,
    in release step 1 of the build prompt and its version line, and in check 4 of the review prompt and its version line,
    and the table of mistakes has a row for a record of an earlier round in the tag (planted: each removed).
+13. v1.6.0, package 4: the help of the fields of a published PDF in templates/request_fields.yaml names what the
+   request needs (the publisher of the article, not the journal; the table and the article without a semicolon; the page
+   counted from the first page of the file; where the total stands; the date the PDF was downloaded, printed in its
+   margin) (4.2), and the help of the four fields of Appendix B that apply only in design two_level begins "Design
+   two_level only." (4.7), each with a planted removal; templates/se_regions.yaml holds the 21 Swedish regions with unique
+   county codes and letters and their source, equal to area.categories of the golden BMC Table 5 and BMJ Table 2
+   specifications (4.5; planted: a code given twice, a letter changed).
+14. v1.6.0, package 5: no current document sends a review outside the project (5.1; planted, the sentence of v1.5.0);
+   the setup script of the cloud environment in docs/claude/setup_claude_code.md installs the packages that setup.sh
+   installs with apt (5.3; planted, a package removed from either); the rule of the next-build issues stands in both
+   files of the rules, both review prompts end with the two texts, and the build prompt reads the issues in step 2 and
+   closes them by its pull request (5.5; each planted removed); the analysis guide has a version line (5.6; planted,
+   removed). Check k counts eleven checks for a plan at STOP A from v1.6.0 (D23).
 Run: python tests/unit/test_docs.py
 """
 import copy
@@ -158,6 +171,9 @@ def rule_holds(field, text):
         swapped = dict(sp, sociodemographic=[sp["sociodemographic"][1], sp["sociodemographic"][0]])
         none_ = len(swapped["sociodemographic"][0]["categories"]) != 2 and S.twin_dimension(swapped) == (None, "DEFAULT")
         return text == "the first dimension when it has two categories, otherwise none" and first2 and none_
+    if field == "outcomes[].denominator_definition":                           # v1.6.0, V29 (D10): optional, no default
+        raw = yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "vt", "spec.yaml"), encoding="utf-8"))
+        return text == "none" and all("denominator_definition" not in o for o in S.with_defaults(raw)["outcomes"])
     return False
 
 
@@ -763,7 +779,7 @@ pl = {
     "a review prompt whose setup does not clone at STOP A": stop_files_problems(BP, RP.replace("At STOP A and at STOP B, clone", "Clone", 1), RCL),
     "a check 2 without the report of STOP B": stop_files_problems(BP, RP.replace("only in the checklist, the report of STOP B (`docs/releases/v<version>_stop_b.md`) and the build log", "only in the checklist and the build log", 1), RCL),
     "a step 3 of the release checklist without it": stop_files_problems(BP, RP, RCL.replace(", the report of STOP B `docs/releases/v<version>_stop_b.md`", "", 1)),
-    "a prompt without its version line": version_line_problems({"review_prompt.md": re.sub(r"^Version 2\.1 \(", "Revision (", RP, flags=re.M)}),
+    "a prompt without its version line": version_line_problems({"review_prompt.md": re.sub(r"^Version \d+\.\d+ \(", "Revision (", RP, flags=re.M)}),
 }
 check("j, planted errors: " + ", ".join(pl) + " are each found", all(len(v) >= 1 for v in pl.values()),
       {k: v for k, v in pl.items() if not v})
@@ -775,12 +791,12 @@ def stop_a_checks_problems(rp):
     if not m:
         return ["the review prompt has no section Checks for a plan at STOP A"]
     n = len(re.findall(r"^\d+\. ", m.group(1), re.M))
-    return [] if n == 8 else [f"Checks for a plan at STOP A holds {n} checks, not 8"]
+    return [] if n == 11 else [f"Checks for a plan at STOP A holds {n} checks, not 11"]   # 8, and 9 to 11 from v1.6.0 (D23)
 
 
 k0 = stop_a_checks_problems(RP)
 k1 = stop_a_checks_problems(re.sub(r"^## Checks for a plan at STOP A\n.*?(?=^## )", "", RP, flags=re.M | re.S))
-check("k: the review prompt has the section Checks for a plan at STOP A with its eight checks (clean control)",
+check("k: the review prompt has the section Checks for a plan at STOP A with its eleven checks (clean control)",
       not k0, "; ".join(k0))
 check("k, planted error: the review prompt without the section is found",
       k1 == ["the review prompt has no section Checks for a plan at STOP A"], "; ".join(k1))
@@ -844,6 +860,188 @@ r1 = r1_prompt_problems(BP.replace(" " + RULE_R1, "", 1).replace("leaves out the
                                    "of its own version", 1).replace("check 4: no report of STOP B", "", 1))
 check("R1, planted errors: the rule removed from the build prompt and from its version line, and the report of STOP B "
       "removed from check 4 of the review prompt and from its version line, are each found", len(r1) == 4, "; ".join(r1))
+
+# ---- 13. v1.6.0, package 4: the help of the request and the regions ----------------------------------------------------
+REQ_FIELDS = yaml.safe_load(open(os.path.join(ROOT, "templates", "request_fields.yaml"), encoding="utf-8"))
+PDF_POINTS = {                                   # 4.2 (chat 2, d; #9 l; comment 1 of #9): what the request needs of a PDF
+    "data.publisher": ("the publisher of the article, not the journal",),
+    "data.dataset": ("the table and the article", "without a semicolon"),
+    "data.pdf_page": ("counted from the first page of the file",),
+    "data.pdf_total": ("where the total stands in the publication",),
+    "data.extract_date": ("the date the PDF was downloaded", "printed in its margin"),
+}
+TWO_LEVEL_ONLY = ("figures.examples", "figures.order", "area.group", "twin_dimension")   # 4.7 (D15)
+
+
+def request_helps(req):
+    return {f["key"]: f.get("help") or "" for part in req["parts"] for f in part.get("rows", [])
+            if isinstance(f, dict) and "key" in f}
+
+
+def pdf_help_problems(req):
+    h = request_helps(req)
+    return [f"{k}: the help does not say '{w}'" for k, ws in PDF_POINTS.items() for w in ws if w not in h.get(k, "")]
+
+
+def two_level_problems(req):
+    h = request_helps(req)
+    return [f"{k}: the help does not begin 'Design two_level only.'" for k in TWO_LEVEL_ONLY
+            if not h.get(k, "").startswith("Design two_level only.")]
+
+
+def planted_help(req, key, old, new):
+    r = copy.deepcopy(req)
+    for part in r["parts"]:
+        for f in part.get("rows", []):
+            if isinstance(f, dict) and f.get("key") == key:
+                f["help"] = f["help"].replace(old, new, 1)
+    return r
+
+
+hp = pdf_help_problems(REQ_FIELDS)
+check(f"v1.6.0 (4.2): the help of the fields of a published PDF names what the request needs, the publisher of the "
+      f"article, the table and the article without a semicolon, the page of the file, where the total stands and the "
+      f"date the PDF was downloaded ({sum(len(w) for w in PDF_POINTS.values())} points; clean control)", not hp,
+      "; ".join(hp))
+hp1 = pdf_help_problems(planted_help(REQ_FIELDS, "data.publisher", ", not the journal", ""))
+hp2 = pdf_help_problems(planted_help(REQ_FIELDS, "data.pdf_page", ", counted from the first page of the file", ""))
+check("v1.6.0 (4.2), planted errors: the help of the publisher without 'not the journal', and of the page without "
+      "'counted from the first page of the file', are each found", len(hp1) == 1 and len(hp2) == 1,
+      "; ".join(hp1 + hp2))
+tp = two_level_problems(REQ_FIELDS)
+check("v1.6.0 (4.7): the help of the four fields of Appendix B that apply only in design two_level (example areas, the "
+      "order of categories, the group of areas to colour, the dimension of the pair) says so (clean control)", not tp,
+      "; ".join(tp))
+tp1 = two_level_problems(planted_help(REQ_FIELDS, "area.group", "Design two_level only.", ""))
+check("v1.6.0 (4.7), planted error: the help of the group of areas to colour without 'Design two_level only.' is found",
+      len(tp1) == 1, "; ".join(tp1))
+
+REGIONS = yaml.safe_load(open(os.path.join(ROOT, "templates", "se_regions.yaml"), encoding="utf-8"))
+
+
+def region_problems(regions, specs):
+    """4.5 (D12): 21 regions with unique codes and letters, equal to area.categories of each golden specification."""
+    rows = regions["regions"]
+    probs = []
+    if len(rows) != 21:
+        probs.append(f"{len(rows)} regions, not 21")
+    for fld in ("code", "short", "label"):
+        vals = [r[fld] for r in rows]
+        dup = sorted({str(v) for v in vals if vals.count(v) > 1})
+        if dup:
+            probs.append(f"the {fld} {', '.join(dup)} given twice")
+    if not regions.get("source"):
+        probs.append("no source of the identifiers")
+    want = [(r["label"], r["code"], r["short"]) for r in rows]
+    for name, sp in specs.items():
+        got = [(c["label"], c["code"], c["short"]) for c in sp["area"]["categories"]]
+        if got != want:
+            probs.append(f"{name}: area.categories differ from the list ({sorted(set(got) ^ set(want))[:2]})")
+    return probs
+
+
+GOLDEN_REGION_SPECS = {n: yaml.safe_load(open(os.path.join(ROOT, "tests", "golden", "pdf", "specs", n), encoding="utf-8"))
+                       for n in ("bmc_table5.yaml", "bmj_table2.yaml")}
+rg = region_problems(REGIONS, GOLDEN_REGION_SPECS)
+check("v1.6.0 (4.5): templates/se_regions.yaml holds the 21 Swedish regions with unique county codes and letters and the "
+      "source of these identifiers, equal to area.categories of the golden BMC Table 5 and BMJ Table 2 specifications "
+      "(clean control)", not rg, "; ".join(rg))
+r_dup = copy.deepcopy(REGIONS)
+r_dup["regions"][3]["code"] = r_dup["regions"][2]["code"]
+r_let = copy.deepcopy(REGIONS)
+r_let["regions"][9]["short"] = "L"
+rg1, rg2 = region_problems(r_dup, {}), region_problems(r_let, GOLDEN_REGION_SPECS)
+check("v1.6.0 (4.5), planted errors: a county code given twice, and a letter changed (Skåne as L), are each found",
+      any("given twice" in x for x in rg1) and len(rg2) == 2 and all("differ" in x for x in rg2), "; ".join(rg1 + rg2))
+
+# ---- 14. v1.6.0, package 5: the documents and the way of working ---------------------------------------------------------
+SETUP_CC = readf("docs", "claude", "setup_claude_code.md")
+SETUP_SH = readf("setup.sh")
+OUTSIDE_DOCS = {"CLAUDE.md": CMD, "docs/claude/project_instructions.md": PI, "docs/claude/setup_claude_code.md": SETUP_CC,
+                "docs/maintenance/README.md": MREADME, "docs/claude/analysis_guide.md": GUIDE,
+                "docs/maintenance/review_prompt.md": RP, "docs/maintenance/analysis_review_prompt.md": ARP,
+                "docs/user_guide.md": UG}
+
+
+def outside_problems(texts):
+    """5.1 (#9 i): a review runs in a thread of the project; a document that sends it outside the project is found."""
+    return [f"{n}: '{m.group(0)}'" for n, t in texts.items()
+            for m in re.finditer(r"[^.\n]*\boutside the project\b[^.\n]*", t)]
+
+
+o0 = outside_problems(OUTSIDE_DOCS)
+o1 = outside_problems({"planted": "- **A review** is a session of its own outside the project, which took no part in the "
+                                  "work."})
+check("v1.6.0 (5.1): no current document sends a review outside the project (clean control), and the sentence of v1.5.0, "
+      "planted, is found", not o0 and len(o1) == 1, "; ".join(o0 + o1)[:400])
+
+
+def apt_packages(text):
+    """The packages of every apt-get install of a text, in order of appearance, as a set."""
+    out = set()
+    for m in re.finditer(r"apt-get install[^\n]*?--no-install-recommends ([^\n]+)", text):
+        out |= {w for w in m.group(1).split() if re.fullmatch(r"[a-z0-9][a-z0-9.+-]+", w)}
+    return out
+
+
+def setup_script_problems(doc, sh):
+    """5.3 (R6): the setup script of the cloud environment installs the packages that setup.sh installs with apt."""
+    a, b = apt_packages(doc), apt_packages(sh)
+    return [] if a and a == b else [f"the setup script of the environment installs {sorted(a)}, setup.sh {sorted(b)}"]
+
+
+e0 = setup_script_problems(SETUP_CC, SETUP_SH)
+e1 = setup_script_problems(SETUP_CC.replace(" fonts-crosextra-carlito", "", 1), SETUP_SH)
+e2 = setup_script_problems(SETUP_CC, SETUP_SH.replace(" poppler-utils", "", 1))
+check(f"v1.6.0 (5.3): the setup script of the cloud environment in docs/claude/setup_claude_code.md installs the packages "
+      f"that setup.sh installs ({', '.join(sorted(apt_packages(SETUP_SH)))}) (clean control)", not e0, "; ".join(e0))
+check("v1.6.0 (5.3), planted errors: a package removed from the setup script of the environment, and one removed from "
+      "setup.sh, are each found", len(e1) == 1 and len(e2) == 1, "; ".join(e1 + e2))
+
+TWO_TEXTS = ("1. **The reply**", "2. **The proposals for the next build**", "label `next-build`")
+
+
+def issue_rule_problems(cmd, pi, rp, arp, bp):
+    """5.5 (#9 m and n; D16; R11): the rule of the next-build issues in both files of the rules, the two texts in the end
+    of both review prompts, the issues read in step 2 of the build prompt and closed by its pull request."""
+    probs = []
+    for n, t in (("CLAUDE.md", cmd), ("docs/claude/project_instructions.md", pi)):
+        r = rules_section(t) or ""
+        if "label `next-build`" not in r or "gives the text to Johan, who files it" not in r:
+            probs.append(f"{n}: the rules do not hold the next-build issue")
+    for n, t in (("review_prompt.md", rp), ("analysis_review_prompt.md", arp)):
+        m = re.search(r"^## End of the review\n(.*?)(?=^## |\Z)", t, re.M | re.S)
+        if not m or not all(w in m.group(1) for w in TWO_TEXTS):
+            probs.append(f"{n}: the end of the review does not give the two texts")
+    st2 = re.search(r"^2\. Read in this order:.*$", bp, re.M)
+    if not st2 or "labelled `next-build`" not in st2.group(0):
+        probs.append("build prompt: step 2 does not read the open next-build issues")
+    if "\"Closes #n\"" not in bp:
+        probs.append("build prompt: the pull request does not close the next-build issues")
+    return probs
+
+
+i0 = issue_rule_problems(CMD, PI, RP, ARP, BP)
+pl5 = {
+    "the rule removed from CLAUDE.md": issue_rule_problems(CMD.replace("label `next-build`", "label", 1), PI, RP, ARP, BP),
+    "the rule removed from the project instructions": issue_rule_problems(CMD, PI.replace("gives the text to Johan, who "
+                                                                                          "files it", "", 1), RP, ARP, BP),
+    "the second text removed from the review prompt": issue_rule_problems(CMD, PI, RP.replace(
+        "2. **The proposals for the next build**", "2. The rest", 1), ARP, BP),
+    "the second text removed from the analysis review prompt": issue_rule_problems(CMD, PI, RP, ARP.replace(
+        "2. **The proposals for the next build**", "2. The rest", 1), BP),
+    "the issues removed from step 2 of the build prompt": issue_rule_problems(CMD, PI, RP, ARP, BP.replace(
+        "labelled `next-build`", "", 1)),
+}
+check("v1.6.0 (5.5): the rule of the next-build issues stands in both files of the rules, both review prompts end with "
+      "the two texts, and the build prompt reads the issues in step 2 and closes them by its pull request (clean control)",
+      not i0, "; ".join(i0))
+check("v1.6.0 (5.5), planted errors: " + ", ".join(pl5) + " are each found", all(len(v) == 1 for v in pl5.values()),
+      {k: v for k, v in pl5.items() if len(v) != 1})
+g0 = version_line_problems({"analysis_guide.md": GUIDE})
+g1_ = version_line_problems({"analysis_guide.md": re.sub(r"^Version \d+\.\d+ \(", "Revision (", GUIDE, flags=re.M)})
+check("v1.6.0 (5.6): the analysis guide has a version line of the form of the prompts (clean control), and a guide without "
+      "it, planted, is found", not g0 and len(g1_) == 1, "; ".join(g0 + g1_))
 
 n_ok = sum(ok for _, ok, _ in results)
 for name, ok, d in results:

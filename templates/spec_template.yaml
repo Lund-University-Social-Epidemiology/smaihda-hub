@@ -86,6 +86,9 @@ outcomes:                              # analysed apart, never pooled
     # case_from: complement            # (optional, v1.5.0) the analysed case is the denominator minus the count of case,
                                        #   for a source that publishes only the favourable count; default published
     denominator: Measure of the denominator
+    # denominator_definition: contacts with primary care in the month   # (optional, v1.6.0, V29) the denominator in
+                                       #   words, a noun phrase as the source defines it, from the request; the full
+                                       #   report writes "Denominator: <text>." in the definition of the outcome
     direction: >-
       A case is ... A higher share is worse.
     higher_is_worse: true              # required, and must be true: the hub classifies high-risk strata and words its
@@ -108,7 +111,9 @@ outcomes:                              # analysed apart, never pooled
 #     valid_values: ["0", "1"]         # out and counted in the data report
     benchmark:                         # (optional) a benchmark (target) share for the analysed case, met at or below it
       value: 20                        # percent, 0 to 100, for the analysed case (where a higher share is worse)
-      source: Source of the benchmark, in words
+      source: the national target of the care guarantee   # where the benchmark comes from, in words; the full report
+                                       # quotes it as written after "Source of the benchmark:" and adds a full stop
+                                       # only where it lacks one, so a title or a sentence reads as written
       published:                       # (optional) when the benchmark was stated for the published direction: the
         value: 80                      # stated share (percent); value above must then be 100 minus it
         wording: at least 80% completed within 90 days

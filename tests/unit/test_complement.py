@@ -23,6 +23,9 @@ Clean controls:
   - requirement 5: with the pinned engine on BMJ Table 2, the VPC, the corrected VPC*, coAUC and coAUC* and their
     bootstrap intervals are equal for the published share and its complement, and the groups flagged at the overall share
     in Question 6 differ.
+  - v1.6.0 (task item 2.2; #9 g, G7, R10): the national series of the data report heads the column that holds the
+    complement "Complement of the published count", and a published count keeps "Published cases"; planted, the heading
+    of v1.5.0 for the complement is found.
 Run: python tests/unit/test_complement.py [--out <folder>]
 """
 import argparse
@@ -71,14 +74,14 @@ def refused(name, s, tmp, must):
 
 
 def layout_pdf(name, work):
-    """The work folder of a golden PDF spec: the PDF in input/, the table profile, the CSV and the record of the
-    extraction, and the spec (as tests/golden/pdf/test_auc.py lays it out)."""
+    """The work folder of a golden PDF spec: the PDF in input/, the CSV and the record of the extraction with the
+    approved table profile of profiles/tables/ (read by name from v1.6.0), and the spec (as tests/golden/pdf/test_auc.py
+    lays it out)."""
     os.makedirs(os.path.join(work, "input"), exist_ok=True)
     s = yaml.safe_load(open(os.path.join(GPDF, "specs", name + ".yaml"), encoding="utf-8"))
     pdf = os.path.join(work, "input", os.path.basename(s["source"]["pdf_table"]["pdf"]))
     shutil.copy2(os.path.join(GPDF, "input", os.path.basename(pdf)), pdf)
-    shutil.copy2(os.path.join(GPDF, name + ".yaml"), os.path.join(work, name + ".yaml"))
-    PT.extract(pdf, os.path.join(work, name + ".yaml"), work, stem=name)
+    PT.extract(pdf, name, work, stem=name)
     sp = os.path.join(work, "spec.yaml")
     shutil.copy2(os.path.join(GPDF, "specs", name + ".yaml"), sp)
     return sp
@@ -258,6 +261,13 @@ def main(argv=None):
     md5 = build_strata.data_report_md(spec5, build_strata.data_report(spec5, r5))
     chk("clean control: the data report of a published count has no section of the complement",
         "Analysed case |" not in md5 and "complement" not in md5)
+    # v1.6.0 (task item 2.2; #9 g, G7, R10): the column of the national series that holds the complement
+    head = "| Period | Published n | Complement of the published count | Analysed n | Analysed cases |"
+    old_head = "| Period | Published n | Published cases | Analysed n | Analysed cases |"
+    chk("2.2: with case_from complement the national series heads the complement 'Complement of the published count', and "
+        "a published count keeps 'Published cases'", head in md and old_head not in md and old_head in md5
+        and "Complement of the published count" not in md5)
+    chk("2.2, planted: the heading of v1.5.0 for the complement is found", head not in md.replace(head, old_head))
 
     # ---- 6. requirement 5: the engine on BMJ Table 2, the published share and its complement ----------------------------
     sm, _ = run_engine.load_engine()

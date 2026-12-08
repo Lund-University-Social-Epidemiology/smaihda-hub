@@ -41,6 +41,7 @@ Johan reports "release done" in the build chat, or in a new build chat that read
 - the workflow `release assets` passed on the release, its `head_sha` the target: the release notes equal the notes file at the target, line endings aside, and the three attachments are those of the target (Claude also reads the SHA-256 of the three attachments against the checklist);
 - the golden job on the tag passed;
 - squash and rebase merging are still turned off;
+- the `next-build` issues that the pull request named with "Closes #n" are closed, and the issues that the release deferred are open (from v1.6.0, D16);
 - the repository is still private, unless Johan has decided otherwise;
 - a fresh clone of the tag with its submodule (`git clone --branch v<version> --depth 1 --recurse-submodules --shallow-submodules`) passes `python -m hub.manifest --check`.
 

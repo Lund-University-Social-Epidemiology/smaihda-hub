@@ -100,6 +100,19 @@ Adaptations (each change from the VT program):
       in the stratum (with high income)" and "störst i stratumet (med hög inkomst)". B6: an area left out as a whole is
       named once on the data line, "every <period>" ("alla <periods>"). W2: with units.person false, the data line ends
       "The counts are of <units>, not of persons." ("Talen räknar <enheter>, inte personer.").
+  S22. v1.6.0 (task item 2.1; #9 a, G1, G8, D5): the benchmark of Question 1 by the count of the groups that meet it
+      (bm_sentence(); in Swedish q1_bm_met_none and q1_bm_not_none of hub/sv.py): for a count of zero "was met overall
+      but in none of the <N> <groups>" or "was not met overall or in any of the <N> <groups>" ("uppnåddes totalt men inte
+      i någon av" or "uppnåddes inte totalt och inte i någon av"), with no number for the zero. The note of the strata
+      without reported units takes the singular after a count of one ("its cells", "It is left out"; strata_note_one).
+  S23. v1.6.0 (task items 3.2 and 3.4; comment 1 of #9, p, G6, G9; R1, R13): the rows of a panel are at least a line of
+      their labels apart (ROW_LH x the font size, the panel growing with its rows), so that no two labels overlap (v1.5.0:
+      1.76 mm for a label of 2.04 mm); the band labels of the band scale (band_labels()) stay on one line where no two
+      touch, and otherwise alternate between two lines, so that "absent" and "very small" ("obefintlig" and "mycket
+      liten") get room at every width of the scale; a heading of a panel wrapped on two lines keeps its first line in
+      place and goes down into the room left for it (v1.5.0 centred it, so that its first line rose into the label of
+      the overall share). check_sheet_layout() of hub/check_report.py fails two labels of a panel, or two band labels,
+      that overlap (C38). The order is unchanged: the lowest share at the top of every panel.
 Unchanged: the key access functions and their record, the wording rules of Q1 to Q6 apart from S3 and S4, the
 figures (scale, marks with data-k and data-v, band scale, legend), the CSS, and the rendering with Chromium
 (Playwright) with Carlito embedded.
@@ -124,6 +137,8 @@ GROUP_C, OTHER_C = "#2a78d6", "#eb6834"   # dataviz reference slots 1 and 2, val
 # Categorisation of coAUC* and coAUC, ESS Table 5 (constants of the method, not results)
 BANDS = [(50, 55, "absent"), (55, 61, "very small"), (61, 66, "small"), (66, 72, "moderate"), (72, 77, "large"),
          (77, 100, "very large")]
+ROW_LH = LH                               # S23 (v1.6.0): the pitch of the rows of a panel, in units of the font size
+BAND_FS, BAND_GAP = 2.25, 0.6             # S23: the font size of the band labels and the least space between two, in mm
 BAND_FILL = ["#f3f3f0", "#e8e8e4", "#dddcd7", "#d0cfc9", "#c3c2bb", "#b5b4ad"]
 MONTHS = K.MONTHS
 
@@ -132,6 +147,16 @@ def andlist(xs):
     """S12: a list in running text, "a", "a and b", "a, b and c"."""
     xs = list(xs)
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def bm_sentence(x, met, count, n, N, Aw):
+    """S22 (v1.6.0, task item 2.1; #9 a, G1, D5): the benchmark in Question 1 of the English sheet, by the count of the
+    groups that meet it: "in <n> of <N> <groups>" for a count of one or more, as before, and for a count of zero "but in
+    none of the <N> <groups>" or "or in any of the <N> <groups>", with no number for the zero."""
+    if count == 0:
+        return (f" The benchmark, at most {x}, was met overall but in none of the {N} {Aw}." if met else
+                f" The benchmark, at most {x}, was not met overall or in any of the {N} {Aw}.")
+    return f" The benchmark, at most {x}, was {'met overall and' if met else 'not met overall, and was met'} in {n} of {N} {Aw}."
 
 
 def esc(x):
@@ -193,6 +218,18 @@ def text(x, y, s, size, anchor="start", fill=INK, weight=400, cls=None, halo=Fal
     h = ' stroke="#ffffff" stroke-width="0.9" paint-order="stroke" stroke-linejoin="round"' if halo else ""
     return (f'<text{c} x="{f3(x)}" y="{f3(y)}" font-size="{size}" text-anchor="{anchor}" fill="{fill}" '
             f'font-weight="{weight}" dominant-baseline="middle"{h}>{s}</text>')
+
+
+def band_labels(sc, name_of, y):
+    """S23 (v1.6.0): the labels of the bands of the band scale, each centred on its band at y; where two neighbours would
+    come closer than BAND_GAP (measure()), the labels alternate between y and the line below. Returns (the SVG texts,
+    the height that the second line adds, 0 where one line suffices)."""
+    pos = [((sc(a_) + sc(b_)) / 2, name_of(name)) for a_, b_, name in BANDS]
+    ext = [(x - measure(t, BAND_FS) / 2, x + measure(t, BAND_FS) / 2) for x, t in pos]
+    two = any(ext[i][1] + BAND_GAP > ext[i + 1][0] for i in range(len(ext) - 1))
+    dy = LH * BAND_FS if two else 0.0
+    return [text(x, y + (dy if two and i % 2 else 0.0), t, BAND_FS, "middle", MUTED, cls="band")
+            for i, (x, t) in enumerate(pos)], dy
 
 
 def text_lines(x, yc, lines, size, anchor="end", fill=INK, weight=400, halo=False):
@@ -412,9 +449,10 @@ class Sheet:
         """S10: the benchmark in the answer to Question 1, where the spec gives one."""
         if p + ".bm.value" not in self.S:
             return ""
-        met = self.v(p + ".bm.met")
-        return (f" The benchmark, at most {self.pct(p + '.bm.value')}, was {'met overall and' if met else 'not met overall, and was met'} "
-                f"in {self.cnt(p + '.bm.areas_crude_met')} of {self.cnt(p + '.d.n_areas')} {self.pl(p + '.d.n_areas', self.A, self.Ap)}.")
+        a_ = p + ".bm.areas_crude_met"
+        return bm_sentence(self.pct(p + ".bm.value"), self.v(p + ".bm.met"), self.v(a_),
+                           "" if self.v(a_) == 0 else self.cnt(a_), self.cnt(p + ".d.n_areas"),
+                           self.pl(p + ".d.n_areas", self.A, self.Ap))
 
     def q2(self, p):
         return (f"In {self.cnt(p + '.d.gamma_sig')} of {self.cnt(p + '.d.K_std')} {self.pl(p + '.d.K_std', 'stratum', 'strata')} "  # S13, S16
@@ -521,7 +559,7 @@ class Sheet:
         head_s = wrap(self.t_head_strata(), FH, True, W - 0.5)
         bm = (p + ".bm.value") in self.S                                       # S10
         off = 3.2 if bm else 0.0                                               # a row for the label of the benchmark
-        ROW = 1.76
+        ROW = max(1.76, ROW_LH * FA)                                           # S23 (v1.6.0)
         Y_REG = 8.2 + off + (len(head_a) - 1) * LH * FH
         y_sep = Y_REG + ROW * len(areas) + 1.2
         BH, GAP = max(6.75, nl * LH * FS + 0.9), 0.75
@@ -556,7 +594,8 @@ class Sheet:
             b = self.v(p + ".bm.value")
             o.append(vline(sc, p + ".bm.value", b, 3.6 + off, y_end, BM_C, 0.35, unit=100.0))
             o.append(top_label(b, 2.0 + off, self.t_bm(self.pct(p + '.bm.value')), BM_C))
-        o.append(text_lines(0, 6.2 + off, [esc(x) for x in head_a], FH, "start", MUTED, 600, halo=True))
+        o.append(text_lines(0, 6.2 + off + (len(head_a) - 1) * LH * FH / 2, [esc(x) for x in head_a], FH, "start", MUTED,
+                            600, halo=True))                                 # S23: a second line goes down, not up
         gflag = {r["cntry"]: r.get("group") for r in areas}
         for i, r in enumerate(areas):
             y = Y_REG + (i + 0.5) * ROW
@@ -610,10 +649,8 @@ class Sheet:
         sc = Scale(50.0, 100.0, X0, X1)
         gce, da = self.t_gauge_heads()
         groups = [("AUC_s", "AUC_area_s", gce, "coAUC*"), ("AUC", "AUC_area", da, "coAUC")]
-        o = []
-        for (a_, b_, name) in BANDS:
-            o.append(text((sc(a_) + sc(b_)) / 2, 1.6, self.band_name(name), 2.25, "middle", MUTED))
-        y = 3.6
+        o, dy = band_labels(sc, self.band_name, 1.6)                                          # S23
+        y = 3.6 + dy
         for meas, area_key, head, short in groups:
             o.append(text(0, y + 1.6, f'<tspan font-weight="700">{head}</tspan><tspan fill="{MUTED}">, {short}</tspan>',
                           2.6, "start", INK))
@@ -666,10 +703,11 @@ class Sheet:
         if int(self.v(p + ".build.empty_strata")) == 0:
             return ""
         P = self.P
-        return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(p + '.build.empty_strata')} "
-                                       f"{self.pl(p + '.build.empty_strata', 'stratum', 'strata')} without "
-                                       f"reported {self.U['plural']}, since their cells were masked or zero in every {P}. "
-                                       f"They are left out.")
+        e_ = p + ".build.empty_strata"
+        return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(e_)} "
+                                       f"{self.pl(e_, 'stratum', 'strata')} without "
+                                       f"reported {self.U['plural']}, since {self.pl(e_, 'its', 'their')} cells were "
+                                       f"masked or zero in every {P}. {self.pl(e_, 'It is', 'They are')} left out.")
 
     def panel_head(self, p, lab, notes):
         cw = self.o(p)["case_words"]["plural"]
@@ -826,8 +864,10 @@ class Sheet:
         note = self.spectext("report.data_note") if self.spec["report"].get("data_note") else ""
         pooled = ("" if len(self.spec["period"]["periods"]) == 1 else                                 # S8, V7, S16
                   f"{self.cnt('periods.analysis_n')} {self.pl('periods.analysis_n', self.P, self.Pp)} pooled, ")   # S18
-        data = (f"Data: {self.spectext('source.dataset')}, extract of {self.day('build.extract_date')}, "
-                f"{pooled}licence {self.spectext('source.licence')}. {note} {self.missing()}{self.records()}"
+        got = "downloaded" if src.get("pdf_table") else "extract of"                          # v1.6.0, 2.3 (D6)
+        data = (f"Data: {self.spectext('source.dataset')}, {got} {self.day('build.extract_date')}, "
+                f"{pooled}licence {self.spectext('source.licence')}{specmod.full_stop(src['licence'])} {note} "
+                f"{self.missing()}{self.records()}"
                 + self.not_person())                                                                  # v1.4.0, W2
         method = (f"Method: Simple-Means MAIHDA, smaihda v{self.meta('engine.version')}. coAUC* gives every "
                   f"stratum the same size and rates the general contextual effect. coAUC counts {self.U['plural']} "
@@ -926,9 +966,11 @@ class SheetSV(Sheet):
     def q1_benchmark(self, p):
         if p + ".bm.value" not in self.S:
             return ""
-        return self.ph("q1_bm_met" if self.v(p + ".bm.met") else "q1_bm_not", x=self.pct(p + ".bm.value"),
-                       n=self.cnt(p + ".bm.areas_crude_met"), N=self.cnt(p + ".d.n_areas"),
-                       Aw=self.pl(p + ".d.n_areas", self.A, self.Ap))
+        key = ("q1_bm_met" if self.v(p + ".bm.met") else "q1_bm_not") + ("_none" if self.v(p + ".bm.areas_crude_met") == 0
+                                                                          else "")        # v1.6.0, 2.1 (D5)
+        return self.ph(key, x=self.pct(p + ".bm.value"), n=("" if key.endswith("_none") else
+                                                              self.cnt(p + ".bm.areas_crude_met")),
+                       N=self.cnt(p + ".d.n_areas"), Aw=self.pl(p + ".d.n_areas", self.A, self.Ap))
 
     def q2(self, p):
         k_ = p + ".d.gamma_msq_top_sd"                                                   # W1 (v1.4.0): the guard
@@ -971,8 +1013,8 @@ class SheetSV(Sheet):
         if int(self.v(p + ".build.empty_strata")) == 0:
             return ""
         k = p + ".build.empty_strata"
-        return notes.mark(p + "empty", self.ph("strata_note", lab=self.lab(self.o(p)), n=self.cnt(k), Sw=self.Sw(k),
-                                               Up=self.U["plural"], Pp=self.Pp))
+        return notes.mark(p + "empty", self.ph(self.pl(k, "strata_note_one", "strata_note"), lab=self.lab(self.o(p)),
+                                               n=self.cnt(k), Sw=self.Sw(k), Up=self.U["plural"], Pp=self.Pp))
 
     def panel_head(self, p, lab, notes):
         k = self.ph("panel_k", N=self.cnt(p + ".N"), Uw=self.pl(p + ".N", self.U["singular"], self.U["plural"]),
@@ -1089,8 +1131,9 @@ class SheetSV(Sheet):
                   self.ph("pooled", n=self.cnt("periods.analysis_n"), Pp=self.pl("periods.analysis_n", self.P, self.Pp)))
         ds = self.spectext("source.sv.dataset") if (self.spec["source"].get("sv") or {}).get("dataset") else \
             self.spectext("source.dataset")                                    # STOP S: an optional Swedish name
-        data = self.ph("data", dataset=ds, date=self.day("build.extract_date"), pooled=pooled,
-                       lic=self.spectext("source.licence"), note=note, missing=self.missing()) + self.records() \
+        data = self.ph("data", dataset=ds, got=specmod.source_verb(self.spec, "sv"), date=self.day("build.extract_date"),
+                       pooled=pooled, lic=self.spectext("source.licence"), dot=specmod.full_stop(self.spec["source"]["licence"]),
+                       note=note, missing=self.missing()) + self.records() \
             + self.not_person()                                                                       # S20; W2
         method = self.ph("method", ver=self.meta("engine.version"), Up=self.U["plural"], cases=self.cases)
         prov = self.ph("prov", id=self.meta("id"), ver=self.meta("toolkit.version"),
@@ -1152,7 +1195,7 @@ class OneGrouping:
         head = wrap(self.t_head_one(), FH, True, W - 0.5)
         bm = (p + ".bm.value") in self.S
         off = 3.2 if bm else 0.0
-        ROW = 1.76 if self.dz == "areas" else 2.2
+        ROW = max(1.76 if self.dz == "areas" else 2.2, ROW_LH * FA)                  # S23 (v1.6.0)
         Y0 = 8.2 + off + (len(head) - 1) * LH * FH
         y_end = Y0 + ROW * len(rows) + 0.6
         H = y_end + 8.4
@@ -1182,7 +1225,8 @@ class OneGrouping:
             b = self.v(p + ".bm.value")
             o.append(vline(sc, p + ".bm.value", b, 3.6 + off, y_end, BM_C, 0.35, unit=100.0))
             o.append(top_label(b, 2.0 + off, self.t_bm(self.pct(p + '.bm.value')), BM_C))
-        o.append(text_lines(0, 6.2 + off, [esc(x) for x in head], FH, "start", MUTED, 600, halo=True))
+        o.append(text_lines(0, 6.2 + off + (len(head) - 1) * LH * FH / 2, [esc(x) for x in head], FH, "start", MUTED,
+                            600, halo=True))                                 # S23: a second line goes down, not up
         for i, r in enumerate(rows):
             y = Y0 + (i + 0.5) * ROW
             sel = {self.sk: r[self.sk]}
@@ -1219,10 +1263,8 @@ class OneGrouping:
         X0, X1 = LW + 2.0, min(134.0, W - 0.5 - 3.0 - right)
         sc = Scale(50.0, 100.0, X0, X1)
         gce, da = self.t_gauge_heads()
-        o = []
-        for (a_, b_, name) in BANDS:
-            o.append(text((sc(a_) + sc(b_)) / 2, 1.6, self.band_name(name), 2.25, "middle", MUTED))
-        y = 3.6
+        o, dy = band_labels(sc, self.band_name, 1.6)                                          # S23
+        y = 3.6 + dy
         for meas, head, short in (("AUC_s", gce, "coAUC*"), ("AUC", da, "coAUC")):
             o.append(text(0, y + 1.6, f'<tspan font-weight="700">{head}</tspan><tspan fill="{MUTED}">, {short}</tspan>',
                           2.6, "start", INK))
@@ -1270,11 +1312,11 @@ class OneGrouping:
             return ""
         k_ = p + ".build.empty_strata"
         if self.lang == "sv":
-            return notes.mark(p + "empty", self.ph("strata_note", lab=self.lab(self.o(p)), n=self.cnt(k_), Sw=self.Gw(k_),
-                                                   Up=self.U["plural"], Pp=self.Pp))
+            return notes.mark(p + "empty", self.ph(self.pl(k_, "strata_note_one", "strata_note"), lab=self.lab(self.o(p)),
+                                                   n=self.cnt(k_), Sw=self.Gw(k_), Up=self.U["plural"], Pp=self.Pp))
         return notes.mark(p + "empty", f"{self.o(p)['label']} has {self.cnt(k_)} {self.Gw(k_)} without reported "
-                                       f"{self.U['plural']}, since their cells were masked or zero in every {self.P}. "
-                                       f"They are left out.")
+                                       f"{self.U['plural']}, since {self.pl(k_, 'its', 'their')} cells were masked or zero "
+                                       f"in every {self.P}. {self.pl(k_, 'It is', 'They are')} left out.")
 
     def panel_head(self, p, lab, notes):
         K_ = self.cnt(p + ".K_all") + self.strata_note(p, notes)
@@ -1360,11 +1402,12 @@ class OneGrouping:
             return ""
         met = self.v(p + ".bm.met")
         N_, Gw = self.cnt(p + ".K_all"), self.Gw(p + ".K_all")
+        zero = self.v(p + ".bm.strata_met") == 0                                          # v1.6.0, 2.1 (D5)
         if self.lang == "sv":
-            return self.ph("q1_bm_met" if met else "q1_bm_not", x=self.pct(p + ".bm.value"), n=self.cnt(p + ".bm.strata_met"),
-                           N=N_, Aw=Gw)
-        return (f" The benchmark, at most {self.pct(p + '.bm.value')}, was {'met overall and' if met else 'not met overall, and was met'} "
-                f"in {self.cnt(p + '.bm.strata_met')} of {N_} {Gw}.")
+            return self.ph(("q1_bm_met" if met else "q1_bm_not") + ("_none" if zero else ""), x=self.pct(p + ".bm.value"),
+                           n="" if zero else self.cnt(p + ".bm.strata_met"), N=N_, Aw=Gw)
+        return bm_sentence(self.pct(p + ".bm.value"), met, self.v(p + ".bm.strata_met"),
+                           "" if zero else self.cnt(p + ".bm.strata_met"), N_, Gw)
 
     def q2(self, p):
         return self.T(NOT_APPLICABLE, "one_na")

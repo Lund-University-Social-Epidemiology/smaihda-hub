@@ -1,7 +1,7 @@
-# Specification of the golden case of BMC Table 5 (tests/golden/pdf/README.md): the 21 regions of Table 5 of Öberg J, et al. BMC Health
-# Serv Res 2025;25:1144, doi:10.1186/s12913-025-13335-y, CC BY 4.0, read from the PDF by hub/pdf_table.py. test_auc.py
-# lays out a work folder with the PDF in input/, the table profile, and the CSV and record of the extraction, and runs
-# stage 1 and the run from this file there (v1.5.0, task item e).
+# Specification of the golden case of BMC Table 5 (tests/golden/pdf/README.md): the 21 regions of Table 5 of Öberg J, et
+# al. BMC Health Serv Res 2025;25:1144, doi:10.1186/s12913-025-13335-y, CC BY 4.0, read from the PDF by
+# hub/pdf_table.py. test_auc.py lays out a work folder with the PDF in input/ and the CSV and record of the extraction,
+# and runs stage 1 and the run from this file there (v1.5.0, task item e).
 id: PDF-20261206-bmc-t5
 design: areas
 purpose: >-
@@ -26,7 +26,7 @@ source:
   pdf_table:
     pdf: input/s12913-025-13335-y.pdf
     sha256: e57bd3943ae8e34ea8f6dbe6b5ead70e75ab788cfd2546ee304fdf777ee1d426
-    profile: bmc_table5.yaml
+    profile: bmc_table5                      # v1.6.0 (4.4): the approved profile of profiles/tables/, by name
     record: bmc_table5_extraction.json
     doi: 10.1186/s12913-025-13335-y
     page: 8

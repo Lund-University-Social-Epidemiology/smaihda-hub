@@ -20,11 +20,14 @@ The check reads no data file and no profile file, so it runs in the unpacked pac
 No number is typed by hand or taken from an earlier analysis, a document or memory.
 
 ## Running the analysis again
-The specification names its data files at `source.files[].path` and a profile file at `source.profile`, each relative to the specification. The package holds the data files whose licence allows it in its folder data, and a profile file beside the specification. Place each file at the path the specification names, then run from a clone of the toolkit release of the analysis log, with its submodule and `bash setup.sh`:
+The specification names its data files at `source.files[].path` and a profile file at `source.profile`, each relative to the specification. The package holds the data files whose licence allows it in its folder data, and a profile file beside the specification. Where the source is the table of a published PDF (`source.pdf_table`), the folder data also holds the PDF, the table profile and the record of the extraction: the run reads the table again from the PDF and stops where the CSV differs. Where `source.pdf_table.profile` is a name, it names an approved profile of `profiles/tables/` of the clone, which needs no copy. Place each file at the path the specification names, then run from a clone of the toolkit release of the analysis log, with its submodule and `bash setup.sh`:
 ```
 mkdir -p rerun && cp <ID>_spec.yaml rerun/
 mkdir -p rerun/<the folder of source.files[].path> && cp data/<data file> rerun/<source.files[].path>
 cp <profile file, if any> rerun/<source.profile>
+cp data/<the PDF> rerun/<source.pdf_table.pdf>                 # only with source.pdf_table
+cp data/<the record of the extraction> rerun/<source.pdf_table.record>
+cp data/<a drafted table profile> rerun/<source.pdf_table.profile>   # only where it is a path
 python run_analysis.py run --spec rerun/<ID>_spec.yaml --out <folder>
 python -m hub.compare_results <ID>_results_locked.json <folder>/<ID>_results_locked.json
 ```

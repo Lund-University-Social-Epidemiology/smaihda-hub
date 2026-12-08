@@ -17,7 +17,7 @@
 
 ## How the parts fit together
 
-![How the parts fit together: GitHub with the hub and the engine; route A, the hub project with the analysis chat, the build chat and the review chat; routes B and C without AI; the requester and the maintainer](docs/figures/hub_overview.svg)
+![How the parts fit together: GitHub with the hub and the engine; route A, a project of Claude Code or of claude.ai with the analysis chat, the build chat and the review chat; routes B and C without AI; the requester and the maintainer](docs/figures/hub_overview.svg)
 
 ## Authors
 Johan Öberg (ORCID 0000-0002-0701-5155) and Juan Merlo (ORCID 0000-0001-8379-9708), Unit for Social Epidemiology, Faculty of Medicine, Lund University. See `CITATION.cff`.

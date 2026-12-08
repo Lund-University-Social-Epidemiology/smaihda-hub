@@ -30,6 +30,12 @@ of the ESS package (SI-6_Figures of S1 File of the ESS preprint). Adaptations (e
       that hub/check_report.check_figures() compares the sentence, the rule and the figures as for G5. Every other
       figure draws them by their share or their deviation from the crude share, as the other strata (Figures 3a, S1
       and S9, under the rule of G5), and Figure 2 never shows one (hub/build_results.py R14).
+  G7. v1.6.0 (task items 3.1 to 3.3; #9 c, d, f, G3, G4, G6; D8 of the plan): Layout, the geometric check of a figure,
+      run by Figures 1 and 3a before they are saved: every text of a box lies inside its box and no two boxes overlap;
+      every arrowhead ends on the edge of a box and each box but the first receives exactly one; a label that a line
+      crosses lies on an opaque white ground drawn above the line. Each check is written to the record of the figures
+      as a row with the spec "layout" ("ok" or the problem), and hub/check_report.check_figures() fails a row that is
+      not "ok" (C37).
 Unchanged: the grid of dibujar() (colour map RdBu_r centred on zero, values in the cells, bold for the flagged cells,
 the dotted outline, the extra row of Figure 3b, the line between the groups of columns, the colour bar, the legend),
 the colours of Figure 3a (blue for the group, orange for the other areas) and the formats of the cell labels.
@@ -267,6 +273,80 @@ def heatmap(F, M, keys, bold, n, row_labels, row_group, ticks, groups, lim, bar_
                         label=f"Fewer than {F.minn} {F.U}: no value (minn)")]
     fig.legend(handles=h, loc="lower center", ncol=4 if len(h) > 3 else 3, frameon=False, fontsize=7, bbox_to_anchor=(0.59, 0.005))
     save(fig, out)
+
+
+class Layout:
+    """G7 (v1.6.0, D8): the geometric check of a figure. Register the boxes with their texts (box()), the arrows by the
+    point where their head ends (arrow()) and the labels that a line crosses (label_on_line()); check() measures them
+    with the renderer of the figure, in pixels, and writes one row per check to the record of the figures."""
+    TOL = 1.0                                                     # px at the dpi of the figure
+
+    def __init__(self, F, fig, ax):
+        self.F, self.fig, self.ax = F, fig, ax
+        self.boxes, self.arrows, self.crossed = [], [], []
+
+    def box(self, name, patch, texts, receives=True):
+        """A box (a patch), the texts drawn in it, and whether an arrow must end at it (the first box of a flow does not)."""
+        self.boxes.append((name, patch, list(texts), receives))
+
+    def arrow(self, x1, y1):
+        """The point, in data coordinates, where the head of an arrow ends."""
+        self.arrows.append((x1, y1))
+
+    def label_on_line(self, name, text, line):
+        self.crossed.append((name, text, line))
+
+    def problems(self):
+        """The problems found, as (check, text): 'text in box', 'boxes overlap', 'arrowheads', 'label on line'."""
+        r = self.fig.canvas.get_renderer()
+        t, out = self.TOL, []
+        ext = {name: patch.get_window_extent(r) for name, patch, _, _ in self.boxes}
+        for name, patch, texts, _ in self.boxes:
+            b = ext[name]
+            for tx in texts:
+                e = tx.get_window_extent(r)
+                if e.x0 < b.x0 - t or e.x1 > b.x1 + t or e.y0 < b.y0 - t or e.y1 > b.y1 + t:
+                    out.append(("text in box", f"{name}: {tx.get_text()[:50]!r} outside its box by "
+                                               f"{max(b.x0 - e.x0, e.x1 - b.x1, b.y0 - e.y0, e.y1 - b.y1):.1f} px"))
+        names = [b[0] for b in self.boxes]
+        for i, a in enumerate(names):
+            for b_ in names[i + 1:]:
+                A, B = ext[a], ext[b_]
+                if min(A.x1, B.x1) - max(A.x0, B.x0) > t and min(A.y1, B.y1) - max(A.y0, B.y0) > t:
+                    out.append(("boxes overlap", f"{a} and {b_}"))
+        heads = {name: 0 for name in names}
+        for x1, y1 in self.arrows:
+            X, Y = self.ax.transData.transform((x1, y1))
+            on = [name for name in names
+                  if ext[name].x0 - t <= X <= ext[name].x1 + t and ext[name].y0 - t <= Y <= ext[name].y1 + t
+                  and not (ext[name].x0 + t < X < ext[name].x1 - t and ext[name].y0 + t < Y < ext[name].y1 - t)]
+            if len(on) != 1:
+                out.append(("arrowheads", f"an arrowhead at ({x1:.1f}, {y1:.1f}) ends on no box"))
+            for name in on:
+                heads[name] += 1
+        for name, _, _, receives in self.boxes:
+            if heads[name] != (1 if receives else 0):
+                out.append(("arrowheads", f"{name}: {heads[name]} arrowheads end at it, {1 if receives else 0} expected"))
+        for name, tx, line in self.crossed:
+            e = tx.get_window_extent(r)
+            xy = line.get_transform().transform(line.get_xydata())
+            crosses = (min(xy[:, 0]) <= e.x1 and max(xy[:, 0]) >= e.x0 and min(xy[:, 1]) <= e.y1 and max(xy[:, 1]) >= e.y0)
+            bp = tx.get_bbox_patch()
+            ground = (bp is not None and bp.get_facecolor()[:3] == (1.0, 1.0, 1.0) and bp.get_facecolor()[3] >= 0.99
+                      and tx.get_zorder() > line.get_zorder())
+            if crosses and not ground:
+                out.append(("label on line", f"{name}: {tx.get_text()!r} is crossed by its line"))
+        return out
+
+    def check(self):
+        """Writes one row per check to the record of the figures: 'ok' or the problems found."""
+        found = self.problems()
+        for c in ("text in box", "boxes overlap", "arrowheads", "label on line"):
+            if c == "label on line" and not self.crossed or c != "label on line" and not self.boxes:
+                continue
+            bad = [x for k, x in found if k == c]
+            self.F.log.append((self.F.name, "layout." + c.replace(" ", "_"), "layout", "; ".join(bad) or "ok"))
+        return found
 
 
 def save(fig, out, **kw):

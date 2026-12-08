@@ -5,6 +5,49 @@ reported number or of the format of the locked results file is a major or minor 
 no number is a patch. Each release names the engine it pins. Each version is headed with the date of its tested
 commit, the commit that the tests of its release ran on.
 
+## v1.6.0 (2026-12-07)
+
+A minor version: a new field of the specification (`outcomes[].denominator_definition`, V29), a new field of the
+request form (version 4), approved table profiles of published PDFs, new refusals at locking that name their questions
+(V28, C34 to C36 at locking), and the review bundle; no key renamed or removed, and no golden value changed. Engine:
+smaihda v1.10.0, as in v1.0.0, with no change. From the task of v1.6.0 (2026-12-07): the proposals of the analyses and
+reviews of 2026-12-07 and issue #9 with its two comments, with decisions D1 to D23 of the plan.
+
+- Changed (package 0, D20): the workflow `tests` runs the fast job on a pull request and a push to `main` only, and
+  the golden job on a tag or a dispatch; a push to a build branch starts no run. A build tests each package in its own
+  session with the ESS stratum table, and the golden job runs on GitHub on the tested commit and the tag.
+- Fixed (package 1): a period written with an en dash (2011–2013) is accepted in keys and refused nowhere, and a
+  period with a space, a full stop or a slash is refused at locking with its question (V28); a text in braces left
+  after rendering fails (C34); two full stops side by side fail in the reports and are refused at locking (C35), and
+  the reports add a full stop to a quoted text only where it lacks one; in a design with one grouping the terms of the
+  other level are refused in the quoted texts at locking, citations set aside (D21); a printed percentage at an exact
+  tie passes check (1) of `hub/pdf_table.py` by either rounding, and the record says which (D22).
+  `tests/unit/test_text_rules.py` holds a row for each rule of `hub/check_report.py`.
+- Fixed (package 2): a count of zero in the clauses of the benchmark is written "none" (in Swedish "inte i någon av"),
+  and a possessive follows its count (C36); the data report gives the smallest stratum or area with the word of the
+  unit and no empty title or footer; a source read from a published PDF is dated "downloaded" ("hämtad").
+- Fixed (package 3): Figure 1 lays out its boxes by their content, with every line inside its box and one arrowhead at
+  each box; the label of the overall share of Figure 3a stands on an opaque ground; the rows of a panel of the report
+  sheet are a line of their labels apart, and the band labels alternate between two lines where they would touch;
+  Figure 3a of one grouping puts the lowest share at the top (D7). Figures 1 and 3a measure their own geometry (C37),
+  and check 7 of the sheet fails two labels that overlap (C38).
+- New (package 4): the request form, version 4, locks every content control against deletion, says that each answer
+  is written inside its grey field, and where a field was deleted all the same quotes the text left in its cell for the
+  requester to confirm; the help of the fields of a published PDF names what the request needs, and four fields of
+  Appendix B say that they apply in design two_level only. `outcomes[].denominator_definition`, the denominator in
+  words, which the full report writes in the definition of the outcome (F29). Approved table profiles in
+  `profiles/tables/`, named by their name, each with the SHA-256 of its PDF, on which the extraction stops on another
+  PDF. `templates/se_regions.yaml`, the 21 Swedish regions with their county codes and letters.
+  `python -m hub.review_bundle` gathers the files of a review with a `MANIFEST.sha256`.
+- Changed (package 5): a project of Claude Code is the recommended environment and a project of claude.ai the
+  alternative; a review runs as a thread of the project that took no part in the work, and ends with two texts, the
+  reply and the proposals for the next build, filed as a `next-build` issue, which the build prompt reads and the pull
+  request of the release closes; a package reaches the requester's folder through `/mnt/project-files/` only in
+  transit, on the requester's yes. The analysis guide has a version line (1.0); the analysis review prompt is 1.3, the
+  review prompt 2.2 and the build prompt 4.2.
+- Note: a specification locked with v1.5.0 that holds a period or a quoted text that v1.6.0 refuses (V28, C34 to C36,
+  the terms of one grouping) is refused when it is locked again, with its question.
+
 ## v1.5.0 (2026-12-07)
 
 A minor version: new options of the specification (`design`, `source.pdf_table`, `outcomes[].case_from`), a new
