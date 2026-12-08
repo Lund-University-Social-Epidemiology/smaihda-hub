@@ -71,4 +71,4 @@ Minor versions or later, decided when the data of the ST project show what is ne
 
 ## Next step
 
-State (2026-12-08, build chat 15): v1.6.0 tested (`d6a5f3c`) and its records committed, the target of the release. Next, the checklist commit, the draft pull request into `main` (closing #9) and the review of STOP B (`docs/maintenance/build_prompt.md`, section "Release", steps 3 and 4).
+State (2026-12-08, build chat 15): v1.6.0 at STOP B. Tested commit `d6a5f3c`, target `f9ce9c9` (the records), and the checklist commit with `docs/releases/v1.6.0_checklist.md` and `docs/releases/v1.6.0_stop_b.md`; the draft pull request #10 into `main` closes #9. Next, the review of STOP B in a review thread ("This is a review chat for STOP B of v1.6.0"), then Johan's release by the checklist, then the checks of "After Johan's release".
